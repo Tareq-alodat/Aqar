@@ -310,3 +310,26 @@ First part of milestone 7 (split agreed: 7a supervisor model, 7b moderation, 7c 
 ### Known gaps
 - Sales tax, JoFotara references, credit notes, payer tax IDs and agreements are specified, not built: they need the commission records of milestone 11.
 - Company legal settings are env values by decision: they are not editable in the back office, and changing them needs a restart.
+
+## Dev seed — real areas, other governorates, realistic photos (2026-11-28)
+
+- **Fixture** `server/db/seeds/data/jo-listings.json` (built by `npm run seed:fixture -- <csv>`; the CSV stays outside the repo):
+  - **106 listings from the CSV** in real areas, mostly west Amman. Only a kind, our admin-area path and image keywords are kept: no source ids, URLs or ad text, and our own ids (`a001`…).
+  - **Area matching:** `aqar_normalize_ar` plus a Latin fold (brackets, "nr", al-/el-, umm→um) and an alias table for transliteration variants. Landmarks for places without their own polygon: 1st/4th/7th Circle (incl. Al-Sabe'/Al-Saabe'), Sports City (City Sports/Al-Madina al-Riyadiya), Deir Ghbar, Marj Al-Hamam.
+  - **Approximate mappings** (no polygon in our data): Dahiet Al-Amir Rashed → Khalda, Dahiet Al-Nakheel → Al-Jubeiha, Istiqlal suburb → Al-Ameir Hmza.
+  - **Skipped (3):** "(not stated)", "University St / Nifeen junction" (a junction, not an area) and "Al-'Adsiyah (as written)" (unknown place).
+  - **84 synthetic listings** (`s001`…) in the other 11 governorates, roughly by population and around real towns, with a type mix per place.
+- **Seed:**
+  - **Scenario listings:** the 45 are kept, because the tests and demo cases use them (identifiers, pending/sold, location review, masking, the property contact number).
+  - **Fixture listings:** published, priced by area tier, and going through the normal pipeline (area from the pin, stored approximate point, encrypted phone, terms version and rate, supervisor assignment). Amman goes to `sup.amman`; the 11 other governorates go to `sup.regions`.
+  - **Text:** generated Arabic/English titles and descriptions.
+  - **Seeding:** refuses production as before. `seed(knex, options)` takes `TEST_SEED` (scenario listings only, placeholders) in the database tests.
+- **Photos** (dev only, `server/db/seeds/support/photos.ts`):
+  - **Sources:** Pixabay API (`PIXABAY_API_KEY`, optional in `.env.example`), then Openverse (CC0/public domain), then the local placeholders. Downloaded at seed time, never committed or hotlinked; the CSV's loremflickr URLs are not used.
+  - **Selection:** 3–6 photos per listing, by type and room. People and off-topic or un-Jordanian scenes are filtered by tags; there is a deterministic pick per listing and no reuse within 5 km while other photos remain.
+  - **Processing and cache:** every photo goes through `processImage` (WebP, resized, EXIF stripped) into the storage. The gitignored `.seed-cache/` holds searches (filtered on load), downloads and a credits file. Downloads run 4 at a time; searches are throttled (Pixabay 0.7 s, Openverse 3.5 s; 429 → `Retry-After`).
+- **Seed time** (dev database, 235 listings): 5 min 24 s for the first seed with 702 downloads, then about 10–30 s from the cache. Offline/placeholder seed in the tests: well under 2 minutes.
+- **Tests:**
+  - **Unit:** fixture hygiene (no URLs or source ids, keys, counts and spread), deterministic generation, price tiers, text without contact details, photo filters, picks, offline fallback, Pixabay → Openverse fallback through the pipeline (WebP, no EXIF), cache reuse without network, credits.
+  - **Database:** the seed with the fixture — every listing in its area with a 150–300 m public point, assignment per governorate, terms/rate/phone/photos, and the price order by tier.
+

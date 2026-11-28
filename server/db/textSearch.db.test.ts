@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { detectContacts, stripContactsForIndex } from "../../app/shared/contactDetails";
 import { CLEAN_TEXTS, CONTACT_FIXTURES } from "../../app/shared/contactDetails.fixtures";
 import { normalizeSearchText } from "../../app/shared/normalizeText";
-import { seed } from "./seeds/01_dev_data";
+import { seed, TEST_SEED } from "./seeds/01_dev_data";
 import { createTestDb } from "./test/testDb";
 
 /** The SQL side of text search (SPEC §5.6) and contact stripping (§8.1), checked against the TypeScript twins. */
@@ -12,7 +12,7 @@ let db: Knex;
 
 beforeAll(async () => {
   db = createTestDb();
-  await seed(db);
+  await seed(db, TEST_SEED);
 });
 afterAll(async () => {
   await db.destroy();

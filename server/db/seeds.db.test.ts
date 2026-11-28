@@ -5,13 +5,13 @@ import { decrypt } from "../services/cryptoService";
 import { findIdentifierMatches, getIdentifierScheme } from "../services/identifierService";
 import { verifyPassword } from "../services/passwordService";
 import { createTestDb } from "./test/testDb";
-import { DEV_PASSWORD, seed } from "./seeds/01_dev_data";
+import { DEV_PASSWORD, seed, TEST_SEED } from "./seeds/01_dev_data";
 
 let db: Knex;
 
 beforeAll(async () => {
   db = createTestDb();
-  await seed(db);
+  await seed(db, TEST_SEED);
 });
 afterAll(async () => {
   await db.destroy();
