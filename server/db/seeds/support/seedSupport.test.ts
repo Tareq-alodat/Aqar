@@ -230,4 +230,29 @@ describe("seed photos", () => {
     expect(credits.length).toBe(photos.length);
     expect(credits.every((c) => c.license === "CC0" && c.source.startsWith("https://src/") && c.author)).toBe(true);
   }, 60_000);
+
+  it("a listing short of photos gets them from broader searches (Pixabay, then Openverse) before any placeholder", async () => {
+    const img = await jpeg();
+    const fake = vi.fn(async (url: string) => {
+      if (url.startsWith("https://pixabay.com/api/")) {
+        // Only the broad "land" search has results; the specific ones are empty.
+        const q = new URL(url).searchParams.get("q");
+        return Response.json({ hits: q === "land" ? [{ id: 7, pageURL: "https://p/7", tags: "land, field", largeImageURL: "https://img/7.jpg", user: "u", imageWidth: 900, imageHeight: 600 }] : [] });
+      }
+      if (url.startsWith("https://api.openverse.org/")) {
+        const q = new URL(url).searchParams.get("q");
+        return Response.json({
+          results: q === "field" ? [8, 9].map((n) => ({ id: `f${n}`, title: "field", url: `https://files.example/f${n}.jpg`, foreign_landing_url: `https://src/f${n}`, creator: "c", license: "cc0", width: 900, height: 600, filetype: "jpg", tags: [] })) : [],
+        });
+      }
+      return new Response(new Uint8Array(img), { status: 200 });
+    });
+    const { source } = setup(fake as unknown as typeof fetch, "k".repeat(20));
+    const photos = (await source.forListings([listing])).get(1)!;
+    expect(photos).toHaveLength(3);
+    expect(photos.every((p) => p.url.endsWith(".webp"))).toBe(true);
+    expect(photos.map((p) => p.url.match(/(pixabay|openverse)-/)![1])).toEqual(["pixabay", "openverse", "openverse"]);
+    expect(source.stats.broadSearchesUsed).toBe(1);
+    expect(source.stats.listingsWithPlaceholders).toBe(0);
+  }, 60_000);
 });

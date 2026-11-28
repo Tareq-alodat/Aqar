@@ -3,7 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { maskContacts } from "../../app/shared/contactDetails";
 import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
 import { seed } from "./seeds/01_dev_data";
-import { loadFixture, tierFor, TIERS } from "./seeds/support/fixtureListings";
+import { distanceMeters } from "../services/locationService";
+import { loadFixture, tierFor, TIERS, TOWN_ANCHORS } from "./seeds/support/fixtureListings";
 import { createTestDb } from "./test/testDb";
 
 /**
@@ -59,6 +60,30 @@ describe("dev seed with the fixture listings", () => {
       expect(row.d).toBeLessThanOrEqual(301);
       expect(row.review).toBe(false);
     });
+  });
+
+  it("puts built-up listings near a town (land, farms and chalets within ~5 km), never across a whole district", async () => {
+    const towns = [...Object.values(TOWN_ANCHORS).map(([lng, lat]) => ({ lng, lat })), ...fixture.filter((f) => f.place).map((f) => f.place!)];
+    const rows = await db.raw<{ rows: Array<{ id: number; category: string; lng: number; lat: number; cell: boolean }> }>(
+      `SELECT p.id, p.category, ST_X(p.point::geometry) AS lng, ST_Y(p.point::geometry) AS lat, (a.level = 'area') AS cell
+         FROM properties p JOIN admin_areas a ON a.id = p.admin_area_id`,
+    );
+    let checked = 0;
+    for (const r of rows.rows.filter((x) => !x.cell)) {
+      const nearest = Math.min(...towns.map((t) => distanceMeters(t, r)));
+      const fixtureEntry = r.id > 45 ? fixture[r.id - 46] : undefined;
+      const spread = r.category === "land" || fixtureEntry?.kind === "farm" || fixtureEntry?.kind === "chalet";
+      expect(nearest, `listing ${r.id} (${r.category})`).toBeLessThanOrEqual(spread ? 5100 : 2600);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(80);
+  });
+
+  it("gives every listing (scenario and fixture) 3–6 photos", async () => {
+    const r = await db.raw<{ rows: Array<{ n: number }> }>(
+      "SELECT (SELECT count(*)::int FROM property_images i WHERE i.property_id = p.id) AS n FROM properties p",
+    );
+    expect(r.rows.every((x) => x.n >= 3 && x.n <= 6)).toBe(true);
   });
 
   it("assigns Amman listings to the Amman supervisor and the other 11 governorates to the regions supervisor", async () => {

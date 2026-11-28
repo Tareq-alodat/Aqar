@@ -332,4 +332,14 @@ First part of milestone 7 (split agreed: 7a supervisor model, 7b moderation, 7c 
 - **Tests:**
   - **Unit:** fixture hygiene (no URLs or source ids, keys, counts and spread), deterministic generation, price tiers, text without contact details, photo filters, picks, offline fallback, Pixabay → Openverse fallback through the pipeline (WebP, no EXIF), cache reuse without network, credits.
   - **Database:** the seed with the fixture — every listing in its area with a 150–300 m public point, assignment per governorate, terms/rate/phone/photos, and the price order by tier.
+- **Fixes after review:**
+  - **Realistic points.** A governorate or large city/district is no longer sampled anywhere in its polygon; the 45 scenario listings now get realistic points too.
+    - **Built types** (apartments, studios, villas, houses, offices, shops) sit within ~2.5 km of the main town or the listing's town.
+    - **Land, farms and chalets** sit 1–5 km out.
+    - **Neighbourhood cells** are sampled as before.
+
+    The Aqaba apartment and villa that were in the desert near Muneishir are now in town. Every governorate was checked on the map, and a test checks the distance to a town for all listings outside cells.
+  - **Photos for every listing.** All 235 listings have 3–6 photos, including pending ones (previously about a quarter of the scenario listings had none by design).
+    - **Fallback:** broader searches (Pixabay, then Openverse CC0/PD), and placeholders only when offline.
+    - **Reporting:** the seed log reports listings with placeholders (0 in the dev seed) and those that needed broader searches (0).
 

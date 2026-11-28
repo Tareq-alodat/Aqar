@@ -11,7 +11,7 @@ import { findAssignee } from "../../services/scopeService";
 import { LocalDiskStorage } from "../../services/storageService";
 import { importBoundaries } from "../boundaries/importBoundaries";
 import { truncateForDev } from "../devTruncate";
-import { KIND_KEYWORDS_BY_CATEGORY, randomPointIn, seedFixtureListings } from "./support/fixtureListings";
+import { KIND_KEYWORDS_BY_CATEGORY, realisticPoint, seedFixtureListings } from "./support/fixtureListings";
 import { createPhotoSource, type PhotoMode } from "./support/photos";
 
 /**
@@ -120,6 +120,8 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   const random = rng(20261126);
   // Separate stream for fields added later (amenities, photos), so earlier seed data stays the same.
   const extra = rng(20261128);
+  // Separate stream for realistic city points, so the rest of the seed data stays the same.
+  const pointRandom = rng(20261203);
   const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
   const between = (min: number, max: number) => min + random() * (max - min);
 
@@ -240,7 +242,8 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   const ids: number[] = [];
   const corePhotos: Parameters<typeof photos.forListings>[0] = [];
   for (const [i, p] of plan.entries()) {
-    const point = p.point ?? (await randomPointIn(knex, p.area.id, 1000 + i));
+    // Neighbourhoods: anywhere in the cell; cities: around the town centre (not across the whole district).
+    const point = p.point ?? (await realisticPoint(knex, { id: p.area.id, level: p.area.level, nameAr: p.area.name_ar }, p.category, pointRandom, 1000 + i));
     const match = await findAdminAreaForPoint(knex, "JO", point);
     const area = match ? areas.find((a) => a.id === match.areaId) : undefined;
     // Every listing is public as an approximate area (milestone 6 decision).
@@ -314,17 +317,18 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
       .returning("id");
     ids.push(row.id);
 
-    // Photos for most published/sold listings, to exercise the gallery: local placeholders (tests,
-    // offline), or real photos fetched below with the fixture listings' photos.
-    if (p.status !== "pending" && i % 4 !== 3) {
-      const count = 1 + Math.floor(extra() * 5);
+    // Every listing has 3–6 photos: local placeholders (tests, offline), or real photos fetched below
+    // with the fixture listings' photos. (The extra() draw keeps the earlier random stream unchanged.)
+    if (p.status !== "pending" && i % 4 !== 3) extra();
+    {
+      const count = 3 + (i % 4);
       if (options.photos === "placeholder") {
         const list = await photos.placeholders(row.id, p.category, count);
         await knex("property_images").insert(
           list.map((ph, n) => ({ property_id: row.id, url: ph.url, thumbnail_url: ph.thumbnailUrl, width: ph.width, height: ph.height, order_index: n })),
         );
       } else {
-        corePhotos.push({ propertyId: row.id, key: `core-${i}`, kind: p.category, category: p.category, photoSets: KIND_KEYWORDS_BY_CATEGORY[p.category], point });
+        corePhotos.push({ propertyId: row.id, key: `core-${i}`, kind: p.category, category: p.category, photoSets: KIND_KEYWORDS_BY_CATEGORY[p.category], point, count });
       }
     }
 
@@ -402,7 +406,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   console.log(
     `Seeded ${ids.length} listings, ${owners.length + agents.length + 3} users in ${((performance.now() - started) / 1000).toFixed(1)} s. ` +
       `Photos: ${options.photos === "placeholder" ? "placeholders" : `${st.provider} (${st.searches} searches, ${st.searchesFromCache} cached; ${st.downloads} downloads, ${st.downloadsFromCache} cached; ${st.processed} processed)`}` +
-      `${st.placeholders ? `, ${st.placeholders} placeholders` : ""}. Dev password for all accounts: ${DEV_PASSWORD}`,
+      `; listings with placeholders: ${st.listingsWithPlaceholders}; needing broader searches: ${st.broadSearchesUsed}. Dev password for all accounts: ${DEV_PASSWORD}`,
   );
 }
 

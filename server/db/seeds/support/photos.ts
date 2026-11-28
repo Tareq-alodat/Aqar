@@ -133,6 +133,22 @@ export function fits(query: string, c: Pick<Candidate, "tags">): boolean {
   return rule ? rule[1].test(c.tags) : true;
 }
 
+/** Broader searches when a listing has fewer than 3 photos (then generic ones). */
+const BROAD: Record<string, string[]> = {
+  apartment: ["apartment interior", "home interior", "living room", "modern kitchen"],
+  penthouse: ["apartment interior", "rooftop terrace", "living room"],
+  studio: ["small apartment", "home interior", "living room"],
+  villa: ["villa", "luxury house", "swimming pool", "house garden"],
+  house: ["house", "home interior", "living room"],
+  land: ["land", "field", "landscape hills", "olive trees"],
+  office: ["office", "workspace", "meeting room"],
+  shop: ["store", "shop", "retail"],
+  chalet: ["swimming pool", "holiday home", "garden"],
+  farm: ["farm", "olive grove", "countryside"],
+  commercial: ["store", "office", "shop"],
+};
+const GENERIC = ["real estate", "interior design", "house"];
+
 export function queryFor(keywords: string[]): string {
   return QUERY[keywords.join(",")] ?? keywords.join(" ");
 }
@@ -192,6 +208,10 @@ export interface PhotoStats {
   downloadsFromCache: number;
   processed: number;
   placeholders: number;
+  /** Listings that got placeholder photos (offline or nothing found). */
+  listingsWithPlaceholders: number;
+  /** Listings that needed the broader searches to reach 3 photos. */
+  broadSearchesUsed: number;
 }
 
 export function createPhotoSource(o: PhotoSourceOptions) {
@@ -203,6 +223,8 @@ export function createPhotoSource(o: PhotoSourceOptions) {
   const credits = new Map<string, Candidate>();
   const stats: PhotoStats = {
     provider: o.mode === "placeholder" ? "placeholder" : o.pixabayKey ? "pixabay" : "openverse",
+    listingsWithPlaceholders: 0,
+    broadSearchesUsed: 0,
     searches: 0,
     searchesFromCache: 0,
     downloads: 0,
@@ -265,37 +287,41 @@ export function createPhotoSource(o: PhotoSourceOptions) {
       }));
   }
 
-  /** Candidates for a search, from the cache or the first source that works. */
+  /** Candidates for a search from one provider (cached; filtered on load), or null when the provider failed. */
+  async function poolFrom(name: "pixabay" | "openverse", q: string): Promise<Candidate[] | null> {
+    if ((name === "pixabay" && !pixabayOk) || (name === "openverse" && !openverseOk)) return null;
+    // v2: unfiltered results with tags (filters are applied on load, so they can change without new searches).
+    const file = path.join(o.cacheDir, "search-v2", `${name}-${slug(q)}.json`);
+    try {
+      let found: Candidate[];
+      if (existsSync(file)) {
+        found = JSON.parse(await readFile(file, "utf8")) as Candidate[];
+        stats.searchesFromCache++;
+      } else {
+        found = name === "pixabay" ? await searchPixabay(q) : await searchOpenverse(q);
+        stats.searches++;
+        await mkdir(path.dirname(file), { recursive: true });
+        await writeFile(file, JSON.stringify(found));
+      }
+      return found.filter((c) => fits(q, c));
+    } catch (error) {
+      log(`${name} search failed for "${q}" (${error instanceof Error ? error.message : "error"}); trying the next source`);
+      if (name === "pixabay") pixabayOk = false;
+      else openverseOk = false;
+      return null;
+    }
+  }
+
+  /** Candidates for a search from the first source that has any. */
   async function pool(q: string): Promise<Candidate[]> {
     const hit = pools.get(q);
     if (hit) return hit;
-    const sources: Array<["pixabay" | "openverse", () => Promise<Candidate[]>]> = [];
-    if (pixabayOk) sources.push(["pixabay", () => searchPixabay(q)]);
-    if (openverseOk) sources.push(["openverse", () => searchOpenverse(q)]);
-    for (const [name, search] of sources) {
-      // v2: unfiltered results with tags (filters are applied on load, so they can change without new searches).
-      const file = path.join(o.cacheDir, "search-v2", `${name}-${slug(q)}.json`);
-      try {
-        let found: Candidate[];
-        if (existsSync(file)) {
-          found = JSON.parse(await readFile(file, "utf8")) as Candidate[];
-          stats.searchesFromCache++;
-        } else {
-          found = await search();
-          stats.searches++;
-          await mkdir(path.dirname(file), { recursive: true });
-          await writeFile(file, JSON.stringify(found));
-        }
-        const fitting = found.filter((c) => fits(q, c));
-        if (fitting.length) {
-          pools.set(q, fitting);
-          stats.provider = name;
-          return fitting;
-        }
-      } catch (error) {
-        log(`${name} search failed for "${q}" (${error instanceof Error ? error.message : "error"}); trying the next source`);
-        if (name === "pixabay") pixabayOk = false;
-        else openverseOk = false;
+    for (const name of ["pixabay", "openverse"] as const) {
+      const found = await poolFrom(name, q);
+      if (found?.length) {
+        pools.set(q, found);
+        stats.provider = name;
+        return found;
       }
     }
     pools.set(q, []);
@@ -387,11 +413,12 @@ export function createPhotoSource(o: PhotoSourceOptions) {
      * placeholders, so the seed never fails.
      */
     async forListings(
-      listings: Array<{ propertyId: number; key: string; kind: string; category: Category; photoSets: string[][]; point: LngLat }>,
+      listings: Array<{ propertyId: number; key: string; kind: string; category: Category; photoSets: string[][]; point: LngLat; count?: number }>,
     ): Promise<Map<number, StoredPhoto[]>> {
       const result = new Map<number, StoredPhoto[]>();
       if (o.mode === "placeholder") {
-        for (const l of listings) result.set(l.propertyId, await placeholders(l.propertyId, l.category, 3 + (hash(l.key) % 3)));
+        for (const l of listings) result.set(l.propertyId, await placeholders(l.propertyId, l.category, l.count ?? 3 + (hash(l.key) % 3)));
+        stats.listingsWithPlaceholders += listings.length;
         return result;
       }
       const plans = listings.map((l) => ({ l, queries: slotQueries(l.key, l.kind, l.photoSets) }));
@@ -426,9 +453,38 @@ export function createPhotoSource(o: PhotoSourceOptions) {
               }
             }
           }
-          result.set(l.propertyId, photos.length ? photos : await placeholders(l.propertyId, l.category, 3));
+          result.set(l.propertyId, photos);
         }),
       );
+
+      // Fewer than 3 photos: broader searches (Pixabay, then Openverse CC0/PD), in listing order (deterministic).
+      for (const { l } of picks) {
+        const photos = result.get(l.propertyId)!;
+        if (photos.length >= 3) continue;
+        stats.broadSearchesUsed++;
+        const have = new Set(photos.map((p) => p.url));
+        for (const q of [...(BROAD[l.kind] ?? []), ...GENERIC]) {
+          for (const name of ["pixabay", "openverse"] as const) {
+            if (photos.length >= 3) break;
+            const found = (await poolFrom(name, q)) ?? [];
+            for (const c of choose(found, `${l.key}:broad:${q}`, l.point, used, new Set())) {
+              if (photos.length >= 3) break;
+              const stored = await materialize(c);
+              if (stored && !have.has(stored.url)) {
+                photos.push(stored);
+                have.add(stored.url);
+                used.set(c.id, [...(used.get(c.id) ?? []), l.point]);
+              }
+            }
+          }
+          if (photos.length >= 3) break;
+        }
+        // Offline (or nothing found at all): placeholders, so the seed never fails.
+        if (photos.length < 3) {
+          stats.listingsWithPlaceholders++;
+          photos.push(...(await placeholders(l.propertyId, l.category, 3 - photos.length)));
+        }
+      }
       return result;
     },
     /** Writes the gitignored credits file (author, source page, licence) for the photos used. */

@@ -297,18 +297,18 @@ export function generateListing(kind: Kind, tier: Tier, place: { ar: string; en:
   };
 }
 
-async function areaIdByPath(knex: Knex, areaPath: string, cache: Map<string, { id: number; nameAr: string; nameEn: string }>) {
+async function areaIdByPath(knex: Knex, areaPath: string, cache: Map<string, { id: number; level: string; nameAr: string; nameEn: string }>) {
   const hit = cache.get(areaPath);
   if (hit) return hit;
   let parent: number | null = null;
-  let row: { id: number; name_ar: string; name_en: string } | undefined;
+  let row: { id: number; level: string; name_ar: string; name_en: string } | undefined;
   for (const name of areaPath.split(" / ")) {
     const q = knex("admin_areas").where({ country_code: "JO", name_ar: name, is_active: true });
-    row = await (parent === null ? q.whereNull("parent_id") : q.where({ parent_id: parent })).first("id", "name_ar", "name_en");
+    row = await (parent === null ? q.whereNull("parent_id") : q.where({ parent_id: parent })).first("id", "level", "name_ar", "name_en");
     if (!row) throw new Error(`Fixture area not found: ${areaPath}`);
     parent = row.id;
   }
-  const out = { id: row!.id, nameAr: row!.name_ar, nameEn: row!.name_en };
+  const out = { id: row!.id, level: row!.level, nameAr: row!.name_ar, nameEn: row!.name_en };
   cache.set(areaPath, out);
   return out;
 }
@@ -325,17 +325,67 @@ export async function randomPointIn(knex: Knex, areaId: number, seed: number): P
   return { lng: p.lng, lat: p.lat };
 }
 
-/** A point around a town, inside the area's polygon (retries), else anywhere in the polygon. */
-async function pointNear(knex: Knex, areaId: number, place: NonNullable<FixtureListing["place"]>, random: () => number, seed: number): Promise<LngLat> {
-  for (let i = 0; i < 30; i++) {
-    const p = destination({ lng: place.lng, lat: place.lat }, random() * 2 * Math.PI, Math.sqrt(random()) * place.radiusM);
-    const r = await knex.raw<{ rows: Array<{ ok: boolean }> }>(
-      "SELECT ST_Covers(boundary, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) AS ok FROM admin_areas WHERE id = ?",
-      [p.lng, p.lat, areaId],
+/** Main town of each governorate and city in our data (lng, lat): where built-up listings go when the area is large. */
+export const TOWN_ANCHORS: Record<string, [number, number]> = {
+  عمان: [35.9106, 31.9539],
+  إربد: [35.85, 32.5556],
+  الزرقاء: [36.088, 32.0728],
+  العقبة: [35.009, 29.531],
+  البلقاء: [35.7272, 32.0392],
+  المفرق: [36.2081, 32.3433],
+  مادبا: [35.7939, 31.716],
+  جرش: [35.8961, 32.2747],
+  الكرك: [35.7047, 31.185],
+  عجلون: [35.7519, 32.3326],
+  معان: [35.7341, 30.1962],
+  الطفيلة: [35.604, 30.8375],
+};
+
+/** Kinds that may sit outside the built-up area (still near a town and its roads). */
+const SPREAD_KINDS = new Set<string>(["land", "farm", "chalet"]);
+const BUILT_RADIUS_M = 2500;
+const SPREAD_RADIUS_M = 5000;
+
+/**
+ * A realistic pin (dev seed): inside a neighbourhood cell when the area is
+ * one (small, built-up); for a governorate or a large city/district, around
+ * its main town (or the listing's town) — within ~2.5 km for buildings and
+ * ~5 km for land, farms and chalets — clipped to the area's polygon, which in
+ * our data never covers the Gulf of Aqaba or the Dead Sea. Deterministic for
+ * `random`.
+ */
+export async function realisticPoint(
+  knex: Knex,
+  area: { id: number; level: string; nameAr: string },
+  kind: string,
+  random: () => number,
+  seed: number,
+  place?: { lng: number; lat: number; radiusM: number },
+): Promise<LngLat> {
+  if (area.level === "area" && !place) return randomPointIn(knex, area.id, seed);
+  const anchorPair = place ? [place.lng, place.lat] : TOWN_ANCHORS[area.nameAr];
+  if (!anchorPair) throw new Error(`No town anchor for ${area.level} ${area.nameAr}`);
+  const anchor = { lng: anchorPair[0]!, lat: anchorPair[1]! };
+  const spread = SPREAD_KINDS.has(kind);
+  const radius = spread ? Math.max(SPREAD_RADIUS_M, place?.radiusM ?? 0) : Math.min(BUILT_RADIUS_M, place?.radiusM ?? BUILT_RADIUS_M);
+  const inside = async (p: LngLat) =>
+    Boolean(
+      (
+        await knex.raw<{ rows: Array<{ ok: boolean }> }>(
+          "SELECT ST_Covers(boundary, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) AS ok FROM admin_areas WHERE id = ?",
+          [p.lng, p.lat, area.id],
+        )
+      ).rows[0]?.ok,
     );
-    if (r.rows[0]?.ok) return p;
+  for (let i = 0; i < 60; i++) {
+    // Uniform over the disc; land/farms/chalets keep at least 1 km from the centre.
+    const min = spread ? 1000 / radius : 0;
+    const d = Math.sqrt(min * min + random() * (1 - min * min)) * radius;
+    const p = destination(anchor, random() * 2 * Math.PI, d);
+    if (await inside(p)) return p;
   }
-  return randomPointIn(knex, areaId, seed);
+  if (await inside(anchor)) return anchor;
+  throw new Error(`Could not place a realistic point in ${area.nameAr}`);
 }
 
 /** Photo keyword sets for the scenario listings (by category; same searches as the fixture kinds). */
@@ -365,13 +415,13 @@ export async function seedFixtureListings(knex: Knex, ctx: FixtureSeedContext): 
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const areaCache = new Map<string, { id: number; nameAr: string; nameEn: string }>();
+  const areaCache = new Map<string, { id: number; level: string; nameAr: string; nameEn: string }>();
   const ids: number[] = [];
   const forPhotos: Parameters<PhotoSource["forListings"]>[0] = [];
 
   for (const [i, f] of loadFixture().entries()) {
     const area = await areaIdByPath(knex, f.area, areaCache);
-    const point = f.place ? await pointNear(knex, area.id, f.place, random, 5000 + i) : await randomPointIn(knex, area.id, 5000 + i);
+    const point = await realisticPoint(knex, area, f.kind, random, 5000 + i, f.place);
     const match = await findAdminAreaForPoint(knex, "JO", point);
     const display = computeDisplayPoint(point, random);
     const place = f.place ?? { ar: area.nameAr, en: area.nameEn };
