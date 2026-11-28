@@ -3,8 +3,11 @@ import { useAuth } from "~/hooks/useAuth";
 import { useLocale, useT } from "~/i18n/useT";
 import { headerControl } from "./headerStyles";
 
-/** Header: the user's name and a logout button, or a login link that returns here. */
-export function UserMenu() {
+/**
+ * Header: the user's name and a logout button, or a login link that returns here.
+ * `hideLoginLink`: below lg the page's bottom nav has the account link (map page).
+ */
+export function UserMenu({ hideLoginLink = false }: { hideLoginLink?: boolean }) {
   const t = useT();
   const locale = useLocale();
   const user = useAuth();
@@ -15,7 +18,7 @@ export function UserMenu() {
     const onAuthPage = /^\/(ar|en)\/(login|register)\/?$/.test(location.pathname);
     const href = onAuthPage ? `/${locale}/login${location.search}` : `/${locale}/login?next=${encodeURIComponent(here)}`;
     return (
-      <Link to={href} className={`${headerControl} px-2.5 py-1.5 text-sm font-semibold`}>
+      <Link to={href} className={`${headerControl} px-2.5 py-1.5 text-sm font-semibold ${hideLoginLink ? "max-lg:hidden" : ""}`}>
         {t("auth.loginLink")}
       </Link>
     );

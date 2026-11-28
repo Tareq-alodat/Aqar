@@ -216,6 +216,8 @@ function Amenities({ draft, onSave }: { draft: DraftView; onSave: (v: DetailsSte
         {BOOL_KEYS.map((k) => (
           <label key={k} className={`${choice(bools[k])} cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-text`}>
             <input
+              id={`details-feature-${k}`}
+              name={k}
               type="checkbox"
               className="sr-only"
               checked={bools[k]}
@@ -232,6 +234,9 @@ function Amenities({ draft, onSave }: { draft: DraftView; onSave: (v: DetailsSte
           return (
             <label key={tag} className={`${choice(on)} cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-text`}>
               <input
+                id={`details-amenity-${tag}`}
+                name="amenities"
+                value={tag}
                 type="checkbox"
                 className="sr-only"
                 checked={on}

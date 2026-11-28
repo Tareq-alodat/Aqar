@@ -1,18 +1,19 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { data, useLoaderData } from "react-router";
 import { MobileNav } from "~/components/layout/MobileNav";
 import { ListingCard } from "~/components/listing/ListingCard";
-import { BottomSheet } from "~/components/map/BottomSheet";
+import { BottomSheet, SHEET_PEEK_PX } from "~/components/map/BottomSheet";
 import { SlidersHorizontal } from "lucide-react";
 import { chip, FilterPanel } from "~/components/map/FilterPanel";
 import { LISTING_TYPES } from "~/shared/constants";
-import { AreaChip, AreaPath, JumpTo, MapToolbar, Notice } from "~/components/map/MapChrome";
+import { AreaChip, AreaPath, JumpTo, MapToolbar, MapToolsMenu, Notice } from "~/components/map/MapChrome";
 import { ResultsList } from "~/components/map/ResultsList";
 import { NearMe, SearchBox } from "~/components/map/SearchBar";
 import type { AreaSuggestion, AreaSummary, ListingCard as Card, ViewChange } from "~/components/map/types";
 import { useMapSearch } from "~/components/map/useMapSearch";
 import { useSelectedArea } from "~/components/map/useSelectedArea";
 import { useMapUrlState } from "~/hooks/useMapUrlState";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useTheme } from "~/hooks/useTheme";
 import { getT } from "~/i18n";
 import { useLocale, useT } from "~/i18n/useT";
@@ -152,6 +153,26 @@ export default function MapPage() {
     [state.near, state.radius],
   );
 
+  const toolbarProps = { hasPolygon: Boolean(state.poly), pendingMove: search.pendingMove, onClearPolygon: clearPolygon, onSearchThisArea: searchThisArea };
+
+  // Map padding (px) so fits and the centre stay clear of the overlays (below md) and the results sheet (below lg).
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const [overlayHeight, setOverlayHeight] = useState(0);
+  useEffect(() => {
+    const el = overlayRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([entry]) => setOverlayHeight(Math.round(entry!.contentRect.height)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [mounted]);
+  // The compact tools menu is used where the map is narrow: phones (< md) and the split view below xl.
+  const compactTools = useMediaQuery("(max-width: 767.98px), (min-width: 1024px) and (max-width: 1279.98px)");
+  const belowLg = useMediaQuery("(max-width: 1023.98px)");
+  const mapPadding = useMemo(
+    () => ({ top: compactTools ? overlayHeight + 12 : 0, bottom: belowLg ? SHEET_PEEK_PX : 0 }),
+    [compactTools, belowLg, overlayHeight],
+  );
+
   const countryBBox = useMemo(
     () => unionBBox(data.jumpAreas.filter((a) => a.level === data.levels[0]?.level).map((a) => a.bbox)),
     [data.jumpAreas, data.levels],
@@ -216,7 +237,7 @@ export default function MapPage() {
   );
 
   return (
-    <div className="flex h-[calc(100dvh-4rem)] flex-col">
+    <div className="flex h-[calc(100dvh-3.5rem)] flex-col md:h-[calc(100dvh-4rem)]">
       {/* Filter bar above both panes (desktop). */}
       <div className="hidden border-b border-border bg-card px-4 py-3 lg:block">
         <div className="mb-3 flex max-w-3xl items-center gap-2">
@@ -227,20 +248,20 @@ export default function MapPage() {
       </div>
 
       {/* Mobile: search box and "near me" above the type chips. */}
-      <div className="flex items-center gap-2 bg-card px-3 pt-2 lg:hidden">{searchRow}</div>
+      <div className="flex items-center gap-2 bg-card px-3 pt-1.5 lg:hidden">{searchRow}</div>
       {areaChip && <div className="flex bg-card px-3 pt-2 lg:hidden">{areaChip}</div>}
 
       {/* Mobile: listing-type chips (scroll sideways) and the filters button, on the same white bar (design v2). */}
-      <div className="flex items-center gap-2 border-b border-border bg-card py-2 ps-3 lg:hidden">
+      <div className="flex items-center gap-2 border-b border-border bg-card py-1.5 ps-3 lg:hidden">
         <div role="group" aria-label={t("filters.type")} className="flex min-w-0 flex-1 gap-2 overflow-x-auto pe-1 [scrollbar-width:none]">
-          <button type="button" className={`${chip(!state.filters.type)} shrink-0`} aria-pressed={!state.filters.type} onClick={() => onFilters({ ...state.filters, type: undefined })}>
+          <button type="button" className={`${chip(!state.filters.type, "sm")} shrink-0`} aria-pressed={!state.filters.type} onClick={() => onFilters({ ...state.filters, type: undefined })}>
             {t("filters.allTypes")}
           </button>
           {LISTING_TYPES.map((type) => (
             <button
               key={type}
               type="button"
-              className={`${chip(state.filters.type === type)} shrink-0`}
+              className={`${chip(state.filters.type === type, "sm")} shrink-0`}
               aria-pressed={state.filters.type === type}
               onClick={() => onFilters({ ...state.filters, type })}
             >
@@ -253,7 +274,7 @@ export default function MapPage() {
           onClick={() => setFiltersOpen(true)}
           aria-label={t("filters.button", { count: activeFilters })}
           title={t("filters.button", { count: activeFilters })}
-          className="relative me-3 flex size-10 shrink-0 items-center justify-center rounded-full border border-muted/60 bg-background transition-colors duration-150 hover:border-foreground"
+          className="relative me-3 flex size-8 shrink-0 items-center justify-center rounded-full border border-muted/60 bg-background transition-colors duration-150 hover:border-foreground"
         >
           <SlidersHorizontal aria-hidden="true" className="size-5" />
           {activeFilters > 0 && (
@@ -280,6 +301,7 @@ export default function MapPage() {
                 levels={data.levels}
                 points={search.points}
                 polygon={state.poly ?? nearRing}
+                padding={mapPadding}
                 selectedArea={selectedArea.area ? { id: selectedArea.area.id, level: selectedArea.area.level } : null}
                 activeId={hoveredId ?? selectedId}
                 drawing={drawing}
@@ -295,21 +317,29 @@ export default function MapPage() {
             <MapLoading label={t("map.loadingMap")} />
           )}
 
-          {/* Overlays: address path, jump-to and tools at the top start corner. */}
-          <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-col items-start gap-2">
-            <div className="pointer-events-auto max-w-full">
-              <AreaPath country={data.country} countryBBox={countryBBox} path={search.path} />
+          {/* Overlays: address path, jump-to and tools at the top start corner. Below md the jump and draw
+              controls sit behind one menu button (also in the narrow split view, lg–xl), so they do not cover the
+              pins; the map is padded below them. */}
+          <div ref={overlayRef} className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-col items-start gap-2">
+            <div className="pointer-events-auto flex max-w-full items-start gap-2">
+              <div className="md:max-lg:hidden xl:hidden">
+                <MapToolsMenu>
+                  <JumpTo areas={data.jumpAreas} selectedPath={selectedArea.path} onArea={onArea} />
+                  <MapToolbar show="controls" {...toolbarProps} />
+                </MapToolsMenu>
+              </div>
+              <div className="min-w-0">
+                <AreaPath country={data.country} countryBBox={countryBBox} path={search.path} />
+              </div>
             </div>
-            <div className="pointer-events-auto flex flex-wrap items-start gap-2">
+            <div className="pointer-events-auto flex flex-wrap items-start gap-2 max-md:hidden lg:max-xl:hidden">
               <JumpTo areas={data.jumpAreas} selectedPath={selectedArea.path} onArea={onArea} />
             </div>
-            <div className="pointer-events-auto">
-              <MapToolbar
-                hasPolygon={Boolean(state.poly)}
-                pendingMove={search.pendingMove}
-                onClearPolygon={clearPolygon}
-                onSearchThisArea={searchThisArea}
-              />
+            <div className="pointer-events-auto max-md:hidden lg:max-xl:hidden">
+              <MapToolbar {...toolbarProps} />
+            </div>
+            <div className="pointer-events-auto md:max-lg:hidden xl:hidden">
+              <MapToolbar show="prompts" {...toolbarProps} />
             </div>
             {/* Text search: over the whole country ↔ in the map area. */}
             {search.scope === "country" && (

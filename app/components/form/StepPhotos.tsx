@@ -126,8 +126,11 @@ export function StepPhotos({ draft, onImages }: { draft: DraftView; onImages: (i
       <p className="mb-3 text-sm text-muted">{t("wizard.photos.hint", { max: MAX_PHOTOS })}</p>
       {images.length === 0 && <p className="mb-3 text-sm font-medium">{required ? t("wizard.photos.required") : t("wizard.photos.landOptional")}</p>}
 
+      {/* Hidden from assistive tech: the labelled "Add photos" button below opens it. */}
       <input
         ref={inputRef}
+        id="photos-file"
+        name="photos"
         type="file"
         accept="image/jpeg,image/png,image/webp"
         multiple
