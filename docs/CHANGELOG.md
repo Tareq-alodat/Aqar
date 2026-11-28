@@ -310,3 +310,17 @@ First part of milestone 7 (split agreed: 7a supervisor model, 7b moderation, 7c 
 ### Known gaps
 - Sales tax, JoFotara references, credit notes, payer tax IDs and agreements are specified, not built: they need the commission records of milestone 11.
 - Company legal settings are env values by decision: they are not editable in the back office, and changing them needs a restart.
+## Fix — map pins and results list always agree (2026-11-28)
+
+- **Reported:** on `/ar/jo/map?lat=29.53835&lng=35.0112&z=13` (Aqaba, no area, "search while moving the map" on) the map showed 4 pins and the list said "لا توجد عقارات في هذه المنطقة".
+- **Reproduced** (headless Edge, throwaway database). The direct URL, zooming/panning from the Jordan view, and choosing العقبة then clearing the chip all agreed. The mismatch came from two causes:
+  1. **Stale cached pins:** pins are cached for the view padded by 25 % and reused while the view stays inside it; the list is re-queried on every move. When the data changed in between (a reseed), a small pan gave **4 pins / 0 results**, and it stayed that way.
+  2. **Pins dropped while tiles load:** `MapView` pushed new pins to the map only when `isStyleLoaded()`, which is false while tiles load after a zoom/fly. The new pins were skipped, so the old ones stayed while the list showed the new search (flying to Aqaba: **0 pins / 4 results**).
+- **Fix:**
+  - **Reconciliation:** pins and list are reconciled for the same search (filters, text, area/bounds). When the list's total and the cached pins in view disagree, the pins are refetched; fresh pins that disagree with an older list refetch the list — at most once per search, so it cannot loop (`pinsDisagree`, `useMapSearch`).
+  - **Pin updates:** `MapView` updates the pins whenever its source exists.
+  - **Errors:** a failed list request now shows "تعذّر تحميل النتائج." with a "حاول مجددًا" retry button (list and mobile sheet), not "no results" or stale cards.
+- **Tests:**
+  - **Unit:** `pinsDisagree`.
+  - **API:** the points count equals the cards total for 13 search states (bounds, filters, area, text, in-view text, near me, drawn polygon).
+  - **Browser check** (headless Edge, not in CI): the list updates after pan/zoom; pins and list agree during and after a reseed and after a fly-to; a failed list request shows the error and retry, and retry recovers.

@@ -6,7 +6,7 @@ import { encodePolygon, searchScope, toSearchParams, type MapSearchState } from 
 import { useMapUi } from "~/store/mapUiStore";
 import { shortPrice } from "~/utils/format";
 import { fetchListings, fetchPathAt, fetchPoints, HttpError, RateLimitedError, type PointsResponse, type RequestArea } from "./api";
-import { canReuse, countInView, padBBox, type PointsCacheEntry } from "./pointsCache";
+import { canReuse, countInView, padBBox, pinsDisagree, type PointsCacheEntry } from "./pointsCache";
 import type { AreaSummary, ListingsPage, MapPoints, ViewChange } from "./types";
 
 const DEBOUNCE_MS = 300;
@@ -50,6 +50,14 @@ interface Options {
  * me") or — for a text search — the whole country, and then the map fits to
  * the results. Outdated requests are aborted; a 429 shows a gentle notice and
  * retries after Retry-After.
+ *
+ * Pins and list always describe the same search: both requests use the same
+ * filters, text and area (the pins a padded copy of the view, counted inside
+ * the view). Cached pins are reused while the view stays inside them, so when
+ * the list's total and the pins in view disagree (the data changed in
+ * between), the pins are refetched; fresh pins that disagree with an older
+ * list refetch the list — each at most once per search, so this cannot loop.
+ * A failed list request is an error with a retry, never "no results".
  */
 export function useMapSearch({ country, locale, t, state, initialListings, initialPath, onInvalidPolygon }: Options) {
   const searchAsMove = useMapUi((s) => s.searchAsMove);
@@ -70,6 +78,14 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
   const [cache, setCache] = useState<PointsCacheEntry | null>(null);
   const [path, setPath] = useState<AreaSummary[]>(initialPath);
   const [retryTick, setRetryTick] = useState(0);
+  /** Reconciliation: refetch the pins (ignoring the cache) or the list when they disagree. */
+  const [pointsTick, setPointsTick] = useState(0);
+  const [listTick, setListTick] = useState(0);
+  const reconciled = useRef(new Set<string>());
+  const cacheRef = useRef(cache);
+  useEffect(() => {
+    cacheRef.current = cache;
+  });
 
   const scope = searchScope(state);
   /** Filters + text: what is searched for. */
@@ -91,14 +107,21 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
             ? { bbox: searchBBox }
             : null;
 
-  const listingsKey = requestArea ? [searchKey, scope, areaKey, state.sort, state.page, locale, retryTick].join("|") : "";
+  const listingsKey = requestArea ? [searchKey, scope, areaKey, state.sort, state.page, locale, retryTick, listTick].join("|") : "";
+  /** The pins' cache key for this search (the view scope caches by filters only and checks the bounds). */
+  const pointsKey = `${searchKey}|${scope}|${scope === "view" ? "" : areaKey}`;
   /** Result cards and the request they answer (loading = the current request is not that one). The server-rendered
    *  page already answers a polygon/near/country search, so it is not fetched again on load. */
-  const [listingsState, setListingsState] = useState<{ key: string; page: ListingsPage }>(() => ({
+  const [listingsState, setListingsState] = useState<{ key: string; page: ListingsPage; error?: boolean }>(() => ({
     key: scope === "view" ? "" : listingsKey,
     page: initialListings,
   }));
+  const listingsRef = useRef(listingsState);
+  useEffect(() => {
+    listingsRef.current = listingsState;
+  });
   const listings = listingsState.page;
+  const listingsError = listingsState.key === listingsKey && Boolean(listingsState.error);
   const listingsLoading = listingsKey !== "" && listingsKey !== listingsState.key;
 
   const handleError = useCallback(
@@ -151,36 +174,60 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
   }, [nearKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Points: in the view, reuse the cache while the view stays inside it with the same search.
+  const forcePoints = useRef(false);
   useEffect(() => {
     if (!requestArea) return;
-    const key = `${searchKey}|${scope}|${scope === "view" ? "" : areaKey}`;
-    if (scope === "view" ? canReuse(cache, key, searchBBox!) : cache?.filtersKey === key) return;
+    const key = pointsKey;
+    const force = forcePoints.current;
+    forcePoints.current = false;
+    if (!force && (scope === "view" ? canReuse(cache, key, searchBBox!) : cache?.filtersKey === key)) return;
+    const bboxAtRequest = scope === "view" ? searchBBox : null;
+    const listKeyAtRequest = listingsKey;
 
     const controller = new AbortController();
     const padded = scope === "view" ? padBBox(searchBBox!) : null;
     const request: Promise<PointsResponse> = fetchPoints(country, padded ? { bbox: padded } : requestArea, state.filters, state.q, controller.signal);
     request
       .then((res) => {
-        setCache({ filtersKey: key, bbox: padded ?? WORLD, truncated: res.truncated, features: res.features });
+        const entry = { filtersKey: key, bbox: padded ?? WORLD, truncated: res.truncated, features: res.features };
+        setCache(entry);
         setNotice(null);
+        // Fresh pins that disagree with the list already shown for this search: refetch the list (once).
+        const shown = listingsRef.current;
+        const tag = `list:${listKeyAtRequest}`;
+        if (shown.key === listKeyAtRequest && !shown.error && !reconciled.current.has(tag) && pinsDisagree(entry, key, bboxAtRequest, shown.page.total)) {
+          reconciled.current.add(tag);
+          setListTick((n) => n + 1);
+        }
         // A text search over the whole country: fit the map to its results.
         if (scope === "country" && res.bbox) fitTo(atLeast(res.bbox));
       })
       .catch(handleError);
     return () => controller.abort();
     // `cache` is read, not a trigger: a cache update must not refetch.
-  }, [country, searchKey, scope, areaKey, retryTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [country, searchKey, scope, areaKey, retryTick, pointsTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Result cards for the same area, search, sort and page.
   useEffect(() => {
     if (!listingsKey || !requestArea) return;
     const controller = new AbortController();
+    const bboxAtRequest = scope === "view" ? searchBBox : null;
     fetchListings(country, requestArea, state.filters, state.q, state.sort, state.page, locale, controller.signal)
-      .then((page) => setListingsState({ key: listingsKey, page }))
+      .then((page) => {
+        setListingsState({ key: listingsKey, page });
+        // Cached pins that disagree with this list (the data changed meanwhile): refetch the pins (once).
+        const tag = `pins:${listingsKey}`;
+        if (!reconciled.current.has(tag) && pinsDisagree(cacheRef.current, pointsKey, bboxAtRequest, page.total)) {
+          reconciled.current.add(tag);
+          forcePoints.current = true;
+          setPointsTick((n) => n + 1);
+        }
+      })
       .catch((error) => {
-        // Keep the previous cards, but stop showing them as loading.
-        if ((error as Error).name !== "AbortError") setListingsState((s) => ({ ...s, key: listingsKey }));
-        handleError(error);
+        if ((error as Error).name === "AbortError") return;
+        if (error instanceof RateLimitedError) return handleError(error);
+        // An error, not "no results": the list shows it with a retry.
+        setListingsState((s) => ({ ...s, key: listingsKey, error: true }));
       });
     return () => controller.abort();
   }, [country, listingsKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -219,6 +266,9 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
     truncated: cache?.truncated ?? false,
     listings,
     listingsLoading,
+    /** The list request failed: show an error with a retry (not "no results"). */
+    listingsError,
+    retryListings: () => setRetryTick((n) => n + 1),
     /** Total for the current search (list total; the cached point count while the list loads). */
     total: listingsLoading && visibleCount !== null ? visibleCount : listings.total,
     path,
