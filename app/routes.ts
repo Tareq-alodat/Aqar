@@ -18,6 +18,7 @@ export default [
       index("routes/backoffice-home.tsx"),
       route("listings", "routes/backoffice-listings.tsx"),
       route("listings/:id", "routes/backoffice-listing.tsx"),
+      route("availability", "routes/backoffice-availability.tsx"),
       route("supervisors", "routes/backoffice-supervisors.tsx"),
       route("supervisors/new", "routes/backoffice-supervisor-new.tsx"),
       route("supervisors/:id", "routes/backoffice-supervisor.tsx"),

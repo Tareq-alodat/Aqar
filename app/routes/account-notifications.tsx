@@ -86,7 +86,9 @@ function NotificationItem({ n }: { n: NotificationView }) {
   const link =
     id == null
       ? null
-      : n.kind === "listing_published"
+      : n.kind === "review_overdue" || n.kind === "review_reassigned"
+        ? { to: `/${locale}/backoffice/listings/${id}`, label: t("notifications.reviewListing") }
+        : n.kind === "listing_published"
         ? { to: `/${locale}/property/${id}`, label: t("notifications.viewListing") }
         : n.kind === "listing_returned"
           ? { to: `/${locale}/listings/${id}/edit?step=review`, label: t("notifications.editListing") }

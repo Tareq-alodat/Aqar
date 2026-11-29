@@ -10,9 +10,11 @@ import {
   TextAreaField,
   type ProfileValues,
 } from "~/components/backoffice/parts";
+import { AvailabilityBadge, LeavePanel, todayInJordan, WorkloadText, type LeaveResult } from "~/components/backoffice/availability";
 import { useLocale, useT } from "~/i18n/useT";
-import { issueCodes, scopesSchema, supervisorActiveSchema, supervisorUpdateSchema } from "~/shared/schemas/backoffice";
-import { auditContext, BACKOFFICE_HEADERS, idParam, requireStaff } from "~/utils/backoffice.server";
+import { capacitySchema, issueCodes, scopesSchema, supervisorActiveSchema, supervisorUpdateSchema } from "~/shared/schemas/backoffice";
+import { auditContext, BACKOFFICE_HEADERS, idParam, leaveAction, requireStaff } from "~/utils/backoffice.server";
+import { AvailabilityError, backupCandidates, listLeaves, setMaxOpenListings } from "../../server/services/availabilityService";
 import {
   getSupervisor,
   resetSupervisorPassword,
@@ -44,15 +46,18 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     throw error;
   }
   const countries = await Promise.all((await scopeCountries(db)).map(async (code) => ({ code, areas: await scopeAreaTree(db, code) })));
-  return data({ supervisor, countries }, { headers: BACKOFFICE_HEADERS });
+  const [leaves, backups] = await Promise.all([listLeaves(db, staff, id), backupCandidates(db, id)]);
+  return data({ supervisor, countries, leaves, backups, today: todayInJordan() }, { headers: BACKOFFICE_HEADERS });
 }
 
-type Intent = "profile" | "scopes" | "status" | "password";
+type Intent = "profile" | "scopes" | "status" | "password" | "capacity" | "leave" | "cancelLeave";
 type ActionResult =
   | { intent: "profile"; ok: boolean; fields?: Record<string, string>; values?: ProfileValues }
   | { intent: "scopes"; ok: boolean; moved?: number; picked?: number; error?: string }
   | { intent: "status"; ok: boolean; active?: boolean; moved?: number; error?: string; fields?: Record<string, string> }
-  | { intent: "password"; ok: true; oneTimePassword: string };
+  | { intent: "password"; ok: true; oneTimePassword: string }
+  | { intent: "capacity"; ok: boolean; error?: string }
+  | LeaveResult;
 
 export async function action({ params, request, context }: Route.ActionArgs) {
   const staff = await requireStaff(context, request, "super_admin");
@@ -99,6 +104,23 @@ export async function action({ params, request, context }: Route.ActionArgs) {
         const r = await resetSupervisorPassword(db, staff, id, ctx);
         return reply({ intent, ok: true, ...r });
       }
+      case "capacity": {
+        const input = capacitySchema.safeParse({ maxOpenListings: form.get("maxOpenListings") });
+        if (!input.success) return reply({ intent, ok: false, error: "capacity_invalid" }, 400);
+        try {
+          await setMaxOpenListings(db, staff, id, input.data.maxOpenListings, ctx);
+        } catch (error) {
+          if (error instanceof AvailabilityError && error.code === "already_in_state") return reply({ intent, ok: true });
+          throw error;
+        }
+        return reply({ intent, ok: true });
+      }
+      case "leave":
+      case "cancelLeave": {
+        await getSupervisor(db, staff, id); // 404 for anyone else
+        const r = await leaveAction(context, staff, id, intent, form);
+        return reply(r.body, r.status);
+      }
       default:
         throw data(null, { status: 400, headers: BACKOFFICE_HEADERS });
     }
@@ -114,7 +136,7 @@ export async function action({ params, request, context }: Route.ActionArgs) {
 export default function SupervisorPage() {
   const t = useT();
   const locale = useLocale();
-  const { supervisor: s, countries } = useLoaderData<typeof loader>();
+  const { supervisor: s, countries, leaves, backups, today } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const busyIntent = navigation.state === "submitting" ? navigation.formData?.get("intent") : null;
@@ -123,6 +145,8 @@ export default function SupervisorPage() {
   const scopes = r("scopes");
   const status = r("status");
   const password = r("password");
+  const capacity = r("capacity");
+  const leaveResult = result && (result.intent === "leave" || result.intent === "cancelLeave") ? (result as LeaveResult) : undefined;
 
   const values: ProfileValues = profile?.values ?? {
     name: s.name,
@@ -144,6 +168,10 @@ export default function SupervisorPage() {
           <bdi dir="ltr">{s.email}</bdi>
         </p>
         {s.mustChangePassword && <p className="mt-1 text-sm text-muted">{t("backoffice.supervisors.mustChange")}</p>}
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <AvailabilityBadge status={s.availability} />
+          <WorkloadText status={s.availability} />
+        </div>
       </div>
 
       {password && <OneTimePassword heading={t("backoffice.created.resetHeading")} password={password.oneTimePassword} />}
@@ -193,6 +221,35 @@ export default function SupervisorPage() {
           </PrimaryButton>
         </Form>
       </Card>
+
+      <Card title={t("availability.capacity.heading")}>
+        <Form method="post" className="flex flex-col gap-3" noValidate>
+          <input type="hidden" name="intent" value="capacity" />
+          {capacity?.ok && <Notice tone="success">{t("backoffice.form.saved")}</Notice>}
+          {capacity && !capacity.ok && <Notice tone="error">{backofficeErrorText(t, capacity.error)}</Notice>}
+          <p className="text-sm text-muted">{t("availability.capacity.hint")}</p>
+          <div className="flex flex-col gap-1.5 sm:max-w-48">
+            <label htmlFor="capacity-max" className="text-sm font-medium">
+              {t("availability.capacity.label")}
+            </label>
+            <input
+              key={s.availability.maxOpenListings}
+              id="capacity-max"
+              name="maxOpenListings"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={100000}
+              required
+              defaultValue={s.availability.maxOpenListings}
+              className="rounded-lg border border-muted bg-background px-3 py-2 text-foreground"
+            />
+          </div>
+          <PrimaryButton busy={busyIntent === "capacity"}>{t("backoffice.form.save")}</PrimaryButton>
+        </Form>
+      </Card>
+
+      <LeavePanel leaves={leaves} backups={backups} today={today} result={leaveResult} busy={busyIntent} />
 
       <Card title={t("backoffice.password.heading")}>
         <Form method="post" className="flex flex-col gap-4">

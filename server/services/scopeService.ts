@@ -87,7 +87,7 @@ export function isOwnListing(actor: Pick<Actor, "id">, listing: { ownerId: numbe
  */
 export async function findAssignee(
   db: Db,
-  listing: { adminAreaId: number | null; ownerId: number },
+  listing: { adminAreaId: number | null; ownerId: number; id?: number },
   exclude: number[] = [],
 ): Promise<number | null> {
   if (listing.adminAreaId === null) return null;
@@ -104,6 +104,7 @@ export async function findAssignee(
          JOIN supervisor_profiles sp ON sp.user_id = s.supervisor_id AND sp.is_active
          JOIN users u ON u.id = s.supervisor_id AND u.status = 'active' AND u.role = 'supervisor'
         WHERE s.supervisor_id <> ? AND NOT (s.supervisor_id = ANY(?::int[]))
+          AND ${AVAILABLE_SQL}
         GROUP BY s.supervisor_id
      )
      SELECT c.supervisor_id
@@ -113,19 +114,71 @@ export async function findAssignee(
                  WHERE p.assigned_supervisor_id = c.supervisor_id AND p.status = ANY(?::text[])),
                c.supervisor_id
       LIMIT 1`,
-    [listing.adminAreaId, listing.ownerId, exclude, [...OPEN_LISTING_STATUSES]],
+    [listing.adminAreaId, listing.ownerId, exclude, ...availableBindings(listing.id), [...OPEN_LISTING_STATUSES]],
   );
   return r.rows[0]?.supervisor_id ?? null;
 }
 
-/** Whether `supervisorId` can take a listing now: an active supervisor whose scope contains it, and not its owner. */
-export async function canBeAssigned(db: Db, supervisorId: number, listing: { adminAreaId: number | null; ownerId: number }): Promise<boolean> {
+/**
+ * Availability (SPEC §4.2 B): not on leave today (Jordan time) and under their workload cap
+ * (open listings, not counting `listingId` itself). SQL over the aliases `s` (supervisor_scopes)
+ * and `sp` (supervisor_profiles); bindings from `availableBindings`.
+ */
+export const LEAVE_TIME_ZONE = "Asia/Amman";
+const NOT_ON_LEAVE_SQL = `NOT EXISTS (
+    SELECT 1 FROM supervisor_leaves l
+     WHERE l.supervisor_id = s.supervisor_id AND l.cancelled_at IS NULL
+       AND (now() AT TIME ZONE '${LEAVE_TIME_ZONE}')::date BETWEEN l.starts_on AND l.ends_on)`;
+const UNDER_CAP_SQL = `(SELECT count(*) FROM properties op
+        WHERE op.assigned_supervisor_id = s.supervisor_id AND op.status = ANY(?::text[]) AND op.id <> ?) < sp.max_open_listings`;
+const AVAILABLE_SQL = `${NOT_ON_LEAVE_SQL} AND ${UNDER_CAP_SQL}`;
+const availableBindings = (listingId: number | undefined) => [[...OPEN_LISTING_STATUSES], listingId ?? 0];
+
+/**
+ * Whether `supervisorId` can take a listing now (SPEC §4.2): an active supervisor whose scope
+ * contains it, not its owner, not on leave and under their cap (the listing itself not counted).
+ * `ignoreCap`: the super_admin's deliberate reassignment may go over a supervisor's cap.
+ */
+export async function canBeAssigned(
+  db: Db,
+  supervisorId: number,
+  listing: { adminAreaId: number | null; ownerId: number; id?: number },
+  opts: { ignoreCap?: boolean } = {},
+): Promise<boolean> {
   if (supervisorId === listing.ownerId) return false;
   const active = await db("supervisor_profiles as sp")
     .join("users as u", "u.id", "sp.user_id")
     .where({ "sp.user_id": supervisorId, "sp.is_active": true, "u.status": "active", "u.role": "supervisor" })
     .first("sp.user_id");
-  return Boolean(active) && (await isAreaInScope(db, supervisorId, listing.adminAreaId));
+  if (!active || !(await isAreaInScope(db, supervisorId, listing.adminAreaId))) return false;
+  const status = await supervisorAvailability(db, supervisorId, listing.id);
+  return !status.onLeave && (opts.ignoreCap || !status.atCapacity);
+}
+
+export interface Availability {
+  onLeave: boolean;
+  /** Last day of the current leave (YYYY-MM-DD), when on leave. */
+  leaveUntil: string | null;
+  atCapacity: boolean;
+  openListings: number;
+  maxOpenListings: number;
+}
+
+/** A supervisor's availability now; `listingId` is left out of the open count (it is the one being placed). */
+export async function supervisorAvailability(db: Db, supervisorId: number, listingId?: number): Promise<Availability> {
+  const r = await db.raw<{ rows: Array<{ until: string | null; open: number; max: number }> }>(
+    `SELECT (SELECT to_char(max(l.ends_on), 'YYYY-MM-DD') FROM supervisor_leaves l
+              WHERE l.supervisor_id = sp.user_id AND l.cancelled_at IS NULL
+                AND (now() AT TIME ZONE '${LEAVE_TIME_ZONE}')::date BETWEEN l.starts_on AND l.ends_on) AS until,
+            (SELECT count(*)::int FROM properties p
+              WHERE p.assigned_supervisor_id = sp.user_id AND p.status = ANY(?::text[]) AND p.id <> ?) AS open,
+            sp.max_open_listings AS max
+       FROM supervisor_profiles sp WHERE sp.user_id = ?`,
+    [[...OPEN_LISTING_STATUSES], listingId ?? 0, supervisorId],
+  );
+  const row = r.rows[0];
+  if (!row) return { onLeave: false, leaveUntil: null, atCapacity: false, openListings: 0, maxOpenListings: 0 };
+  return { onLeave: row.until !== null, leaveUntil: row.until, atCapacity: row.open >= row.max, openListings: row.open, maxOpenListings: row.max };
 }
 
 /** A supervisor a listing can go to, as listers and the reassign picker see them: name and title only (no personal data). */
@@ -138,11 +191,17 @@ export interface AssignableSupervisor {
 
 /**
  * Every supervisor who can take a listing in `adminAreaId` now (SPEC §4.2): active profile and
- * account, the area inside their scope, never the listing's owner. Deepest scope first, then by
- * name. The same rules as `canBeAssigned` and `findAssignee`.
+ * account, the area inside their scope, never the listing's owner, not on leave and under their
+ * cap (the lister's choice). Deepest scope first, then by name. The same rules as
+ * `canBeAssigned` and `findAssignee`. `ignoreCap`: the super_admin's reassign picker.
  */
-export async function listAssignable(db: Db, listing: { adminAreaId: number | null; ownerId: number }): Promise<AssignableSupervisor[]> {
+export async function listAssignable(
+  db: Db,
+  listing: { adminAreaId: number | null; ownerId: number; id?: number },
+  opts: { ignoreCap?: boolean } = {},
+): Promise<AssignableSupervisor[]> {
   if (listing.adminAreaId === null) return [];
+  const available = opts.ignoreCap ? NOT_ON_LEAVE_SQL : AVAILABLE_SQL;
   const r = await db.raw<{ rows: Array<{ id: number; name: string; title_ar: string | null; title_en: string | null }> }>(
     `WITH RECURSIVE up AS (
        SELECT id, parent_id, 0 AS depth FROM admin_areas WHERE id = ?
@@ -154,10 +213,10 @@ export async function listAssignable(db: Db, listing: { adminAreaId: number | nu
        JOIN up ON up.id = s.admin_area_id
        JOIN supervisor_profiles sp ON sp.user_id = s.supervisor_id AND sp.is_active
        JOIN users u ON u.id = s.supervisor_id AND u.status = 'active' AND u.role = 'supervisor'
-      WHERE s.supervisor_id <> ?
+      WHERE s.supervisor_id <> ? AND ${available}
       GROUP BY u.id, u.name, sp.title_ar, sp.title_en
       ORDER BY min(up.depth), u.name, u.id`,
-    [listing.adminAreaId, listing.ownerId],
+    [listing.adminAreaId, listing.ownerId, ...(opts.ignoreCap ? [] : availableBindings(listing.id))],
   );
   return r.rows.map((row) => ({ id: row.id, name: row.name, titleAr: row.title_ar, titleEn: row.title_en }));
 }

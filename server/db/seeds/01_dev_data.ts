@@ -138,6 +138,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     "audit_log",
     "status_history",
     "notifications",
+    "supervisor_leaves",
     "supervisor_scopes",
     "supervisor_profiles",
     "property_views",
@@ -213,9 +214,18 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
 
   // ── Supervisors (SPEC §3, §17): AQAR work mobiles and scopes ─────────────
   // One for Amman city; one for the other governorates (the rest of Amman governorate → super_admin queue).
+  // Workload cap (SPEC §4.2 B2): new supervisors get 30; these two hold the whole seed (~150 open
+  // listings in Amman), so they get 300 and new dev listings still reach them.
   await knex("supervisor_profiles").insert([
-    { user_id: supervisorAmman, work_phone_e164: "+962790000101", work_phone_whatsapp: true, title_ar: "مشرفة عمّان", title_en: "Amman supervisor" },
-    { user_id: supervisorRegions, work_phone_e164: "+962790000102", work_phone_whatsapp: false, title_ar: "مشرف المحافظات", title_en: "Governorates supervisor" },
+    { user_id: supervisorAmman, work_phone_e164: "+962790000101", work_phone_whatsapp: true, title_ar: "مشرفة عمّان", title_en: "Amman supervisor", max_open_listings: 300 },
+    {
+      user_id: supervisorRegions,
+      work_phone_e164: "+962790000102",
+      work_phone_whatsapp: false,
+      title_ar: "مشرف المحافظات",
+      title_en: "Governorates supervisor",
+      max_open_listings: 300,
+    },
   ]);
   const governorates = areas.filter((a) => a.level === "governorate");
   const ammanGovernorateId = (await knex("admin_areas").where({ id: amman.id }).first("parent_id")).parent_id as number;
@@ -388,6 +398,8 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   const submittedHoursAgo = [60, 20, 3];
   for (const [n, h] of submittedHoursAgo.entries()) {
     await knex("status_history").insert({ entity_type: "listing", entity_id: ids[40 + n], from_status: "draft", to_status: "pending", actor_user_id: plan[40 + n]!.owner, created_at: hoursAgo(h) });
+    // The review deadline counts from here (SPEC §4.2 B3); the overdue job has not run yet.
+    await knex("properties").where({ id: ids[40 + n] }).update({ review_started_at: hoursAgo(h) });
   }
   for (const [offset, status] of [
     [0, "returned"],

@@ -558,6 +558,7 @@
     "nav": {
       "home": "Overview",
       "listings": "Listing review",
+      "availability": "My availability",
       "supervisors": "Supervisors"
     },
     "home": {
@@ -674,7 +675,63 @@
       "not_pending": "This listing is no longer waiting for review.",
       "fields_required": "Choose at least one thing to change.",
       "confirm_location": "Confirm that you checked the location.",
-      "confirm_contact_details": "The text contains contact details: confirm publishing anyway, or return the listing for changes."
+      "confirm_contact_details": "The text contains contact details: confirm publishing anyway, or return the listing for changes.",
+      "date_invalid": "Enter a valid date (the last day can't be before the first).",
+      "invalid_dates": "Leave can start today at the earliest, and end on or after its first day.",
+      "backup_invalid": "Choose an active supervisor as the backup.",
+      "backup_not_covering": "The backup's areas must cover all of this supervisor's areas.",
+      "leave_overlap": "This leave overlaps leave already recorded.",
+      "capacity_invalid": "Enter a whole number from 1 to 100,000."
+    }
+  },
+  "availability": {
+    "column": "Availability",
+    "state": {
+      "available": "Available",
+      "on_leave": "On leave",
+      "on_leave_until": "On leave until {date}",
+      "at_capacity": "At capacity",
+      "inactive": "Inactive"
+    },
+    "open": "{open} of {max} open listings",
+    "overdue": {
+      "one": "1 overdue review",
+      "other": "{count} overdue reviews"
+    },
+    "capacity": {
+      "heading": "Workload cap",
+      "hint": "Most open listings (pending, returned, published, reserved) this supervisor takes. At the cap they are left out of listers' choices and automatic assignment.",
+      "label": "Open listings, at most"
+    },
+    "leave": {
+      "heading": "Leave",
+      "intro": "During leave, new listings skip this supervisor and their open listings move to the backup (or to normal assignment where the backup can't take one). They stay there after the leave ends.",
+      "recorded": {
+        "one": "Leave recorded. 1 listing moved.",
+        "other": "Leave recorded. {count} listings moved."
+      },
+      "cancelled": "Leave cancelled. Listings already moved stay where they are.",
+      "row": "{from} – {to}, backup: {backup}",
+      "started": "(started)",
+      "cancel": "Cancel",
+      "none": "No current or upcoming leave.",
+      "noBackup": "No active supervisor covers all of these areas, so leave can't be recorded yet.",
+      "startsOn": "First day",
+      "endsOn": "Last day",
+      "backup": "Backup supervisor",
+      "chooseBackup": "Choose a supervisor",
+      "note": "Days are in Jordan time. Leave starting today moves the open listings at once.",
+      "record": "Record leave"
+    },
+    "mine": {
+      "heading": "My availability",
+      "status": "Status",
+      "explain": {
+        "available": "You receive new listings in your areas.",
+        "on_leave": "You are on leave: new listings skip you and listers can't choose you.",
+        "at_capacity": "You have reached your cap: new listings go to other supervisors until some of yours are closed.",
+        "inactive": "Your profile is not active."
+      }
     }
   },
   "moderation": {
@@ -844,8 +901,11 @@
     "kinds": {
       "listing_published": "Your listing “{title}” is published",
       "listing_rejected": "Your listing “{title}” was not approved",
-      "listing_returned": "Your listing “{title}” needs changes"
+      "listing_returned": "Your listing “{title}” needs changes",
+      "review_overdue": "Review overdue: “{title}”",
+      "review_reassigned": "Assigned to you (overdue review): “{title}”"
     },
+    "reviewListing": "Open the review",
     "reason": "Reviewer's note:",
     "fields": "To change: {fields}",
     "viewListing": "View the listing",

@@ -30,6 +30,12 @@ export const BACKOFFICE_ERROR_CODES = [
   "fields_required",
   "confirm_location",
   "confirm_contact_details",
+  "date_invalid",
+  "invalid_dates",
+  "backup_invalid",
+  "backup_not_covering",
+  "leave_overlap",
+  "capacity_invalid",
 ] as const;
 export type BackofficeErrorCode = (typeof BACKOFFICE_ERROR_CODES)[number];
 
@@ -54,6 +60,12 @@ export const BACKOFFICE_ERROR_STATUS: Record<BackofficeErrorCode, number> = {
   fields_required: 400,
   confirm_location: 409,
   confirm_contact_details: 409,
+  date_invalid: 400,
+  invalid_dates: 400,
+  backup_invalid: 400,
+  backup_not_covering: 400,
+  leave_overlap: 409,
+  capacity_invalid: 400,
 };
 
 export const PHONE_COUNTRIES = Object.keys(PHONE_RULES) as [PhoneCountry, ...PhoneCountry[]];
@@ -109,6 +121,27 @@ export const reassignSchema = z.object({
   reason: reasonSchema,
 });
 export type ReassignInput = z.infer<typeof reassignSchema>;
+
+// ── Supervisor availability (SPEC §4.2 B) ───────────────────────────────────
+
+const dateSchema = z.string({ error: "date_invalid" }).regex(/^\d{4}-\d{2}-\d{2}$/, { error: "date_invalid" }).refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), { error: "date_invalid" });
+
+/** Leave: first and last day (inclusive, Jordan time) and the backup supervisor. */
+export const leaveSchema = z
+  .object({
+    startsOn: dateSchema,
+    endsOn: dateSchema,
+    backupId: z.coerce.number({ error: "backup_invalid" }).int({ error: "backup_invalid" }).positive({ error: "backup_invalid" }).max(2_147_483_647, { error: "backup_invalid" }),
+  })
+  .superRefine((v, ctx) => {
+    if (v.endsOn < v.startsOn) ctx.addIssue({ code: "custom", path: ["endsOn"], message: "date_invalid" });
+  });
+export type LeaveInput = z.infer<typeof leaveSchema>;
+
+/** The workload cap (open listings) of one supervisor. */
+export const capacitySchema = z.object({
+  maxOpenListings: z.coerce.number({ error: "capacity_invalid" }).int({ error: "capacity_invalid" }).min(1, { error: "capacity_invalid" }).max(100_000, { error: "capacity_invalid" }),
+});
 
 // ── Moderation (SPEC §4.2, §9) ──────────────────────────────────────────────
 

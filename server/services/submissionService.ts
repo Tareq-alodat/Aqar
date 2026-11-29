@@ -701,7 +701,7 @@ export async function listerSupervisorChoice(db: Knex, user: Lister, id: number)
     assigned_supervisor_id: number | null;
     supervisor_changed_by_lister: boolean;
   };
-  const supervisors = await listAssignable(db, { adminAreaId: row.admin_area_id, ownerId: row.owner_id });
+  const supervisors = await listAssignable(db, { adminAreaId: row.admin_area_id, ownerId: row.owner_id, id: row.id });
   const current = row.status === "returned" ? extra.assigned_supervisor_id : null;
   return {
     supervisors,
@@ -821,6 +821,10 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
         status_reason: null,
         returned_fields: null,
         returned_snapshot: null,
+        // The review deadline counts from submission or resubmission (SPEC §4.2 B); the overdue job starts over.
+        review_started_at: now,
+        review_reminded_at: null,
+        overdue_reassigned_at: null,
         owner_phone_encrypted: phone.encrypted,
         owner_phone_hash: phone.hash,
         commission_payer_type: payer,

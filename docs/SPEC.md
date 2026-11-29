@@ -173,9 +173,11 @@ Visitors (not logged in) can browse the map, view listings, call the listing's s
 
 **B. Supervisor availability: leave, workload, overdue reviews (milestone 7b-2)**
 1. **Leave:** a supervisor (or the super_admin for them) records leave with start and end dates and a **backup supervisor whose scope covers theirs**. During leave they are hidden from the lister's choice, new listings skip them, and their open listings move to the backup (or to normal assignment for a listing the backup can't take), audited with reason `leave`. Contact numbers on moved listings resolve to the new assignee automatically (§8). After the leave ends only new listings come back to them; moved listings stay where they are.
-2. **Workload cap:** a maximum number of open listings per supervisor (`pending`, `returned`, `published`, `reserved`); default **300**, editable by the super_admin per supervisor. At the cap a supervisor is hidden from the lister's choice and skipped by automatic assignment (fall back to the next match or the super_admin's queue).
+2. **Workload cap:** a maximum number of open listings per supervisor (`pending`, `returned`, `published`, `reserved`); default **30**, editable by the super_admin per supervisor. At the cap a supervisor is hidden from the lister's choice and skipped by automatic assignment (fall back to the next match or the super_admin's queue).
 3. **Overdue reviews:** a review deadline setting (default **48 hours**, counted from submission or resubmission). After the deadline: an in-app reminder to the assignee and the super_admin, and an "overdue" badge in the queues. After **twice** the deadline: automatic reassignment to another available in-scope supervisor (or the super_admin's queue), audited with reason `overdue`. Runs as a small in-process scheduled job every 15 minutes: idempotent, safe when two instances run, no external services.
 4. The back office shows each supervisor's status (available / on leave until … / at capacity) with open and overdue counts.
+
+Built in 7b-2 (`availabilityService`; availability rules in `scopeService`): the cap is `supervisor_profiles.max_open_listings`; the deadline is `countries.review_deadline_hours` (its edit screen comes with the 7d settings); leave days are Jordan days (`Asia/Amman`), from today at the earliest, with no overlaps, and a leave starting today moves the listings at once. The super_admin's own reassignment may go over a supervisor's cap (a deliberate decision), never to someone on leave. The 2× reassignment happens once per submission: a resubmission restarts the clock.
 
 ### 4.3 Location privacy
 
@@ -509,7 +511,7 @@ COMPANY_DLS_LICENSE_NUMBER=
 
 ## 18. Phase 1 build order (one milestone per Claude Code session)
 
-Done: 1–6, 4b, 7a (supervisor model) and 7b (moderation; 7b-2 supervisor availability and 7c–7e follow, see `docs/CHANGELOG.md`). The order from milestone 7 on follows the business model v2: the supervisor model, assignment and contact come with the back office (7); offers, enquiries/viewings, deals, commission and collections are phase 1 milestones (9–11).
+Done: 1–6, 4b, 7a (supervisor model), 7b (moderation) and 7b-2 (supervisor availability); 7c–7e follow, see `docs/CHANGELOG.md`. The order from milestone 7 on follows the business model v2: the supervisor model, assignment and contact come with the back office (7); offers, enquiries/viewings, deals, commission and collections are phase 1 milestones (9–11).
 
 1. **Scaffold:** RR v7 + Express + TS + Tailwind, Docker PostGIS, Knex, `.env.example`, ar/en routing with RTL/LTR, theme toggle, layout shell.
 2. **Database:** all phase 1 migrations (+ P2 tables that phase 1 writes to, e.g. `price_history`), address field catalog and country settings, property identifiers, boundary import script, seeds.
@@ -677,7 +679,7 @@ Each milestone ends with: typecheck clean, tests passing, short note in `docs/CH
 
 - **Workflows are fixed and predefined in code** (listing review, agent registration, enquiries, viewings, offers, deals, payments, approvals). There is **no configurable workflow, SLA or permission engine in phase 1** (§27).
 - **Every status change is stored** with actor, time and reason: `status_history (id bigserial, entity_type, entity_id, from_status, to_status, actor_user_id FK nullable, reason, created_at)` — append-only like `audit_log`, so an engine can be added later without losing history.
-- **Overdue reminders (simple):** a scheduled job in the app process (every 15 minutes) flags items waiting longer than fixed thresholds — **48 h** for pending listing reviews, agent registrations, offers under review or awaiting the lister, viewing requests without a proposal, and payments awaiting confirmation. Overdue items are highlighted in the back office (per supervisor and for the super_admin) and, from milestone 15, emailed daily to the person responsible. Thresholds are constants in code.
+- **Overdue reminders (simple):** a scheduled job in the app process (every 15 minutes) flags items waiting longer than fixed thresholds — **48 h** for pending listing reviews, agent registrations, offers under review or awaiting the lister, viewing requests without a proposal, and payments awaiting confirmation. Overdue items are highlighted in the back office (per supervisor and for the super_admin) and, from milestone 15, emailed daily to the person responsible. Thresholds are constants in code, except the listing review deadline, a per-country setting (§4.2 B3; the job runs from milestone 7b-2 and also reassigns listing reviews at twice the deadline).
 
 ---
 
