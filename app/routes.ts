@@ -13,8 +13,11 @@ export default [
     route("listings/:id/edit", "routes/listing-edit.tsx"),
     route("terms/commission", "routes/terms-commission.tsx"),
     route("account/password", "routes/account-password.tsx"),
+    route("account/notifications", "routes/account-notifications.tsx"),
     route("backoffice", "routes/backoffice.tsx", [
       index("routes/backoffice-home.tsx"),
+      route("listings", "routes/backoffice-listings.tsx"),
+      route("listings/:id", "routes/backoffice-listing.tsx"),
       route("supervisors", "routes/backoffice-supervisors.tsx"),
       route("supervisors/new", "routes/backoffice-supervisor-new.tsx"),
       route("supervisors/:id", "routes/backoffice-supervisor.tsx"),

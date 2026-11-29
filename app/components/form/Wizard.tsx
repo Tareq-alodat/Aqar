@@ -1,6 +1,7 @@
 import { Link, useNavigate, useRevalidator, useSearchParams } from "react-router";
 import { useLocale, useT } from "~/i18n/useT";
 import { listingPath } from "~/shared/listingUrl";
+import { EDITABLE_LISTING_STATUSES, RETURN_FIELDS } from "~/shared/constants";
 import { missingForSubmit, WIZARD_STEPS, wizardStepSchema, type DraftView, type WizardStep } from "~/shared/schemas/listingForm";
 import { deleteDraft } from "./api";
 import { StepDetails } from "./StepDetails";
@@ -39,23 +40,48 @@ export function Wizard({ data }: { data: WizardData }) {
     navigate(`/${locale}/listings/new`);
   };
 
-  // Fresh loader data after submitting (the autosave copy still says "draft").
-  if (data.draft.status !== "draft") return <Submitted draft={data.draft} />;
+  // Fresh loader data after submitting (the autosave copy still says "draft" / "returned").
+  if (!(EDITABLE_LISTING_STATUSES as readonly string[]).includes(data.draft.status)) return <Submitted draft={data.draft} />;
+  const returned = data.returned;
+  // Steps holding a field the reviewer asked to change.
+  const flaggedSteps = new Set<WizardStep>(returned?.fields.map((f) => RETURN_FIELDS[f]) ?? []);
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{t("wizard.editTitle")}</h1>
+          <h1 className="text-2xl font-bold">{t(returned ? "wizard.returned.title" : "wizard.editTitle")}</h1>
           <p className="text-sm text-muted">{t("wizard.stepOf", { n: index + 1, total: WIZARD_STEPS.length })}</p>
         </div>
         <div className="flex items-center gap-3">
           <SaveIndicator status={saver.status} />
-          <button type="button" onClick={() => void remove()} className="rounded-lg px-3 py-1.5 text-sm text-error-text hover:bg-card">
-            {t("wizard.deleteDraft")}
-          </button>
+          {!returned && (
+            <button type="button" onClick={() => void remove()} className="rounded-lg px-3 py-1.5 text-sm text-error-text hover:bg-card">
+              {t("wizard.deleteDraft")}
+            </button>
+          )}
         </div>
       </header>
+
+      {returned && (
+        <section role="status" aria-labelledby="returned-heading" className="rounded-2xl border border-primary-text bg-card p-4">
+          <h2 id="returned-heading" className="font-semibold">
+            {t("wizard.returned.heading")}
+          </h2>
+          <p className="mt-1 whitespace-pre-line text-sm">{returned.reason}</p>
+          <p className="mt-2 text-sm font-medium">{t("wizard.returned.change")}</p>
+          <ul className="mt-1 flex flex-wrap gap-2">
+            {returned.fields.map((f) => (
+              <li key={f}>
+                <button type="button" onClick={() => void go(RETURN_FIELDS[f])} className="rounded-full border border-muted px-3 py-1 text-sm hover:bg-surface">
+                  {t(`moderation.fields.${f}`)}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-muted">{t("wizard.returned.note")}</p>
+        </section>
+      )}
 
       <nav aria-label={t("wizard.stepsLabel")}>
         <ol className="grid grid-cols-5 gap-1.5">
@@ -79,6 +105,8 @@ export function Wizard({ data }: { data: WizardData }) {
                     {done ? "✓" : i + 1}
                   </span>
                   <span className="truncate">{t(`wizard.steps.${s}`)}</span>
+                  {flaggedSteps.has(s) && <span className="sr-only">{t("wizard.returned.stepFlag")}</span>}
+                  {flaggedSteps.has(s) && <span aria-hidden="true" className="size-1.5 rounded-full bg-error" />}
                 </button>
               </li>
             );

@@ -49,7 +49,7 @@ function buildApp() {
       db,
       views: { secret: randomBytes(32), secure: false },
       submission: { db, storage: new LocalDiskStorage("./uploads"), phoneSecrets: () => requireSecrets() },
-      backoffice: { db, ipHashSecret: randomBytes(32) },
+      backoffice: { db, ipHashSecret: randomBytes(32), phoneSecrets: () => requireSecrets() },
     }),
   );
   return a;
@@ -302,13 +302,19 @@ describe("reassignment API (super_admin, reason required)", () => {
     expect(back.body).toEqual({ assignedSupervisorId: supAmman, changed: true });
   });
 
-  it("staff never act on their own listing (self-review guard)", async () => {
-    const listing = await db("properties").where({ status: "published" }).first("id", "owner_id");
+  it("the super_admin may route their own listing to a supervisor (assigning is not reviewing), never to its owner", async () => {
+    const listing = await db("properties").where({ status: "published" }).first("id", "owner_id", "assigned_supervisor_id");
     try {
       await db("properties").where({ id: listing.id }).update({ owner_id: superAdmin.id });
-      await expect(reassignListing(db, superAdmin, listing.id, { supervisorId: null, reason: "x" })).rejects.toThrow("forbidden");
+      await expect(reassignListing(db, superAdmin, listing.id, { supervisorId: null, reason: "x" })).resolves.toMatchObject({ assignedSupervisorId: null });
+      await expect(reassignListing(db, superAdmin, listing.id, { supervisorId: supAmman, reason: "Needs another reviewer" })).resolves.toMatchObject({
+        assignedSupervisorId: supAmman,
+      });
+      // A supervisor never gets their own listing.
+      await db("properties").where({ id: listing.id }).update({ owner_id: supAmman });
+      await expect(reassignListing(db, superAdmin, listing.id, { supervisorId: supAmman, reason: "x" })).rejects.toThrow("invalid_assignee");
     } finally {
-      await db("properties").where({ id: listing.id }).update({ owner_id: listing.owner_id });
+      await db("properties").where({ id: listing.id }).update({ owner_id: listing.owner_id, assigned_supervisor_id: listing.assigned_supervisor_id });
     }
   });
 });

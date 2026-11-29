@@ -34,6 +34,14 @@ export const deleteImage = (id: number, imageId: number) => call<void>("DELETE",
 export const reorderImages = (id: number, ids: number[]) => call<void>("PUT", `/${id}/images/order`, { ids });
 export const submitDraft = (id: number, input: SubmitInput) => call<{ id: number; status: "pending" }>("POST", `/${id}/submit`, input);
 
+/** Supervisors the lister may choose (name and title only, SPEC §4.2). */
+export interface SupervisorChoice {
+  supervisors: Array<{ id: number; name: string; titleAr: string | null; titleEn: string | null }>;
+  currentId: number | null;
+  canChange: boolean;
+}
+export const listerSupervisors = (id: number) => call<SupervisorChoice>("GET", `/${id}/supervisors`);
+
 export type UploadedImage = DraftView["images"][number];
 
 /** Uploads one photo with progress (fetch has no upload progress, so XHR). */

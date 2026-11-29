@@ -2,18 +2,24 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import type { Knex } from "knex";
 import { z } from "zod";
 import {
+  approveSchema,
   BACKOFFICE_ERROR_STATUS,
   idParamSchema,
   issueCodes,
+  queueQuerySchema,
   reassignSchema,
+  rejectSchema,
+  returnSchema,
   scopesSchema,
   supervisorActiveSchema,
   supervisorCreateSchema,
   supervisorUpdateSchema,
   type BackofficeErrorCode,
 } from "../../app/shared/schemas/backoffice";
+import type { Secrets } from "../env";
 import { requestMeta } from "../middleware/authenticate";
 import { AssignmentError, reassignListing } from "../services/assignmentService";
+import { approveListing, getReview, listQueue, ModerationError, rejectListing, returnListing, viewListerPhone } from "../services/moderationService";
 import { getStaffAccess, type Actor } from "../services/scopeService";
 import {
   createSupervisor,
@@ -39,6 +45,8 @@ export interface BackofficeDeps {
   db: Knex;
   /** Key for the IP hash stored with audit entries. */
   ipHashSecret: Buffer;
+  /** Decrypts the lister's phone for "show phone" (SPEC §8, audited). */
+  phoneSecrets: () => Secrets;
 }
 
 const countrySchema = z.object({ country: z.string().regex(/^[A-Za-z]{2}$/).transform((v) => v.toUpperCase()).default("JO") });
@@ -67,7 +75,7 @@ export function backofficeRouter(deps: BackofficeDeps): Router {
   };
 
   const fail = (res: Response, next: NextFunction, error: unknown) => {
-    if (error instanceof SupervisorError || error instanceof AssignmentError) {
+    if (error instanceof SupervisorError || error instanceof AssignmentError || error instanceof ModerationError) {
       const code = error.code as BackofficeErrorCode;
       return void res.status(BACKOFFICE_ERROR_STATUS[code]).json({ error: code });
     }
@@ -169,6 +177,61 @@ export function backofficeRouter(deps: BackofficeDeps): Router {
       const q = countrySchema.safeParse(req.query);
       if (!q.success) return void invalid(res, q.error);
       res.json({ countries: await scopeCountries(db), areas: await scopeAreaTree(db, q.data.country) });
+    }),
+  );
+
+  // ── Moderation (SPEC §4.2, §9): queues, review, decisions ───────────────
+  router.get(
+    "/listings",
+    handle(async (req, res) => {
+      const q = queueQuerySchema.safeParse(req.query);
+      if (!q.success) return void invalid(res, q.error);
+      res.json(await listQueue(db, actor(res), { queue: q.data.queue, supervisorId: q.data.supervisor ?? null, page: q.data.page }));
+    }),
+  );
+
+  router.get(
+    "/listings/:id",
+    withId(async (_req, res, id) => {
+      res.json({ review: await getReview(db, actor(res), id) });
+    }),
+  );
+
+  router.post(
+    "/listings/:id/approve",
+    withId(async (req, res, id) => {
+      const input = approveSchema.safeParse(req.body ?? {});
+      if (!input.success) return void invalid(res, input.error);
+      await approveListing(db, actor(res), id, input.data, ctx(req));
+      res.json({ status: "published" });
+    }),
+  );
+
+  router.post(
+    "/listings/:id/reject",
+    withId(async (req, res, id) => {
+      const input = rejectSchema.safeParse(req.body ?? {});
+      if (!input.success) return void invalid(res, input.error);
+      await rejectListing(db, actor(res), id, input.data, ctx(req));
+      res.json({ status: "rejected" });
+    }),
+  );
+
+  router.post(
+    "/listings/:id/return",
+    withId(async (req, res, id) => {
+      const input = returnSchema.safeParse(req.body ?? {});
+      if (!input.success) return void invalid(res, input.error);
+      await returnListing(db, actor(res), id, input.data, ctx(req));
+      res.json({ status: "returned" });
+    }),
+  );
+
+  // The lister's real phone (SPEC §8): in scope only, every view audited, never cached.
+  router.get(
+    "/listings/:id/contact",
+    withId(async (req, res, id) => {
+      res.json({ phone: await viewListerPhone(db, actor(res), id, deps.phoneSecrets, ctx(req)) });
     }),
   );
 

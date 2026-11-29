@@ -5,7 +5,7 @@
  */
 
 /** SPEC §4.2 — use these exact values everywhere (CLAUDE.md rule 4). */
-export const LISTING_STATUSES = ["draft", "pending", "published", "rejected", "reserved", "sold", "rented", "archived"] as const;
+export const LISTING_STATUSES = ["draft", "pending", "published", "rejected", "returned", "reserved", "sold", "rented", "archived"] as const;
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
 
 export const CATEGORIES = ["house", "apartment", "land", "villa", "commercial"] as const;
@@ -89,10 +89,35 @@ export type CommissionPayerType = (typeof COMMISSION_PAYER_TYPES)[number];
 
 /**
  * Listings that count as a supervisor's open work (assignment tie-break, SPEC §4.2;
- * reassigned when a supervisor is deactivated or loses the area). `returned` joins
- * this list when the status is added (milestone 7b).
+ * reassigned when a supervisor is deactivated or loses the area).
  */
-export const OPEN_LISTING_STATUSES = ["pending", "published", "reserved"] as const satisfies readonly ListingStatus[];
+export const OPEN_LISTING_STATUSES = ["pending", "returned", "published", "reserved"] as const satisfies readonly ListingStatus[];
+
+/** Statuses the lister edits in the submit wizard: a draft, or a listing returned for changes (SPEC §4.2). */
+export const EDITABLE_LISTING_STATUSES = ["draft", "returned"] as const satisfies readonly ListingStatus[];
+
+/**
+ * What a reviewer can ask the lister to change when returning a listing (SPEC §4.2, §9),
+ * and the wizard step that holds it. Labels in i18n `moderation.fields.*`.
+ */
+export const RETURN_FIELDS = {
+  type: "type",
+  title: "details",
+  description: "details",
+  price: "details",
+  features: "details",
+  amenities: "details",
+  location: "location",
+  address: "location",
+  identifiers: "location",
+  photos: "photos",
+  phone: "review",
+} as const;
+export type ReturnField = keyof typeof RETURN_FIELDS;
+export const RETURN_FIELD_KEYS = Object.keys(RETURN_FIELDS) as [ReturnField, ...ReturnField[]];
+
+/** Longest reject/return reason and internal reviewer note (characters). */
+export const MODERATION_REASON_MAX = 1000;
 
 /** Roles that may create listings through the submit wizard (SPEC §3, §7). */
 export const LISTER_ROLES = ["owner", "agent"] as const satisfies readonly Role[];

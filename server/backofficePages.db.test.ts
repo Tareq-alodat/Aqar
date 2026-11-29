@@ -156,3 +156,87 @@ describe("back-office pages", () => {
     expect((await get(path, admin)).text).not.toContain(otp!);
   });
 });
+
+/** Every input/select/textarea has an id or a name, and ids are unique on the page (browser form audit). */
+function expectNamedControls(html: string, label: string) {
+  const controls = [...html.matchAll(/<(input|select|textarea)\b[^>]*>/g)].map((m) => m[0]);
+  for (const c of controls) {
+    if (/type="hidden"/.test(c)) continue;
+    expect(/\s(id|name)="[^"]+"/.test(c), `${label}: ${c}`).toBe(true);
+  }
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  expect(new Set(ids).size, `${label}: duplicate ids`).toBe(ids.length);
+}
+
+describe("moderation pages (milestone 7b)", () => {
+  it("queues: supervisors see their own, the super_admin also the unassigned queue; private and noindex", async () => {
+    const sup = await login("sup.amman@aqar.test");
+    const page = await get("/ar/backoffice/listings", sup);
+    expect(page.status).toBe(200);
+    expect(page.headers["cache-control"]).toBe("private, no-store");
+    expect(page.headers["x-robots-tag"]).toBe("noindex");
+    expect(page.text).toContain("مراجعة الإعلانات");
+    const mine = await db("properties").where({ status: "pending", assigned_supervisor_id: (await db("users").where({ email: "sup.amman@aqar.test" }).first("id")).id }).pluck("id");
+    for (const id of mine) expect(page.text).toContain(`href="/ar/backoffice/listings/${id}"`);
+    expect((await get("/en/backoffice/listings?queue=unassigned", sup)).status).toBe(403);
+    expectNamedControls(page.text, "queue ar");
+
+    const admin = await login("admin@aqar.test");
+    const all = await get("/en/backoffice/listings?queue=all", admin);
+    expect(all.status).toBe(200);
+    expect(all.text).toContain("All pending");
+    expectNamedControls(all.text, "queue en");
+    expect((await get("/en/backoffice/listings?queue=unassigned", admin)).status).toBe(200);
+  });
+
+  it("review page: the true pin and highlighted contact details for staff in scope; 404 outside the scope", async () => {
+    const sup = await login("sup.amman@aqar.test");
+    const flagged = await db("properties")
+      .where({ status: "pending" })
+      .where("description_ar", "like", "%0791234567%")
+      .first("id", db.raw("ST_Y(point::geometry) AS lat"));
+    const page = await get(`/ar/backoffice/listings/${flagged.id}`, sup);
+    expect(page.status).toBe(200);
+    expect(page.headers["cache-control"]).toBe("private, no-store");
+    expect(page.text).toContain(Number(flagged.lat).toFixed(6));
+    expect(page.text).toMatch(/<mark[^>]*>[^<]*0791234567/);
+    expectNamedControls(page.text, "review ar");
+    const en = await get(`/en/backoffice/listings/${flagged.id}`, sup);
+    expect(en.text).toContain("Approve and publish");
+    expect(en.text).toContain("Contact details");
+    expectNamedControls(en.text, "review en");
+    // The pending listing pinned across the border has no area: only the super_admin sees it.
+    const noArea = await db("properties").where({ status: "pending" }).whereNull("admin_area_id").first("id");
+    expect((await get(`/ar/backoffice/listings/${noArea.id}`, sup)).status).toBe(404);
+    expect((await get(`/ar/backoffice/listings/${noArea.id}`, await login("admin@aqar.test"))).status).toBe(200);
+  });
+
+  it("returning through the page notifies the lister, who sees the bell, the notification and the wizard banner", async () => {
+    const sup = await login("sup.amman@aqar.test");
+    const supId = (await db("users").where({ email: "sup.amman@aqar.test" }).first("id")).id;
+    const owner1 = (await db("users").where({ email: "owner1@aqar.test" }).first("id")).id;
+    const listing = await db("properties").where({ status: "pending", assigned_supervisor_id: supId, owner_id: owner1 }).first("id");
+    const noReason = await post(`/ar/backoffice/listings/${listing.id}`, sup, { intent: "return", reason: "", fields: "photos" });
+    expect(noReason.status).toBe(400);
+    const done = await post(`/ar/backoffice/listings/${listing.id}`, sup, { intent: "return", reason: "أضف صورة للمطبخ", fields: "photos" });
+    expect(done.status).toBe(200);
+    expect(done.text).toContain("أُعيد الإعلان للتعديل");
+    expect((await db("properties").where({ id: listing.id }).first("status")).status).toBe("returned");
+
+    const owner = await login("owner1@aqar.test");
+    const map = await get("/ar/jo/map", owner);
+    expect(map.text).toMatch(/aria-label="الإشعارات \(/);
+    const notes = await get("/ar/account/notifications", owner);
+    expect(notes.status).toBe(200);
+    expect(notes.headers["cache-control"]).toBe("private, no-store");
+    expect(notes.text).toContain("أضف صورة للمطبخ");
+    expect(notes.text).toContain(`href="/ar/listings/${listing.id}/edit?step=review"`);
+    const wizard = await get(`/ar/listings/${listing.id}/edit?step=review`, owner);
+    expect(wizard.status).toBe(200);
+    expect(wizard.text).toContain("طلب المراجع بعض التعديلات");
+    expect(wizard.text).toContain("أضف صورة للمطبخ");
+    expectNamedControls(wizard.text, "wizard returned");
+    // Another user's notifications page never shows it.
+    expect((await get("/ar/account/notifications", await login("owner2@aqar.test"))).text).not.toContain("أضف صورة للمطبخ");
+  });
+});

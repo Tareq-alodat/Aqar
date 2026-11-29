@@ -1,5 +1,7 @@
-import { Form, Link, useLocation } from "react-router";
+import { Bell } from "lucide-react";
+import { Form, Link, useLocation, useRouteLoaderData } from "react-router";
 import { useAuth } from "~/hooks/useAuth";
+import type { loader as rootLoader } from "~/root";
 import { useLocale, useT } from "~/i18n/useT";
 import { headerControl } from "./headerStyles";
 
@@ -11,6 +13,7 @@ export function UserMenu({ hideLoginLink = false }: { hideLoginLink?: boolean })
   const t = useT();
   const locale = useLocale();
   const user = useAuth();
+  const rootData = useRouteLoaderData<typeof rootLoader>("root");
   const location = useLocation();
   const here = location.pathname + location.search;
 
@@ -24,8 +27,22 @@ export function UserMenu({ hideLoginLink = false }: { hideLoginLink?: boolean })
     );
   }
 
+  const unread = rootData?.unreadNotifications ?? 0;
   return (
     <div className="flex items-center gap-2">
+      <Link
+        to={`/${locale}/account/notifications`}
+        aria-label={unread > 0 ? t("notifications.bell", { count: unread }) : t("notifications.title")}
+        title={unread > 0 ? t("notifications.bell", { count: unread }) : t("notifications.title")}
+        className={`${headerControl} relative flex size-9 items-center justify-center`}
+      >
+        <Bell aria-hidden="true" className="size-5" />
+        {unread > 0 && (
+          <span aria-hidden="true" className="absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[0.65rem] font-bold text-on-accent">
+            {unread > 99 ? "99+" : unread}
+          </span>
+        )}
+      </Link>
       <span className="hidden max-w-32 truncate text-sm text-on-header/85 sm:inline" title={t("auth.signedInAs", { name: user.name })}>
         {user.name}
       </span>

@@ -225,6 +225,7 @@
       "pending": "awaiting review",
       "published": "published",
       "rejected": "rejected",
+      "returned": "returned for changes",
       "reserved": "reserved",
       "sold": "sold",
       "rented": "rented",
@@ -304,6 +305,14 @@
   "wizard": {
     "title": "Add a listing",
     "editTitle": "Your listing draft",
+    "returned": {
+      "title": "Listing returned for changes",
+      "heading": "Our reviewer asked for changes",
+      "change": "Please change:",
+      "note": "Change these, then resubmit from the last step. Your listing stays with the same supervisor.",
+      "stepFlag": "has requested changes",
+      "unchanged": "Not changed yet: {field}"
+    },
     "steps": {
       "type": "Type",
       "location": "Location",
@@ -467,8 +476,17 @@
         "incomplete": "Some required information is missing (see the list above).",
         "submission_rate_limited": "You've reached today's limit of {max} submissions. Try again within 24 hours.",
         "terms_outdated": "The commission terms have changed. Reload the page to accept the current version.",
+        "requested_unchanged": "Change what the reviewer asked for before resubmitting (see the list above).",
+        "supervisor_unavailable": "This supervisor can't take the listing now. Choose another one, or leave the choice to us.",
+        "supervisor_change_used": "You have already changed the supervisor for this listing once.",
         "generic": "Couldn't submit. Try again."
       },
+      "supervisor": "Supervisor for this listing",
+      "supervisorHint": "AQAR's supervisor for the area reviews your listing and handles every enquiry for it. You can choose one, or leave it to us.",
+      "supervisorReturned": "Your listing stays with its supervisor. You can change to another supervisor once.",
+      "supervisorAuto": "Choose for me (recommended)",
+      "supervisorCurrent": "Current supervisor",
+      "supervisorKept": "Your listing stays with its current supervisor (the one change has been used).",
       "commissionRate": "Commission if the property is sold or rented through AQAR: {rate} of the final price (of the annual rent for rentals), plus general sales tax where applicable. This rate is stored with your listing."
     }
   },
@@ -539,6 +557,7 @@
     "navLabel": "Back office",
     "nav": {
       "home": "Overview",
+      "listings": "Listing review",
       "supervisors": "Supervisors"
     },
     "home": {
@@ -642,15 +661,195 @@
       "email_taken": "An account with this email already exists. Supervisors are always new accounts.",
       "phone_invalid": "Enter a valid mobile number for the chosen country.",
       "title_invalid": "At most 80 characters.",
-      "reason_required": "Enter a reason (at most 500 characters).",
+      "reason_required": "Enter a reason.",
       "area_invalid": "One of the chosen areas no longer exists.",
       "forbidden": "You are not allowed to do this.",
       "not_found": "Not found.",
       "not_assignable": "This listing cannot be assigned in its current status.",
       "invalid_assignee": "This supervisor cannot take the listing (not active, outside their areas, or its owner).",
       "already_in_state": "Nothing to change.",
-      "password_change_required": "Change your one-time password first."
+      "password_change_required": "Change your one-time password first.",
+      "own_listing": "This is your own listing: another staff member must review it.",
+      "not_assignee": "Only the listing's supervisor (or the super admin) can decide on it.",
+      "not_pending": "This listing is no longer waiting for review.",
+      "fields_required": "Choose at least one thing to change.",
+      "confirm_location": "Confirm that you checked the location.",
+      "confirm_contact_details": "The text contains contact details: confirm publishing anyway, or return the listing for changes."
     }
+  },
+  "moderation": {
+    "statuses": {
+      "draft": "Draft",
+      "pending": "Pending review",
+      "published": "Published",
+      "rejected": "Rejected",
+      "returned": "Returned for changes",
+      "reserved": "Reserved",
+      "sold": "Sold",
+      "rented": "Rented",
+      "archived": "Archived"
+    },
+    "roles": {
+      "super_admin": "super admin",
+      "supervisor": "supervisor",
+      "agent": "agent",
+      "owner": "owner",
+      "financier": "financier"
+    },
+    "fields": {
+      "type": "Property and listing type",
+      "title": "Title",
+      "description": "Description",
+      "price": "Price",
+      "features": "Size, rooms and features",
+      "amenities": "Amenities",
+      "location": "Pin on the map",
+      "address": "Address",
+      "identifiers": "Property identifiers",
+      "photos": "Photos",
+      "phone": "Phone number"
+    },
+    "queue": {
+      "heading": "Listing review",
+      "intro": "Listings waiting for review, oldest first.",
+      "tabsLabel": "Queues",
+      "tabs": {
+        "mine": "Assigned to me",
+        "scope": "In my areas",
+        "all": "All pending",
+        "unassigned": "Unassigned"
+      },
+      "filterSupervisor": "Supervisor",
+      "anySupervisor": "All supervisors",
+      "apply": "Apply",
+      "empty": "Nothing waiting for review here.",
+      "submitter": "By {name} ({role})",
+      "assignee": "Supervisor: {name}",
+      "unassigned": "Unassigned (super admin queue)",
+      "submittedAt": "Submitted {date}",
+      "waitingHours": {
+        "one": "waiting 1 hour",
+        "other": "waiting {count} hours"
+      },
+      "waitingDays": {
+        "one": "waiting 1 day",
+        "other": "waiting {count} days"
+      },
+      "overdue": "Overdue",
+      "resubmitted": "Resubmitted",
+      "locationFlag": "Check location",
+      "contactFlag": "Contact details in text",
+      "pagination": "Pages",
+      "prev": "Previous",
+      "next": "Next",
+      "pageOf": "Page {page} of {pages}"
+    },
+    "review": {
+      "untitled": "(no title)",
+      "back": "← Back to the queue",
+      "ref": "Listing #{id}",
+      "blocked": {
+        "own_listing": "This is your own listing, so you can't review it. The super admin can assign it to another supervisor.",
+        "not_assignee": "This listing is assigned to another supervisor. You can view it but not decide on it.",
+        "not_pending": "This listing is not waiting for review."
+      },
+      "statusReason": "Reason given to the lister:",
+      "returnedFields": "Requested changes: {fields}.",
+      "locationFlag": "The pin is outside or at the edge of our areas. Check the location on the map before approving.",
+      "contactFlag": "The text contains contact details (highlighted). Return the listing for changes, or confirm publishing — they are masked on public pages.",
+      "contactHighlight": "Contact details",
+      "noPhotos": "No photos.",
+      "details": "Listing details",
+      "rentPeriod": "Rent period",
+      "photos": "Photos",
+      "titleAr": "Title (Arabic)",
+      "titleEn": "Title (English)",
+      "descriptionAr": "Description (Arabic)",
+      "descriptionEn": "Description (English)",
+      "location": "Exact location",
+      "noArea": "No area matched",
+      "mapHint": "The red pin is the exact location (staff only). The dashed circle is what the public sees.",
+      "mapLabel": "Exact location of the listing",
+      "noPin": "No pin.",
+      "visibility": {
+        "public": "public",
+        "exact_only": "shared at viewings",
+        "admin_only": "staff only"
+      },
+      "identifiers": "Property identifiers (never public)",
+      "verified": "Verified",
+      "history": "History",
+      "historyEmpty": "No history yet.",
+      "system": "Automatic",
+      "people": "People",
+      "submitter": "Submitted by",
+      "company": "Company",
+      "assignee": "Supervisor",
+      "phone": "Lister's phone",
+      "showPhone": "Show the lister's phone",
+      "phoneAudited": "Every view of the phone is recorded."
+    },
+    "actions": {
+      "heading": "Decision",
+      "approve": "Approve",
+      "return": "Return",
+      "reject": "Reject",
+      "approveHint": "The listing goes public on the map right away.",
+      "approveSubmit": "Approve and publish",
+      "confirmLocation": "I checked the location on the map.",
+      "confirmContactDetails": "Publish anyway: the contact details stay masked on public pages.",
+      "fieldsLegend": "What should the lister change?",
+      "reasonToLister": "Reason (shown to the lister)",
+      "reasonHint": "Explain what to change and why.",
+      "reasonRequired": "Enter a reason for the lister.",
+      "note": "Note for the next reviewer (optional)",
+      "noteHint": "Staff only: not shown to the lister.",
+      "returnSubmit": "Return for changes",
+      "rejectHint": "Rejection is final: the lister can't resubmit this listing.",
+      "rejectSubmit": "Reject the listing",
+      "reassign": "Reassign",
+      "reassignTo": "Supervisor",
+      "queueOption": "Super admin queue (unassigned)",
+      "reason": "Reason",
+      "reassignSubmit": "Reassign",
+      "done": {
+        "approve": "Approved: the listing is published and the lister was notified.",
+        "reject": "Rejected: the lister was notified with your reason.",
+        "return": "Returned for changes: the lister was notified.",
+        "reassign": "Reassigned."
+      }
+    },
+    "history": {
+      "status": "{from} → {to}",
+      "reason": "Reason:",
+      "fields": "Requested changes: {fields}",
+      "note": "Reviewer note:",
+      "contactDetails": "Contact details detected in the text",
+      "assignment": {
+        "listing_assigned": "Assigned: {from} → {to}",
+        "listing_reassigned": "Reassigned: {from} → {to}",
+        "listing_supervisor_chosen": "The lister chose {to}",
+        "listing_supervisor_changed_by_lister": "The lister changed supervisor: {from} → {to}"
+      }
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "No notifications yet.",
+    "unread": "Unread",
+    "bell": {
+      "one": "Notifications (1 unread)",
+      "other": "Notifications ({count} unread)"
+    },
+    "kinds": {
+      "listing_published": "Your listing “{title}” is published",
+      "listing_rejected": "Your listing “{title}” was not approved",
+      "listing_returned": "Your listing “{title}” needs changes"
+    },
+    "reason": "Reviewer's note:",
+    "fields": "To change: {fields}",
+    "viewListing": "View the listing",
+    "editListing": "Edit and resubmit"
   },
   "legal": {
     "cr": "Commercial registration no. {number}",

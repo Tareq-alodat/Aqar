@@ -75,13 +75,31 @@ describe("dev seed (SPEC §17)", () => {
     expect(await count(db("properties").whereNotNull("admin_area_id").whereNull("assigned_supervisor_id"))).toBeLessThan(rows.length);
   });
 
-  it("creates 40 published, 3 pending and 2 sold listings", async () => {
+  it("creates 40 published, 3 pending, 2 sold, 1 returned and 1 rejected listing", async () => {
     const byStatus = Object.fromEntries(
       (await db.raw<{ rows: Array<{ status: string; n: number }> }>("SELECT status, count(*)::int AS n FROM properties GROUP BY status")).rows.map(
         (r) => [r.status, r.n],
       ),
     );
-    expect(byStatus).toEqual({ published: 40, pending: 3, sold: 2 });
+    expect(byStatus).toEqual({ published: 40, pending: 3, sold: 2, returned: 1, rejected: 1 });
+  });
+
+  it("seeds the moderation examples: submission times, the returned and rejected listings with history and notifications", async () => {
+    const returned = await db("properties").where({ status: "returned" }).first("id", "owner_id", "status_reason", "returned_fields", "returned_snapshot");
+    expect(returned.status_reason).toBeTruthy();
+    expect(returned.returned_fields).toEqual(["photos", "description"]);
+    expect(Object.keys(returned.returned_snapshot).sort()).toEqual(["description", "photos"]);
+    const rejected = await db("properties").where({ status: "rejected" }).first("id", "status_reason");
+    expect(rejected.status_reason).toBeTruthy();
+    for (const id of [returned.id, rejected.id]) {
+      expect(await db("status_history").where({ entity_type: "listing", entity_id: id }).orderBy("created_at").pluck("to_status")).toHaveLength(2);
+      expect(await db("notifications").where({ entity_type: "listing", entity_id: id }).count({ n: "*" }).first()).toEqual({ n: "1" });
+    }
+    // Every pending listing has its submission in the history; one is overdue (over 48 h).
+    const pending = await db("properties").where({ status: "pending" }).pluck("id");
+    const submitted = await db("status_history").whereIn("entity_id", pending).where({ to_status: "pending" }).select("entity_id", "created_at");
+    expect(submitted).toHaveLength(3);
+    expect(submitted.filter((s) => Date.now() - new Date(s.created_at).getTime() > 48 * 3_600_000)).toHaveLength(1);
   });
 
   it("flags one pending listing for location review", async () => {

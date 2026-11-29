@@ -22,6 +22,8 @@ export interface PinMapProps {
   dir: "rtl" | "ltr";
   controlLabels: Record<string, string>;
   onPick(point: LngLat): void;
+  /** Show only (back-office review): no placing or dragging the pin. */
+  readOnly?: boolean;
 }
 
 const SRC = "aqar-public-area";
@@ -63,12 +65,14 @@ export default function PinMap(props: PinMapProps) {
     // Zoom buttons only where there is a mouse; touch devices pinch to zoom.
     if (!isTouchOnly()) map.addControl(new NavigationControl({ showCompass: false }), controlPosition("top-end", dir));
     map.addControl(new AttributionControl({ compact: false, customAttribution: ATTRIBUTION }), controlPosition("bottom-end", dir));
-    map.getCanvas().style.cursor = "crosshair";
-    map.on("click", (e) => {
-      latest.current.onPick({ lng: e.lngLat.lng, lat: e.lngLat.lat });
-      // A pin placed from far out is imprecise: zoom in on it so it can be adjusted.
-      if (map.getZoom() < PLACE_ZOOM - 1) map.easeTo({ center: e.lngLat, zoom: PLACE_ZOOM, duration: 600 });
-    });
+    if (!latest.current.readOnly) {
+      map.getCanvas().style.cursor = "crosshair";
+      map.on("click", (e) => {
+        latest.current.onPick({ lng: e.lngLat.lng, lat: e.lngLat.lat });
+        // A pin placed from far out is imprecise: zoom in on it so it can be adjusted.
+        if (map.getZoom() < PLACE_ZOOM - 1) map.easeTo({ center: e.lngLat, zoom: PLACE_ZOOM, duration: 600 });
+      });
+    }
     map.on("load", () => {
       const color = themeColor("--color-primary-text");
       map.addSource(SRC, { type: "geojson", data: EMPTY });
@@ -95,7 +99,7 @@ export default function PinMap(props: PinMapProps) {
       return;
     }
     if (!markerRef.current) {
-      const marker = new Marker({ draggable: true, color: themeColor("--color-sale") }).setLngLat([props.point.lng, props.point.lat]).addTo(map);
+      const marker = new Marker({ draggable: !latest.current.readOnly, color: themeColor("--color-sale") }).setLngLat([props.point.lng, props.point.lat]).addTo(map);
       marker.on("dragend", () => {
         const p = marker.getLngLat();
         latest.current.onPick({ lng: p.lng, lat: p.lat });

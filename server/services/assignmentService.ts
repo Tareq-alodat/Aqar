@@ -13,7 +13,7 @@ import { canBeAssigned, findAssignee, isAreaInScope, type Actor } from "./scopeS
 type Db = Knex | Knex.Transaction;
 
 export class AssignmentError extends Error {
-  constructor(readonly code: "forbidden" | "not_found" | "not_assignable" | "invalid_assignee" | "reason_required") {
+  constructor(readonly code: "forbidden" | "not_found" | "not_assignable" | "invalid_assignee" | "reason_required" | "supervisor_unavailable" | "supervisor_change_used") {
     super(code);
   }
 }
@@ -21,6 +21,8 @@ export class AssignmentError extends Error {
 /** Reason codes for automatic moves (stored in `audit_log.reason`). */
 export const AUTO_REASONS = {
   submitted: "submitted",
+  resubmitted: "resubmitted",
+  listerChoice: "lister_choice",
   supervisorDeactivated: "supervisor_deactivated",
   scopeChanged: "scope_changed",
 } as const;
@@ -39,7 +41,12 @@ async function setAssignee(
   db: Db,
   row: ListingRow,
   to: number | null,
-  audit: { actorUserId: number | null; action: "listing_assigned" | "listing_reassigned"; reason: string; ipHash?: string | null },
+  audit: {
+    actorUserId: number | null;
+    action: "listing_assigned" | "listing_reassigned" | "listing_supervisor_chosen" | "listing_supervisor_changed_by_lister";
+    reason: string;
+    ipHash?: string | null;
+  },
 ): Promise<boolean> {
   if (row.assigned_supervisor_id === to) return false;
   await db("properties")
@@ -60,11 +67,47 @@ async function setAssignee(
 
 const LISTING_COLUMNS = ["id", "owner_id", "admin_area_id", "status", "assigned_supervisor_id"];
 
-/** Called by `submitDraft` inside its transaction, after the listing became `pending`. Returns the assignee. */
-export async function assignOnSubmit(trx: Knex.Transaction, listingId: number): Promise<number | null> {
-  const row = (await trx("properties").where({ id: listingId }).forUpdate().first(...LISTING_COLUMNS)) as ListingRow;
-  const to = await findAssignee(trx, { adminAreaId: row.admin_area_id, ownerId: row.owner_id });
-  await setAssignee(trx, row, to, { actorUserId: null, action: "listing_assigned", reason: AUTO_REASONS.submitted });
+/**
+ * Called by `submitDraft` inside its transaction, after the listing became `pending` (SPEC §4.2).
+ * - `chosen`: the supervisor the lister picked; refused unless they can take it now (`canBeAssigned`).
+ *   On a resubmit a different supervisor than the current one is a change, allowed once per listing.
+ * - Nothing chosen: a resubmitted listing stays with its supervisor while they can still take it;
+ *   otherwise (and for a first submission) automatic assignment.
+ * Returns the assignee (null = the super_admin's queue).
+ */
+export async function assignOnSubmit(
+  trx: Knex.Transaction,
+  listingId: number,
+  opts: { listerId?: number; chosen?: number | null; resubmit?: boolean } = {},
+): Promise<number | null> {
+  const row = (await trx("properties").where({ id: listingId }).forUpdate().first(...LISTING_COLUMNS, "supervisor_changed_by_lister")) as ListingRow & {
+    supervisor_changed_by_lister: boolean;
+  };
+  const listing = { adminAreaId: row.admin_area_id, ownerId: row.owner_id };
+  const actorUserId = opts.listerId ?? null;
+
+  if (opts.chosen != null && opts.chosen !== row.assigned_supervisor_id) {
+    const change = Boolean(opts.resubmit && row.assigned_supervisor_id !== null);
+    if (change && row.supervisor_changed_by_lister) throw new AssignmentError("supervisor_change_used");
+    if (!(await canBeAssigned(trx, opts.chosen, listing))) throw new AssignmentError("supervisor_unavailable");
+    await setAssignee(trx, row, opts.chosen, {
+      actorUserId,
+      action: change ? "listing_supervisor_changed_by_lister" : "listing_supervisor_chosen",
+      reason: AUTO_REASONS.listerChoice,
+    });
+    if (change) await trx("properties").where({ id: listingId }).update({ supervisor_changed_by_lister: true });
+    return opts.chosen;
+  }
+
+  if (opts.resubmit && row.assigned_supervisor_id !== null && (await canBeAssigned(trx, row.assigned_supervisor_id, listing))) {
+    return row.assigned_supervisor_id;
+  }
+  const to = await findAssignee(trx, listing);
+  await setAssignee(trx, row, to, {
+    actorUserId: null,
+    action: "listing_assigned",
+    reason: opts.resubmit ? AUTO_REASONS.resubmitted : AUTO_REASONS.submitted,
+  });
   return to;
 }
 
@@ -85,7 +128,8 @@ export async function reassignListing(
   return db.transaction(async (trx) => {
     const row = (await trx("properties").where({ id: listingId }).forUpdate().first(...LISTING_COLUMNS)) as ListingRow | undefined;
     if (!row) throw new AssignmentError("not_found");
-    if (row.owner_id === actor.id) throw new AssignmentError("forbidden");
+    // Assigning is not reviewing: the super_admin may route their own listing to a supervisor
+    // (nobody else could), while `canBeAssigned` never lets the owner review it.
     if (!isOpen(row.status)) throw new AssignmentError("not_assignable");
     if (input.supervisorId !== null && !(await canBeAssigned(trx, input.supervisorId, { adminAreaId: row.admin_area_id, ownerId: row.owner_id }))) {
       throw new AssignmentError("invalid_assignee");

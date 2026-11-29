@@ -22,11 +22,12 @@ export function shouldRevalidate({ currentUrl, nextUrl, formMethod, defaultShoul
   return defaultShouldRevalidate;
 }
 
-export function meta({ params }: Route.MetaArgs) {
+export function meta({ params, loaderData }: Route.MetaArgs) {
   const lang = langParamsSchema.safeParse(params);
   if (!lang.success) return [];
   const t = getT(lang.data.lang);
-  return [{ title: `${t("wizard.editTitle")} | ${t("app.name")}` }, { name: "robots", content: "noindex" }];
+  const title = loaderData?.returned ? t("wizard.returned.title") : t("wizard.editTitle");
+  return [{ title: `${title} | ${t("app.name")}` }, { name: "robots", content: "noindex" }];
 }
 
 export default function ListingEditPage() {
