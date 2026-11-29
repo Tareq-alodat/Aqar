@@ -14,9 +14,12 @@ import { AvailabilityBadge, LeavePanel, todayInJordan, WorkloadText, type LeaveR
 import { useLocale, useT } from "~/i18n/useT";
 import { capacitySchema, issueCodes, scopesSchema, supervisorActiveSchema, supervisorUpdateSchema } from "~/shared/schemas/backoffice";
 import { auditContext, BACKOFFICE_HEADERS, idParam, leaveAction, requireStaff } from "~/utils/backoffice.server";
-import { AvailabilityError, backupCandidates, listLeaves, setMaxOpenListings } from "../../server/services/availabilityService";
 import {
+  AvailabilityError,
+  backupCandidates,
   getSupervisor,
+  listLeaves,
+  setMaxOpenListings,
   resetSupervisorPassword,
   scopeAreaTree,
   scopeCountries,
@@ -24,7 +27,7 @@ import {
   setSupervisorScopes,
   SupervisorError,
   updateSupervisor,
-} from "../../server/services/supervisorService";
+} from "~/utils/backofficeServices.server";
 import type { Route } from "./+types/backoffice-supervisor";
 
 export function headers() {

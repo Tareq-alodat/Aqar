@@ -3,7 +3,7 @@ import { data, Link, useLoaderData } from "react-router";
 import { AvailabilityBadge } from "~/components/backoffice/availability";
 import { useLocale, useT } from "~/i18n/useT";
 import { BACKOFFICE_HEADERS, requireStaff } from "~/utils/backoffice.server";
-import { listSupervisors } from "../../server/services/supervisorService";
+import { listSupervisors } from "~/utils/backofficeServices.server";
 import type { Route } from "./+types/backoffice-supervisors";
 
 const SCOPE_PREVIEW = 3;

@@ -1,0 +1,35 @@
+import { env } from "../../server/env";
+
+/**
+ * Back-office services for page loaders/actions (SPEC §9). Route modules reach `server/`
+ * only through `.server` modules like this one, so it never enters the client bundle
+ * (lint rule + build guard, `scripts/serverOnly.ts`).
+ */
+export { AssignmentError, reassignListing } from "../../server/services/assignmentService";
+export { AvailabilityError, backupCandidates, listLeaves, setMaxOpenListings, supervisorStatus } from "../../server/services/availabilityService";
+export {
+  approveListing,
+  getReview,
+  listQueue,
+  ModerationError,
+  queueCounts,
+  rejectListing,
+  returnListing,
+  viewListerPhone,
+  type Queue,
+} from "../../server/services/moderationService";
+export {
+  createSupervisor,
+  getSupervisor,
+  listSupervisors,
+  resetSupervisorPassword,
+  scopeAreaTree,
+  scopeCountries,
+  setSupervisorActive,
+  setSupervisorScopes,
+  SupervisorError,
+  updateSupervisor,
+} from "../../server/services/supervisorService";
+
+/** Public map style URLs for the review screen's map (the same values every map page sends). */
+export const mapStyles = () => ({ dark: env.MAP_STYLE_URL_DARK, light: env.MAP_STYLE_URL_LIGHT });

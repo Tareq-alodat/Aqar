@@ -6,7 +6,8 @@ import { useLocale, useT } from "~/i18n/useT";
 import { queueQuerySchema } from "~/shared/schemas/backoffice";
 import { formatPrice } from "~/utils/format";
 import { BACKOFFICE_HEADERS, requireStaff } from "~/utils/backoffice.server";
-import { listQueue, queueCounts, type Queue } from "../../server/services/moderationService";
+import { listQueue, queueCounts } from "~/utils/backofficeServices.server";
+import type { Queue } from "~/utils/backofficeServices.server";
 import type { Route } from "./+types/backoffice-listings";
 
 export function headers() {

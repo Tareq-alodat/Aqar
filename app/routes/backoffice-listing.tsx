@@ -11,9 +11,17 @@ import { dirFor } from "~/shared/locales";
 import { approveSchema, issueCodes, reassignSchema, rejectSchema, returnSchema } from "~/shared/schemas/backoffice";
 import { formatPrice } from "~/utils/format";
 import { auditContext, BACKOFFICE_HEADERS, idParam, requireStaff } from "~/utils/backoffice.server";
-import { env } from "../../server/env";
-import { AssignmentError, reassignListing } from "../../server/services/assignmentService";
-import { approveListing, getReview, ModerationError, rejectListing, returnListing, viewListerPhone } from "../../server/services/moderationService";
+import {
+  approveListing,
+  AssignmentError,
+  getReview,
+  mapStyles,
+  ModerationError,
+  reassignListing,
+  rejectListing,
+  returnListing,
+  viewListerPhone,
+} from "~/utils/backofficeServices.server";
 import type { Route } from "./+types/backoffice-listing";
 
 const PinMap = lazy(() => import("~/components/form/PinMap"));
@@ -36,7 +44,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   try {
     const review = await getReview(context.services.backoffice.db, staff, id);
     return data(
-      { review, role: staff.role, styles: { dark: env.MAP_STYLE_URL_DARK, light: env.MAP_STYLE_URL_LIGHT } },
+      { review, role: staff.role, styles: mapStyles() },
       { headers: BACKOFFICE_HEADERS },
     );
   } catch (error) {

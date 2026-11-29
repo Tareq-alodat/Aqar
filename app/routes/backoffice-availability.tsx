@@ -3,7 +3,7 @@ import { AvailabilityBadge, LeavePanel, todayInJordan, WorkloadText, type LeaveR
 import { Card } from "~/components/backoffice/parts";
 import { useT } from "~/i18n/useT";
 import { BACKOFFICE_HEADERS, leaveAction, requireStaff } from "~/utils/backoffice.server";
-import { backupCandidates, listLeaves, supervisorStatus } from "../../server/services/availabilityService";
+import { backupCandidates, listLeaves, supervisorStatus } from "~/utils/backofficeServices.server";
 import type { Route } from "./+types/backoffice-availability";
 
 export function headers() {
