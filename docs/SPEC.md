@@ -31,6 +31,8 @@ Map-based real estate website for Jordan and the Gulf, Arabic-first (RTL) with E
 | Revenue model | **Commission on completed deals**, paid by the lister (agent or owner): 1 % by default, per country, overridable per agreement, stored per deal; the deal's supervisor earns a share of collected commission (§19). Collected manually in phase 1 (bank transfer / CliQ, proof required, confirmed by super_admin); online payment [P2]. Waivers, downward price corrections, refunds and cancellations need super_admin approval. Brokerage licensing and the terms text need legal review per country before charging. |
 | Currency | Listings stay in their country's currency. Other currencies are a **display conversion only**, marked "≈", no margin (§24). |
 | Financing | Phase 1: an estimate calculator on the listing page. Licensed banks and financial brokers as financing providers are **[P2]**; AQAR takes no fee from them (§25). |
+| Market intelligence | **Aqar Intelligence** (§28): phase 1 has reference baselines (seeded from public sources, replaced by platform data at 30+ approved listings) and per-listing indicators labelled "reference estimate, not an official valuation" (milestone 12b). Paid indicators, the Partner API and the public index are [P2]. Aggregated and anonymised only. |
+| AML/CFT | AQAR is a reporting entity under Law No. 20 of 2021 (§29): customer due diligence and risk flags at the deal stage (milestone 11), a `compliance_officer` with confidential cases (11b), no tipping off. Required at launch; legal points in §29.6. |
 | Workflows | **Fixed, predefined in code** (no configurable workflow/SLA/permission engine in phase 1). Every status change is stored with actor, time and reason, so an engine can be added later (§26). |
 | Text search | **PostgreSQL only**: full-text search (`arabic` / `english` configs) + `pg_trgm` + an Arabic normalization function (§5.6). No Elasticsearch or paid search service. |
 | Email | A **free-tier** email provider (to be chosen; free products only) for verification, password reset and security notices (§20). No SMS in phase 1 (SMS is always paid). |
@@ -102,7 +104,7 @@ The super_admin decides which fields describe an exact address in each country, 
 
 ## 3. Users & roles
 
-JWT auth (details in §13). Roles (`users.role`): **`super_admin`**, **`supervisor`**, **`agent`**, **`owner`**, and **`financier`** [P2] (the value exists from phase 1; §25). Visitors browse without an account. `super_admin` replaces the former `admin` role.
+JWT auth (details in §13). Roles (`users.role`): **`super_admin`**, **`supervisor`**, **`agent`**, **`owner`**, **`compliance_officer`** (from milestone 11b, §29) and **`financier`** [P2] (the value exists from phase 1; §25). Visitors browse without an account. `super_admin` replaces the former `admin` role.
 
 | Role | Who | Rights |
 |---|---|---|
@@ -111,6 +113,7 @@ JWT auth (details in §13). Roles (`users.role`): **`super_admin`**, **`supervis
 | **agent** | Brokers and brokerage companies | Registration needs approval (below); unlimited listings; belongs to a `company` (name ar/en, logo, licence, verified badge); dashboard (§11); pays the commission on deals for listings they submitted (§19) |
 | **owner** | Property owners | Self-registers; no limit on active listings (anti-spam: `SUBMISSIONS_PER_DAY` per rolling 24 h, default 10, §7); favorites; enquiries, viewings and offers as a buyer (§21–22); listing statistics (§11); pays the commission on deals for listings they submitted directly (§19) |
 | **financier** [P2] | Staff of a licensed bank or financial broker | Sees only financing requests addressed to their organisation (§25) |
+| **compliance_officer** | The money-laundering reporting officer (MLRO), **appointed by the super_admin** (milestone 11b) | AML/CFT only: customer due diligence records, risk flags and confidential compliance cases, reports to AMLU (§29). Does not moderate listings or run deals |
 
 Visitors (not logged in) can browse the map, view listings, call the listing's supervisor number, see the public offer summary and use the financing calculator. Enquiries, viewing requests and offers need an account.
 
@@ -526,14 +529,19 @@ Done: 1–6, 4b, 7a (supervisor model), 7b (moderation) and 7b-2 (supervisor ava
 8. **Profile:** My Listings (returned/rejected reasons, edit and resubmit, re-review on price/pin/photo edits, archive with reason), Saved, Settings (incl. display currency), registration status; agent company page; agent dashboard; owner statistics (§11).
 9. **Enquiries & viewings:** enquiry form and supervisor-logged calls, enquiry pipeline, viewing appointments (request, propose, confirm, reschedule, cancel, outcome), exact-location sharing on confirmation (audited) (§22).
 10. **Offers:** submission with the per-country minimum, supervisor review, forwarding, accept / reject / counter, reservation, public summary (§21).
-11. **Deals, commission & collections:** deal recording with evidence and confirmations, completion → commission due; commission agreements; payments with proof and super_admin confirmation; supervisor share; approvals (waivers, downward corrections, refunds, cancellations) and refunds with the administrative fee; invoices; My commissions; follow-up list (§19, §23).
+11. **Deals, commission & collections:** deal recording with evidence and confirmations, completion → commission due; commission agreements; payments with proof and super_admin confirmation; supervisor share; approvals (waivers, downward corrections, refunds, cancellations) and refunds with the administrative fee; invoices; My commissions; follow-up list (§19, §23). **AML/CFT at the deal stage:** customer due diligence for buyer and seller (encrypted; compliance officer and super_admin only), the rule-based risk flags including sanctions screening, and the completion hold (§29.2–29.3).
+
+**11b. Compliance officer:** the `compliance_officer` role (appointed by the super_admin); screens for CDD records, flags and confidential cases (decision, date reported to AMLU, reference) with no tipping off; record retention setting; staff training acknowledgement (§29.1, §29.4–29.5).
+
 12. **Listing page extras:** display currency conversion with stored rates (§24) and the financing calculator (§25).
+
+**12b. Aqar Intelligence baseline & phase-1 indicators** (after milestone 12): `market_baselines` and its versioned CSV import (area matching, unmatched-row report), super_admin editing (audited); `market_series` seeded from its CSV and updated monthly; per-listing indicators (price vs area, estimated value range v0, confidence, estimated monthly mortgage payment) on the listing page and in the submit wizard, with the "reference estimate" label and the friendly notice above +25 % (§28.1–28.3).
 13. **SEO:** area pages, meta/JSON-LD, hreflang, sitemap, robots.
 14. **Hardening:** tests for contact privacy (real phone, buyers' details, true point never in public responses or rendered HTML; scope isolation between supervisors), Playwright happy paths, performance check with 10k seeded listings. **First map load:** after a dev server restart the first map page load sometimes showed no pins or no map; check first-load behaviour (SSR first paint, client hydration, MapLibre init) and fix it if it is real (and not only the dev server's first-request bundling).
 15. **Launch readiness:** the server refuses to start in production while the active terms version is a draft (§20); email sending (free-tier provider), password reset, email verification (required before submitting listings), new-device login notice, personal-data export and account deletion (§20). **Account deletion anonymises the user** instead of deleting the `users` row (personal fields cleared or replaced, sessions and refresh tokens revoked, listings handled per §20), because `audit_log` and `status_history` reference users with `ON DELETE RESTRICT`.
 16. **Deployment:** the VPS setup from §0 — Node 24 LTS app, PostgreSQL 16 + PostGIS on localhost (with `postgresql-contrib` for `pg_trgm`), Caddy with automatic HTTPS (behind Cloudflare: Caddy trusts Cloudflare's IP ranges and forwards the real client IP, so rate limits see visitors, not Cloudflare), `/uploads` served by Caddy, private files outside it, nightly `pg_dump` + file backups off the VPS; **two database roles:** a migration/owner role that owns the schema and runs migrations, and a runtime app role with only the privileges it needs — on `audit_log` and `status_history` only `INSERT` and `SELECT` (no `UPDATE`, `DELETE` or `TRUNCATE`, and not the table owner), so the append-only rule holds even if the app is compromised (the triggers stay as a second line).
 
-**After launch** (§25, §27): [P2] financing providers, disputes, market intelligence, the other §12 items; [P3] property catalog, configurable workflow/SLA/permission engines, native mobile apps.
+**After launch** (§25, §27, §28): [P2] financing providers, disputes, paid market intelligence, the Partner API, the public "Aqar Index" and the valuation tool, the other §12 items; [P3] the regulatory reference dashboard, property catalog, configurable workflow/SLA/permission engines, native mobile apps.
 
 Each milestone ends with: typecheck clean, tests passing, short note in `docs/CHANGELOG.md`.
 
@@ -687,7 +695,167 @@ Each milestone ends with: typecheck clean, tests passing, short note in `docs/CH
 
 - **[P2] Financing providers** (§25).
 - **[P2] Disputes:** initiation (by a party or the supervisor), assignment, evidence (private files), resolution and full history.
-- **[P2] Market intelligence:** asking vs. negotiated vs. verified final prices, price per m², trends by area and period, with a data-confidence indicator (sample size, share of verified prices).
+- **[P2] Market intelligence:** paid indicators, the Partner API, the public index and the valuation tool; see §28 (the phase 1 baseline and per-listing indicators are milestone 12b).
 - **[P3] Property catalog** separate from listings: asset hierarchy (land → building → units); listings reference assets; identity resolution (identifiers, location, features) with **manual review of uncertain matches**; merge history.
 - **[P3] Configurable workflow, SLA and permission engines** (built on `status_history`, §26).
 - **[P3] Native mobile apps** (iOS/Android), after launch, on the same `/api/v1`.
+
+---
+
+## 28. Vision & data products (Aqar Intelligence)
+
+**Aqar Intelligence** is the operating company's data line. Phase 1 starts with **market reference prices** and **per-listing indicators** (§28.1–28.2). These are followed by paid market indicators for banks, developers and investors [P2]:
+- price per m²;
+- asking vs negotiated vs verified final prices (§23);
+- time on market;
+- trends by area and period;
+- a confidence indicator.
+
+**Everything is aggregated and anonymised:** no indicator or export ever identifies a listing, a lister, a buyer, an exact location or a parcel (rules 1–2 in CLAUDE.md, §2.3–2.4, §8).
+
+### 28.1 Seed baseline (phase 1, milestone 12b, before launch)
+
+Before the platform has its own data, each area and type gets a **reference baseline** from public sources.
+
+- **Table:** `market_baselines (id, country_code FK, admin_area_id FK, property_type, metric, low, median, high, unit, as_of, source, source_url, confidence, method, notes, created_at, updated_at)`:
+  - `low` / `median` / `high`: `numeric(14,3)`, each nullable. A source may give only a median or only a range. The unit is in `unit`, e.g. `JOD/m2` or `JOD/month`.
+  - `metric`: e.g. `sale_price_per_m2`, `rent_monthly`.
+  - `confidence ENUM[very_low, low, medium, high]`.
+  - `method`: free text, e.g. `listing_average`, `2020_range_uplifted`, `crowd_index`, `listing_sample`, `cost_plus_land`, `press_range`.
+  - Unique on (`admin_area_id`, `property_type`, `metric`, `as_of`).
+- **Import:** a **versioned import script** (e.g. `npm run intelligence:import-baseline -- <csv>`) reads `docs/intelligence/aqar-intelligence-seed-baseline-2026-11.csv`.
+  - **Area matching:** the CSV names areas, not ids (`governorate_ar/en`, `area_ar/en`). The script maps them to `admin_areas` using the normalised name (`aqar_normalize_ar`, §5.6), inside the governorate.
+  - **Unmatched rows** are **reported and skipped**, never guessed. Examples: "Amman centre / outside", "Irbid serviced areas" and "Residential areas" in Aqaba have no `admin_areas` match.
+  - **Bedroom-band types** (`apartment_1BR`, `apartment_3BR`) are stored as given. They are reference rows for rent and do not feed the per-m² formula.
+  - **Re-running is idempotent:** the script upserts on the unique key, and the report lists inserted, updated, unmatched and invalid rows.
+- **Editing:** the super_admin can edit baselines in the back office (add, edit, retire). Every change is audited (`audit_log`, before/after), and baselines are never deleted.
+- **Platform data replaces the baseline** for an area and type once it has **30 or more approved listings**. The value then becomes the **median of approved listings** (price per m², outliers removed: outside 1.5 × IQR). **Verified final prices** from completed deals (§23) get the **highest weight**; asking prices count as asking prices. The baseline stays stored for history, and the indicator shows which source it used.
+
+### 28.2 Per-listing indicators
+
+**Phase 1 (shown from launch, milestone 12b):**
+- **Price vs area:** the listing's price per m² ÷ the area median for its type.
+  - Within ±10 % it is shown as "in market"; above or below that, by how much.
+  - The area median comes from the deepest area with data: the listing's area, else its city, else its governorate.
+- **Estimated value range (v0 formula):** area median per m² × the listing's area × factors.
+  - **Factors:** floor, age, finishing, size band and view. Each factor is a constant in code, versioned with the formula (`v0`).
+  - **Missing input:** when a listing lacks an input (finishing and view are not listing fields yet, §4.1), that factor is neutral (1.0).
+  - **Range:** ±8 % at high confidence, ±15 % at medium, ±25 % at low. With very low confidence, no range is shown.
+- **Confidence indicator:** from the sample size, the share of verified prices and the age of the data (`as_of`, or the newest listing). Shown as a level (low / medium / high) with a short explanation.
+- **Estimated monthly mortgage payment:**
+  - **Defaults:** 20 % down payment and the **current average bank rate**. The rate is a per-country setting kept by the super_admin, informed by the market series (§28.3), and shown with its date.
+  - **Editable by the visitor:** it uses the same calculator as §25 (in the browser, nothing stored).
+- **Later indicators** appear **automatically once their data thresholds are met** (each threshold is a constant in code): rental yield, payback years, area trend, demand, expected time to sell, negotiation gap, price vs replacement cost and market timing. **An indicator is never shown without enough data:** it is hidden, not shown as zero or as a guess.
+- **Labelling:** every figure is labelled **"reference estimate, not an official valuation"** (i18n, both languages).
+- **Lister side (submit wizard, §7):** the lister sees the indicators before submitting. A price **more than 25 % above the area median** gets a **friendly notice**. It is **never blocked** and never changes the review.
+- **Privacy:** indicators are computed from aggregates. The public payload has the figures only, with no comparable listings' ids, prices or points. Text from listings never enters indicator output (contact masking, §8.1, is unaffected).
+
+### 28.3 Market series
+
+- **Table:** `market_series (id, country_code FK, period, metric, value numeric, unit, note, source_url, created_at, updated_at, updated_by FK users)`:
+  - `period` is a month (`2026-04`), a year (`2025`), a range (`2026-01..10`) or a date (`2026-09-21`), stored as text with `period_start` / `period_end` dates for sorting.
+  - Unique on (`country_code`, `period`, `metric`).
+- **Seed:** `docs/intelligence/aqar-intelligence-market-series-2026-11.csv`:
+  - Department of Lands and Survey (DLS) monthly and annual trading figures;
+  - the Central Bank of Jordan (CBJ) policy-rate change;
+  - rent inflation.
+- **Updates:** the super_admin updates it **monthly** in the back office (audited).
+- **Use:** context for the area-trend and market-timing indicators and for the public index (§28.6). It is never used as a price for a single listing.
+
+### 28.4 Partner API [P2]
+
+- **Path:** `/api/partner/v1`, separate from `/api/v1`.
+- **Keys:** per-partner **API keys**. They are stored **hashed** and shown once, **revocable** and **scoped** to `public_listings`, `market_indicators` and `financing_requests` (the last for financiers, §25).
+- **Limits and billing:** per-key **rate limits** and **quotas** (the usage counts are the basis for billing).
+- **Audit:** **every call is audited** (key, endpoint, time, result size; no response bodies).
+- **Docs:** **OpenAPI** documentation.
+- **Privacy:** the same rules as the site. It **never returns phones, exact locations (`point`), parcel or unit identifiers (`property_identifiers`) or personal data**. It uses explicit allow-list serializers.
+
+### 28.5 Regulatory reference [P3]
+
+A supervisory dashboard for the competent authorities: DLS, the Anti-Money Laundering and Counter Terrorist Financing Unit (AMLU), the Central Bank of Jordan and the Department of Statistics.
+- **Conditions:** only under a **formal agreement** and a **legal basis under the Personal Data Protection Law No. 24 of 2023** (§29.6).
+- **Content:** **aggregated indicators by default**. Anything finer needs that legal basis and is audited per view.
+
+### 28.6 Public index and valuation tool [P2]
+
+- **"Aqar Index":** a public monthly report of aggregated prices and trends by area, with its method and confidence shown.
+- **"What is my property worth?":** a free tool. It runs the §28.2 estimate on what the visitor enters, with the same labelling, and stores nothing unless the visitor chooses to list.
+
+---
+
+## 29. AML/CFT compliance (phase 1, required at launch)
+
+AQAR is a real-estate business. Under Jordan's **Anti-Money Laundering and Counter Terrorist Financing Law No. 20 of 2021**, that makes it a **designated non-financial business or profession (a reporting entity)**, supervised by the **Companies Control Department** (§29.6). The items below are built in milestones 11 and 11b (§18).
+
+### 29.1 Compliance officer
+
+- **New role:** `compliance_officer`, the money-laundering reporting officer (MLRO). It is **appointed by the super_admin** (never self-registered), and the appointment is audited.
+- **Rights:** sees customer due diligence records, risk flags and compliance cases. **No geographic scope:** they cover every country the company operates in, unless the super_admin limits them by country.
+- **Limits:** they do not moderate listings or run deals.
+- **Super_admin access:** the super_admin can see the same data.
+- **Other roles:** supervisors and every other role see none of it, beyond the "under review" marker (§29.4).
+
+### 29.2 Customer due diligence (deal stage, milestone 11)
+
+- **When:** at the deal stage (§23), for **both buyer and seller**.
+- **What is recorded:**
+  - **identity**: the document type and number, and copies as **private files**;
+  - the **beneficial owner** when a **company or an agent acts for someone**, with that person's details and the relationship;
+  - the purpose of the transaction and the **source of funds** for payments above a threshold (setting).
+- **Storage:** **encrypted** (AES-256-GCM, like `owner_phone_encrypted`), in private files outside `/uploads`.
+- **Visibility:** the **compliance officer and the super_admin only**. Every view is audited. The data is never in public responses, loader data outside these screens, logs or the search index.
+- **Relation to rule 2:** rule 2 in CLAUDE.md ("never collect personal civil IDs") covers listings and listers. **CDD is the legal exception**, collected only at the deal stage, for AML/CFT, and kept only here (§29.6).
+- **Deal completion:** a deal cannot be **completed** (§23) until CDD is recorded for both parties, or the compliance officer records why it was waived. A waiver is audited.
+
+### 29.3 Risk flags (rules, configurable)
+
+**Where flags come from:** rules run on deal events (price recorded, parties confirmed, payment recorded) and create **flags** for the compliance officer. **Who configures them:** each rule has thresholds in country settings, edited by the super_admin and audited.
+
+**The rules:**
+- a **large gap** between the agreed final price and the reference price (§28) or the declared price;
+- **quick resale** of the same parcel (via `property_identifiers`) within a set period;
+- **repeated parties**: the same buyer, seller or beneficial owner across deals within a set period;
+- **large cash payments** above a threshold;
+- a **mismatched beneficial owner**: the declared beneficial owner differs from the paying party or the account holder;
+- a **sanctions-list match** (targeted financial sanctions). Parties are screened against the UN and national lists, loaded from **free official files** (no paid screening service) and refreshed on a schedule. A possible match blocks completion until the compliance officer clears or escalates it.
+
+**Flag records:** `compliance_flags (id, deal_id FK, rule, details jsonb (no free text from listings), status ENUM[open, dismissed, escalated], decided_by, decided_at, reason, created_at)`. Every status change goes to `status_history` (§26).
+
+### 29.4 Case management (milestone 11b)
+
+- **Cases:** **confidential cases** for the compliance officer. A case is opened from one or more flags, or manually.
+- **Contents:** linked deals and flags, notes, attachments (private, encrypted) and the **decision**:
+  - **no report**, with the reason;
+  - **reported to AMLU**, with the **date reported** and **AMLU's reference**.
+- **Status:** `compliance_cases (id, status ENUM[open, under_review, closed_no_report, reported], opened_by, assigned_to, decision, reported_at, amlu_reference, created_at, updated_at)`. Every change goes to `status_history` and `audit_log`.
+- **No tipping off:**
+  - nothing about a flag or a case is visible to the **parties** or to **supervisors**;
+  - the only thing shown outside compliance is a neutral **"under review"** on the deal, with no reason;
+  - notifications, emails and loader data never mention a case;
+  - the deal's supervisor learns only that completion is on hold.
+
+### 29.5 Retention and training
+
+- **Record retention:** CDD records, flags, cases and the related deal records are kept for the period set by the **AMLU instructions**. The period is a setting, at least the legal minimum.
+  - This overrides account deletion (§20) for those records. The user's other data is anonymised as usual.
+  - Records are deleted or anonymised automatically when the period ends, and that run is audited.
+- **Staff training acknowledgement:** staff (super_admin, supervisors, compliance officer) record that they completed AML/CFT training, with the date and the training version. The back office shows who is missing or overdue (refreshed yearly, setting).
+
+### 29.6 Lawyer review list
+
+**Every point here needs legal confirmation before launch.** Items marked elsewhere in this spec are listed too.
+
+1. **AQAR's status:** that AQAR is a reporting entity under AML/CFT Law No. 20 of 2021 as a real-estate business, and that the Companies Control Department is the supervisor. Also the registration or notification needed before launch.
+2. **CDD:** the scope, when it applies (sale and rent, thresholds), the accepted documents, and how beneficial ownership is checked (§29.2).
+3. **Collecting ID documents:** the legal basis for collecting and storing national ID and passport data for CDD under the PDPL, and how this fits the "no civil IDs" rule (§29.2).
+4. **Reports to AMLU:** the deadlines, format and channel for suspicious transaction reports, and whether any threshold-based reports are required (§29.4).
+5. **No tipping off:** the wording shown to parties and staff ("under review") and the hold on completion (§29.4).
+6. **Retention:** the period under the AMLU instructions, and how it interacts with PDPL deletion rights (§29.5, §20).
+7. **Sanctions screening:** which lists, how often, and the obligations on a match (§29.3).
+8. **Regulatory dashboard:** the legal basis and agreement terms for any sharing with authorities (§28.5).
+9. **Aqar Intelligence products:**
+   - that the indicators and the "reference estimate, not an official valuation" wording do not count as regulated valuation (§28.2, §28.6);
+   - the licensing of the source data used in the baselines (§28.1);
+   - the anonymisation standard for paid data and the Partner API (§28.4).
+10. **Already in the spec:** brokerage licensing and the commission terms per country (§19), and the retention rules for personal data (§20).

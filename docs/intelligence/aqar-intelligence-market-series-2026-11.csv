@@ -1,0 +1,18 @@
+period,metric,value,note,source_url
+2023,trading_volume_JOD,7000000000.0,approx,https://www.almamlakatv.com/news/133724
+2024,trading_volume_JOD,6690000000.0,,https://www.almamlakatv.com/news/159313
+2025,trading_volume_JOD,7179000000.0,,https://www.jordannews.jo/Section-33/Trade-Industry/Real-Estate-Trading-Volume-Reaches-JD-7-1-Billion-in-2025-48007
+2026-01..10,trading_volume_JOD,5712000000.0,-1.8% yoy,https://almamlakatv.com/ar/url/SoYqMjZSMW
+2026-01..10,properties_sold,118235,-6.8% yoy,https://almamlakatv.com/ar/url/SoYqMjZSMW
+2025,apartments_sold,37620,+2%,https://www.almamlakatv.com/news/187612
+2026-01..10,non_jordanian_value_JOD,186600000.0,+9.1%; 1952 txns,https://almamlakatv.com/ar/url/gOGzmUGYWb
+2025,mortgage_transactions,22325,+6.1%,https://www.almamlakatv.com/news/191436
+2026-01,monthly_trading_JOD,513000000.0,,https://almamlakatv.com/news/190005
+2026-04,monthly_trading_JOD,573018000.0,,https://www.jordannews.jo/Section-112/Economy/Jordan-s-Real-Estate-Trading-Volume-Declines-3-in-the-First-Four-Months-of-2026-51292
+2026-05,monthly_trading_JOD,474270000.0,,https://www.zawya.com/en/economy/levant/jordan-real-estate-trading-volume-reaches-34bln-through-may-qbn0dvvj
+2026-06,monthly_trading_JOD,584336000.0,,https://www.almamlakatv.com/news/203974-
+2026-07,monthly_trading_JOD,673800000.0,,https://www.almamlakatv.com/news/206892-
+2026-10,monthly_trading_JOD,601800000.0,,https://almamlakatv.com/ar/url/gOGzmUGYWb
+2025-12,monthly_trading_JOD,724700000.0,+58% yoy,https://www.almamlakatv.com/news/187528
+2026-09-21,cbj_policy_rate_change_bp,25,hike from 5.75%,https://www.almamlakatv.com/news/202365-
+2026-02,rent_inflation_pct,3.9,yoy,https://tradingeconomics.com/jordan/consumer-price-index-cpi
