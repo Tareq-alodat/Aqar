@@ -6,7 +6,7 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { OPEN_LISTING_STATUSES } from "../../app/shared/constants";
 import { truncateForDev } from "../db/devTruncate";
-import { DEV_PASSWORD, seed } from "../db/seeds/01_dev_data";
+import { DEV_PASSWORD, seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
 import { requireSecrets } from "../env";
 import { assignOnSubmit, reassignListing } from "../services/assignmentService";
@@ -73,7 +73,7 @@ let admin: string;
 
 beforeAll(async () => {
   db = createTestDb();
-  await seed(db);
+  await seed(db, TEST_SEED);
   app = buildApp();
   superAdmin = { id: await userId("admin@aqar.test"), role: "super_admin" };
   supAmman = await userId("sup.amman@aqar.test");

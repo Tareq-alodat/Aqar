@@ -4,7 +4,7 @@ import type { Knex } from "knex";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { CONTACT_MASK } from "../../app/shared/contactDetails";
-import { seed } from "../db/seeds/01_dev_data";
+import { seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
 import { createLimiters } from "../services/rateLimitService";
 import { createApiRouter } from "./index";
@@ -61,7 +61,7 @@ async function publishedInside(areaId: number): Promise<number[]> {
 
 beforeAll(async () => {
   db = createTestDb();
-  await seed(db);
+  await seed(db, TEST_SEED);
   app = buildApp();
 });
 afterAll(async () => {

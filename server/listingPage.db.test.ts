@@ -4,7 +4,7 @@ import { RateLimiterMemory } from "rate-limiter-flexible";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createServer, type AqarServer } from "./createServer";
-import { DEV_PASSWORD, seed } from "./db/seeds/01_dev_data";
+import { DEV_PASSWORD, seed, TEST_SEED } from "./db/seeds/01_dev_data";
 import { createTestDb } from "./db/test/testDb";
 import { requireSecrets } from "./env";
 import { decrypt } from "./services/cryptoService";
@@ -23,7 +23,7 @@ let server: AqarServer;
 
 beforeAll(async () => {
   db = createTestDb();
-  await seed(db);
+  await seed(db, TEST_SEED);
   server = await createServer({
     isProduction: false,
     port: 3998,

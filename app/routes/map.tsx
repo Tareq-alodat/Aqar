@@ -222,6 +222,8 @@ export default function MapPage() {
       hasQuery={Boolean(state.q)}
       searching={search.scope === "country" || search.scope === "near"}
       currencyDecimals={data.currencyDecimals}
+      error={search.listingsError}
+      onRetry={search.retryListings}
       onSort={onSort}
       onPage={onPage}
     />
@@ -376,7 +378,7 @@ export default function MapPage() {
           )}
 
           <div className="lg:hidden">
-            <BottomSheet summary={<span className="text-sm font-semibold">{t(countKey, { count: search.total })}</span>}>
+            <BottomSheet summary={<span className="text-sm font-semibold">{search.listingsError ? t("list.loadError") : t(countKey, { count: search.total })}</span>}>
               {list}
             </BottomSheet>
           </div>

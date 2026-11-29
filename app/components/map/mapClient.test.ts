@@ -4,7 +4,7 @@ import { bboxAround, bboxContains, pointInRing, type BBox } from "~/shared/geo";
 import { formatPrice, shortNumber, shortPrice } from "~/utils/format";
 import { controlPosition, nameExpression, transformStyle } from "./mapStyle";
 import { PIN_STRETCH_X, PIN_TIP_OFFSET_PX } from "./pins";
-import { canReuse, countInView, padBBox, type PointsCacheEntry } from "./pointsCache";
+import { canReuse, countInView, padBBox, pinsDisagree, type PointsCacheEntry } from "./pointsCache";
 import type { PointFeature } from "./types";
 
 const t = (key: string) => ({ "map.perMonth": "/mo", "map.perYear": "/yr", "listing.types.exchange": "Exchange" })[key] ?? key;
@@ -159,5 +159,27 @@ describe("basemap style", () => {
     expect(controlPosition("top-end", "ltr")).toBe("top-right");
     expect(controlPosition("top-end", "rtl")).toBe("top-left");
     expect(controlPosition("bottom-start", "rtl")).toBe("bottom-right");
+  });
+});
+
+describe("pins vs list reconciliation", () => {
+  const f = (id: number, lng: number, lat: number) =>
+    ({ type: "Feature", id, geometry: { type: "Point", coordinates: [lng, lat] }, properties: { id } }) as unknown as PointFeature;
+  const view: BBox = [35.0, 29.5, 35.05, 29.56];
+  const entry = { filtersKey: "k", bbox: [34.9, 29.4, 35.15, 29.66] as BBox, truncated: false, features: [f(1, 35.01, 29.53), f(2, 35.02, 29.54), f(3, 35.1, 29.6)] };
+
+  it("compares the pins inside the view with the list's total for the same search", () => {
+    expect(pinsDisagree(entry, "k", view, 2)).toBe(false);
+    // The list says 0 while 2 cached pins are in view (data changed meanwhile): refetch the pins.
+    expect(pinsDisagree(entry, "k", view, 0)).toBe(true);
+    // Whole-area scopes compare all pins.
+    expect(pinsDisagree(entry, "k", null, 3)).toBe(false);
+    expect(pinsDisagree(entry, "k", null, 2)).toBe(true);
+  });
+
+  it("does not compare other searches, truncated caches or no cache", () => {
+    expect(pinsDisagree(entry, "other", view, 0)).toBe(false);
+    expect(pinsDisagree({ ...entry, truncated: true }, "k", view, 0)).toBe(false);
+    expect(pinsDisagree(null, "k", view, 0)).toBe(false);
   });
 });

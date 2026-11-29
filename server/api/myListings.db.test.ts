@@ -10,7 +10,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DRAFT_LIMIT } from "../../app/shared/constants";
 import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
-import { DEV_PASSWORD, seed } from "../db/seeds/01_dev_data";
+import { DEV_PASSWORD, seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
 import { requireSecrets } from "../env";
 import { createAuthCookies } from "../services/authCookies";
@@ -82,7 +82,7 @@ let admin: string;
 
 beforeAll(async () => {
   db = createTestDb();
-  await seed(db);
+  await seed(db, TEST_SEED);
   const c = await db("admin_areas").where({ country_code: "JO", name_ar: "عبدون" }).first(db.raw("ST_X(centroid::geometry) AS lng"), db.raw("ST_Y(centroid::geometry) AS lat"));
   ABDOUN = { lng: Number(Number(c.lng).toFixed(6)), lat: Number(Number(c.lat).toFixed(6)) };
   app = buildApp();

@@ -383,10 +383,12 @@ export default function MapView(props: MapViewProps) {
     };
   }, []);
 
-  // Data updates.
+  // Data updates. Not gated on isStyleLoaded(): it is false while tiles load (e.g. right after a
+  // zoom or fly), and skipping then left the old pins on the map while the list showed the new
+  // search. Our sources exist from the first load on; before that, the load handler syncs.
   useEffect(() => {
     const map = mapRef.current;
-    if (map?.isStyleLoaded() && map.getSource(SRC_POINTS)) syncData(map, props);
+    if (map?.getSource(SRC_POINTS)) syncData(map, props);
   }, [props.points, props.polygon, props.activeId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Selected-area outline (`area=`).

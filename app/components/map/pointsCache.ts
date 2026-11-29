@@ -32,3 +32,16 @@ export function countInView(features: readonly PointFeature[], view: BBox): numb
   for (const f of features) if (pointInBBox(f.geometry.coordinates[0], f.geometry.coordinates[1], view)) n++;
   return n;
 }
+
+/**
+ * Whether the cached pins disagree with the list's total for the same search
+ * (same filters key and, in the view scope, the same bounds). Cached pins can
+ * outlive a data change that the list already reflects (e.g. listings
+ * published, removed or reseeded while the view stayed inside the cache), so
+ * the page refetches the pins when this is true. Truncated caches and other
+ * searches are not compared.
+ */
+export function pinsDisagree(entry: PointsCacheEntry | null, filtersKey: string, view: BBox | null, listTotal: number): boolean {
+  if (!entry || entry.truncated || entry.filtersKey !== filtersKey) return false;
+  return (view ? countInView(entry.features, view) : entry.features.length) !== listTotal;
+}
