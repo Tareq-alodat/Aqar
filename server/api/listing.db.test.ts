@@ -4,7 +4,7 @@ import type { Knex } from "knex";
 import { RateLimiterMemory } from "rate-limiter-flexible";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { DEV_PASSWORD, seed } from "../db/seeds/01_dev_data";
+import { DEV_PASSWORD, seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
 import { requireSecrets } from "../env";
 import { createAuthCookies } from "../services/authCookies";
@@ -120,7 +120,7 @@ function expectNoLeak(body: string, r: Row) {
 
 beforeAll(async () => {
   db = createTestDb();
-  await seed(db);
+  await seed(db, TEST_SEED);
   app = buildApp();
 });
 afterAll(async () => {

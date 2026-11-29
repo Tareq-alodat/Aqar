@@ -18,7 +18,8 @@
     "lint": "eslint .",
     "db:import-boundaries": "tsx scripts/import-boundaries.ts",
     "test:db": "vitest run --config vitest.db.config.ts",
-    "icons": "tsx scripts/generate-icons.ts"
+    "icons": "tsx scripts/generate-icons.ts",
+    "seed:fixture": "tsx scripts/build-seed-fixture.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "^5.3.0",

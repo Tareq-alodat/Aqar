@@ -1,0 +1,4397 @@
+{
+  "description": "Development seed fixture (SPEC §17). Non-synthetic entries keep only a property type, our admin-area path and image keywords; synthetic entries are generated (other governorates). Built by scripts/build-seed-fixture.ts. Not real listings.",
+  "listings": [
+    {
+      "id": "a001",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الرابية",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a002",
+      "synthetic": false,
+      "kind": "land",
+      "area": "عمان / عمان / الامير حمزة",
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "a003",
+      "synthetic": false,
+      "kind": "land",
+      "area": "عمان / عمان / تلاع العلي",
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "a004",
+      "synthetic": false,
+      "kind": "land",
+      "area": "عمان / عمان / المدينة الطبية",
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "a005",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / تلاع العلي",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a006",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / الصويفية",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a007",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / ام اذينة الغربي",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a008",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / ام اذينة الشرقي",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a009",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الظهير",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a010",
+      "synthetic": false,
+      "kind": "villa",
+      "area": "عمان / عمان / دابوق",
+      "photos": [
+        [
+          "villa",
+          "house",
+          "exterior"
+        ],
+        [
+          "villa",
+          "livingroom"
+        ],
+        [
+          "garden",
+          "house"
+        ]
+      ]
+    },
+    {
+      "id": "a011",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / الشميساني",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a012",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a013",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / ام اذينة الغربي",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a014",
+      "synthetic": false,
+      "kind": "villa",
+      "area": "عمان / عمان / الرشيد",
+      "photos": [
+        [
+          "villa",
+          "house",
+          "exterior"
+        ],
+        [
+          "villa",
+          "livingroom"
+        ],
+        [
+          "garden",
+          "house"
+        ]
+      ]
+    },
+    {
+      "id": "a015",
+      "synthetic": false,
+      "kind": "land",
+      "area": "عمان / عمان / ام اذينة الغربي",
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "a016",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / ام اذينة الشرقي",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a017",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الرشيد",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a018",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الرابية",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a019",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / عبدون",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a020",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / تلاع العلي",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a021",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / تلاع العلي",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a022",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a023",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / الرابية",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a024",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a025",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / الظهير",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a026",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / جبل عمان",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a027",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الشميساني",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a028",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الشميساني",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a029",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / الرابية",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a030",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الرابية",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a031",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / الصويفية",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a032",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a033",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / الصحابة",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a034",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / الصويفية",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a035",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الظهير",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a036",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الظهير",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a037",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الظهير",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a038",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / جبل عمان",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a039",
+      "synthetic": false,
+      "kind": "villa",
+      "area": "عمان / عمان / دابوق",
+      "photos": [
+        [
+          "villa",
+          "house",
+          "exterior"
+        ],
+        [
+          "villa",
+          "livingroom"
+        ],
+        [
+          "garden",
+          "house"
+        ]
+      ]
+    },
+    {
+      "id": "a040",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الرابية",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a041",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a042",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / الصويفية",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a043",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / ام اذينة الغربي",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a044",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / الصويفية",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a045",
+      "synthetic": false,
+      "kind": "land",
+      "area": "عمان / عمان / بدر الجديدة",
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "a046",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / الرونق",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a047",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الصويفية",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a048",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الصويفية",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a049",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / أم السماق",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a050",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a051",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / الرونق",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a052",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الجندويل",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a053",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / تلاع العلي",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a054",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الصويفية",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a055",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الرونق",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a056",
+      "synthetic": false,
+      "kind": "villa",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "villa",
+          "house",
+          "exterior"
+        ],
+        [
+          "villa",
+          "livingroom"
+        ],
+        [
+          "garden",
+          "house"
+        ]
+      ]
+    },
+    {
+      "id": "a057",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a058",
+      "synthetic": false,
+      "kind": "studio",
+      "area": "عمان / عمان / الصويفية",
+      "photos": [
+        [
+          "studio",
+          "apartment"
+        ],
+        [
+          "small",
+          "apartment"
+        ],
+        [
+          "apartment",
+          "interior"
+        ]
+      ]
+    },
+    {
+      "id": "a059",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / الجبيهة",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a060",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a061",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a062",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a063",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الصويفية",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a064",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / أم السماق",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a065",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / الرابية",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a066",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / أم السماق",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a067",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a068",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / عبدون",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a069",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / ام اذينة الغربي",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a070",
+      "synthetic": false,
+      "kind": "studio",
+      "area": "عمان / عمان / أم السماق",
+      "photos": [
+        [
+          "studio",
+          "apartment"
+        ],
+        [
+          "small",
+          "apartment"
+        ],
+        [
+          "apartment",
+          "interior"
+        ]
+      ]
+    },
+    {
+      "id": "a071",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / الرونق",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a072",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a073",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / الرابية",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a074",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / دابوق",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a075",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / تلاع العلي",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a076",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / ام اذينة الشرقي",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a077",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / عبدون",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a078",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الظهير",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a079",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الظهير",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a080",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الرونق",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a081",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a082",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الجاردنز",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a083",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a084",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / عبدون",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a085",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / أم السماق",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a086",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a087",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a088",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الصحابة",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a089",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / تلاع العلي",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a090",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الظهير",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a091",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الصويفية",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a092",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الشميساني",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a093",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / تلاع العلي",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a094",
+      "synthetic": false,
+      "kind": "office",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "office",
+          "interior"
+        ],
+        [
+          "office",
+          "desk"
+        ],
+        [
+          "office",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a095",
+      "synthetic": false,
+      "kind": "studio",
+      "area": "عمان / عمان / الصويفية",
+      "photos": [
+        [
+          "studio",
+          "apartment"
+        ],
+        [
+          "small",
+          "apartment"
+        ],
+        [
+          "apartment",
+          "interior"
+        ]
+      ]
+    },
+    {
+      "id": "a096",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / أم السماق",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a097",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الصويفية",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a098",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / عبدون",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a099",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / دابوق",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a100",
+      "synthetic": false,
+      "kind": "land",
+      "area": "عمان / عمان / عبدون",
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "a101",
+      "synthetic": false,
+      "kind": "land",
+      "area": "جرش",
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "a102",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a103",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / تلاع العلي",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a104",
+      "synthetic": false,
+      "kind": "penthouse",
+      "area": "عمان / عمان / أم السماق",
+      "photos": [
+        [
+          "penthouse",
+          "livingroom"
+        ],
+        [
+          "rooftop",
+          "terrace"
+        ],
+        [
+          "apartment",
+          "terrace"
+        ]
+      ]
+    },
+    {
+      "id": "a105",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / الرابية",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "a106",
+      "synthetic": false,
+      "kind": "apartment",
+      "area": "عمان / عمان / خلدا",
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s001",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "إربد / إربد",
+      "place": {
+        "ar": "إربد",
+        "en": "Irbid",
+        "lng": 35.85,
+        "lat": 32.5556,
+        "radiusM": 1800
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s002",
+      "synthetic": true,
+      "kind": "house",
+      "area": "إربد",
+      "place": {
+        "ar": "الرمثا",
+        "en": "Ramtha",
+        "lng": 36.0069,
+        "lat": 32.559,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s003",
+      "synthetic": true,
+      "kind": "house",
+      "area": "إربد",
+      "place": {
+        "ar": "الحصن",
+        "en": "Al-Husn",
+        "lng": 35.88,
+        "lat": 32.487,
+        "radiusM": 1200
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s004",
+      "synthetic": true,
+      "kind": "land",
+      "area": "إربد",
+      "place": {
+        "ar": "الشونة الشمالية",
+        "en": "North Shuneh",
+        "lng": 35.6086,
+        "lat": 32.6106,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s005",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "إربد / إربد",
+      "place": {
+        "ar": "إربد",
+        "en": "Irbid",
+        "lng": 35.85,
+        "lat": 32.5556,
+        "radiusM": 1800
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s006",
+      "synthetic": true,
+      "kind": "chalet",
+      "area": "إربد",
+      "place": {
+        "ar": "الشونة الشمالية",
+        "en": "North Shuneh",
+        "lng": 35.6086,
+        "lat": 32.6106,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "chalet",
+          "pool"
+        ],
+        [
+          "chalet",
+          "livingroom"
+        ],
+        [
+          "chalet",
+          "garden"
+        ]
+      ]
+    },
+    {
+      "id": "s007",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "إربد / إربد",
+      "place": {
+        "ar": "إربد",
+        "en": "Irbid",
+        "lng": 35.85,
+        "lat": 32.5556,
+        "radiusM": 1800
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s008",
+      "synthetic": true,
+      "kind": "chalet",
+      "area": "إربد",
+      "place": {
+        "ar": "الشونة الشمالية",
+        "en": "North Shuneh",
+        "lng": 35.6086,
+        "lat": 32.6106,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "chalet",
+          "pool"
+        ],
+        [
+          "chalet",
+          "livingroom"
+        ],
+        [
+          "chalet",
+          "garden"
+        ]
+      ]
+    },
+    {
+      "id": "s009",
+      "synthetic": true,
+      "kind": "land",
+      "area": "إربد",
+      "place": {
+        "ar": "الحصن",
+        "en": "Al-Husn",
+        "lng": 35.88,
+        "lat": 32.487,
+        "radiusM": 1200
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s010",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "إربد / إربد",
+      "place": {
+        "ar": "إربد",
+        "en": "Irbid",
+        "lng": 35.85,
+        "lat": 32.5556,
+        "radiusM": 1800
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s011",
+      "synthetic": true,
+      "kind": "house",
+      "area": "إربد",
+      "place": {
+        "ar": "الحصن",
+        "en": "Al-Husn",
+        "lng": 35.88,
+        "lat": 32.487,
+        "radiusM": 1200
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s012",
+      "synthetic": true,
+      "kind": "chalet",
+      "area": "إربد",
+      "place": {
+        "ar": "الشونة الشمالية",
+        "en": "North Shuneh",
+        "lng": 35.6086,
+        "lat": 32.6106,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "chalet",
+          "pool"
+        ],
+        [
+          "chalet",
+          "livingroom"
+        ],
+        [
+          "chalet",
+          "garden"
+        ]
+      ]
+    },
+    {
+      "id": "s013",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "إربد",
+      "place": {
+        "ar": "الرمثا",
+        "en": "Ramtha",
+        "lng": 36.0069,
+        "lat": 32.559,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s014",
+      "synthetic": true,
+      "kind": "house",
+      "area": "إربد",
+      "place": {
+        "ar": "الرمثا",
+        "en": "Ramtha",
+        "lng": 36.0069,
+        "lat": 32.559,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s015",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "إربد / إربد",
+      "place": {
+        "ar": "إربد",
+        "en": "Irbid",
+        "lng": 35.85,
+        "lat": 32.5556,
+        "radiusM": 1800
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s016",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "إربد / إربد",
+      "place": {
+        "ar": "إربد",
+        "en": "Irbid",
+        "lng": 35.85,
+        "lat": 32.5556,
+        "radiusM": 1800
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s017",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "الزرقاء / الزرقاء",
+      "place": {
+        "ar": "الزرقاء",
+        "en": "Zarqa",
+        "lng": 36.088,
+        "lat": 32.0728,
+        "radiusM": 1800
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s018",
+      "synthetic": true,
+      "kind": "house",
+      "area": "الزرقاء",
+      "place": {
+        "ar": "الرصيفة",
+        "en": "Russeifa",
+        "lng": 36.0464,
+        "lat": 32.0178,
+        "radiusM": 1200
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s019",
+      "synthetic": true,
+      "kind": "land",
+      "area": "الزرقاء",
+      "place": {
+        "ar": "الهاشمية",
+        "en": "Hashemiya",
+        "lng": 36.1059,
+        "lat": 32.1205,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s020",
+      "synthetic": true,
+      "kind": "land",
+      "area": "الزرقاء",
+      "place": {
+        "ar": "الضليل",
+        "en": "Dhuleil",
+        "lng": 36.276,
+        "lat": 32.127,
+        "radiusM": 2500
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s021",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "الزرقاء",
+      "place": {
+        "ar": "الرصيفة",
+        "en": "Russeifa",
+        "lng": 36.0464,
+        "lat": 32.0178,
+        "radiusM": 1200
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s022",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "الزرقاء",
+      "place": {
+        "ar": "الرصيفة",
+        "en": "Russeifa",
+        "lng": 36.0464,
+        "lat": 32.0178,
+        "radiusM": 1200
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s023",
+      "synthetic": true,
+      "kind": "house",
+      "area": "الزرقاء",
+      "place": {
+        "ar": "الهاشمية",
+        "en": "Hashemiya",
+        "lng": 36.1059,
+        "lat": 32.1205,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s024",
+      "synthetic": true,
+      "kind": "office",
+      "area": "الزرقاء / الزرقاء",
+      "place": {
+        "ar": "الزرقاء",
+        "en": "Zarqa",
+        "lng": 36.088,
+        "lat": 32.0728,
+        "radiusM": 1800
+      },
+      "photos": [
+        [
+          "office",
+          "interior"
+        ],
+        [
+          "office",
+          "desk"
+        ],
+        [
+          "office",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s025",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "الزرقاء / الزرقاء",
+      "place": {
+        "ar": "الزرقاء",
+        "en": "Zarqa",
+        "lng": 36.088,
+        "lat": 32.0728,
+        "radiusM": 1800
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s026",
+      "synthetic": true,
+      "kind": "office",
+      "area": "الزرقاء / الزرقاء",
+      "place": {
+        "ar": "الزرقاء",
+        "en": "Zarqa",
+        "lng": 36.088,
+        "lat": 32.0728,
+        "radiusM": 1800
+      },
+      "photos": [
+        [
+          "office",
+          "interior"
+        ],
+        [
+          "office",
+          "desk"
+        ],
+        [
+          "office",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s027",
+      "synthetic": true,
+      "kind": "land",
+      "area": "الزرقاء",
+      "place": {
+        "ar": "الهاشمية",
+        "en": "Hashemiya",
+        "lng": 36.1059,
+        "lat": 32.1205,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s028",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "الزرقاء",
+      "place": {
+        "ar": "الرصيفة",
+        "en": "Russeifa",
+        "lng": 36.0464,
+        "lat": 32.0178,
+        "radiusM": 1200
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s029",
+      "synthetic": true,
+      "kind": "shop",
+      "area": "الزرقاء / الزرقاء",
+      "place": {
+        "ar": "الزرقاء",
+        "en": "Zarqa",
+        "lng": 36.088,
+        "lat": 32.0728,
+        "radiusM": 1800
+      },
+      "photos": [
+        [
+          "shop",
+          "storefront"
+        ],
+        [
+          "shop",
+          "interior"
+        ],
+        [
+          "commercial",
+          "street"
+        ]
+      ]
+    },
+    {
+      "id": "s030",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "الزرقاء / الزرقاء",
+      "place": {
+        "ar": "الزرقاء",
+        "en": "Zarqa",
+        "lng": 36.088,
+        "lat": 32.0728,
+        "radiusM": 1800
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s031",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "البلقاء",
+      "place": {
+        "ar": "السلط",
+        "en": "Salt",
+        "lng": 35.7272,
+        "lat": 32.0392,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s032",
+      "synthetic": true,
+      "kind": "house",
+      "area": "البلقاء",
+      "place": {
+        "ar": "الفحيص",
+        "en": "Fuheis",
+        "lng": 35.7724,
+        "lat": 32.0153,
+        "radiusM": 1200
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s033",
+      "synthetic": true,
+      "kind": "house",
+      "area": "البلقاء",
+      "place": {
+        "ar": "عين الباشا",
+        "en": "Ain Al-Basha",
+        "lng": 35.84,
+        "lat": 32.06,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s034",
+      "synthetic": true,
+      "kind": "chalet",
+      "area": "البلقاء",
+      "place": {
+        "ar": "دير علا",
+        "en": "Deir Alla",
+        "lng": 35.62,
+        "lat": 32.196,
+        "radiusM": 2500
+      },
+      "photos": [
+        [
+          "chalet",
+          "pool"
+        ],
+        [
+          "chalet",
+          "livingroom"
+        ],
+        [
+          "chalet",
+          "garden"
+        ]
+      ]
+    },
+    {
+      "id": "s035",
+      "synthetic": true,
+      "kind": "chalet",
+      "area": "البلقاء",
+      "place": {
+        "ar": "البحر الميت",
+        "en": "Dead Sea",
+        "lng": 35.59,
+        "lat": 31.77,
+        "radiusM": 2000
+      },
+      "photos": [
+        [
+          "chalet",
+          "pool"
+        ],
+        [
+          "chalet",
+          "livingroom"
+        ],
+        [
+          "chalet",
+          "garden"
+        ]
+      ]
+    },
+    {
+      "id": "s036",
+      "synthetic": true,
+      "kind": "house",
+      "area": "البلقاء",
+      "place": {
+        "ar": "السلط",
+        "en": "Salt",
+        "lng": 35.7272,
+        "lat": 32.0392,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s037",
+      "synthetic": true,
+      "kind": "land",
+      "area": "البلقاء",
+      "place": {
+        "ar": "البحر الميت",
+        "en": "Dead Sea",
+        "lng": 35.59,
+        "lat": 31.77,
+        "radiusM": 2000
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s038",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "البلقاء",
+      "place": {
+        "ar": "السلط",
+        "en": "Salt",
+        "lng": 35.7272,
+        "lat": 32.0392,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s039",
+      "synthetic": true,
+      "kind": "land",
+      "area": "البلقاء",
+      "place": {
+        "ar": "عين الباشا",
+        "en": "Ain Al-Basha",
+        "lng": 35.84,
+        "lat": 32.06,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s040",
+      "synthetic": true,
+      "kind": "farm",
+      "area": "البلقاء",
+      "place": {
+        "ar": "البحر الميت",
+        "en": "Dead Sea",
+        "lng": 35.59,
+        "lat": 31.77,
+        "radiusM": 2000
+      },
+      "photos": [
+        [
+          "farm",
+          "house"
+        ],
+        [
+          "farm",
+          "trees"
+        ],
+        [
+          "farm",
+          "land"
+        ]
+      ]
+    },
+    {
+      "id": "s041",
+      "synthetic": true,
+      "kind": "land",
+      "area": "البلقاء",
+      "place": {
+        "ar": "الفحيص",
+        "en": "Fuheis",
+        "lng": 35.7724,
+        "lat": 32.0153,
+        "radiusM": 1200
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s042",
+      "synthetic": true,
+      "kind": "house",
+      "area": "البلقاء",
+      "place": {
+        "ar": "السلط",
+        "en": "Salt",
+        "lng": 35.7272,
+        "lat": 32.0392,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s043",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "المفرق",
+      "place": {
+        "ar": "المفرق",
+        "en": "Mafraq",
+        "lng": 36.2081,
+        "lat": 32.3433,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s044",
+      "synthetic": true,
+      "kind": "house",
+      "area": "المفرق",
+      "place": {
+        "ar": "الخالدية",
+        "en": "Al-Khalidiya",
+        "lng": 36.3,
+        "lat": 32.18,
+        "radiusM": 2500
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s045",
+      "synthetic": true,
+      "kind": "house",
+      "area": "المفرق",
+      "place": {
+        "ar": "رحاب",
+        "en": "Rihab",
+        "lng": 36.07,
+        "lat": 32.32,
+        "radiusM": 2000
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s046",
+      "synthetic": true,
+      "kind": "land",
+      "area": "المفرق",
+      "place": {
+        "ar": "المفرق",
+        "en": "Mafraq",
+        "lng": 36.2081,
+        "lat": 32.3433,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s047",
+      "synthetic": true,
+      "kind": "shop",
+      "area": "المفرق",
+      "place": {
+        "ar": "المفرق",
+        "en": "Mafraq",
+        "lng": 36.2081,
+        "lat": 32.3433,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "shop",
+          "storefront"
+        ],
+        [
+          "shop",
+          "interior"
+        ],
+        [
+          "commercial",
+          "street"
+        ]
+      ]
+    },
+    {
+      "id": "s048",
+      "synthetic": true,
+      "kind": "farm",
+      "area": "المفرق",
+      "place": {
+        "ar": "الخالدية",
+        "en": "Al-Khalidiya",
+        "lng": 36.3,
+        "lat": 32.18,
+        "radiusM": 2500
+      },
+      "photos": [
+        [
+          "farm",
+          "house"
+        ],
+        [
+          "farm",
+          "trees"
+        ],
+        [
+          "farm",
+          "land"
+        ]
+      ]
+    },
+    {
+      "id": "s049",
+      "synthetic": true,
+      "kind": "land",
+      "area": "المفرق",
+      "place": {
+        "ar": "رحاب",
+        "en": "Rihab",
+        "lng": 36.07,
+        "lat": 32.32,
+        "radiusM": 2000
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s050",
+      "synthetic": true,
+      "kind": "land",
+      "area": "العقبة / العقبة",
+      "place": {
+        "ar": "العقبة",
+        "en": "Aqaba",
+        "lng": 35.0063,
+        "lat": 29.532,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s051",
+      "synthetic": true,
+      "kind": "chalet",
+      "area": "العقبة",
+      "place": {
+        "ar": "الشاطئ الجنوبي",
+        "en": "South Beach",
+        "lng": 34.98,
+        "lat": 29.42,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "chalet",
+          "pool"
+        ],
+        [
+          "chalet",
+          "livingroom"
+        ],
+        [
+          "chalet",
+          "garden"
+        ]
+      ]
+    },
+    {
+      "id": "s052",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "العقبة / العقبة",
+      "place": {
+        "ar": "العقبة",
+        "en": "Aqaba",
+        "lng": 35.0063,
+        "lat": 29.532,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s053",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "العقبة",
+      "place": {
+        "ar": "الشاطئ الجنوبي",
+        "en": "South Beach",
+        "lng": 34.98,
+        "lat": 29.42,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s054",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "العقبة / العقبة",
+      "place": {
+        "ar": "العقبة",
+        "en": "Aqaba",
+        "lng": 35.0063,
+        "lat": 29.532,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s055",
+      "synthetic": true,
+      "kind": "shop",
+      "area": "العقبة / العقبة",
+      "place": {
+        "ar": "العقبة",
+        "en": "Aqaba",
+        "lng": 35.0063,
+        "lat": 29.532,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "shop",
+          "storefront"
+        ],
+        [
+          "shop",
+          "interior"
+        ],
+        [
+          "commercial",
+          "street"
+        ]
+      ]
+    },
+    {
+      "id": "s056",
+      "synthetic": true,
+      "kind": "chalet",
+      "area": "العقبة",
+      "place": {
+        "ar": "الشاطئ الجنوبي",
+        "en": "South Beach",
+        "lng": 34.98,
+        "lat": 29.42,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "chalet",
+          "pool"
+        ],
+        [
+          "chalet",
+          "livingroom"
+        ],
+        [
+          "chalet",
+          "garden"
+        ]
+      ]
+    },
+    {
+      "id": "s057",
+      "synthetic": true,
+      "kind": "house",
+      "area": "مادبا",
+      "place": {
+        "ar": "مادبا",
+        "en": "Madaba",
+        "lng": 35.7939,
+        "lat": 31.716,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s058",
+      "synthetic": true,
+      "kind": "land",
+      "area": "مادبا",
+      "place": {
+        "ar": "ماعين",
+        "en": "Ma'in",
+        "lng": 35.73,
+        "lat": 31.684,
+        "radiusM": 2000
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s059",
+      "synthetic": true,
+      "kind": "land",
+      "area": "مادبا",
+      "place": {
+        "ar": "ذيبان",
+        "en": "Dhiban",
+        "lng": 35.782,
+        "lat": 31.499,
+        "radiusM": 2000
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s060",
+      "synthetic": true,
+      "kind": "chalet",
+      "area": "مادبا",
+      "place": {
+        "ar": "ماعين",
+        "en": "Ma'in",
+        "lng": 35.73,
+        "lat": 31.684,
+        "radiusM": 2000
+      },
+      "photos": [
+        [
+          "chalet",
+          "pool"
+        ],
+        [
+          "chalet",
+          "livingroom"
+        ],
+        [
+          "chalet",
+          "garden"
+        ]
+      ]
+    },
+    {
+      "id": "s061",
+      "synthetic": true,
+      "kind": "land",
+      "area": "مادبا",
+      "place": {
+        "ar": "ماعين",
+        "en": "Ma'in",
+        "lng": 35.73,
+        "lat": 31.684,
+        "radiusM": 2000
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s062",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "مادبا",
+      "place": {
+        "ar": "مادبا",
+        "en": "Madaba",
+        "lng": 35.7939,
+        "lat": 31.716,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s063",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "جرش",
+      "place": {
+        "ar": "جرش",
+        "en": "Jerash",
+        "lng": 35.8961,
+        "lat": 32.2747,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s064",
+      "synthetic": true,
+      "kind": "house",
+      "area": "جرش",
+      "place": {
+        "ar": "سوف",
+        "en": "Souf",
+        "lng": 35.837,
+        "lat": 32.313,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s065",
+      "synthetic": true,
+      "kind": "land",
+      "area": "جرش",
+      "place": {
+        "ar": "ساكب",
+        "en": "Sakib",
+        "lng": 35.81,
+        "lat": 32.285,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s066",
+      "synthetic": true,
+      "kind": "house",
+      "area": "جرش",
+      "place": {
+        "ar": "سوف",
+        "en": "Souf",
+        "lng": 35.837,
+        "lat": 32.313,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s067",
+      "synthetic": true,
+      "kind": "house",
+      "area": "جرش",
+      "place": {
+        "ar": "ساكب",
+        "en": "Sakib",
+        "lng": 35.81,
+        "lat": 32.285,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s068",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "الكرك",
+      "place": {
+        "ar": "الكرك",
+        "en": "Karak",
+        "lng": 35.7047,
+        "lat": 31.185,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s069",
+      "synthetic": true,
+      "kind": "house",
+      "area": "الكرك",
+      "place": {
+        "ar": "المزار الجنوبي",
+        "en": "Al-Mazar Al-Janoubi",
+        "lng": 35.692,
+        "lat": 31.067,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s070",
+      "synthetic": true,
+      "kind": "land",
+      "area": "الكرك",
+      "place": {
+        "ar": "غور الصافي",
+        "en": "Ghor Al-Safi",
+        "lng": 35.47,
+        "lat": 31.03,
+        "radiusM": 2500
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s071",
+      "synthetic": true,
+      "kind": "land",
+      "area": "الكرك",
+      "place": {
+        "ar": "المزار الجنوبي",
+        "en": "Al-Mazar Al-Janoubi",
+        "lng": 35.692,
+        "lat": 31.067,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s072",
+      "synthetic": true,
+      "kind": "land",
+      "area": "الكرك",
+      "place": {
+        "ar": "الكرك",
+        "en": "Karak",
+        "lng": 35.7047,
+        "lat": 31.185,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s073",
+      "synthetic": true,
+      "kind": "land",
+      "area": "عجلون",
+      "place": {
+        "ar": "عجلون",
+        "en": "Ajloun",
+        "lng": 35.7519,
+        "lat": 32.3326,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s074",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "عجلون",
+      "place": {
+        "ar": "عنجرة",
+        "en": "Anjara",
+        "lng": 35.753,
+        "lat": 32.306,
+        "radiusM": 1200
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s075",
+      "synthetic": true,
+      "kind": "chalet",
+      "area": "عجلون",
+      "place": {
+        "ar": "اشتفينا",
+        "en": "Ishtafeena",
+        "lng": 35.76,
+        "lat": 32.35,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "chalet",
+          "pool"
+        ],
+        [
+          "chalet",
+          "livingroom"
+        ],
+        [
+          "chalet",
+          "garden"
+        ]
+      ]
+    },
+    {
+      "id": "s076",
+      "synthetic": true,
+      "kind": "house",
+      "area": "عجلون",
+      "place": {
+        "ar": "عجلون",
+        "en": "Ajloun",
+        "lng": 35.7519,
+        "lat": 32.3326,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s077",
+      "synthetic": true,
+      "kind": "house",
+      "area": "عجلون",
+      "place": {
+        "ar": "عجلون",
+        "en": "Ajloun",
+        "lng": 35.7519,
+        "lat": 32.3326,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s078",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "معان",
+      "place": {
+        "ar": "معان",
+        "en": "Ma'an",
+        "lng": 35.7341,
+        "lat": 30.1962,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s079",
+      "synthetic": true,
+      "kind": "house",
+      "area": "معان",
+      "place": {
+        "ar": "وادي موسى",
+        "en": "Wadi Musa",
+        "lng": 35.479,
+        "lat": 30.321,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "house",
+          "exterior"
+        ],
+        [
+          "house",
+          "livingroom"
+        ],
+        [
+          "house",
+          "kitchen"
+        ]
+      ]
+    },
+    {
+      "id": "s080",
+      "synthetic": true,
+      "kind": "shop",
+      "area": "معان",
+      "place": {
+        "ar": "معان",
+        "en": "Ma'an",
+        "lng": 35.7341,
+        "lat": 30.1962,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "shop",
+          "storefront"
+        ],
+        [
+          "shop",
+          "interior"
+        ],
+        [
+          "commercial",
+          "street"
+        ]
+      ]
+    },
+    {
+      "id": "s081",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "معان",
+      "place": {
+        "ar": "معان",
+        "en": "Ma'an",
+        "lng": 35.7341,
+        "lat": 30.1962,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s082",
+      "synthetic": true,
+      "kind": "apartment",
+      "area": "الطفيلة",
+      "place": {
+        "ar": "الطفيلة",
+        "en": "Tafilah",
+        "lng": 35.604,
+        "lat": 30.8375,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "apartment",
+          "livingroom"
+        ],
+        [
+          "apartment",
+          "bedroom"
+        ],
+        [
+          "residential",
+          "building"
+        ]
+      ]
+    },
+    {
+      "id": "s083",
+      "synthetic": true,
+      "kind": "land",
+      "area": "الطفيلة",
+      "place": {
+        "ar": "بصيرا",
+        "en": "Busayra",
+        "lng": 35.607,
+        "lat": 30.731,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    },
+    {
+      "id": "s084",
+      "synthetic": true,
+      "kind": "land",
+      "area": "الطفيلة",
+      "place": {
+        "ar": "الطفيلة",
+        "en": "Tafilah",
+        "lng": 35.604,
+        "lat": 30.8375,
+        "radiusM": 1500
+      },
+      "photos": [
+        [
+          "land",
+          "plot"
+        ],
+        [
+          "field",
+          "land"
+        ],
+        [
+          "empty",
+          "lot"
+        ]
+      ]
+    }
+  ]
+}

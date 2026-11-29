@@ -3,7 +3,7 @@ import type { Knex } from "knex";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { encodePolygon } from "../../app/shared/schemas/mapSearch";
-import { seed } from "../db/seeds/01_dev_data";
+import { seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
 import { clearOutlineCache } from "../services/areaService";
 import { createLimiters } from "../services/rateLimitService";
@@ -35,7 +35,7 @@ const outlineRing = async (id: number): Promise<Array<[number, number]>> => {
 
 beforeAll(async () => {
   db = createTestDb();
-  await seed(db);
+  await seed(db, TEST_SEED);
   clearOutlineCache();
   app = buildApp();
 });
