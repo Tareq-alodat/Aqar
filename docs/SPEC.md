@@ -133,7 +133,7 @@ Visitors (not logged in) can browse the map, view listings, call the listing's s
 ### 4.1 Fields
 **Basic:** `title_ar`, `title_en`, `description_ar`, `description_en` (at least one language required; the missing one falls back to the other on display), `category ENUM[house, apartment, land, villa, commercial]`, `listing_type ENUM[sale, rent, exchange]`, `rent_period ENUM[monthly, yearly]` (rent only), `price numeric(14,3)` (null allowed only for `exchange`), `currency` (copied from country, not user input).
 
-**Features:** `area_sqm`, `bedrooms`, `bathrooms`, `floors`, `floor_number`, `age_years`, `parking`, `garden`, `pool`, `elevator`, `furnished ENUM[yes, no, partial]`, `amenities text[]` (from a fixed tag list in i18n). Land listings hide room/floor fields.
+**Features:** `area_sqm`, `bedrooms`, `bathrooms`, `floors`, `floor_number`, `age_years`, `parking`, `garden`, `pool`, `elevator`, `furnished ENUM[yes, no, partial]`, `amenities text[]` (from a fixed tag list in i18n), and from milestone 12b the optional `finishing` and `view` (fixed lists in i18n; they feed the value-range factors, §28.2). Land listings hide room/floor fields.
 
 **Location:** `point geography(Point,4326)` (true pin), `display_point geography(Point,4326)`, `location_precision` (no longer a user setting: always `approximate`, enforced by a CHECK; the column stays for compatibility), `admin_area_id FK`, `address jsonb` (typed address fields per §2.3; replaces `street_ar/en`), `country_code FK`. Unit identifiers live in `property_identifiers` (§2.4).
 
@@ -535,7 +535,7 @@ Done: 1–6, 4b, 7a (supervisor model), 7b (moderation) and 7b-2 (supervisor ava
 
 12. **Listing page extras:** display currency conversion with stored rates (§24) and the financing calculator (§25).
 
-**12b. Aqar Intelligence baseline & phase-1 indicators** (after milestone 12): `market_baselines` and its versioned CSV import (area matching, unmatched-row report), super_admin editing (audited); `market_series` seeded from its CSV and updated monthly; per-listing indicators (price vs area, estimated value range v0, confidence, estimated monthly mortgage payment) on the listing page and in the submit wizard, with the "reference estimate" label and the friendly notice above +25 % (§28.1–28.3).
+**12b. Aqar Intelligence baseline & phase-1 indicators** (after milestone 12): `market_baselines` and its versioned CSV import (area matching, governorate aliases, the parent mapping in §28.1, report of rows still unmatched), super_admin editing (audited); optional **`finishing`** and **`view`** fields on the listing form (wizard step and edit, both languages; used by the value-range factors); `market_series` seeded from its CSV and updated monthly; per-listing indicators (price vs area, estimated value range v0, confidence, estimated monthly mortgage payment) on the listing page and in the submit wizard, with the "reference estimate" label and the friendly notice above +25 % (§28.1–28.3).
 13. **SEO:** area pages, meta/JSON-LD, hreflang, sitemap, robots.
 14. **Hardening:** tests for contact privacy (real phone, buyers' details, true point never in public responses or rendered HTML; scope isolation between supervisors), Playwright happy paths, performance check with 10k seeded listings. **First map load:** after a dev server restart the first map page load sometimes showed no pins or no map; check first-load behaviour (SSR first paint, client hydration, MapLibre init) and fix it if it is real (and not only the dev server's first-request bundling).
 15. **Launch readiness:** the server refuses to start in production while the active terms version is a draft (§20); email sending (free-tier provider), password reset, email verification (required before submitting listings), new-device login notice, personal-data export and account deletion (§20). **Account deletion anonymises the user** instead of deleting the `users` row (personal fields cleared or replaced, sessions and refresh tokens revoked, listings handled per §20), because `audit_log` and `status_history` reference users with `ON DELETE RESTRICT`.
@@ -722,10 +722,24 @@ Before the platform has its own data, each area and type gets a **reference base
   - `metric`: e.g. `sale_price_per_m2`, `rent_monthly`.
   - `confidence ENUM[very_low, low, medium, high]`.
   - `method`: free text, e.g. `listing_average`, `2020_range_uplifted`, `crowd_index`, `listing_sample`, `cost_plus_land`, `press_range`.
-  - Unique on (`admin_area_id`, `property_type`, `metric`, `as_of`).
+  - `source_area_ar` / `source_area_en`: the area name as the source gave it.
+  - `segment`: nullable text, used when several source areas map to the same `admin_area`, e.g. `centre` and `outside`.
+  - `mapped_to_parent bool`: true when the source area had no exact match and the row sits on a parent area (see the mapping below).
+  - Unique on (`admin_area_id`, `property_type`, `metric`, `as_of`, `segment`), with nulls treated as equal.
 - **Import:** a **versioned import script** (e.g. `npm run intelligence:import-baseline -- <csv>`) reads `docs/intelligence/aqar-intelligence-seed-baseline-2026-11.csv`.
   - **Area matching:** the CSV names areas, not ids (`governorate_ar/en`, `area_ar/en`). The script maps them to `admin_areas` using the normalised name (`aqar_normalize_ar`, §5.6), inside the governorate.
-  - **Unmatched rows** are **reported and skipped**, never guessed. Examples: "Amman centre / outside", "Irbid serviced areas" and "Residential areas" in Aqaba have no `admin_areas` match.
+  - **Governorate aliases:** the CSV calls Amman governorate "العاصمة" (the capital); in `admin_areas` it is "عمان". The script holds the governorate aliases with the mapping below.
+  - **Parent mapping** for source areas with no `admin_areas` match. Each row goes to the nearest parent area, with `mapped_to_parent = true`. The mapping is a versioned list in the import script, and this table is its record:
+
+    | Source area (CSV) | Rows | Mapped to | `segment` | Use |
+    |---|---|---|---|---|
+    | عمّان المركزية / Amman centre | rent, `apartment_1BR` and `apartment_3BR` | Amman **governorate** | `centre` | General rent reference for Amman |
+    | عمّان خارج المركز / Amman outside | rent, `apartment_1BR` and `apartment_3BR` | Amman **governorate** | `outside` | General rent reference for Amman |
+    | إربد (مناطق مخدومة) / Irbid serviced areas | land, sale per m² | Irbid **city** | — | City-level land reference |
+    | السكنيات / Residential areas (Aqaba) | apartment, sale per m² | Aqaba **city** | — | City-level apartment reference |
+
+  - **Fallback use:** a parent-mapped row is a fallback only. Indicators use it only when the listing's own area, and any area between it and that parent, have no data. The confidence indicator says the figure is a wider-area reference.
+  - **Rows still unmatched:** a row that matches neither an area nor the mapping is **reported and not imported**, never guessed. A new mapping entry, added to the script and to this table, brings it in.
   - **Bedroom-band types** (`apartment_1BR`, `apartment_3BR`) are stored as given. They are reference rows for rent and do not feed the per-m² formula.
   - **Re-running is idempotent:** the script upserts on the unique key, and the report lists inserted, updated, unmatched and invalid rows.
 - **Editing:** the super_admin can edit baselines in the back office (add, edit, retire). Every change is audited (`audit_log`, before/after), and baselines are never deleted.
@@ -739,7 +753,8 @@ Before the platform has its own data, each area and type gets a **reference base
   - The area median comes from the deepest area with data: the listing's area, else its city, else its governorate.
 - **Estimated value range (v0 formula):** area median per m² × the listing's area × factors.
   - **Factors:** floor, age, finishing, size band and view. Each factor is a constant in code, versioned with the formula (`v0`).
-  - **Missing input:** when a listing lacks an input (finishing and view are not listing fields yet, §4.1), that factor is neutral (1.0).
+  - **New listing fields (milestone 12b):** optional `finishing` and `view`. They are added to the listing form and to §4.1, with values from fixed lists in i18n, and are never required.
+  - **Missing input:** when a listing lacks an input (e.g. listings without `finishing` or `view`), that factor is neutral (1.0).
   - **Range:** ±8 % at high confidence, ±15 % at medium, ±25 % at low. With very low confidence, no range is shown.
 - **Confidence indicator:** from the sample size, the share of verified prices and the age of the data (`as_of`, or the newest listing). Shown as a level (low / medium / high) with a short explanation.
 - **Estimated monthly mortgage payment:**
