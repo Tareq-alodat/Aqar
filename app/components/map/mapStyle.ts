@@ -73,3 +73,8 @@ export function controlPosition(position: LogicalPosition, dir: "rtl" | "ltr"): 
   const physical = (side === "start") === (dir === "ltr") ? "left" : "right";
   return `${vertical}-${physical}` as ControlPosition;
 }
+
+/** Touch-only devices (no hover, coarse pointer): they pinch to zoom, so the +/− buttons are left out. */
+export function isTouchOnly(): boolean {
+  return typeof window !== "undefined" && window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+}

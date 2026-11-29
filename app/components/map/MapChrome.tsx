@@ -1,5 +1,5 @@
-import { X } from "lucide-react";
-import { useEffect } from "react";
+import { ArrowLeft, Layers, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useLocale, useT } from "~/i18n/useT";
 import type { ActiveCountry } from "~/shared/countries";
 import type { BBox } from "~/shared/geo";
@@ -8,27 +8,58 @@ import type { AreaSummary } from "./types";
 
 const panel = "rounded-xl border border-border bg-surface/95 shadow-lg backdrop-blur";
 
+export interface Crumb {
+  key: string;
+  label: string;
+  bbox: BBox | null;
+}
+
 /**
- * Full address path of the area in view (SPEC §5.2 drill-down):
- * country › governorate › city › area. Each part zooms back out to it.
+ * Consecutive parts with the same name collapse into one, keeping the deeper
+ * one ("الأردن › عمان › عمان › خلدا" → "الأردن › عمان › خلدا": Amman
+ * governorate and Amman city).
+ */
+export function collapseCrumbs(crumbs: Crumb[]): Crumb[] {
+  return crumbs.filter((c, i) => i === crumbs.length - 1 || c.label !== crumbs[i + 1]!.label);
+}
+
+/**
+ * Address path of the area in view (SPEC §5.2 drill-down):
+ * country › governorate › city › area; each part zooms back out to it.
+ * Below md only the last two parts show, with a back button to the part
+ * before them, so the pill stays small over the map.
  */
 export function AreaPath({ country, countryBBox, path }: { country: ActiveCountry; countryBBox: BBox | null; path: AreaSummary[] }) {
   const t = useT();
   const locale = useLocale();
   const fitTo = useMapUi((s) => s.fitTo);
-  const crumbs: Array<{ key: string; label: string; bbox: BBox | null }> = [
+  const crumbs = collapseCrumbs([
     { key: "country", label: t(`countries.${country}`), bbox: countryBBox },
     ...path.map((a) => ({ key: String(a.id), label: locale === "ar" ? a.nameAr : a.nameEn, bbox: a.bbox })),
-  ];
+  ]);
+  // Below md: the part before the last two, for the back button.
+  const before = crumbs.length > 2 ? crumbs[crumbs.length - 3]! : null;
   return (
-    <nav aria-label={t("map.path")} className={`${panel} max-w-full overflow-x-auto px-3 py-1.5`}>
+    <nav aria-label={t("map.path")} className={`${panel} flex max-w-full items-center gap-1 overflow-x-auto px-2 py-1 md:px-3 md:py-1.5`}>
+      {before?.bbox && (
+        <button
+          type="button"
+          onClick={() => fitTo(before.bbox!)}
+          aria-label={t("map.pathBack", { area: before.label })}
+          title={t("map.pathBack", { area: before.label })}
+          className="flex size-6 shrink-0 items-center justify-center rounded-full text-muted hover:bg-card hover:text-primary-text md:hidden"
+        >
+          <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
+        </button>
+      )}
       <ol className="flex items-center gap-1.5 whitespace-nowrap text-sm">
         {crumbs.map((c, i) => {
           const last = i === crumbs.length - 1;
+          const hiddenOnPhone = i < crumbs.length - 2 ? "max-md:hidden" : "";
           return (
-            <li key={c.key} className="flex items-center gap-1.5">
+            <li key={c.key} className={`flex items-center gap-1.5 ${hiddenOnPhone}`}>
               {i > 0 && (
-                <span aria-hidden="true" className="text-muted">
+                <span aria-hidden="true" className={`text-muted ${i === crumbs.length - 2 ? "max-md:hidden" : ""}`}>
                   ›
                 </span>
               )}
@@ -46,6 +77,51 @@ export function AreaPath({ country, countryBBox, path }: { country: ActiveCountr
         })}
       </ol>
     </nav>
+  );
+}
+
+/**
+ * Below md: the jump dropdowns and the draw / "search as I move" controls
+ * behind one icon button, opening a small menu (closes on Escape, outside
+ * click or after a choice), so they do not cover the pins.
+ */
+export function MapToolsMenu({ children }: { children: ReactNode }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={menuId}
+        aria-label={t("map.tools")}
+        title={t("map.tools")}
+        onClick={() => setOpen((o) => !o)}
+        className={`${panel} flex size-9 items-center justify-center ${open ? "text-primary-text" : ""}`}
+      >
+        <Layers aria-hidden="true" className="size-5" />
+      </button>
+      {open && (
+        <div id={menuId} className="absolute start-0 top-11 z-20 flex w-max max-w-[calc(100vw-1.5rem)] flex-col gap-2">
+          {children}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -74,9 +150,11 @@ export function JumpTo({ areas, selectedPath, onArea }: { areas: AreaSummary[]; 
     if (governorate) onArea(c ? [governorate, c] : [governorate]);
   };
   const select = "max-w-40 rounded-lg border border-muted bg-background px-2 py-1.5 text-sm";
+  const govId = useId();
+  const cityId = useId();
   return (
     <div className={`${panel} flex items-center gap-2 px-2 py-1.5`} role="group" aria-label={t("map.jumpTo")}>
-      <select aria-label={t("map.governorate")} value={governorate?.id ?? ""} onChange={(e) => chooseGovernorate(e.target.value)} className={select}>
+      <select id={govId} name="jumpGovernorate" aria-label={t("map.governorate")} value={governorate?.id ?? ""} onChange={(e) => chooseGovernorate(e.target.value)} className={select}>
         <option value="">{t("map.allGovernorates")}</option>
         {[...governorates].sort(byName).map((a) => (
           <option key={a.id} value={a.id}>
@@ -85,7 +163,7 @@ export function JumpTo({ areas, selectedPath, onArea }: { areas: AreaSummary[]; 
         ))}
       </select>
       {cities.length > 0 && (
-        <select aria-label={t("map.city")} value={city?.id ?? ""} onChange={(e) => chooseCity(e.target.value)} className={select}>
+        <select id={cityId} name="jumpCity" aria-label={t("map.city")} value={city?.id ?? ""} onChange={(e) => chooseCity(e.target.value)} className={select}>
           <option value="">{t("map.allCities")}</option>
           {[...cities].sort(byName).map((a) => (
             <option key={a.id} value={a.id}>
@@ -126,11 +204,15 @@ export function MapToolbar({
   pendingMove,
   onClearPolygon,
   onSearchThisArea,
+  show = "all",
 }: {
   hasPolygon: boolean;
   pendingMove: boolean;
   onClearPolygon(): void;
   onSearchThisArea(): void;
+  /** "controls": the draw / search-as-I-move panel only (mobile menu); "prompts": only what must stay visible
+   *  (draw hint and cancel, clear area, "Search this area") outside that menu; "all": both (md and up). */
+  show?: "all" | "controls" | "prompts";
 }) {
   const t = useT();
   const drawing = useMapUi((s) => s.drawing);
@@ -138,9 +220,22 @@ export function MapToolbar({
   const searchAsMove = useMapUi((s) => s.searchAsMove);
   const setSearchAsMove = useMapUi((s) => s.setSearchAsMove);
   const button = "rounded-lg px-3 py-1.5 text-sm font-medium";
+  const checkboxId = useId();
+  const controls = show !== "prompts";
+  const prompts = show !== "controls";
 
   return (
     <div className="flex flex-col items-start gap-2">
+      {prompts && !controls && (hasPolygon || drawing) && (
+        <button
+          type="button"
+          onClick={hasPolygon ? onClearPolygon : () => setDrawing(false)}
+          className={`${button} shadow-lg ${hasPolygon ? "bg-primary text-on-primary hover:bg-primary-hover" : `${panel} hover:bg-card`}`}
+        >
+          {t(hasPolygon ? "map.clearArea" : "map.cancelDraw")}
+        </button>
+      )}
+      {controls && (
       <div className={`${panel} flex flex-wrap items-center gap-2 px-2 py-1.5`}>
         {hasPolygon ? (
           <button type="button" onClick={onClearPolygon} className={`${button} bg-primary text-on-primary hover:bg-primary-hover`}>
@@ -156,14 +251,22 @@ export function MapToolbar({
           </button>
         )}
         {!hasPolygon && (
-          <label className="flex cursor-pointer items-center gap-2 px-1 text-sm">
-            <input type="checkbox" checked={searchAsMove} onChange={(e) => setSearchAsMove(e.target.checked)} className="accent-primary" />
+          <label htmlFor={checkboxId} className="flex cursor-pointer items-center gap-2 px-1 text-sm">
+            <input
+              id={checkboxId}
+              name="searchAsMove"
+              type="checkbox"
+              checked={searchAsMove}
+              onChange={(e) => setSearchAsMove(e.target.checked)}
+              className="accent-primary"
+            />
             {t("map.searchAsMove")}
           </label>
         )}
       </div>
-      {drawing && <p className={`${panel} max-w-72 px-3 py-2 text-xs text-muted`}>{t("map.drawHint")}</p>}
-      {pendingMove && !hasPolygon && (
+      )}
+      {prompts && drawing && <p className={`${panel} max-w-72 px-3 py-2 text-xs text-muted`}>{t("map.drawHint")}</p>}
+      {prompts && pendingMove && !hasPolygon && (
         <button type="button" onClick={onSearchThisArea} className={`${button} bg-primary text-on-primary shadow-lg hover:bg-primary-hover`}>
           {t("map.searchThisArea")}
         </button>

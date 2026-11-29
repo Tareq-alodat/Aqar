@@ -280,7 +280,7 @@ describe("map page with a selected area (area=, SPEC §5.2)", () => {
     const ar = await request(server.app).get(`/ar/jo/map?area=${zarqa.id}`);
     expect(ar.status).toBe(200);
     expect(ar.text).toContain("إزالة فلتر المنطقة: الزرقاء");
-    expect(ar.text).toMatch(new RegExp(`<select aria-label="المحافظة"[^>]*>.*?<option value="${zarqa.id}" selected="">`));
+    expect(ar.text).toMatch(new RegExp(`<select[^>]*aria-label="المحافظة"[^>]*>.*?<option value="${zarqa.id}" selected="">`));
     const en = await request(server.app).get(`/en/jo/map?area=${zarqa.id}`);
     expect(en.text).toContain(`Remove the area filter: ${zarqa.name_en}`);
     // No Amman listing in the server-rendered results.
@@ -289,5 +289,36 @@ describe("map page with a selected area (area=, SPEC §5.2)", () => {
     const unknown = await request(server.app).get("/ar/jo/map?area=999999");
     expect(unknown.status).toBe(200);
     expect(unknown.text).not.toContain("إزالة فلتر المنطقة");
+  });
+});
+
+describe("form controls have an id or a name (browser 'form field' issue)", () => {
+  const controls = (html: string) =>
+    [...html.matchAll(/<(input|select|textarea)\b[^>]*>/g)].map((m) => m[0]).filter((tag) => !/type="hidden"/.test(tag));
+
+  it("on the map, auth, wizard and back-office pages; ids are unique per page", async () => {
+    const owner = await login("owner1@aqar.test");
+    const admin = await login("admin@aqar.test");
+    const draft = await request(server.app).post("/api/v1/my/listings").set("Origin", BASE).set("Cookie", owner).send({ category: "apartment", listingType: "sale", rentPeriod: null });
+    const pages: Array<[string, string | undefined]> = [
+      ["/ar/jo/map", undefined],
+      ["/en/jo/map?type=rent", undefined],
+      ["/ar/login", undefined],
+      ["/en/register", undefined],
+      ["/ar/listings/new", owner],
+      ...["type", "location", "details", "photos", "review"].map((s): [string, string] => [`/ar/listings/${draft.body.id}/edit?step=${s}`, owner]),
+      ["/ar/backoffice/supervisors/new", admin],
+      ["/en/account/password", owner],
+    ];
+    for (const [path, cookie] of pages) {
+      const req = request(server.app).get(path);
+      const res = await (cookie ? req.set("Cookie", cookie) : req);
+      expect(res.status, path).toBe(200);
+      const tags = controls(res.text);
+      expect(tags.length, path).toBeGreaterThan(0);
+      for (const tag of tags) expect(tag, `${path}: ${tag}`).toMatch(/\s(id|name)="[^"]+"/);
+      const ids = tags.map((tag) => /\sid="([^"]+)"/.exec(tag)?.[1]).filter(Boolean);
+      expect(new Set(ids).size, `${path}: duplicate ids`).toBe(ids.length);
+    }
   });
 });

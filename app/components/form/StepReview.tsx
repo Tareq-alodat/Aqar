@@ -158,7 +158,7 @@ export function StepReview({
       <section className={card}>
         <p className="mb-3 text-sm">{t("wizard.review.commissionRate", { rate: formatRate(data.terms.rate, locale) })}</p>
         <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-1 accent-primary" />
+          <input id="review-accept-terms" name="acceptTerms" type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-1 accent-primary" />
           <span>
             {t("wizard.review.termsBefore")}{" "}
             <Link to={`/${locale}/terms/commission`} target="_blank" className="font-medium text-primary-text underline">

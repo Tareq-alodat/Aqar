@@ -125,6 +125,7 @@ export function SearchBox({ country, q, onSearch, onLocation }: SearchBoxProps) 
       <input
         ref={inputRef}
         id={`${id}-input`}
+        name="q"
         type="search"
         role="combobox"
         aria-expanded={open}
@@ -210,6 +211,7 @@ interface NearMeProps {
  * load), rounded to 3 decimals before it leaves this component (SPEC §5.6).
  */
 export function NearMe({ near, radius, onNear, onRadius }: NearMeProps) {
+  const radiusId = useId();
   const t = useT();
   const setNotice = useMapUi((s) => s.setNotice);
   const [locating, setLocating] = useState(false);
@@ -251,9 +253,11 @@ export function NearMe({ near, radius, onNear, onRadius }: NearMeProps) {
   return (
     <div role="group" aria-label={t("search.nearActive", { km: radius })} className="flex h-10 shrink-0 items-center gap-1 rounded-full bg-primary ps-3 pe-1 text-sm text-on-primary">
       <LocateFixed aria-hidden="true" className="size-4" />
-      <label className="flex items-center">
+      <label htmlFor={radiusId} className="flex items-center">
         <span className="sr-only">{t("search.radius")}</span>
         <select
+          id={radiusId}
+          name="radius"
           value={radius}
           onChange={(e) => onRadius(Number(e.target.value) as RadiusKm)}
           className="cursor-pointer rounded-md bg-transparent px-1 py-1 font-semibold text-on-primary focus-visible:outline-2 focus-visible:outline-on-primary [&>option]:bg-card [&>option]:text-foreground"

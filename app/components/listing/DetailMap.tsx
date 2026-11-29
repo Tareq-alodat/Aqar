@@ -1,7 +1,7 @@
 import { AttributionControl, Map as MapLibreMap, NavigationControl } from "maplibre-gl";
 import "~/components/map/mapSetup";
 import { useEffect, useRef } from "react";
-import { ATTRIBUTION, controlPosition, transformStyle } from "~/components/map/mapStyle";
+import { ATTRIBUTION, controlPosition, isTouchOnly, transformStyle } from "~/components/map/mapStyle";
 import { themeColor } from "~/components/map/pins";
 import { circleRing } from "~/shared/geo";
 import type { Locale } from "~/shared/locales";
@@ -42,7 +42,8 @@ export default function DetailMap({ lng, lat, styleUrl, locale, dir, controlLabe
       pitchWithRotate: false,
     });
     map.touchZoomRotate.disableRotation();
-    map.addControl(new NavigationControl({ showCompass: false }), controlPosition("top-end", dir));
+    // Zoom buttons only where there is a mouse; touch devices pinch to zoom.
+    if (!isTouchOnly()) map.addControl(new NavigationControl({ showCompass: false }), controlPosition("top-end", dir));
     map.addControl(new AttributionControl({ compact: false, customAttribution: ATTRIBUTION }), controlPosition("bottom-end", dir));
 
     map.on("load", () => {

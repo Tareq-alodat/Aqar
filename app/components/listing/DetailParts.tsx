@@ -33,7 +33,8 @@ export function AreaBreadcrumb({ path }: { path: Array<{ id: number; name: strin
             {t(`countries.${DEFAULT_COUNTRY}`)}
           </Link>
         </li>
-        {path.map((a) => (
+        {/* Consecutive parts with the same name (Amman governorate › Amman city) show once: the deeper one. */}
+        {path.filter((a, i) => i === path.length - 1 || a.name !== path[i + 1]!.name).map((a) => (
           <li key={a.id} className="flex items-center gap-1.5">
             <span aria-hidden="true">›</span>
             <Link to={mapAt(a.bbox)} className="hover:text-primary-text hover:underline">

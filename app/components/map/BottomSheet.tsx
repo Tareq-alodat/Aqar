@@ -2,9 +2,12 @@ import { useRef, type ReactNode } from "react";
 import { useT } from "~/i18n/useT";
 import { useMapUi, type SheetSnap } from "~/store/mapUiStore";
 
+/** Height of the compact peek (handle + count), also the map's bottom padding below lg. */
+export const SHEET_PEEK_PX = 56;
+
 /** Visible height of each snap point (SPEC §5.1: peek showing the count, half, full). */
 const SNAP_HEIGHT: Record<SheetSnap, string> = {
-  peek: "4.75rem",
+  peek: `${SHEET_PEEK_PX}px`,
   half: "50%",
   full: "calc(100% - 3.5rem)",
 };
@@ -34,7 +37,7 @@ export function BottomSheet({ summary, children }: { summary: ReactNode; childre
         type="button"
         aria-label={t("map.sheetHandle")}
         aria-expanded={snap !== "peek"}
-        className="flex w-full touch-none flex-col items-center gap-2 px-4 pb-2 pt-2.5"
+        className="flex w-full touch-none flex-col items-center gap-1.5 px-4 pb-2 pt-2"
         onPointerDown={(e) => {
           drag.current = { y: e.clientY, moved: false };
           e.currentTarget.setPointerCapture(e.pointerId);

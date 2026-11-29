@@ -357,3 +357,21 @@ First part of milestone 7 (split agreed: 7a supervisor model, 7b moderation, 7c 
   - **Unit:** `pinsDisagree`.
   - **API:** the points count equals the cards total for 13 search states (bounds, filters, area, text, in-view text, near me, drawn polygon).
   - **Browser check** (headless Edge, not in CI): the list updates after pan/zoom; pins and list agree during and after a reseed and after a fly-to; a failed list request shows the error and retry, and retry recovers.
+
+## Responsive polish — map page on phones and tablets (2026-11-29)
+
+- **Jump/draw tools:**
+  - **Where it collapses:** below md, and in the narrow split view (lg–xl), the jump dropdowns and draw / "search as I move" controls collapse into one map-tools button with a small menu (Escape or an outside click closes it).
+  - **What stays visible:** prompts — the draw hint, Cancel / Clear area and "Search this area".
+  - **Elsewhere:** tablets (md–lg) and ≥ xl keep the full panel.
+- **Breadcrumb:**
+  - **Duplicates:** consecutive duplicate names collapse ("الأردن › عمان › عمان › خلدا" → "الأردن › عمان › خلدا"), on the map and on the listing page.
+  - **Phones:** below md the map breadcrumb shows only the last two parts, with a back button to the part before them.
+- **Map padding:** the map is padded below the overlays (where the tools are compact) and above the results sheet (below lg), so fits and the centre keep pins clear of them. MapLibre adds this padding to `fitBounds`.
+- **Header:**
+  - On the map page, "+ أضف إعلانك" and "تسجيل الدخول" are hidden wherever the bottom nav (Add, Account) shows (below lg).
+  - The header is 3.5 rem below md (4 rem from md).
+- **More map height on phones:** a slimmer type-chips row and filters button, and a compact sheet peek (56 px). At 400×681 the map canvas grew to 478 px (about 424 px visible above the sheet, vs about 380 before).
+- **Zoom buttons:** the +/− buttons are hidden on touch-only devices (no hover, coarse pointer) on the map, listing and wizard maps, and kept with a mouse.
+- **Form fields:** every form control has a unique id (`useId` where a control renders twice, e.g. the desktop filter bar and the mobile sheet) and a meaningful `name`, with `<label for>` or `aria-label`. The headless audit found 15 such fields on the map page (with the filters sheet open) and 15 in the wizard; it now finds 0 on all audited pages.
+- **Tests:** breadcrumb collapse (unit), and server-rendered pages (map ar/en, login, register, new listing, the 5 wizard steps, back office, password page) where every control has an id or name and ids are unique.

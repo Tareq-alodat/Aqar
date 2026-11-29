@@ -155,7 +155,7 @@ function JumpSelects({ areas, onFit, name }: { areas: AreaSummary[]; onFit: (b: 
   };
   return (
     <div className="flex flex-wrap gap-2" role="group" aria-label={t("map.jumpTo")}>
-      <select aria-label={t("map.governorate")} defaultValue="" onChange={(e) => setGov(go(e.target.value)?.id ?? null)} className={`${field} w-auto`}>
+      <select id="location-governorate" name="governorate" aria-label={t("map.governorate")} defaultValue="" onChange={(e) => setGov(go(e.target.value)?.id ?? null)} className={`${field} w-auto`}>
         <option value="" disabled>
           {t("map.allGovernorates")}
         </option>
@@ -166,7 +166,7 @@ function JumpSelects({ areas, onFit, name }: { areas: AreaSummary[]; onFit: (b: 
         ))}
       </select>
       {cities.length > 0 && (
-        <select key={gov} aria-label={t("map.city")} defaultValue="" onChange={(e) => go(e.target.value)} className={`${field} w-auto`}>
+        <select key={gov} id="location-city" name="city" aria-label={t("map.city")} defaultValue="" onChange={(e) => go(e.target.value)} className={`${field} w-auto`}>
           <option value="" disabled>
             {t("map.allCities")}
           </option>

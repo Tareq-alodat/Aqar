@@ -2,7 +2,7 @@ import { AttributionControl, Map as MapLibreMap, Marker, NavigationControl, type
 import "~/components/map/mapSetup";
 import { useEffect, useRef } from "react";
 import { APPROXIMATE_CIRCLE_M } from "~/components/listing/DetailMap";
-import { ATTRIBUTION, controlPosition, transformStyle } from "~/components/map/mapStyle";
+import { ATTRIBUTION, controlPosition, isTouchOnly, transformStyle } from "~/components/map/mapStyle";
 import { themeColor } from "~/components/map/pins";
 import { circleRing, type BBox } from "~/shared/geo";
 import type { Locale } from "~/shared/locales";
@@ -60,7 +60,8 @@ export default function PinMap(props: PinMapProps) {
       cooperativeGestures: false,
     });
     map.touchZoomRotate.disableRotation();
-    map.addControl(new NavigationControl({ showCompass: false }), controlPosition("top-end", dir));
+    // Zoom buttons only where there is a mouse; touch devices pinch to zoom.
+    if (!isTouchOnly()) map.addControl(new NavigationControl({ showCompass: false }), controlPosition("top-end", dir));
     map.addControl(new AttributionControl({ compact: false, customAttribution: ATTRIBUTION }), controlPosition("bottom-end", dir));
     map.getCanvas().style.cursor = "crosshair";
     map.on("click", (e) => {

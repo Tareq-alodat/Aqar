@@ -1,5 +1,5 @@
 import { LayoutDashboard, Plus } from "lucide-react";
-import { Link, useLocation, useParams } from "react-router";
+import { Link, useLocation, useMatches, useParams } from "react-router";
 import { ThemeToggle } from "~/components/ui/ThemeToggle";
 import { useAuth } from "~/hooks/useAuth";
 import { useLocale, useT } from "~/i18n/useT";
@@ -25,9 +25,12 @@ export function Header() {
   const user = useAuth();
   // Visitors are sent to log in first (the page requires a session); back-office roles do not list properties.
   const canAdd = !user || (LISTER_ROLES as readonly string[]).includes(user.role);
+  // The map page has the bottom nav (Add, Account) below lg: no duplicate buttons in the header there.
+  const onMap = useMatches().some((m) => m.id === "routes/map");
+  const hideOnPhoneMap = onMap ? "max-lg:hidden" : "";
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 bg-header px-3 text-on-header shadow-sm sm:px-5">
+    <header className="sticky top-0 z-20 flex h-14 items-center md:h-16 justify-between gap-3 bg-header px-3 text-on-header shadow-sm sm:px-5">
       <div className="flex min-w-0 items-center gap-3">
         {/* Only one image is displayed at a time, so screen readers read one alt text. */}
         <Link
@@ -35,7 +38,7 @@ export function Header() {
           title={t("header.home")}
           className="flex shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-header"
         >
-          <img src="/brand/aqar-logo-dark.svg" alt={t("header.logoAlt")} width={275} height={116} className="h-12 w-auto max-[399px]:hidden" />
+          <img src="/brand/aqar-logo-dark.svg" alt={t("header.logoAlt")} width={275} height={116} className="h-10 w-auto max-[399px]:hidden md:h-12" />
           <img src="/brand/aqar-mark-dark.svg" alt={t("header.logoAlt")} width={120} height={120} className="hidden size-10 max-[399px]:block" />
         </Link>
         {country.success && (
@@ -52,7 +55,7 @@ export function Header() {
           <Link
             to={`/${locale}/listings/new`}
             aria-label={t("headerAdd.add")}
-            className="flex items-center gap-1.5 rounded-full bg-accent px-3 py-2 text-sm font-bold text-on-accent shadow-sm transition-colors duration-150 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-header focus-visible:ring-offset-2 focus-visible:ring-offset-header sm:px-5"
+            className={`${hideOnPhoneMap} flex items-center gap-1.5 rounded-full bg-accent px-3 py-2 text-sm font-bold text-on-accent shadow-sm transition-colors duration-150 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-header focus-visible:ring-offset-2 focus-visible:ring-offset-header sm:px-5`}
           >
             <Plus aria-hidden="true" className="size-4" strokeWidth={3} />
             <span className="hidden sm:inline">{t("headerAdd.add")}</span>
@@ -79,7 +82,7 @@ export function Header() {
           {t("header.switchLanguage")}
         </Link>
         <ThemeToggle />
-        <UserMenu />
+        <UserMenu hideLoginLink={onMap} />
       </nav>
     </header>
   );

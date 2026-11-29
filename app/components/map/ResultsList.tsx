@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { ListingCard } from "~/components/listing/ListingCard";
 import { useT } from "~/i18n/useT";
 import { SORTS, type Sort } from "~/shared/schemas/mapSearch";
@@ -30,6 +30,7 @@ export function ResultsList({ listings, total, loading, truncated, sort, hasQuer
   const selectedId = useMapUi((s) => s.selectedId);
   const setHovered = useMapUi((s) => s.setHovered);
   const pages = Math.max(1, Math.ceil(listings.total / listings.pageSize));
+  const sortId = useId();
 
   // A pin was clicked: bring its card into view.
   useEffect(() => {
@@ -48,9 +49,11 @@ export function ResultsList({ listings, total, loading, truncated, sort, hasQuer
             {error ? t("list.loadError") : t(searching ? "map.resultsCountSearch" : "map.resultsCount", { count: total })}
           </p>
         </div>
-        <label className="flex items-center gap-2 text-sm">
+        <label htmlFor={sortId} className="flex items-center gap-2 text-sm">
           <span className="text-muted">{t("list.sort")}</span>
           <select
+            id={sortId}
+            name="sort"
             value={sort}
             onChange={(e) => onSort(e.target.value as Sort)}
             className="rounded-lg border border-muted bg-card px-2 py-1.5 text-sm"

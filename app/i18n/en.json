@@ -59,7 +59,9 @@
     "geoDenied": "Location access is turned off. Allow it in your browser to search near you.",
     "geoUnavailable": "Could not find your location. Please try again.",
     "areaChip": "Showing results only in {area}",
-    "removeArea": "Remove the area filter: {area}"
+    "removeArea": "Remove the area filter: {area}",
+    "tools": "Map tools",
+    "pathBack": "Back to {area}"
   },
   "list": {
     "empty": "No properties match here. Try zooming out or removing filters.",

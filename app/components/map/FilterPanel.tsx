@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useLocale, useT } from "~/i18n/useT";
 import { CATEGORIES, LISTING_TYPES, type Category, type ListingType } from "~/shared/constants";
 import { AMENITIES, BED_OPTIONS, BEDS_OR_MORE, countFilters, type Amenity, type SearchFilters } from "~/shared/schemas/mapSearch";
@@ -21,13 +21,14 @@ const AGE_OPTIONS = [1, 5, 10, 20, 30];
 const BATH_OPTIONS = [1, 2, 3, 4];
 
 /** Filter chip (shared with the mobile type row on the map page). */
-export const chip = (on: boolean) =>
-  `rounded-full border px-3 py-1.5 text-sm transition-colors ${on ? "border-primary bg-primary text-on-primary hover:bg-primary-hover" : "border-muted/60 bg-background hover:border-foreground"}`;
+export const chip = (on: boolean, size: "md" | "sm" = "md") =>
+  `rounded-full border ${size === "sm" ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-sm"} transition-colors ${on ? "border-primary bg-primary text-on-primary hover:bg-primary-hover" : "border-muted/60 bg-background hover:border-foreground"}`;
 // Form fields: border in `muted` so the control boundary reaches 3:1 (WCAG 1.4.11).
 const field = "rounded-lg border border-muted bg-background px-2.5 py-1.5 text-sm placeholder:text-muted";
 
 /** Number box applied on blur or Enter (no request per keystroke). */
-function NumberBox({ label, value, onCommit }: { label: string; value: number | undefined; onCommit(v: number | undefined): void }) {
+function NumberBox({ label, name, value, onCommit }: { label: string; name: string; value: number | undefined; onCommit(v: number | undefined): void }) {
+  const id = useId();
   const commit = (raw: string) => {
     const v = raw.trim() === "" ? undefined : Number(raw);
     if (v === undefined || (Number.isFinite(v) && v >= 0)) onCommit(v);
@@ -35,6 +36,8 @@ function NumberBox({ label, value, onCommit }: { label: string; value: number | 
   return (
     <input
       key={value ?? "empty"}
+      id={id}
+      name={name}
       type="number"
       inputMode="numeric"
       min={0}
@@ -63,6 +66,7 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
   const t = useT();
   const locale = useLocale();
   const [more, setMore] = useState(false);
+  const uid = useId();
   const set = (patch: Partial<SearchFilters>) => onChange({ ...filters, ...patch });
   const toggle = <T,>(list: T[] | undefined, v: T) => {
     const next = list?.includes(v) ? list.filter((x) => x !== v) : [...(list ?? []), v];
@@ -95,6 +99,8 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
       </Group>
       <Group label={t("filters.category")}>
         <select
+          id={`${uid}-cat`}
+          name="cat"
           aria-label={t("filters.category")}
           value={filters.cat ?? ""}
           onChange={(e) => set({ cat: (e.target.value || undefined) as Category | undefined })}
@@ -109,9 +115,9 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
         </select>
       </Group>
       <Group label={t("filters.price")}>
-        <NumberBox label={t("filters.minPrice")} value={filters.minPrice} onCommit={(minPrice) => set({ minPrice })} />
+        <NumberBox name="minPrice" label={t("filters.minPrice")} value={filters.minPrice} onCommit={(minPrice) => set({ minPrice })} />
         <span className="text-muted">–</span>
-        <NumberBox label={t("filters.maxPrice")} value={filters.maxPrice} onCommit={(maxPrice) => set({ maxPrice })} />
+        <NumberBox name="maxPrice" label={t("filters.maxPrice")} value={filters.maxPrice} onCommit={(maxPrice) => set({ maxPrice })} />
       </Group>
       <Group label={t("filters.beds")}>
         {BED_OPTIONS.map((b) => (
@@ -133,6 +139,8 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
     <>
       <Group label={t("filters.baths")}>
         <select
+          id={`${uid}-baths`}
+          name="baths"
           aria-label={t("filters.baths")}
           value={filters.baths ?? ""}
           onChange={(e) => set({ baths: e.target.value ? Number(e.target.value) : undefined })}
@@ -147,9 +155,9 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
         </select>
       </Group>
       <Group label={t("filters.area")}>
-        <NumberBox label={t("filters.minArea")} value={filters.minArea} onCommit={(minArea) => set({ minArea })} />
+        <NumberBox name="minArea" label={t("filters.minArea")} value={filters.minArea} onCommit={(minArea) => set({ minArea })} />
         <span className="text-muted">–</span>
-        <NumberBox label={t("filters.maxArea")} value={filters.maxArea} onCommit={(maxArea) => set({ maxArea })} />
+        <NumberBox name="maxArea" label={t("filters.maxArea")} value={filters.maxArea} onCommit={(maxArea) => set({ maxArea })} />
       </Group>
       <Group label={t("filters.amenities")}>
         {AMENITIES.map((a: Amenity) => (
@@ -166,6 +174,8 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
       </Group>
       <Group label={t("filters.maxAge")}>
         <select
+          id={`${uid}-maxAge`}
+          name="maxAge"
           aria-label={t("filters.maxAge")}
           value={filters.maxAge ?? ""}
           onChange={(e) => set({ maxAge: e.target.value ? Number(e.target.value) : undefined })}
@@ -181,6 +191,8 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
       </Group>
       <Group label={t("filters.onlyIn")}>
         <select
+          id={`${uid}-area`}
+          name="area"
           aria-label={t("filters.onlyIn")}
           value={filters.area ?? ""}
           onChange={(e) => chooseArea(e.target.value)}

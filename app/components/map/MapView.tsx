@@ -14,7 +14,7 @@ import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { BBox } from "~/shared/geo";
 import type { Locale } from "~/shared/locales";
 import type { LngLatPair } from "~/shared/polyline";
-import { ATTRIBUTION, controlPosition, OWN, transformStyle, type BasemapTint } from "./mapStyle";
+import { ATTRIBUTION, controlPosition, isTouchOnly, OWN, transformStyle, type BasemapTint } from "./mapStyle";
 import { makePinImage, PIN_IMAGE_EXPRESSION, PIN_TIP_OFFSET_PX, pinTextColor, themeColor } from "./pins";
 import type { AreaLevelInfo, MapPoints, ViewChange } from "./types";
 
@@ -27,6 +27,8 @@ export interface MapViewProps {
   levels: AreaLevelInfo[];
   points: MapPoints;
   polygon?: LngLatPair[];
+  /** Map padding (px) kept clear of overlays and the results sheet: fits and the centre use the rest. */
+  padding?: { top: number; bottom: number };
   /** The selected-area filter (`area=`): its outline stays highlighted (SPEC §5.2). */
   selectedArea?: { id: number; level: string } | null;
   /** Pin to emphasise (hovered card or selected pin). */
@@ -253,7 +255,10 @@ export default function MapView(props: MapViewProps) {
     // Development only: lets browser tests inspect what the map renders.
     if (import.meta.env.DEV) (window as unknown as { __aqarMap?: MapLibreMap }).__aqarMap = map;
     map.touchZoomRotate.disableRotation();
-    map.addControl(new NavigationControl({ showCompass: false }), controlPosition("top-end", dir));
+    // Zoom buttons only where there is a mouse; touch devices pinch to zoom.
+    if (!isTouchOnly()) map.addControl(new NavigationControl({ showCompass: false }), controlPosition("top-end", dir));
+    const pad = latest.current.padding;
+    if (pad) map.setPadding({ top: pad.top, bottom: pad.bottom, left: 0, right: 0 });
     map.addControl(new AttributionControl({ compact: false, customAttribution: ATTRIBUTION }), controlPosition("bottom-end", dir));
 
     // Pin images are drawn on demand; MapLibre awaits the resolver for every tile that needs one
@@ -393,6 +398,12 @@ export default function MapView(props: MapViewProps) {
     // source exists from the first load on (the load/style.load handlers sync it otherwise).
     if (map?.getSource(SRC_SELECTED)) void syncSelected(map, outlines.current, props);
   }, [props.selectedArea?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Padding for overlays (below md) and the results sheet (below lg).
+  useEffect(() => {
+    const p = props.padding;
+    if (p) mapRef.current?.setPadding({ top: p.top, bottom: p.bottom, left: 0, right: 0 });
+  }, [props.padding?.top, props.padding?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Theme change: swap the basemap; our layers are carried over by transformStyle.
   const firstStyle = useRef(props.styleUrl);
