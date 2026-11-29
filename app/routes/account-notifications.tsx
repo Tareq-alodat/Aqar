@@ -6,7 +6,8 @@ import { getT } from "~/i18n";
 import { useLocale, useT } from "~/i18n/useT";
 import { langParamsSchema } from "~/shared/schemas/routeParams";
 import { requireUser } from "~/utils/auth.server";
-import { listNotifications, markRead, unreadCount, type NotificationView } from "../../server/services/notificationService";
+import { listNotifications, markRead, unreadCount } from "~/utils/notifications.server";
+import type { NotificationView } from "~/utils/notifications.server";
 import type { Route } from "./+types/account-notifications";
 
 /**

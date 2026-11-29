@@ -6,6 +6,7 @@ import globals from "globals";
 import { tailwind4 } from "tailwind-csstree";
 import tseslint from "typescript-eslint";
 import noPhysicalDirection from "./eslint-rules/no-physical-direction";
+import { SERVER_ONLY_IMPORT_REGEX } from "./scripts/serverOnly";
 
 const aqar = { rules: { "no-physical-direction": noPhysicalDirection } };
 
@@ -47,6 +48,25 @@ export default defineConfig(
     files: ["app/**/*.{ts,tsx}"],
     plugins: { aqar },
     rules: { "aqar/no-physical-direction": "error" },
+  },
+  {
+    // Server-only code stays out of the browser bundle: app modules reach server/, server-only
+    // packages and Node builtins only through `*.server.ts(x)` modules, used from loaders/actions
+    // (scripts/serverOnly.ts; the build guard catches anything that slips through).
+    files: ["app/**/*.{ts,tsx}"],
+    ignores: ["app/**/*.server.{ts,tsx}", "app/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            { regex: "(^|/)server/", message: "Import server code through a *.server.ts module (loaders/actions only)." },
+            { regex: SERVER_ONLY_IMPORT_REGEX, message: "Server-only package: use it from a *.server.ts module (loaders/actions only)." },
+            { regex: "^node:", message: "Node builtins are server-only: use them from a *.server.ts module." },
+          ],
+        },
+      ],
+    },
   },
   {
     // RTL in CSS: physical utilities in `@apply`, and physical CSS properties

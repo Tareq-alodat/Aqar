@@ -1,0 +1,66 @@
+/**
+ * `npm run check:client` (after `npm run build`): fails if the built browser files contain
+ * server-only code, server table/env names, or any `.env` value. Prints variable names only,
+ * never values. Runs in CI; see scripts/serverOnly.ts for the other guards.
+ */
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { parse } from "dotenv";
+
+const root = process.cwd();
+const clientDir = path.join(root, "build", "client");
+
+/** Text markers that only server code or server-only packages contain. */
+const MARKERS: Record<string, RegExp[]> = {
+  jose: [/JWSSignatureVerificationFailed/, /JOSENotSupported/],
+  sharp: [/libvips/, /sharp-[a-z0-9]+-[a-z0-9]+\.node/],
+  knex: [/KnexTimeoutError/, /knex:client/],
+  pg: [/pg-protocol/, /SCRAM-SHA-256/, /client_encoding/],
+  express: [/express:router/, /x-powered-by/i],
+  "server tables/columns": [/owner_phone_encrypted/, /phone_encrypted/, /password_hash/, /refresh_tokens/, /pg_try_advisory/, /aqar_strip_contacts/],
+  "env names": [/DATABASE_URL/, /JWT_SECRET/, /REFRESH_TOKEN_SECRET/, /ENCRYPTION_KEY/, /PHONE_HASH_KEY/, /PIXABAY_API_KEY/, /process\.env\.[A-Z]/],
+  "node builtins": [/["']node:(fs|crypto|path|child_process|net|os)["']/],
+};
+
+/** Env values that the site sends to every browser on purpose (map styles), so not secrets. */
+const PUBLIC_ENV = new Set(["MAP_STYLE_URL_LIGHT", "MAP_STYLE_URL_DARK", "NODE_ENV", "PORT", "SEED_PHOTOS", "LOG_LEVEL"]);
+
+function listFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const p = path.join(dir, name);
+    return statSync(p).isDirectory() ? listFiles(p) : /\.(m?js|css|html|json|map|txt|webmanifest)$/.test(name) ? [p] : [];
+  });
+}
+
+if (!existsSync(clientDir)) {
+  console.error("build/client not found: run `npm run build` first.");
+  process.exit(1);
+}
+const files = listFiles(clientDir).map((f) => ({ name: path.relative(root, f).replace(/\\/g, "/"), text: readFileSync(f, "utf8") }));
+const problems: string[] = [];
+
+for (const [label, patterns] of Object.entries(MARKERS)) {
+  for (const re of patterns) {
+    const hits = files.filter((f) => re.test(f.text)).map((f) => f.name);
+    if (hits.length) problems.push(`${label}: /${re.source}/ in ${hits.slice(0, 5).join(", ")}`);
+  }
+}
+
+// Every non-trivial .env value (secrets, URLs with credentials, keys) must be absent.
+let checked = 0;
+for (const envFile of [".env"]) {
+  const p = path.join(root, envFile);
+  if (!existsSync(p)) continue;
+  for (const [key, value] of Object.entries(parse(readFileSync(p)))) {
+    if (PUBLIC_ENV.has(key) || value.length < 6 || /^(true|false|development|production|test|\d+)$/i.test(value)) continue;
+    checked++;
+    const hits = files.filter((f) => f.text.includes(value)).map((f) => f.name);
+    if (hits.length) problems.push(`.env value of ${key} in ${hits.slice(0, 5).join(", ")}`);
+  }
+}
+
+if (problems.length) {
+  console.error(`Client bundle check failed (${files.length} files):\n  ${problems.join("\n  ")}`);
+  process.exit(1);
+}
+console.log(`Client bundle check passed: ${files.length} files, ${Object.values(MARKERS).flat().length} server markers, ${checked} .env values; none found.`);

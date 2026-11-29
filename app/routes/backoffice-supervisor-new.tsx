@@ -3,7 +3,7 @@ import { backofficeErrorText, Card, Notice, OneTimePassword, PrimaryButton, Supe
 import { useLocale, useT } from "~/i18n/useT";
 import { issueCodes, supervisorCreateSchema } from "~/shared/schemas/backoffice";
 import { auditContext, BACKOFFICE_HEADERS, requireStaff } from "~/utils/backoffice.server";
-import { createSupervisor, SupervisorError } from "../../server/services/supervisorService";
+import { createSupervisor, SupervisorError } from "~/utils/backofficeServices.server";
 import type { Route } from "./+types/backoffice-supervisor-new";
 
 export function headers() {

@@ -19,7 +19,7 @@ import { DEFAULT_THEME, themeSchema } from "./shared/schemas/theme";
 import { skipSearchOnlyRevalidation } from "./utils/revalidate";
 import { loadCompanyLegal } from "./utils/company.server";
 import { getTheme } from "./utils/theme.server";
-import { unreadCount } from "../server/services/notificationService";
+import { unreadCount } from "./utils/notifications.server";
 import "./app.css";
 
 export const shouldRevalidate = skipSearchOnlyRevalidation;

@@ -495,3 +495,14 @@ Section B of SPEC §4.2, split out of 7b.
 ### Known gaps
 - The review-deadline setting has no edit screen yet (7d settings); it is changed in the database.
 - Reminders are in-app only; the daily email comes with milestone 15.
+
+## Fix — server-only code and the client bundle (2026-11-29)
+
+- **Finding:** the dev server logged `(client) dependency optimized: jose / sharp` (also `dotenv/config`, `cookie`) and then "optimized dependencies changed. reloading". No client module imported them, and the production client build was clean (checked: no server modules, markers or `.env` values). The cause is in development only. While rendering a page, React Router's dev CSS crawl walks the route's server import graph through the client resolver, and the client dependency optimizer registers every bare import it meets, even behind `.server` modules.
+- **Routes:** 7b/7b-2 route modules imported `server/` directly. They now go through `app/utils/notifications.server.ts` and `app/utils/backofficeServices.server.ts`, which also provides `mapStyles()`, like the other pages.
+- **Guards, all from one list** (`scripts/serverOnly.ts`):
+  - **ESLint:** app modules other than `*.server.ts(x)` may not import `server/`, server-only packages or `node:` builtins.
+  - **Vite dev:** `optimizeDeps.exclude` for those packages, so they are never pre-bundled for the browser (no more spurious reloads).
+  - **Build:** `serverOnlyGuard()` fails the client build if a chunk contains a `server/` or `.server` module or a server-only package.
+  - **CI:** `npm run check:client` runs after the build and scans `build/client` for server markers and `.env` values.
+- `tsconfig`: `allowImportingTsExtensions`, so `vite.config.ts` imports `./scripts/serverOnly.ts` with its extension (for Vite's native config loader).

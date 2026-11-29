@@ -56,3 +56,5 @@ jobs:
       - name: Database tests (migrations, boundary import, seeds)
         run: npm run test:db
       - run: npm run build
+      # No server-only code, server names or .env values in the browser files (scripts/serverOnly.ts).
+      - run: npm run check:client
