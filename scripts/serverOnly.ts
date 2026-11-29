@@ -43,7 +43,8 @@ export const SERVER_ONLY_IMPORT_REGEX = `^(${SERVER_ONLY_PACKAGES.map((p) => p.r
  * absolute (either slash), carry a query, or start with `\0` for virtual modules.
  */
 export function findServerOnlyModules(moduleIds: Iterable<string>, root: string): string[] {
-  const serverDir = `${path.resolve(root).replace(/\\/g, "/").replace(/\/$/, "")}/server/`.toLowerCase();
+  // `root` is absolute (Vite's config.root); only slashes are normalised, so Windows and POSIX ids both work.
+  const serverDir = `${root.replace(/\\/g, "/").replace(/\/$/, "")}/server/`.toLowerCase();
   const pkg = new RegExp(`/node_modules/(${SERVER_ONLY_PACKAGES.map((p) => p.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).join("|")})/`);
   const found: string[] = [];
   for (const raw of moduleIds) {

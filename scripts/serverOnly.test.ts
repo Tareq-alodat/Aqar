@@ -20,6 +20,15 @@ describe("findServerOnlyModules", () => {
     ).toHaveLength(7);
   });
 
+  it("works with POSIX roots and ids", () => {
+    expect(
+      findServerOnlyModules(
+        ["/home/ci/aqar/server/env.ts", "/home/ci/aqar/app/routes/map.tsx", "/home/ci/aqar/node_modules/knex/lib/index.js", "/home/ci/aqar/app/server-names.ts"],
+        "/home/ci/aqar/",
+      ),
+    ).toEqual(["/home/ci/aqar/server/env.ts", "/home/ci/aqar/node_modules/knex/lib/index.js"]);
+  });
+
   it("leaves client code alone", () => {
     expect(
       findServerOnlyModules(
