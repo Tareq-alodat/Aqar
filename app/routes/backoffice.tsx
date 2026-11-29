@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users } from "lucide-react";
+import { ClipboardCheck, LayoutDashboard, Users } from "lucide-react";
 import { data, NavLink, Outlet, useLoaderData } from "react-router";
 import { getT } from "~/i18n";
 import { useLocale, useT } from "~/i18n/useT";
@@ -36,6 +36,7 @@ export default function BackofficeLayout() {
   const base = `/${locale}/backoffice`;
   const items = [
     { to: base, label: t("backoffice.nav.home"), icon: LayoutDashboard, end: true },
+    { to: `${base}/listings`, label: t("backoffice.nav.listings"), icon: ClipboardCheck, end: false },
     ...(role === "super_admin" ? [{ to: `${base}/supervisors`, label: t("backoffice.nav.supervisors"), icon: Users, end: false }] : []),
   ];
 

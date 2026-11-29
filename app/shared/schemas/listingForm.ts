@@ -97,6 +97,8 @@ export const submitSchema = z
     acceptTerms: z.literal(true),
     termsVersion: z.string().min(1).max(40),
     phone: z.string().trim().min(1).max(40).optional(),
+    /** The supervisor the lister chose (SPEC §4.2); omitted → automatic assignment (or, on a resubmit, the same supervisor). */
+    supervisorId: z.number().int().positive().max(2_147_483_647).optional(),
   })
   .strict();
 export type SubmitInput = z.infer<typeof submitSchema>;

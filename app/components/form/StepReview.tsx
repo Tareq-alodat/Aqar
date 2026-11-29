@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useLocale, useT } from "~/i18n/useT";
 import { OFFERS_VISIBILITIES, type OffersVisibility } from "~/shared/constants";
 import { ltrIsolate } from "~/shared/digits";
 import type { DraftView, MissingField, WizardStep } from "~/shared/schemas/listingForm";
 import { formatPrice } from "~/utils/format";
-import { ApiError, submitDraft } from "./api";
+import { ApiError, listerSupervisors, submitDraft, type SupervisorChoice } from "./api";
 import { card, field, primaryButton, type WizardData } from "./types";
 
 /**
@@ -39,7 +39,26 @@ export function StepReview({
   const [error, setError] = useState<string | null>(null);
   const [serverMissing, setServerMissing] = useState<MissingField[] | null>(null);
 
+  // Supervisor choice (SPEC §4.2): loaded for the listing's current area; empty → automatic assignment.
+  const [choice, setChoice] = useState<SupervisorChoice | null>(null);
+  const [supervisorId, setSupervisorId] = useState("");
+  const areaId = draft.location.areaPath.at(-1)?.id ?? null;
+  useEffect(() => {
+    let live = true;
+    listerSupervisors(draft.id)
+      .then((c) => {
+        if (!live) return;
+        setChoice(c);
+        setSupervisorId(c.currentId ? String(c.currentId) : "");
+      })
+      .catch(() => live && setChoice(null));
+    return () => {
+      live = false;
+    };
+  }, [draft.id, areaId]);
+
   const label = (m: MissingField) => {
+    if (m.field.startsWith("returned.")) return t("wizard.returned.unchanged", { field: t(`moderation.fields.${m.field.slice("returned.".length)}`) });
     if (m.field.startsWith("address.")) return data.address.find((f) => `address.${f.key}` === m.field)?.label ?? m.field;
     if (m.field.startsWith("identifiers.")) return data.identifiers.find((s) => `identifiers.${s.key}` === m.field)?.label ?? m.field;
     return t(`wizard.review.missingFields.${m.field}`);
@@ -54,14 +73,29 @@ export function StepReview({
     setBusy(true);
     try {
       await beforeSubmit();
-      await submitDraft(draft.id, { acceptTerms: true, termsVersion: data.terms.version, ...(useOther ? { phone: phone.trim() } : {}) });
+      await submitDraft(draft.id, {
+        acceptTerms: true,
+        termsVersion: data.terms.version,
+        ...(useOther ? { phone: phone.trim() } : {}),
+        ...(supervisorId ? { supervisorId: Number(supervisorId) } : {}),
+      });
       // The number typed here is not kept in the page after submitting.
       setPhone("");
       onSubmitted();
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "generic";
       if (e instanceof ApiError && e.missing) setServerMissing(e.missing);
-      const known = ["terms_required", "phone_required", "phone_invalid", "incomplete", "submission_rate_limited", "terms_outdated"];
+      const known = [
+        "terms_required",
+        "phone_required",
+        "phone_invalid",
+        "incomplete",
+        "submission_rate_limited",
+        "terms_outdated",
+        "requested_unchanged",
+        "supervisor_unavailable",
+        "supervisor_change_used",
+      ];
       setError(t(`wizard.review.errors.${known.includes(code) ? code : "generic"}`, { max: data.limits.submissionsPerDay }));
     } finally {
       setBusy(false);
@@ -104,6 +138,40 @@ export function StepReview({
           <Row k={t("wizard.photos.heading")} v={String(draft.images.length)} />
         </dl>
       </section>
+
+      {choice && (choice.supervisors.length > 0 || choice.currentId) && (
+        <section className={card} aria-labelledby="review-supervisor">
+          <label id="review-supervisor" htmlFor="review-supervisor-select" className="mb-1 block font-semibold">
+            {t("wizard.review.supervisor")}
+          </label>
+          <p className="mb-2 text-sm text-muted">{t(data.returned ? "wizard.review.supervisorReturned" : "wizard.review.supervisorHint")}</p>
+          {choice.canChange ? (
+            <select
+              id="review-supervisor-select"
+              name="supervisorId"
+              value={supervisorId}
+              onChange={(e) => setSupervisorId(e.target.value)}
+              className={`${field} sm:max-w-sm`}
+            >
+              {!data.returned && <option value="">{t("wizard.review.supervisorAuto")}</option>}
+              {data.returned && choice.currentId && !choice.supervisors.some((s) => s.id === choice.currentId) && (
+                <option value={choice.currentId}>{t("wizard.review.supervisorCurrent")}</option>
+              )}
+              {choice.supervisors.map((s) => {
+                const title = locale === "ar" ? s.titleAr : s.titleEn;
+                return (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                    {title ? ` — ${title}` : ""}
+                  </option>
+                );
+              })}
+            </select>
+          ) : (
+            <p className="text-sm">{t("wizard.review.supervisorKept")}</p>
+          )}
+        </section>
+      )}
 
       <section className={card} aria-labelledby="review-offers">
         <label id="review-offers" htmlFor="review-offers-select" className="mb-1 block font-semibold">

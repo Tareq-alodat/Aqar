@@ -6,6 +6,7 @@ import { DEFAULT_COUNTRY, toCountryCode } from "../../app/shared/countries";
 import { reorderSchema, saveStepSchema, submitSchema, typeStepSchema } from "../../app/shared/schemas/listingForm";
 import { requireAuth } from "../middleware/requireAuth";
 import { ImageError } from "../services/imageService";
+import { listNotifications, markRead, unreadCount } from "../services/notificationService";
 import { take, type Limiters } from "../services/rateLimitService";
 import {
   addImage,
@@ -13,6 +14,7 @@ import {
   deleteDraft,
   deleteImage,
   getDraft,
+  listerSupervisorChoice,
   reorderImages,
   saveStep,
   SubmissionError,
@@ -33,6 +35,13 @@ export interface MyListingsApiDeps extends SubmissionDeps {
 
 const idParam = z.coerce.number().int().positive().max(2_147_483_647);
 
+const notificationsQuerySchema = z.object({ page: z.coerce.number().int().min(1).max(10_000).default(1) });
+/** Either `{ all: true }` or `{ ids: [...] }`. */
+const markReadSchema = z.union([
+  z.object({ all: z.literal(true) }).strict(),
+  z.object({ ids: z.array(z.number().int().positive().max(Number.MAX_SAFE_INTEGER)).min(1).max(100), all: z.undefined().optional() }).strict(),
+]);
+
 const STATUS: Record<SubmissionError["code"], number> = {
   forbidden: 403,
   not_found: 404,
@@ -46,6 +55,9 @@ const STATUS: Record<SubmissionError["code"], number> = {
   phone_required: 400,
   phone_invalid: 400,
   invalid_order: 400,
+  requested_unchanged: 400,
+  supervisor_unavailable: 409,
+  supervisor_change_used: 409,
 };
 
 const lister = (res: Response): Lister => {
@@ -104,6 +116,38 @@ export function myListingsRouter(deps: MyListingsApiDeps): Router {
     "/my/listings/:id",
     withId(async (_req, res, id) => {
       res.json({ draft: await getDraft(deps.db, lister(res), id) });
+    }),
+  );
+
+  // ── Notifications (in-app; only the signed-in user's own) ───────────────
+  router.get("/my/notifications", async (req, res, next) => {
+    const q = notificationsQuerySchema.safeParse(req.query);
+    if (!q.success) return void res.status(400).json({ error: "invalid_input" });
+    try {
+      const userId = res.locals.session!.user.id;
+      res.json({ ...(await listNotifications(deps.db, userId, q.data.page)), unread: await unreadCount(deps.db, userId) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post("/my/notifications/read", async (req, res, next) => {
+    const body = markReadSchema.safeParse(req.body ?? {});
+    if (!body.success) return void res.status(400).json({ error: "invalid_input" });
+    try {
+      const which = "ids" in body.data && body.data.ids ? body.data.ids : "all";
+      const changed = await markRead(deps.db, res.locals.session!.user.id, which);
+      res.json({ changed });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Supervisors the lister may choose for this listing (SPEC §4.2): name and title only.
+  router.get(
+    "/my/listings/:id/supervisors",
+    withId(async (_req, res, id) => {
+      res.json(await listerSupervisorChoice(deps.db, lister(res), id));
     }),
   );
 

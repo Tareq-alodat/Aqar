@@ -21,13 +21,21 @@ export const AUDIT_ACTIONS = [
   "password_changed",
   "listing_assigned",
   "listing_reassigned",
+  "listing_supervisor_chosen",
+  "listing_supervisor_changed_by_lister",
+  "listing_approved",
+  "listing_rejected",
+  "listing_returned",
+  "listing_resubmitted",
+  "listing_contact_viewed",
+  "contact_details_detected",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 export type AuditEntityType = "user" | "listing";
 export type StatusEntityType = "listing";
 
-export type AuditValue = string | number | boolean | null | number[];
+export type AuditValue = string | number | boolean | null | number[] | string[];
 export type AuditValues = Record<string, AuditValue>;
 
 /** Recorded in place of a personal value (SPEC §9: "the entry records that the field changed"). */

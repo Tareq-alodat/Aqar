@@ -14,6 +14,7 @@ import {
   getDraft,
   getListerLimits,
   getRequirements,
+  getReturnInfo,
   listDrafts,
   maskedProfilePhone,
   SubmissionError,
@@ -125,6 +126,8 @@ export async function loadEditListing(context: AppLoadContext, request: Request,
       // Masked only: the number itself never reaches the page (CLAUDE.md rule 1).
       maskedPhone: await maskedProfilePhone(submission, lister, info),
       limits,
+      // Returned for changes (SPEC §4.2): the reviewer's reason and the fields to change.
+      returned: await getReturnInfo(submission.db, lister, id),
       // The rate the listing will be submitted with (no agreements yet: the country default), shown before submitting (SPEC §19).
       terms: { version: COMMISSION_TERMS_VERSION, draft: isDraftTermsVersion(COMMISSION_TERMS_VERSION), rate: listingCommissionRate(info) },
       styles: { dark: env.MAP_STYLE_URL_DARK, light: env.MAP_STYLE_URL_LIGHT },

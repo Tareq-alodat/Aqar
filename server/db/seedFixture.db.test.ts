@@ -29,12 +29,13 @@ afterAll(async () => {
   await db.destroy();
 });
 
-/** The fixture listings are inserted after the 45 scenario listings. */
-const fixtureRows = () => db("properties").where("id", ">", 45).orderBy("id");
+/** The fixture listings are inserted after the 47 scenario listings (45, plus the returned and rejected examples of milestone 7b). */
+const SCENARIO = 47;
+const fixtureRows = () => db("properties").where("id", ">", SCENARIO).orderBy("id");
 
 describe("dev seed with the fixture listings", () => {
-  it("keeps the 45 scenario listings and adds every fixture listing, published", async () => {
-    expect(await db("properties").where("id", "<=", 45).count({ n: "*" }).first()).toEqual({ n: "45" });
+  it("keeps the 47 scenario listings and adds every fixture listing, published", async () => {
+    expect(await db("properties").where("id", "<=", SCENARIO).count({ n: "*" }).first()).toEqual({ n: String(SCENARIO) });
     const rows = await fixtureRows().select("status");
     expect(rows).toHaveLength(fixture.length);
     expect(rows.every((r) => r.status === "published")).toBe(true);
@@ -45,12 +46,12 @@ describe("dev seed with the fixture listings", () => {
   it("places every listing in its fixture area (pin → deepest area) with a public point 150–300 m away", async () => {
     const r = await db.raw<{ rows: Array<{ id: number; path: string; d: number; review: boolean }> }>(
       `WITH RECURSIVE up AS (
-         SELECT p.id AS pid, a.id, a.parent_id, a.name_ar, 0 AS depth FROM properties p JOIN admin_areas a ON a.id = p.admin_area_id WHERE p.id > 45
+         SELECT p.id AS pid, a.id, a.parent_id, a.name_ar, 0 AS depth FROM properties p JOIN admin_areas a ON a.id = p.admin_area_id WHERE p.id > ${SCENARIO}
          UNION ALL
          SELECT up.pid, a.id, a.parent_id, a.name_ar, up.depth + 1 FROM up JOIN admin_areas a ON a.id = up.parent_id)
        SELECT p.id, (SELECT string_agg(name_ar, ' / ' ORDER BY depth DESC) FROM up WHERE up.pid = p.id) AS path,
               ST_Distance(p.point, p.display_point) AS d, p.needs_location_review AS review
-         FROM properties p WHERE p.id > 45 ORDER BY p.id`,
+         FROM properties p WHERE p.id > ${SCENARIO} ORDER BY p.id`,
     );
     expect(r.rows).toHaveLength(fixture.length);
     r.rows.forEach((row, i) => {
@@ -71,7 +72,7 @@ describe("dev seed with the fixture listings", () => {
     let checked = 0;
     for (const r of rows.rows.filter((x) => !x.cell)) {
       const nearest = Math.min(...towns.map((t) => distanceMeters(t, r)));
-      const fixtureEntry = r.id > 45 ? fixture[r.id - 46] : undefined;
+      const fixtureEntry = r.id > SCENARIO ? fixture[r.id - SCENARIO - 1] : undefined;
       const spread = r.category === "land" || fixtureEntry?.kind === "farm" || fixtureEntry?.kind === "chalet";
       expect(nearest, `listing ${r.id} (${r.category})`).toBeLessThanOrEqual(spread ? 5100 : 2600);
       checked++;
@@ -107,10 +108,10 @@ describe("dev seed with the fixture listings", () => {
       expect(r.title_ar && r.title_en && r.description_ar && r.description_en).toBeTruthy();
       for (const t of [r.title_ar, r.title_en, r.description_ar, r.description_en]) expect(maskContacts(t)).toBe(t);
     }
-    const photos = await db("property_images").where("property_id", ">", 45).groupBy("property_id").select("property_id", db.raw("count(*)::int AS n"));
+    const photos = await db("property_images").where("property_id", ">", SCENARIO).groupBy("property_id").select("property_id", db.raw("count(*)::int AS n"));
     expect(photos).toHaveLength(fixture.length);
     expect(photos.every((p: { n: number }) => p.n >= 3 && p.n <= 6)).toBe(true);
-    expect(await db("price_history").where("property_id", ">", 45).count({ n: "*" }).first()).toEqual({ n: String(fixture.length) });
+    expect(await db("price_history").where("property_id", ">", SCENARIO).count({ n: "*" }).first()).toEqual({ n: String(fixture.length) });
   });
 
   it("prices sale listings by area tier: west Amman > middle > east Amman > other cities > rural (per m²)", async () => {

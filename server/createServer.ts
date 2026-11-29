@@ -68,7 +68,7 @@ export async function createServer(o: ServerOptions): Promise<AqarServer> {
     submissionsPerDay: o.submissionsPerDay ?? DEFAULT_SUBMISSIONS_PER_DAY,
   };
   // Back office: audit entries carry an IP hash keyed like the refresh-token IP hashes.
-  const backoffice = { db: o.db, ipHashSecret: o.authSecrets.refreshTokenSecret };
+  const backoffice = { db: o.db, ipHashSecret: o.authSecrets.refreshTokenSecret, phoneSecrets: o.phoneSecrets };
   const services = { auth, cookies, db: o.db, views, publicOrigin, submission, backoffice };
   // Compute the dummy password hash now rather than on the first failed login.
   auth.warmUp().catch(() => console.error("[auth] could not prepare the dummy password hash"));

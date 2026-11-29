@@ -375,3 +375,71 @@ First part of milestone 7 (split agreed: 7a supervisor model, 7b moderation, 7c 
 - **Zoom buttons:** the +/− buttons are hidden on touch-only devices (no hover, coarse pointer) on the map, listing and wizard maps, and kept with a mouse.
 - **Form fields:** every form control has a unique id (`useId` where a control renders twice, e.g. the desktop filter bar and the mobile sheet) and a meaningful `name`, with `<label for>` or `aria-label`. The headless audit found 15 such fields on the map page (with the filters sheet open) and 15 in the wizard; it now finds 0 on all audited pages.
 - **Tests:** breadcrumb collapse (unit), and server-rendered pages (map ar/en, login, register, new listing, the 5 wizard steps, back office, password page) where every control has an id or name and ids are unique.
+
+## Milestone 7b — Moderation (2026-11-29)
+
+Second part of milestone 7. Supervisor availability (leave, workload cap, overdue job) is split out as 7b-2.
+
+- **Migration** `…_moderation`:
+  - **Status `returned`** (returned for changes). Like a draft it is being edited by the lister, so the title/price/pin completeness checks exempt it; resubmitting re-validates it in full.
+  - **`rejection_reason` → `status_reason`**, required for `rejected` and `returned`.
+  - **`returned_fields` and `returned_snapshot`:** what the lister must change, and fingerprints of those fields when it was returned (hashes only, no values).
+  - **`supervisor_changed_by_lister`.**
+  - **`notifications`** (in-app).
+  - **Queue index.**
+  - **Rollback:** returned listings go back to `pending`.
+- **Queues** (`/:lang/backoffice/listings`, `GET /api/v1/backoffice/listings`):
+  - **Supervisors:** "Assigned to me", and "In my areas" (read-only for listings assigned to others).
+  - **Super_admin:** "All pending" with a supervisor filter, "Unassigned" and "Assigned to me".
+  - **Each row:** oldest first, with thumbnail, title, price, submitter, area, supervisor, submitted at (submission or resubmission), waiting time, an overdue badge (> 48 h), "resubmitted", the location-review flag and the contact-details flag.
+- **Review screen** (`/:lang/backoffice/listings/:id`, `GET …/listings/:id`), staff in scope only (others get a 404) and `private, no-store`:
+  - photos, every field, and titles and descriptions with detected contact details highlighted;
+  - the exact pin next to the public circle;
+  - all address fields labelled by visibility, and identifiers;
+  - the submitter, and "show phone" (`GET …/listings/:id/contact`, audited `listing_contact_viewed`);
+  - the full history: statuses with reasons, requested fields and reviewer notes, supervisor changes and contact-detail detections.
+- **Decisions** (`POST …/approve | reject | return`, and the page actions):
+  - **Who decides:** only the assignee or the super_admin; staff never decide on their own listing (`own_listing`, the super_admin included).
+  - **One transaction:** the listing is locked and must still be pending (409 otherwise). The update, `status_history`, `audit_log` and the lister's notification are saved together or not at all.
+  - **Reasons and notes:** reject and return need a reason (shown to the lister). Return also needs at least one field (11 fixed fields, each linked to its wizard step). An optional note for the next reviewer stays with staff.
+  - **Confirmations before approving:** "location checked" for listings flagged for location review (the flag is then cleared), and "publish anyway" for contact details in the text (they stay masked publicly).
+  - **Reassign:** the button on the review screen (super_admin). Assigning is not reviewing, so the super_admin may route their own listing to a supervisor ("needs another reviewer"); a supervisor never gets their own listing.
+- **Lister side:**
+  - **Returned listings** open in the submit wizard, with a banner (reason, requested fields as links to their steps) and the steps flagged. Resubmitting is refused until every requested field changed (`requested_unchanged`, listing what is unchanged). A resubmission does not count against the daily submission limit, and keeps the accepted terms unless the version changed.
+  - **Choosing the supervisor:** the review step offers the available supervisors in scope (name and title only), validated with `canBeAssigned`; without a choice, assignment is automatic. On resubmit the listing stays with its supervisor, and the lister may change it once (`supervisor_change_used` after that). Audited: `listing_supervisor_chosen` and `listing_supervisor_changed_by_lister`.
+  - **Rejected listings** can't be edited or resubmitted.
+  - **Contact details in the text** are audited on submit and resubmit (`contact_details_detected`: field, kind and position, never the text).
+  - **Notifications:**
+    - **Header bell:** shows the unread count; the root loader passes only the count.
+    - **Page:** `/:lang/account/notifications` marks them read with a POST once opened.
+    - **API:** `GET /api/v1/my/notifications` and `POST …/read`, each user's own only.
+    - **Kinds:** published, rejected (with the reason), returned (with the reason and the fields).
+- **Seed:**
+  - **New examples:** one returned listing (owner1, with its fingerprints) and one rejected listing (owner2), each with history, audit entries and notifications.
+  - **Pending listings:** they now have submission times (one is overdue), and one has a phone number in its description.
+  - **Count:** 47 scenario listings in total.
+- **Docs:**
+  - **SPEC §4.2:** decision rules, A (lister's choice) and B (availability, 7b-2: leave, cap default 300 per supervisor, overdue job).
+  - **SPEC §9:** what 7b built; edit any field, bulk approve, identifier warnings and the audit browser go to 7d.
+  - **SPEC §18 and §20 notes for milestones 14–16:** first map load, anonymising deleted accounts, two database roles.
+  - **CLAUDE.md:** layout notes.
+- **Tests:**
+  - **Unit:** fingerprints change only for the edited field, contact findings, decision schemas.
+  - **Database/HTTP:**
+    - queues per role and scope;
+    - the review view (true pin, contact spans, no phone, read-only for non-assignees, 404 out of scope);
+    - each decision with its history, audit and notification;
+    - the rollback when the last step fails;
+    - the confirmations;
+    - the self-review guard;
+    - return, then resubmit with unchanged fields refused, then changed;
+    - the lister's choice and the one change;
+    - contact numbers following the assignee;
+    - "show phone" audited;
+    - notifications isolated per user.
+  - **Pages (ar/en):** queue, review (true pin and highlighted contact details for staff in scope, 404 outside), returning through the page, the bell, notifications page, wizard banner; every form control has an id or name.
+
+### Known gaps
+- Supervisor availability (leave, workload cap, overdue reminders and reassignment) is 7b-2.
+- Staff editing of listing fields, bulk approve, identifier warnings and the audit-log browser are 7d.
+- Edits to published listings (re-review on price/pin/photo changes) come with milestone 8.

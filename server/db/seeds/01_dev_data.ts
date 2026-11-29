@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Knex } from "knex";
-import { AMENITY_TAGS, type Category, type ListingStatus, type ListingType } from "../../../app/shared/constants";
+import { AMENITY_TAGS, type Category, type ListingStatus, type ListingType, type ReturnField } from "../../../app/shared/constants";
 import { COMMISSION_TERMS_VERSION } from "../../../app/shared/terms";
 import { env, requireSecrets } from "../../env";
 import { protectPhone } from "../../services/cryptoService";
@@ -8,6 +8,7 @@ import { getIdentifierScheme, normalizeIdentifier, type IdentifierInput } from "
 import { computeDisplayPoint, findAdminAreaForPoint, type LngLat } from "../../services/locationService";
 import { hashPassword } from "../../services/passwordService";
 import { findAssignee } from "../../services/scopeService";
+import { fieldFingerprints, listingViewById } from "../../services/submissionService";
 import { LocalDiskStorage } from "../../services/storageService";
 import { importBoundaries } from "../boundaries/importBoundaries";
 import { truncateForDev } from "../devTruncate";
@@ -23,6 +24,13 @@ import { createPhotoSource, type PhotoMode } from "./support/photos";
 
 /** Dev-only password for every seeded account. */
 export const DEV_PASSWORD = "aqar-dev-password";
+
+/** Reviewer reasons on the seeded moderation examples (SPEC §4.2). */
+const SEED_REASONS: Partial<Record<ListingStatus, string>> = {
+  returned: "الصور غير واضحة، والوصف لا يذكر الطابق. أضف صورًا أوضح للغرف وعدّل الوصف.",
+  rejected: "الإعلان مكرر لعقار منشور مسبقًا.",
+};
+const SEED_RETURNED_FIELDS: ReturnField[] = ["photos", "description"];
 
 /** Small deterministic PRNG (mulberry32). */
 function rng(seed: number) {
@@ -129,6 +137,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   await truncateForDev(knex, [
     "audit_log",
     "status_history",
+    "notifications",
     "supervisor_scopes",
     "supervisor_profiles",
     "property_views",
@@ -237,6 +246,10 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   for (let i = 0; i < 2; i++) {
     plan.push({ owner: agents[i]!, area: seedAreas[3 + i]!, category: "apartment", type: "sale", status: "sold" });
   }
+  // Moderation examples (milestone 7b): one returned for changes (owner1), one rejected (owner2).
+  const RETURNED_AT = plan.length;
+  plan.push({ owner: owners[0]!, area: seedAreas[1]!, category: "apartment", type: "rent", status: "returned" });
+  plan.push({ owner: owners[1]!, area: seedAreas[2]!, category: "villa", type: "sale", status: "rejected" });
 
   // ── Insert listings ──────────────────────────────────────────────────────
   const ids: number[] = [];
@@ -267,8 +280,11 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
         title_ar: `${catAr} ${typeAr} في ${placeAr}`,
         // A few listings are Arabic-only, to exercise the display fallback.
         title_en: i % 7 === 6 ? null : `${catEn} ${typeEn} in ${placeEn}`,
-        // Listing 1 has contact details written into its description, to show public masking (SPEC §8.1).
-        description_ar: `${catAr} ${typeAr} في ${placeAr}. بيانات تجريبية للتطوير.${i === 1 ? " للتواصل ٠٧٩١٢٣٤٥٦٧ أو واتساب" : ""}`,
+        // Listing 1 has contact details written into its description, to show public masking (SPEC §8.1);
+        // pending listing 40 too, flagged in the moderation queue.
+        description_ar: `${catAr} ${typeAr} في ${placeAr}. بيانات تجريبية للتطوير.${i === 1 ? " للتواصل ٠٧٩١٢٣٤٥٦٧ أو واتساب" : i === 40 ? " اتصل على 0791234567" : ""}`,
+        status_reason: SEED_REASONS[p.status] ?? null,
+        returned_fields: p.status === "returned" ? SEED_RETURNED_FIELDS : null,
         description_en: i % 7 === 6 ? null : `${catEn} ${typeEn} in ${placeEn}. Development sample data.`,
         category: p.category,
         listing_type: p.type,
@@ -303,7 +319,8 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
         owner_phone_hash: ownerPhone.hash,
         status: p.status,
         is_featured: p.status === "published" && i % 9 === 0,
-        view_count: p.status === "pending" ? 0 : Math.round(between(5, 900)),
+        // Never-public listings have no views.
+        view_count: p.status === "pending" || p.status === "returned" || p.status === "rejected" ? 0 : Math.round(between(5, 900)),
         slug: `${p.category}-${p.type}-${placeEn}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
         published_at: publishedAt,
         // Submitted listings accepted the commission terms (milestone 6); dated in the past so the
@@ -362,6 +379,56 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     const row = await knex("properties").where({ id }).first("admin_area_id", "owner_id");
     const to = await findAssignee(knex, { adminAreaId: row.admin_area_id, ownerId: row.owner_id });
     if (to !== null) await knex("properties").where({ id }).update({ assigned_supervisor_id: to, assigned_at: knex.raw("now() - interval '2 days'") });
+  }
+
+  // ── Moderation history (milestone 7b, SPEC §26) ─────────────────────────
+  // Submissions (so the queue shows real waiting times: one pending listing is overdue),
+  // the returned and rejected examples with their reasons, and the lister's notifications.
+  const hoursAgo = (h: number) => knex.raw(`now() - interval '${Number(h)} hours'`);
+  const submittedHoursAgo = [60, 20, 3];
+  for (const [n, h] of submittedHoursAgo.entries()) {
+    await knex("status_history").insert({ entity_type: "listing", entity_id: ids[40 + n], from_status: "draft", to_status: "pending", actor_user_id: plan[40 + n]!.owner, created_at: hoursAgo(h) });
+  }
+  for (const [offset, status] of [
+    [0, "returned"],
+    [1, "rejected"],
+  ] as const) {
+    const id = ids[RETURNED_AT + offset]!;
+    const owner = plan[RETURNED_AT + offset]!.owner;
+    const row = await knex("properties").where({ id }).first("assigned_supervisor_id", "title_ar", "title_en", "owner_phone_hash");
+    const reviewer = row.assigned_supervisor_id ?? admin;
+    const reason = SEED_REASONS[status]!;
+    await knex("status_history").insert([
+      { entity_type: "listing", entity_id: id, from_status: "draft", to_status: "pending", actor_user_id: owner, created_at: hoursAgo(72) },
+      { entity_type: "listing", entity_id: id, from_status: "pending", to_status: status, actor_user_id: reviewer, reason, created_at: hoursAgo(26) },
+    ]);
+    const after = status === "returned" ? { status, fields: SEED_RETURNED_FIELDS } : { status };
+    await knex("audit_log").insert({
+      actor_user_id: reviewer,
+      action: `listing_${status}`,
+      entity_type: "listing",
+      entity_id: id,
+      before: JSON.stringify({ status: "pending" }),
+      after: JSON.stringify(after),
+      reason,
+      created_at: hoursAgo(26),
+    });
+    if (status === "returned") {
+      // Fingerprints of the requested fields, so resubmitting checks they changed.
+      const view = await listingViewById(knex, id);
+      const all = fieldFingerprints(view!, row.owner_phone_hash);
+      await knex("properties")
+        .where({ id })
+        .update({ returned_snapshot: JSON.stringify(Object.fromEntries(SEED_RETURNED_FIELDS.map((f) => [f, all[f]]))) });
+    }
+    await knex("notifications").insert({
+      user_id: owner,
+      kind: `listing_${status}`,
+      entity_type: "listing",
+      entity_id: id,
+      data: JSON.stringify({ listingId: id, titleAr: row.title_ar, titleEn: row.title_en, reason, ...(status === "returned" ? { fields: SEED_RETURNED_FIELDS } : {}) }),
+      created_at: hoursAgo(26),
+    });
   }
 
   // ── Property identifiers (SPEC §2.4) ─────────────────────────────────────

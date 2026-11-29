@@ -1,11 +1,13 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Knex } from "knex";
 import {
   AMENITY_TAGS,
   DEFAULT_SUBMISSIONS_PER_DAY,
   DRAFT_LIMIT,
+  EDITABLE_LISTING_STATUSES,
   LISTER_ROLES,
   MAX_PHOTOS,
+  RETURN_FIELDS,
   type AmenityTag,
   type Category,
   type CommissionPayerType,
@@ -14,8 +16,10 @@ import {
   type ListingType,
   type OffersVisibility,
   type RentPeriod,
+  type ReturnField,
   type Role,
 } from "../../app/shared/constants";
+import { detectContacts } from "../../app/shared/contactDetails";
 import { maskPhone, normalizePhone } from "../../app/shared/phone";
 import { buildAddressSchema, type CountryAddressField } from "../../app/shared/schemas/address";
 import {
@@ -33,9 +37,10 @@ import {
 import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
 import type { Secrets } from "../env";
 import { getCountryAddressFields, getCountrySubmissionInfo, type CountrySubmissionInfo } from "./countryService";
-import { assignOnSubmit } from "./assignmentService";
+import { listAssignable } from "./scopeService";
+import { AssignmentError, assignOnSubmit } from "./assignmentService";
 import { listingCommissionRate } from "./commissionService";
-import { recordStatusChange } from "./auditService";
+import { recordAudit, recordStatusChange } from "./auditService";
 import { decrypt, protectPhone } from "./cryptoService";
 import { getIdentifierScheme, IdentifierError, normalizeIdentifier, type IdentifierInput, type IdentifierScheme } from "./identifierService";
 import { processImage } from "./imageService";
@@ -61,7 +66,10 @@ export type SubmissionErrorCode =
   | "terms_outdated"
   | "phone_required"
   | "phone_invalid"
-  | "invalid_order";
+  | "invalid_order"
+  | "requested_unchanged"
+  | "supervisor_unavailable"
+  | "supervisor_change_used";
 
 export class SubmissionError extends Error {
   constructor(
@@ -252,9 +260,10 @@ async function ownedRow(db: Knex, user: Lister, id: number, lock = false): Promi
   return row;
 }
 
+/** The lister's listing while they may edit it: a draft, or a listing returned for changes (SPEC §4.2). */
 async function ownedDraft(db: Knex, user: Lister, id: number, lock = false): Promise<DraftRow> {
   const row = await ownedRow(db, user, id, lock);
-  if (row.status !== "draft") throw new SubmissionError("not_editable");
+  if (!(EDITABLE_LISTING_STATUSES as readonly string[]).includes(row.status)) throw new SubmissionError("not_editable");
   return row;
 }
 
@@ -355,6 +364,66 @@ async function buildView(db: Knex, row: DraftRow): Promise<DraftView> {
 /** The lister's draft for the wizard (or a non-draft of theirs, read-only, e.g. just submitted). */
 export async function getDraft(db: Knex, user: Lister, id: number): Promise<DraftView> {
   return buildView(db, await ownedRow(db, user, id));
+}
+
+/**
+ * Any listing as the editing view (all fields, true pin, photos, identifiers), with no
+ * ownership check: for the back-office review (callers check scope first). Null if missing.
+ */
+export async function listingViewById(db: Knex, id: number): Promise<DraftView | null> {
+  const row = (await db("properties")
+    .where({ id })
+    .first(
+      ...DRAFT_COLUMNS,
+      db.raw("ST_X(point::geometry) AS px"),
+      db.raw("ST_Y(point::geometry) AS py"),
+      db.raw("ST_X(display_point::geometry) AS dx"),
+      db.raw("ST_Y(display_point::geometry) AS dy"),
+    )) as DraftRow | undefined;
+  if (!row) return null;
+  row.country_code = row.country_code.trim();
+  return buildView(db, row);
+}
+
+/**
+ * One fingerprint per returnable field (SPEC §4.2): a hash of the field's current values, so a
+ * resubmit can tell whether the lister changed what the reviewer asked for. Stored when a listing
+ * is returned; holds no values itself. `phoneHash` is the listing's keyed phone hash.
+ */
+export function fieldFingerprints(view: DraftView, phoneHash: string | null): Record<ReturnField, string> {
+  const d = view.details;
+  const parts: Record<ReturnField, unknown> = {
+    type: [view.category, view.listingType, view.rentPeriod],
+    title: [d.titleAr ?? "", d.titleEn ?? ""],
+    description: [d.descriptionAr ?? "", d.descriptionEn ?? ""],
+    price: d.price,
+    features: [d.areaSqm, d.bedrooms, d.bathrooms, d.floors, d.floorNumber, d.ageYears, d.parking, d.garden, d.pool, d.elevator, d.furnished],
+    amenities: [...d.amenities].sort(),
+    location: view.location.point,
+    address: Object.entries(view.address).sort(([a], [b]) => a.localeCompare(b)),
+    identifiers: Object.entries(view.identifiers).sort(([a], [b]) => a.localeCompare(b)),
+    photos: view.images.map((i) => i.id),
+    phone: phoneHash,
+  };
+  const out = {} as Record<ReturnField, string>;
+  for (const key of Object.keys(RETURN_FIELDS) as ReturnField[]) {
+    out[key] = createHash("sha256").update(JSON.stringify(parts[key] ?? null)).digest("base64url").slice(0, 22);
+  }
+  return out;
+}
+
+/** Text fields checked for contact details (SPEC §8.1). */
+export const CONTACT_TEXT_FIELDS = ["title_ar", "title_en", "description_ar", "description_en"] as const;
+export type ContactTextField = (typeof CONTACT_TEXT_FIELDS)[number];
+
+/** Contact details found in a listing's text: per field, the kinds and positions (never the text). */
+export function contactFindings(texts: Record<ContactTextField, string | null>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const f of CONTACT_TEXT_FIELDS) {
+    const found = detectContacts(texts[f] ?? "");
+    if (found.length) out[f] = found.map((m) => `${m.kind}@${m.start}-${m.end}`).join(",");
+  }
+  return out;
 }
 
 /** The lister's drafts, newest first (to continue one). */
@@ -600,7 +669,8 @@ async function renumber(trx: Knex, ids: number[]) {
 export async function deleteDraft(deps: SubmissionDeps, user: Lister, id: number): Promise<void> {
   assertLister(user);
   const files = await deps.db.transaction(async (trx) => {
-    await ownedDraft(trx, user, id, true);
+    // Only drafts: a returned listing has a history (status, audit) and is archived instead (milestone 8).
+    if ((await ownedDraft(trx, user, id, true)).status !== "draft") throw new SubmissionError("not_editable");
     const imgs = (await trx("property_images").where({ property_id: id }).select("url", "thumbnail_url")) as Array<{ url: string; thumbnail_url: string }>;
     await trx("price_history").where({ property_id: id }).delete();
     await trx("properties").where({ id }).delete(); // images and identifiers cascade
@@ -617,6 +687,36 @@ export async function getRequirements(db: Knex, countryCode: string): Promise<Su
     requiredAddress: fields.filter((f) => (f.kind === "text" || f.kind === "number") && f.is_required).map((f) => f.field_key),
     requiredIdentifiers: fields.filter((f) => f.kind === "identifier" && f.is_required).map((f) => f.field_key),
   };
+}
+
+/**
+ * Supervisors the lister may choose for their listing (SPEC §4.2): available ones whose scope covers
+ * its area (name and title only). On a returned listing: who has it now, and whether the one
+ * change of supervisor was already used.
+ */
+export async function listerSupervisorChoice(db: Knex, user: Lister, id: number) {
+  assertLister(user);
+  const row = await ownedDraft(db, user, id);
+  const extra = (await db("properties").where({ id }).first("assigned_supervisor_id", "supervisor_changed_by_lister")) as {
+    assigned_supervisor_id: number | null;
+    supervisor_changed_by_lister: boolean;
+  };
+  const supervisors = await listAssignable(db, { adminAreaId: row.admin_area_id, ownerId: row.owner_id });
+  const current = row.status === "returned" ? extra.assigned_supervisor_id : null;
+  return {
+    supervisors,
+    currentId: current,
+    // Once the change is used, a returned listing stays with its supervisor (the list shows only them).
+    canChange: row.status !== "returned" || current === null || !extra.supervisor_changed_by_lister,
+  };
+}
+
+/** Why the lister's listing was returned and what to change (null unless it is `returned`). */
+export async function getReturnInfo(db: Knex, user: Lister, id: number): Promise<{ reason: string; fields: ReturnField[] } | null> {
+  const row = await ownedRow(db, user, id);
+  if (row.status !== "returned") return null;
+  const r = (await db("properties").where({ id }).first("status_reason", "returned_fields")) as { status_reason: string | null; returned_fields: ReturnField[] | null };
+  return { reason: r.status_reason ?? "", fields: r.returned_fields ?? [] };
 }
 
 /** The lister's profile phone, masked (never the number itself), or null if they have none. */
@@ -647,11 +747,23 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
     const userRow = await trx("users").where({ id: user.id }).forUpdate().first("id", "role", "phone_encrypted", "phone_hash");
     if (!userRow) throw new SubmissionError("forbidden");
     const row = await ownedDraft(trx, user, id, true);
-    // Per-user submission rate (the user row lock above serializes concurrent submits).
-    const recent = await recentSubmissions(trx, user.id, now);
-    if (recent.count >= perDay) {
-      const freeAt = (recent.oldest?.getTime() ?? now.getTime()) + DAY_MS;
-      throw new SubmissionError("submission_rate_limited", undefined, Math.max(1, Math.ceil((freeAt - now.getTime()) / 1000)));
+    // A returned listing is resubmitted (SPEC §4.2): same supervisor unless the lister changes it (once),
+    // only after the requested fields changed, and it does not count as a new submission.
+    const resubmit = row.status === "returned";
+    const moderation = resubmit
+      ? ((await trx("properties").where({ id }).first("returned_fields", "returned_snapshot", "commission_terms_version")) as {
+          returned_fields: ReturnField[] | null;
+          returned_snapshot: Record<string, string> | null;
+          commission_terms_version: string | null;
+        })
+      : null;
+    if (!resubmit) {
+      // Per-user submission rate (the user row lock above serializes concurrent submits).
+      const recent = await recentSubmissions(trx, user.id, now);
+      if (recent.count >= perDay) {
+        const freeAt = (recent.oldest?.getTime() ?? now.getTime()) + DAY_MS;
+        throw new SubmissionError("submission_rate_limited", undefined, Math.max(1, Math.ceil((freeAt - now.getTime()) / 1000)));
+      }
     }
 
     const view = await buildView(trx, row);
@@ -688,29 +800,53 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
       throw new SubmissionError("phone_required");
     }
 
-    // The rate shown before submission is stored with the accepted terms (SPEC §19).
+    // Returned for changes: every requested field must differ from when it was returned.
+    if (moderation) {
+      const current = fieldFingerprints(view, phone.hash);
+      const unchanged = (moderation.returned_fields ?? []).filter((f) => moderation.returned_snapshot?.[f] === current[f]);
+      if (unchanged.length) throw new SubmissionError("requested_unchanged", unchanged.map((f) => ({ step: RETURN_FIELDS[f], field: `returned.${f}` })));
+    }
+
+    // The rate shown before submission is stored with the accepted terms (SPEC §19). A resubmit keeps
+    // the agreement it was submitted with unless the terms version changed since.
     const info = await getCountrySubmissionInfo(trx, row.country_code);
     if (!info) throw new SubmissionError("forbidden");
-    const commissionRate = listingCommissionRate(info);
+    const newTerms = !moderation || moderation.commission_terms_version !== input.termsVersion;
     const areaSlug = row.admin_area_id ? (await trx("admin_areas").where({ id: row.admin_area_id }).first("slug"))?.slug : undefined;
     const payer: CommissionPayerType = user.role === "agent" ? "agent" : "owner";
     await trx("properties")
       .where({ id })
       .update({
         status: "pending",
+        status_reason: null,
+        returned_fields: null,
+        returned_snapshot: null,
         owner_phone_encrypted: phone.encrypted,
         owner_phone_hash: phone.hash,
         commission_payer_type: payer,
-        commission_terms_version: input.termsVersion,
-        commission_terms_accepted_at: now,
-        commission_rate: commissionRate,
+        ...(newTerms ? { commission_terms_version: input.termsVersion, commission_terms_accepted_at: now, commission_rate: listingCommissionRate(info) } : {}),
         slug: slugFor(row.category, row.listing_type, areaSlug),
       });
-    // Every status change is recorded (SPEC §26), and the listing goes to its area's supervisor (§4.2).
-    await recordStatusChange(trx, { entityType: "listing", entityId: id, from: "draft", to: "pending", actorUserId: user.id });
-    await assignOnSubmit(trx, id);
-    // Price history is written from phase 1 on (SPEC §12).
+    // Every status change is recorded (SPEC §26), and the listing goes to a supervisor (§4.2).
+    await recordStatusChange(trx, { entityType: "listing", entityId: id, from: row.status, to: "pending", actorUserId: user.id });
+    if (resubmit) await recordAudit(trx, { actorUserId: user.id, action: "listing_resubmitted", entityType: "listing", entityId: id });
+    try {
+      await assignOnSubmit(trx, id, { listerId: user.id, chosen: input.supervisorId ?? null, resubmit });
+    } catch (error) {
+      if (error instanceof AssignmentError && (error.code === "supervisor_unavailable" || error.code === "supervisor_change_used")) throw new SubmissionError(error.code);
+      throw error;
+    }
+    // Contact details in the text are flagged to the supervisor and audited: kinds and positions only (SPEC §8.1).
+    const findings = contactFindings({ title_ar: row.title_ar, title_en: row.title_en, description_ar: row.description_ar, description_en: row.description_en });
+    if (Object.keys(findings).length) {
+      await recordAudit(trx, { actorUserId: user.id, action: "contact_details_detected", entityType: "listing", entityId: id, after: findings });
+    }
+    // Price history is written from phase 1 on (SPEC §12); a resubmit adds a row only when the price changed.
     const priced = await trx("properties").where({ id }).first("price", "currency");
-    await trx("price_history").insert({ property_id: id, price: priced.price, currency: priced.currency, changed_by: user.id, changed_at: now });
+    const last = resubmit ? await trx("price_history").where({ property_id: id }).orderBy("changed_at", "desc").first("price") : null;
+    const samePrice = last && (last.price === null ? priced.price === null : priced.price !== null && Number(last.price) === Number(priced.price));
+    if (!samePrice) {
+      await trx("price_history").insert({ property_id: id, price: priced.price, currency: priced.currency, changed_by: user.id, changed_at: now });
+    }
   });
 }

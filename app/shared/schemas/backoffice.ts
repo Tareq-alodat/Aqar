@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MODERATION_REASON_MAX, RETURN_FIELD_KEYS } from "../constants";
 import { normalizePhone, PHONE_RULES, type PhoneCountry } from "../phone";
 import { emailSchema, PASSWORD_MAX, PASSWORD_MIN } from "./auth";
 
@@ -23,6 +24,12 @@ export const BACKOFFICE_ERROR_CODES = [
   "invalid_assignee",
   "already_in_state",
   "password_change_required",
+  "own_listing",
+  "not_assignee",
+  "not_pending",
+  "fields_required",
+  "confirm_location",
+  "confirm_contact_details",
 ] as const;
 export type BackofficeErrorCode = (typeof BACKOFFICE_ERROR_CODES)[number];
 
@@ -41,6 +48,12 @@ export const BACKOFFICE_ERROR_STATUS: Record<BackofficeErrorCode, number> = {
   invalid_assignee: 400,
   already_in_state: 409,
   password_change_required: 403,
+  own_listing: 403,
+  not_assignee: 403,
+  not_pending: 409,
+  fields_required: 400,
+  confirm_location: 409,
+  confirm_contact_details: 409,
 };
 
 export const PHONE_COUNTRIES = Object.keys(PHONE_RULES) as [PhoneCountry, ...PhoneCountry[]];
@@ -96,6 +109,39 @@ export const reassignSchema = z.object({
   reason: reasonSchema,
 });
 export type ReassignInput = z.infer<typeof reassignSchema>;
+
+// ── Moderation (SPEC §4.2, §9) ──────────────────────────────────────────────
+
+/** GET /backoffice/listings: which queue, an assignee filter (super_admin) and the page. */
+export const queueQuerySchema = z.object({
+  queue: z.enum(["mine", "all", "unassigned"]).optional(),
+  supervisor: z.preprocess(emptyToNull, idSchema.nullable()).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+
+const decisionReasonSchema = z
+  .string({ error: "reason_required" })
+  .trim()
+  .min(1, { error: "reason_required" })
+  .max(MODERATION_REASON_MAX, { error: "reason_required" });
+/** Optional note for the next reviewer (staff only, kept in the audit log). */
+const noteSchema = z.preprocess(emptyToNull, z.string().trim().max(MODERATION_REASON_MAX, { error: "invalid_input" }).nullable()).default(null);
+
+export const approveSchema = z.object({
+  confirmLocation: checkbox.default(false),
+  confirmContactDetails: checkbox.default(false),
+  note: noteSchema,
+});
+export const rejectSchema = z.object({ reason: decisionReasonSchema, note: noteSchema });
+export const returnSchema = z.object({
+  reason: decisionReasonSchema,
+  fields: z
+    .preprocess((v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]), z.array(z.enum(RETURN_FIELD_KEYS, { error: "fields_required" })))
+    .refine((f) => f.length > 0, { error: "fields_required" })
+    .transform((f) => [...new Set(f)]),
+  note: noteSchema,
+});
+export type ReturnInput = z.infer<typeof returnSchema>;
 
 export const changePasswordSchema = z
   .object({

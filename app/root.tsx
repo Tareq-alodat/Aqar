@@ -19,6 +19,7 @@ import { DEFAULT_THEME, themeSchema } from "./shared/schemas/theme";
 import { skipSearchOnlyRevalidation } from "./utils/revalidate";
 import { loadCompanyLegal } from "./utils/company.server";
 import { getTheme } from "./utils/theme.server";
+import { unreadCount } from "../server/services/notificationService";
 import "./app.css";
 
 export const shouldRevalidate = skipSearchOnlyRevalidation;
@@ -39,8 +40,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const user: ClientUser | null = session
     ? { id: session.user.id, name: session.user.name, role: session.user.role }
     : null;
+  // The header bell: a count only (the notifications themselves load on their own page).
+  const unreadNotifications = session ? await unreadCount(context.services.db, session.user.id) : 0;
   // Public by nature (shown in the footer and on invoices).
-  return { locale, theme, user, company: loadCompanyLegal() };
+  return { locale, theme, user, unreadNotifications, company: loadCompanyLegal() };
 }
 
 /** Theme being submitted by the toggle, so the page switches before the round-trip ends. */

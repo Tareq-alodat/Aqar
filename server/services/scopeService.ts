@@ -127,3 +127,37 @@ export async function canBeAssigned(db: Db, supervisorId: number, listing: { adm
     .first("sp.user_id");
   return Boolean(active) && (await isAreaInScope(db, supervisorId, listing.adminAreaId));
 }
+
+/** A supervisor a listing can go to, as listers and the reassign picker see them: name and title only (no personal data). */
+export interface AssignableSupervisor {
+  id: number;
+  name: string;
+  titleAr: string | null;
+  titleEn: string | null;
+}
+
+/**
+ * Every supervisor who can take a listing in `adminAreaId` now (SPEC §4.2): active profile and
+ * account, the area inside their scope, never the listing's owner. Deepest scope first, then by
+ * name. The same rules as `canBeAssigned` and `findAssignee`.
+ */
+export async function listAssignable(db: Db, listing: { adminAreaId: number | null; ownerId: number }): Promise<AssignableSupervisor[]> {
+  if (listing.adminAreaId === null) return [];
+  const r = await db.raw<{ rows: Array<{ id: number; name: string; title_ar: string | null; title_en: string | null }> }>(
+    `WITH RECURSIVE up AS (
+       SELECT id, parent_id, 0 AS depth FROM admin_areas WHERE id = ?
+       UNION ALL
+       SELECT a.id, a.parent_id, up.depth + 1 FROM admin_areas a JOIN up ON a.id = up.parent_id
+     )
+     SELECT u.id, u.name, sp.title_ar, sp.title_en
+       FROM supervisor_scopes s
+       JOIN up ON up.id = s.admin_area_id
+       JOIN supervisor_profiles sp ON sp.user_id = s.supervisor_id AND sp.is_active
+       JOIN users u ON u.id = s.supervisor_id AND u.status = 'active' AND u.role = 'supervisor'
+      WHERE s.supervisor_id <> ?
+      GROUP BY u.id, u.name, sp.title_ar, sp.title_en
+      ORDER BY min(up.depth), u.name, u.id`,
+    [listing.adminAreaId, listing.ownerId],
+  );
+  return r.rows.map((row) => ({ id: row.id, name: row.name, titleAr: row.title_ar, titleEn: row.title_en }));
+}

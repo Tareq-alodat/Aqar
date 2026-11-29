@@ -1,0 +1,499 @@
+import { lazy, Suspense, useMemo, useState, useSyncExternalStore } from "react";
+import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
+import { HighlightedText, joinList, StatusBadge, Warning } from "~/components/backoffice/moderation";
+import { backofficeErrorText, Card, Notice, PrimaryButton, SelectField, TextAreaField } from "~/components/backoffice/parts";
+import { FeatureGrid } from "~/components/listing/DetailParts";
+import { Gallery } from "~/components/listing/Gallery";
+import { useTheme } from "~/hooks/useTheme";
+import { useLocale, useT } from "~/i18n/useT";
+import { RETURN_FIELD_KEYS } from "~/shared/constants";
+import { dirFor } from "~/shared/locales";
+import { approveSchema, issueCodes, reassignSchema, rejectSchema, returnSchema } from "~/shared/schemas/backoffice";
+import { formatPrice } from "~/utils/format";
+import { auditContext, BACKOFFICE_HEADERS, idParam, requireStaff } from "~/utils/backoffice.server";
+import { env } from "../../server/env";
+import { AssignmentError, reassignListing } from "../../server/services/assignmentService";
+import { approveListing, getReview, ModerationError, rejectListing, returnListing, viewListerPhone } from "../../server/services/moderationService";
+import type { Route } from "./+types/backoffice-listing";
+
+const PinMap = lazy(() => import("~/components/form/PinMap"));
+const noSubscribe = () => () => {};
+
+export function headers() {
+  return BACKOFFICE_HEADERS;
+}
+
+const notFound = () => data(null, { status: 404, headers: BACKOFFICE_HEADERS });
+
+/**
+ * Review one listing (SPEC §9): every field, photos, the true pin and private address fields
+ * (staff in scope only — never cached), contact details found in the text (§8.1), the full
+ * history, and the decisions. Out of scope → 404.
+ */
+export async function loader({ params, request, context }: Route.LoaderArgs) {
+  const staff = await requireStaff(context, request);
+  const id = idParam(params.id);
+  try {
+    const review = await getReview(context.services.backoffice.db, staff, id);
+    return data(
+      { review, role: staff.role, styles: { dark: env.MAP_STYLE_URL_DARK, light: env.MAP_STYLE_URL_LIGHT } },
+      { headers: BACKOFFICE_HEADERS },
+    );
+  } catch (error) {
+    if (error instanceof ModerationError && error.code === "not_found") throw notFound();
+    throw error;
+  }
+}
+
+type Intent = "approve" | "reject" | "return" | "reassign" | "phone";
+type DecisionResult = { intent: Exclude<Intent, "phone">; ok: boolean; error?: string; fields?: Record<string, string> };
+type ActionResult = DecisionResult | { intent: "phone"; ok: true; phone: string | null };
+
+export async function action({ params, request, context }: Route.ActionArgs) {
+  const staff = await requireStaff(context, request);
+  const id = idParam(params.id);
+  const { db, phoneSecrets } = context.services.backoffice;
+  const ctx = auditContext(context);
+  const form = await request.formData();
+  const intent = form.get("intent") as Intent | null;
+  const reply = (body: ActionResult, status = 200) => data<ActionResult>(body, { status, headers: BACKOFFICE_HEADERS });
+  const str = (k: string) => (typeof form.get(k) === "string" ? (form.get(k) as string) : undefined);
+
+  try {
+    switch (intent) {
+      case "approve": {
+        const input = approveSchema.safeParse({ confirmLocation: str("confirmLocation"), confirmContactDetails: str("confirmContactDetails"), note: str("note") });
+        if (!input.success) return reply({ intent, ok: false, fields: issueCodes(input.error) }, 400);
+        await approveListing(db, staff, id, input.data, ctx);
+        return reply({ intent, ok: true });
+      }
+      case "reject": {
+        const input = rejectSchema.safeParse({ reason: str("reason"), note: str("note") });
+        if (!input.success) return reply({ intent, ok: false, fields: issueCodes(input.error) }, 400);
+        await rejectListing(db, staff, id, input.data, ctx);
+        return reply({ intent, ok: true });
+      }
+      case "return": {
+        const input = returnSchema.safeParse({ reason: str("reason"), fields: form.getAll("fields"), note: str("note") });
+        if (!input.success) return reply({ intent, ok: false, fields: issueCodes(input.error) }, 400);
+        await returnListing(db, staff, id, input.data, ctx);
+        return reply({ intent, ok: true });
+      }
+      case "reassign": {
+        if (staff.role !== "super_admin") return reply({ intent, ok: false, error: "forbidden" }, 403);
+        const input = reassignSchema.safeParse({ supervisorId: str("supervisorId"), reason: str("reason") });
+        if (!input.success) return reply({ intent, ok: false, fields: issueCodes(input.error) }, 400);
+        await reassignListing(db, staff, id, { ...input.data, ...ctx });
+        return reply({ intent, ok: true });
+      }
+      case "phone": {
+        // Shown in this response only (private, no-store); the view is audited.
+        return reply({ intent, ok: true, phone: await viewListerPhone(db, staff, id, phoneSecrets, ctx) });
+      }
+      default:
+        throw data(null, { status: 400, headers: BACKOFFICE_HEADERS });
+    }
+  } catch (error) {
+    if (error instanceof ModerationError || error instanceof AssignmentError) {
+      if (error.code === "not_found") throw notFound();
+      return reply({ intent: intent as Exclude<Intent, "phone">, ok: false, error: error.code }, error.code === "forbidden" || error.code === "own_listing" || error.code === "not_assignee" ? 403 : 409);
+    }
+    throw error;
+  }
+}
+
+export default function ListingReview() {
+  const t = useT();
+  const locale = useLocale();
+  const theme = useTheme();
+  const mounted = useSyncExternalStore(noSubscribe, () => true, () => false);
+  const { review: r, role, styles } = useLoaderData<typeof loader>();
+  const result = useActionData<typeof action>();
+  const navigation = useNavigation();
+  const busy = navigation.state === "submitting" ? navigation.formData?.get("intent") : null;
+  const res = (intent: Exclude<Intent, "phone">) => (result && result.intent === intent ? (result as DecisionResult) : undefined);
+  const l = r.listing;
+  const d = l.details;
+  const lang = (ar: string, en: string) => (locale === "ar" ? ar : en);
+  const titleKey = locale === "ar" ? (d.titleAr ? "title_ar" : "title_en") : d.titleEn ? "title_en" : "title_ar";
+  const title = (titleKey === "title_ar" ? d.titleAr : d.titleEn) || t("moderation.review.untitled");
+  const controlLabels = useMemo(
+    () => ({
+      "NavigationControl.ZoomIn": t("map.controls.zoomIn"),
+      "NavigationControl.ZoomOut": t("map.controls.zoomOut"),
+      "AttributionControl.ToggleAttribution": t("map.controls.attribution"),
+      "Map.Title": t("moderation.review.mapLabel"),
+    }),
+    [t],
+  );
+  const decided = (["approve", "reject", "return"] as const).find((i) => res(i)?.ok);
+  const phone = result?.intent === "phone" ? result : undefined;
+
+  return (
+    <article className="flex flex-col gap-5">
+      <Link to={`/${locale}/backoffice/listings`} className="text-sm text-primary-text hover:underline">
+        {t("moderation.review.back")}
+      </Link>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold">
+            <HighlightedText text={title} spans={r.contacts[titleKey]} />
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            {t("moderation.review.ref", { id: l.id })} · {t(`listing.categories.${l.category}`)} · {t(`listing.types.${l.listingType}`)}
+          </p>
+        </div>
+        <StatusBadge status={r.status} />
+      </header>
+
+      {decided && <Notice tone="success">{t(`moderation.actions.done.${decided}`)}</Notice>}
+      {res("reassign")?.ok && <Notice tone="success">{t("moderation.actions.done.reassign")}</Notice>}
+      {r.blocked && !decided && <Notice>{t(`moderation.review.blocked.${r.blocked}`)}</Notice>}
+      {r.statusReason && (
+        <Notice>
+          {t("moderation.review.statusReason")} <bdi>{r.statusReason}</bdi>
+          {r.returnedFields.length > 0 && ` ${t("moderation.review.returnedFields", { fields: joinList(r.returnedFields.map((f) => t(`moderation.fields.${f}`)), locale) })}`}
+        </Notice>
+      )}
+      {l.location.needsReview && <Warning>{t("moderation.review.locationFlag")}</Warning>}
+      {Object.keys(r.contacts).length > 0 && <Warning>{t("moderation.review.contactFlag")}</Warning>}
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-5">
+          {l.images.length > 0 ? (
+            <Gallery images={l.images} alt={title} />
+          ) : (
+            <p className="rounded-2xl border border-border bg-card p-6 text-center text-muted">{t("moderation.review.noPhotos")}</p>
+          )}
+
+          <Card title={t("moderation.review.details")}>
+            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+              <Row k={t("moderation.fields.price")} v={d.price === null ? t("listing.types.exchange") : <bdi>{formatPrice(d.price, r.currency, r.currencyDecimals, locale)}</bdi>} />
+              {l.rentPeriod && <Row k={t("moderation.review.rentPeriod")} v={t(l.rentPeriod === "monthly" ? "listing.perMonth" : "listing.perYear")} />}
+              <Row k={t("moderation.review.photos")} v={String(l.images.length)} />
+            </dl>
+            <div className="mt-4 flex flex-col gap-4">
+              {(
+                [
+                  ["title_ar", "moderation.review.titleAr", d.titleAr, "rtl"],
+                  ["title_en", "moderation.review.titleEn", d.titleEn, "ltr"],
+                  ["description_ar", "moderation.review.descriptionAr", d.descriptionAr, "rtl"],
+                  ["description_en", "moderation.review.descriptionEn", d.descriptionEn, "ltr"],
+                ] as const
+              ).map(([key, label, text, dir]) => (
+                <div key={key}>
+                  <h3 className="text-sm font-semibold text-muted">{t(label)}</h3>
+                  {text ? (
+                    <p dir={dir} className="mt-1 whitespace-pre-line text-start">
+                      <HighlightedText text={text} spans={r.contacts[key]} />
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-sm text-muted">—</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          {/* FeatureGrid brings its own heading. */}
+          <div className="rounded-2xl border border-border bg-card p-5">
+            <FeatureGrid
+              v={{
+                category: l.category,
+                areaSqm: d.areaSqm,
+                bedrooms: d.bedrooms,
+                bathrooms: d.bathrooms,
+                floors: d.floors,
+                floorNumber: d.floorNumber,
+                ageYears: d.ageYears,
+                furnished: d.furnished,
+                features: { parking: d.parking, garden: d.garden, pool: d.pool, elevator: d.elevator },
+                amenities: d.amenities,
+              }}
+            />
+          </div>
+
+          <Card title={t("moderation.review.location")}>
+            <p className="mb-2 text-sm">{l.location.areaPath.map((a) => lang(a.nameAr, a.nameEn)).join(" › ") || t("moderation.review.noArea")}</p>
+            <p className="mb-3 text-sm text-muted">{t("moderation.review.mapHint")}</p>
+            <div className="relative h-72 overflow-hidden rounded-xl bg-surface sm:h-80">
+              {mounted && l.location.point ? (
+                <Suspense fallback={<p className="p-4 text-sm text-muted">{t("wizard.location.loadingMap")}</p>}>
+                  <PinMap
+                    center={l.location.point}
+                    zoom={15}
+                    point={l.location.point}
+                    displayPoint={l.location.displayPoint}
+                    fit={null}
+                    styleUrl={styles[theme]}
+                    locale={locale}
+                    dir={dirFor(locale)}
+                    controlLabels={controlLabels}
+                    onPick={() => {}}
+                    readOnly
+                  />
+                </Suspense>
+              ) : (
+                <p className="p-4 text-sm text-muted">{l.location.point ? t("wizard.location.loadingMap") : t("moderation.review.noPin")}</p>
+              )}
+            </div>
+            {l.location.point && (
+              <p className="mt-2 text-xs text-muted">
+                <bdi dir="ltr">
+                  {l.location.point.lat.toFixed(6)}, {l.location.point.lng.toFixed(6)}
+                </bdi>
+              </p>
+            )}
+            {r.address.length > 0 && (
+              <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                {r.address.map((a) => (
+                  <Row key={a.key} k={`${lang(a.labelAr, a.labelEn)} (${t(`moderation.review.visibility.${a.visibility}`)})`} v={a.value} />
+                ))}
+              </dl>
+            )}
+            {r.identifiers.length > 0 && (
+              <div className="mt-4">
+                <h3 className="text-sm font-semibold">{t("moderation.review.identifiers")}</h3>
+                <ul className="mt-1 flex flex-col gap-1 text-sm">
+                  {r.identifiers.map((i) => (
+                    <li key={i.scheme}>
+                      {lang(i.labelAr, i.labelEn)}: <bdi>{i.value}</bdi>
+                      {i.verified && <span className="ms-2 text-xs font-semibold text-success">{t("moderation.review.verified")}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </Card>
+
+          <Card title={t("moderation.review.history")}>
+            {r.history.length === 0 ? (
+              <p className="text-sm text-muted">{t("moderation.review.historyEmpty")}</p>
+            ) : (
+              <ol className="flex flex-col gap-2 text-sm">
+                {r.history.map((h, i) => (
+                  <li key={i} className="border-s-2 border-border ps-3">
+                    <p className="text-xs text-muted">
+                      {new Date(h.at).toLocaleString(locale === "ar" ? "ar-u-nu-latn" : "en", { dateStyle: "medium", timeStyle: "short" })}
+                      {h.actor ? ` · ${h.actor}` : ` · ${t("moderation.review.system")}`}
+                    </p>
+                    <p>
+                      <HistoryText entry={h} />
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+        </div>
+
+        <aside className="flex flex-col gap-5">
+          <Card title={t("moderation.review.people")}>
+            <dl className="flex flex-col gap-2 text-sm">
+              <Row k={t("moderation.review.submitter")} v={`${r.submitter.name} (${t(`moderation.roles.${r.submitter.role}`)})`} />
+              {r.submitter.company && <Row k={t("moderation.review.company")} v={r.submitter.company} />}
+              <Row k={t("moderation.review.assignee")} v={r.assignee?.name ?? t("moderation.queue.unassigned")} />
+            </dl>
+            {r.hasPhone && (
+              <Form method="post" className="mt-3">
+                <input type="hidden" name="intent" value="phone" />
+                {phone ? (
+                  <p className="text-sm">
+                    {t("moderation.review.phone")}:{" "}
+                    <bdi dir="ltr" className="font-semibold">
+                      {phone.phone ?? "—"}
+                    </bdi>
+                  </p>
+                ) : (
+                  <button type="submit" disabled={busy === "phone"} className="rounded-lg border border-muted px-3 py-1.5 text-sm font-medium hover:bg-surface">
+                    {t("moderation.review.showPhone")}
+                  </button>
+                )}
+                <p className="mt-1 text-xs text-muted">{t("moderation.review.phoneAudited")}</p>
+              </Form>
+            )}
+          </Card>
+
+          {!r.blocked && !decided && <Decisions review={r} busy={busy} result={result} />}
+
+          {role === "super_admin" && r.assignees && ["pending", "returned", "published", "reserved"].includes(r.status) && (
+            <Card title={t("moderation.actions.reassign")}>
+              <Form method="post" className="flex flex-col gap-3" noValidate>
+                <input type="hidden" name="intent" value="reassign" />
+                {res("reassign") && !res("reassign")!.ok && <Notice tone="error">{backofficeErrorText(t, res("reassign")!.error ?? "invalid_input")}</Notice>}
+                <SelectField label={t("moderation.actions.reassignTo")} name="supervisorId" defaultValue={r.assignee?.id ?? ""}>
+                  <option value="">{t("moderation.actions.queueOption")}</option>
+                  {r.assignees.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                      {lang(s.titleAr ?? "", s.titleEn ?? "") ? ` — ${lang(s.titleAr ?? "", s.titleEn ?? "")}` : ""}
+                    </option>
+                  ))}
+                </SelectField>
+                <TextAreaField label={t("moderation.actions.reason")} name="reason" required maxLength={500} error={backofficeErrorText(t, res("reassign")?.fields?.reason)} />
+                <PrimaryButton busy={busy === "reassign"}>{t("moderation.actions.reassignSubmit")}</PrimaryButton>
+              </Form>
+            </Card>
+          )}
+        </aside>
+      </div>
+    </article>
+  );
+}
+
+type Review = ReturnType<typeof useLoaderData<typeof loader>>["review"];
+
+/** Approve / return for changes / reject (SPEC §4.2). Reasons are shown to the lister; notes stay with staff. */
+function Decisions({ review: r, busy, result }: { review: Review; busy: unknown; result: ActionResult | undefined }) {
+  const t = useT();
+  const [mode, setMode] = useState<"approve" | "return" | "reject">("approve");
+  const err = (intent: string) => (result && result.intent === intent && !result.ok ? (result as { error?: string; fields?: Record<string, string> }) : undefined);
+  const hasContacts = Object.keys(r.contacts).length > 0;
+  const tabs = [
+    ["approve", t("moderation.actions.approve")],
+    ["return", t("moderation.actions.return")],
+    ["reject", t("moderation.actions.reject")],
+  ] as const;
+
+  return (
+    <Card title={t("moderation.actions.heading")}>
+      <div role="tablist" aria-label={t("moderation.actions.heading")} className="mb-4 grid grid-cols-3 gap-1 rounded-lg bg-surface p-1">
+        {tabs.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={mode === key}
+            onClick={() => setMode(key)}
+            className={`rounded-md px-2 py-1.5 text-sm font-medium ${mode === key ? "bg-card shadow-sm" : "text-muted hover:text-foreground"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {mode === "approve" && (
+        <Form method="post" className="flex flex-col gap-3">
+          <input type="hidden" name="intent" value="approve" />
+          {err("approve") && <Notice tone="error">{backofficeErrorText(t, err("approve")!.error ?? "invalid_input")}</Notice>}
+          <p className="text-sm text-muted">{t("moderation.actions.approveHint")}</p>
+          {r.listing.location.needsReview && <Confirm name="confirmLocation" label={t("moderation.actions.confirmLocation")} />}
+          {hasContacts && <Confirm name="confirmContactDetails" label={t("moderation.actions.confirmContactDetails")} />}
+          <TextAreaField label={t("moderation.actions.note")} name="note" maxLength={1000} hint={t("moderation.actions.noteHint")} />
+          <PrimaryButton busy={busy === "approve"}>{t("moderation.actions.approveSubmit")}</PrimaryButton>
+        </Form>
+      )}
+
+      {mode === "return" && (
+        <Form method="post" className="flex flex-col gap-3" noValidate>
+          <input type="hidden" name="intent" value="return" />
+          {err("return")?.error && <Notice tone="error">{backofficeErrorText(t, err("return")!.error)}</Notice>}
+          <fieldset className="flex flex-col gap-1.5">
+            <legend className="mb-1 text-sm font-medium">{t("moderation.actions.fieldsLegend")}</legend>
+            <div className="grid grid-cols-2 gap-1.5">
+              {RETURN_FIELD_KEYS.map((f) => (
+                <label key={f} htmlFor={`return-field-${f}`} className="flex items-center gap-2 text-sm">
+                  <input id={`return-field-${f}`} type="checkbox" name="fields" value={f} className="accent-primary" />
+                  {t(`moderation.fields.${f}`)}
+                </label>
+              ))}
+            </div>
+            {err("return")?.fields?.fields && <p className="text-sm text-error-text">{t("backoffice.errors.fields_required")}</p>}
+          </fieldset>
+          <TextAreaField
+            label={t("moderation.actions.reasonToLister")}
+            name="reason"
+            required
+            rows={3}
+            maxLength={1000}
+            hint={t("moderation.actions.reasonHint")}
+            error={err("return")?.fields?.reason ? t("moderation.actions.reasonRequired") : undefined}
+          />
+          <TextAreaField label={t("moderation.actions.note")} name="note" maxLength={1000} hint={t("moderation.actions.noteHint")} />
+          <PrimaryButton busy={busy === "return"}>{t("moderation.actions.returnSubmit")}</PrimaryButton>
+        </Form>
+      )}
+
+      {mode === "reject" && (
+        <Form method="post" className="flex flex-col gap-3" noValidate>
+          <input type="hidden" name="intent" value="reject" />
+          {err("reject")?.error && <Notice tone="error">{backofficeErrorText(t, err("reject")!.error)}</Notice>}
+          <p className="text-sm text-muted">{t("moderation.actions.rejectHint")}</p>
+          <TextAreaField
+            label={t("moderation.actions.reasonToLister")}
+            name="reason"
+            required
+            rows={3}
+            maxLength={1000}
+            hint={t("moderation.actions.reasonHint")}
+            error={err("reject")?.fields?.reason ? t("moderation.actions.reasonRequired") : undefined}
+          />
+          <TextAreaField label={t("moderation.actions.note")} name="note" maxLength={1000} hint={t("moderation.actions.noteHint")} />
+          <PrimaryButton busy={busy === "reject"} tone="danger">
+            {t("moderation.actions.rejectSubmit")}
+          </PrimaryButton>
+        </Form>
+      )}
+    </Card>
+  );
+}
+
+function Confirm({ name, label }: { name: string; label: string }) {
+  return (
+    <label htmlFor={`confirm-${name}`} className="flex items-start gap-2 text-sm">
+      <input id={`confirm-${name}`} type="checkbox" name={name} className="mt-1 accent-primary" />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+function HistoryText({ entry: h }: { entry: Review["history"][number] }) {
+  const t = useT();
+  const locale = useLocale();
+  switch (h.kind) {
+    case "status":
+      return (
+        <>
+          {t("moderation.history.status", { from: h.from ? t(`moderation.statuses.${h.from}`) : "—", to: t(`moderation.statuses.${h.to}`) })}
+          {h.reason && (
+            <span className="block text-muted">
+              {t("moderation.history.reason")} <bdi>{h.reason}</bdi>
+            </span>
+          )}
+        </>
+      );
+    case "returned_fields":
+      return (
+        <>
+          {h.fields && h.fields.length > 0 && t("moderation.history.fields", { fields: joinList(h.fields.map((f) => t(`moderation.fields.${f}`)), locale) })}
+          {h.note && (
+            <span className="block text-muted">
+              {t("moderation.history.note")} <bdi>{h.note}</bdi>
+            </span>
+          )}
+        </>
+      );
+    case "contact_details":
+      return <>{t("moderation.history.contactDetails")}</>;
+    case "assignment":
+      return (
+        <>
+          {t(`moderation.history.assignment.${h.action}`, { from: h.assigneeFrom ?? t("moderation.queue.unassigned"), to: h.assigneeTo ?? t("moderation.queue.unassigned") })}
+          {h.reason && !["submitted", "resubmitted", "lister_choice"].includes(h.reason) && (
+            <span className="block text-muted">
+              {t("moderation.history.reason")} <bdi>{h.reason}</bdi>
+            </span>
+          )}
+        </>
+      );
+  }
+}
+
+function Row({ k, v }: { k: string; v: React.ReactNode }) {
+  return (
+    <div className="flex justify-between gap-3 border-b border-border py-1.5 sm:block sm:border-0">
+      <dt className="text-muted">{k}</dt>
+      <dd className="font-medium">{v}</dd>
+    </div>
+  );
+}
