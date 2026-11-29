@@ -16,12 +16,15 @@ interface ResultsListProps {
   /** Text search over the country or "near me": the count and empty state do not speak of "this area". */
   searching: boolean;
   currencyDecimals: number;
+  /** The list request failed: an error with a retry instead of the cards or "no results". */
+  error?: boolean;
+  onRetry?(): void;
   onSort(sort: Sort): void;
   onPage(page: number): void;
 }
 
 /** Result list (desktop side panel and mobile bottom sheet). */
-export function ResultsList({ listings, total, loading, truncated, sort, hasQuery, searching, currencyDecimals, onSort, onPage }: ResultsListProps) {
+export function ResultsList({ listings, total, loading, truncated, sort, hasQuery, searching, currencyDecimals, error, onRetry, onSort, onPage }: ResultsListProps) {
   const t = useT();
   const hoveredId = useMapUi((s) => s.hoveredId);
   const selectedId = useMapUi((s) => s.selectedId);
@@ -42,7 +45,7 @@ export function ResultsList({ listings, total, loading, truncated, sort, hasQuer
             {t("map.listHeading")}
           </h1>
           <p className="text-sm text-muted" aria-live="polite">
-            {t(searching ? "map.resultsCountSearch" : "map.resultsCount", { count: total })}
+            {error ? t("list.loadError") : t(searching ? "map.resultsCountSearch" : "map.resultsCount", { count: total })}
           </p>
         </div>
         <label className="flex items-center gap-2 text-sm">
@@ -65,7 +68,18 @@ export function ResultsList({ listings, total, loading, truncated, sort, hasQuer
 
       <div className={`flex-1 overflow-y-auto px-4 py-3 transition-opacity ${loading ? "opacity-60" : ""}`} aria-busy={loading || undefined}>
         {loading && <p className="sr-only">{t("list.loading")}</p>}
-        {listings.items.length === 0 ? (
+        {error ? (
+          <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center text-sm">
+            <p className="text-error-text">{t("list.loadError")}</p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-hover"
+            >
+              {t("list.retry")}
+            </button>
+          </div>
+        ) : listings.items.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted">{t(hasQuery ? "list.emptySearch" : "list.empty")}</p>
         ) : (
           <ul className="grid grid-cols-2 gap-3">

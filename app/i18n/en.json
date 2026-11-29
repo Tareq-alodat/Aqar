@@ -76,7 +76,9 @@
     "next": "Next",
     "pageOf": "Page {page} of {pages}",
     "loading": "Updating results…",
-    "emptySearch": "No properties match your search. Try other words or remove some filters."
+    "emptySearch": "No properties match your search. Try other words or remove some filters.",
+    "loadError": "Couldn't load the results.",
+    "retry": "Try again"
   },
   "filters": {
     "title": "Filters",

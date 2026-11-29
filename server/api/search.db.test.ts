@@ -303,6 +303,43 @@ describe("selected-area filter (area=, SPEC §5.2)", () => {
   });
 });
 
+describe("pins and list agree for the same search (map/list sync)", () => {
+  it("the points count equals the cards total for every search state", async () => {
+    const zarqa = await area("governorate", "الزرقاء");
+    const amman = await area("city", "عمان");
+    const states = [
+      `bbox=${JORDAN}`,
+      "bbox=35.80,31.90,35.95,32.02",
+      "bbox=34.95,29.45,35.10,29.60",
+      `bbox=${JORDAN}&type=sale`,
+      `bbox=${JORDAN}&type=rent&cat=apartment`,
+      "bbox=35.80,31.90,35.95,32.02&minPrice=50000&maxPrice=400000",
+      `bbox=${JORDAN}&beds=2,3`,
+      `bbox=${JORDAN}&area=${zarqa.id}`,
+      `bbox=35.80,31.90,35.95,32.02&area=${amman.id}&cat=villa`,
+      "q=%D8%B9%D8%A8%D8%AF%D9%88%D9%86",
+      "q=apartment&bbox=35.80,31.90,35.95,32.02&in=view",
+      "near=35.87,31.95&radius=5",
+    ];
+    for (const st of states) {
+      const points = await request(app).get(`/api/v1/map/points?country=JO&${st}`);
+      const list = await request(app).get(`/api/v1/listings?country=JO&${st}`);
+      expect(points.status, st).toBe(200);
+      expect(list.status, st).toBe(200);
+      expect(points.body.truncated).toBe(false);
+      expect(points.body.features.length, st).toBe(list.body.total);
+    }
+    // A drawn polygon: POST points vs poly= in the list.
+    const abdoun = await area("area", "عبدون");
+    const ring = await outlineRing(abdoun.id);
+    const poly = encodePolygon(ring);
+    const points = await request(app).post("/api/v1/map/points").send({ country: "JO", polygon: { type: "Polygon", coordinates: [ring] }, filters: {} });
+    expect(points.status).toBe(200);
+    const list = await request(app).get(`/api/v1/listings?country=JO&poly=${encodeURIComponent(poly)}`);
+    expect(points.body.features.length).toBe(list.body.total);
+  });
+});
+
 describe("rate limits", () => {
   it("gives /map/points its own 60/min, not counted in the general 100/min", async () => {
     const fresh = buildApp();
