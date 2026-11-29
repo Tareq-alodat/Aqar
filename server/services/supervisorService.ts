@@ -3,6 +3,7 @@ import type { Knex } from "knex";
 import type { ScopesInput, SupervisorCreateInput, SupervisorUpdateInput } from "../../app/shared/schemas/backoffice";
 import { assignQueuedInScopeOf, AUTO_REASONS, openListingCount, reassignOpenListingsOf } from "./assignmentService";
 import { recordAudit } from "./auditService";
+import { supervisorStatus, type SupervisorStatus } from "./availabilityService";
 import { hashPassword } from "./passwordService";
 import type { Actor } from "./scopeService";
 
@@ -47,6 +48,8 @@ export interface SupervisorView {
   mustChangePassword: boolean;
   scopes: ScopeArea[];
   openListings: number;
+  /** Availability (SPEC §4.2 B4): available / on leave until … / at capacity / inactive, with the cap and overdue count. */
+  availability: SupervisorStatus;
   createdAt: string;
 }
 
@@ -135,6 +138,7 @@ async function toViews(db: Knex | Knex.Transaction, rows: Row[]): Promise<Superv
       mustChangePassword: r.must_change_password,
       scopes: scopes.get(r.id) ?? [],
       openListings: await openListingCount(db, r.id),
+      availability: await supervisorStatus(db, r.id),
       createdAt: r.created_at.toISOString(),
     })),
   );

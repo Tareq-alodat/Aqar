@@ -25,11 +25,13 @@ export const AUTO_REASONS = {
   listerChoice: "lister_choice",
   supervisorDeactivated: "supervisor_deactivated",
   scopeChanged: "scope_changed",
+  leave: "leave",
+  overdue: "overdue",
 } as const;
 
 const isOpen = (s: ListingStatus) => (OPEN_LISTING_STATUSES as readonly string[]).includes(s);
 
-interface ListingRow {
+export interface ListingRow {
   id: number;
   owner_id: number;
   admin_area_id: number | null;
@@ -37,7 +39,8 @@ interface ListingRow {
   assigned_supervisor_id: number | null;
 }
 
-async function setAssignee(
+/** Sets a listing's supervisor (null = the super_admin's queue) and audits it; false when unchanged. */
+export async function setAssignee(
   db: Db,
   row: ListingRow,
   to: number | null,
@@ -65,7 +68,7 @@ async function setAssignee(
   return true;
 }
 
-const LISTING_COLUMNS = ["id", "owner_id", "admin_area_id", "status", "assigned_supervisor_id"];
+export const LISTING_COLUMNS = ["id", "owner_id", "admin_area_id", "status", "assigned_supervisor_id"];
 
 /**
  * Called by `submitDraft` inside its transaction, after the listing became `pending` (SPEC §4.2).
@@ -83,7 +86,7 @@ export async function assignOnSubmit(
   const row = (await trx("properties").where({ id: listingId }).forUpdate().first(...LISTING_COLUMNS, "supervisor_changed_by_lister")) as ListingRow & {
     supervisor_changed_by_lister: boolean;
   };
-  const listing = { adminAreaId: row.admin_area_id, ownerId: row.owner_id };
+  const listing = { adminAreaId: row.admin_area_id, ownerId: row.owner_id, id: row.id };
   const actorUserId = opts.listerId ?? null;
 
   if (opts.chosen != null && opts.chosen !== row.assigned_supervisor_id) {
@@ -131,7 +134,7 @@ export async function reassignListing(
     // Assigning is not reviewing: the super_admin may route their own listing to a supervisor
     // (nobody else could), while `canBeAssigned` never lets the owner review it.
     if (!isOpen(row.status)) throw new AssignmentError("not_assignable");
-    if (input.supervisorId !== null && !(await canBeAssigned(trx, input.supervisorId, { adminAreaId: row.admin_area_id, ownerId: row.owner_id }))) {
+    if (input.supervisorId !== null && !(await canBeAssigned(trx, input.supervisorId, { adminAreaId: row.admin_area_id, ownerId: row.owner_id, id: row.id }, { ignoreCap: true }))) {
       throw new AssignmentError("invalid_assignee");
     }
     const changed = await setAssignee(trx, row, input.supervisorId, {
@@ -162,7 +165,7 @@ export async function reassignOpenListingsOf(
   let moved = 0;
   for (const row of rows) {
     if (audit.onlyOutOfScope && (await isAreaInScope(trx, supervisorId, row.admin_area_id))) continue;
-    const to = await findAssignee(trx, { adminAreaId: row.admin_area_id, ownerId: row.owner_id }, [supervisorId]);
+    const to = await findAssignee(trx, { adminAreaId: row.admin_area_id, ownerId: row.owner_id, id: row.id }, [supervisorId]);
     if (await setAssignee(trx, row, to, { actorUserId: audit.actorUserId, action: "listing_reassigned", reason: audit.reason, ipHash: audit.ipHash ?? null })) moved++;
   }
   return moved;
@@ -184,7 +187,7 @@ export async function assignQueuedInScopeOf(
   let moved = 0;
   for (const row of rows) {
     if (!(await isAreaInScope(trx, supervisorId, row.admin_area_id))) continue;
-    const to = await findAssignee(trx, { adminAreaId: row.admin_area_id, ownerId: row.owner_id });
+    const to = await findAssignee(trx, { adminAreaId: row.admin_area_id, ownerId: row.owner_id, id: row.id });
     if (to !== null && (await setAssignee(trx, row, to, { actorUserId: audit.actorUserId, action: "listing_assigned", reason: audit.reason, ipHash: audit.ipHash ?? null }))) moved++;
   }
   return moved;

@@ -419,7 +419,7 @@ Second part of milestone 7. Supervisor availability (leave, workload cap, overdu
   - **Pending listings:** they now have submission times (one is overdue), and one has a phone number in its description.
   - **Count:** 47 scenario listings in total.
 - **Docs:**
-  - **SPEC §4.2:** decision rules, A (lister's choice) and B (availability, 7b-2: leave, cap default 300 per supervisor, overdue job).
+  - **SPEC §4.2:** decision rules, A (lister's choice) and B (availability, 7b-2: leave, cap default 30 per supervisor, overdue job).
   - **SPEC §9:** what 7b built; edit any field, bulk approve, identifier warnings and the audit browser go to 7d.
   - **SPEC §18 and §20 notes for milestones 14–16:** first map load, anonymising deleted accounts, two database roles.
   - **CLAUDE.md:** layout notes.
@@ -443,3 +443,55 @@ Second part of milestone 7. Supervisor availability (leave, workload cap, overdu
 - Supervisor availability (leave, workload cap, overdue reminders and reassignment) is 7b-2.
 - Staff editing of listing fields, bulk approve, identifier warnings and the audit-log browser are 7d.
 - Edits to published listings (re-review on price/pin/photo changes) come with milestone 8.
+
+## Milestone 7b-2 — Supervisor availability (2026-11-29)
+
+Section B of SPEC §4.2, split out of 7b.
+
+- **Migration** `…_supervisor_availability`:
+  - **Workload cap:** `supervisor_profiles.max_open_listings`, default **30** (the dev seed gives its two supervisors 300, see below).
+  - **Review deadline:** `countries.review_deadline_hours`, default **48**.
+  - **`supervisor_leaves`:** dates, backup, who recorded it, when its listings moved, cancellation.
+  - **Overdue job markers:** `properties.review_started_at` (submission or resubmission), `review_reminded_at` and `overdue_reassigned_at`. Waiting listings are backfilled.
+- **Availability rules** (only in `scopeService`):
+  - **Who can take a listing:** not on leave today (Jordan time) and under their cap. A listing already assigned to a supervisor is not counted against them, so a resubmit stays put.
+  - **Where the rules apply:** automatic assignment, the lister's choice (offered list and server check) and the reassign picker.
+  - **Super_admin exception:** the super_admin's own reassignment may exceed a cap, but never assigns to someone on leave.
+- **Leave** (super_admin on the supervisor page; supervisors on "My availability"):
+  - **Rules:** from today at the earliest, no overlaps, and a backup whose scope covers the supervisor's.
+  - **When it starts:** today's leave moves the open listings at once; later leave is started by the job, once. Each listing goes to the backup when they can take it, otherwise to normal assignment. Each move is audited with reason `leave`.
+  - **Contact numbers** follow the new assignee.
+  - **After it ends,** only new listings come back.
+  - **Cancelling** keeps moved listings where they are.
+- **Workload cap:** the super_admin sets it per supervisor (audited `supervisor_capacity_changed`).
+- **Seed:** the two seeded supervisors get a cap of 300 (they hold the whole seed, about 150 open listings in Amman), so new dev listings still reach them; supervisors created in the back office start at 30.
+- **Overdue job** (`runAvailabilityJob`, every 15 minutes in the server process; first run after 30 s):
+  - **Concurrency:** one transaction under `pg_try_advisory_xact_lock`, so a second instance skips it.
+  - **Steps:**
+    1. starts leaves;
+    2. at 1× the deadline, one in-app reminder to the assignee and every active super_admin;
+    3. at 2×, one reassignment to another available supervisor in scope, or the super_admin's queue, audited with reason `overdue`, and the new assignee is notified.
+  - **Idempotent:** each step marks its rows.
+- **Back office:**
+  - **Supervisors list:** an availability column (available / on leave until … / at capacity / inactive) and open/cap and overdue counts.
+  - **Supervisor page:** the same badge and counts, a cap form and the leave panel.
+  - **Supervisors** get a "My availability" page.
+  - **Overdue badge:** the queue's badge uses the country deadline.
+  - **Notifications:** staff get `review_overdue` and `review_reassigned`, linked to the review screen.
+- **Tests:**
+  - **Database/HTTP:**
+    - leave moves listings to the backup and hides the supervisor; contact numbers follow;
+    - after the leave, new listings come back and moved ones stay;
+    - a backup at the cap means normal assignment;
+    - backup, date and overlap checks, self-service only for oneself;
+    - a future leave is started by the job once;
+    - the cap skips and hides the supervisor and the super_admin may override it;
+    - the lister's choice is refused when on leave, at the cap or out of scope;
+    - the job reminds once at 1× and reassigns once at 2× (or to the queue);
+    - two job runs at once do the work once;
+    - availability in the supervisors API.
+  - **Pages:** availability on the supervisors list and page, the cap form, "My availability" (ar/en, supervisors only).
+
+### Known gaps
+- The review-deadline setting has no edit screen yet (7d settings); it is changed in the database.
+- Reminders are in-app only; the daily email comes with milestone 15.

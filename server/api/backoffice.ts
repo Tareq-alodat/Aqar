@@ -4,6 +4,8 @@ import { z } from "zod";
 import {
   approveSchema,
   BACKOFFICE_ERROR_STATUS,
+  capacitySchema,
+  leaveSchema,
   idParamSchema,
   issueCodes,
   queueQuerySchema,
@@ -20,6 +22,15 @@ import type { Secrets } from "../env";
 import { requestMeta } from "../middleware/authenticate";
 import { AssignmentError, reassignListing } from "../services/assignmentService";
 import { approveListing, getReview, listQueue, ModerationError, rejectListing, returnListing, viewListerPhone } from "../services/moderationService";
+import {
+  AvailabilityError,
+  backupCandidates,
+  cancelLeave,
+  listLeaves,
+  recordLeave,
+  setMaxOpenListings,
+  supervisorStatus,
+} from "../services/availabilityService";
 import { getStaffAccess, type Actor } from "../services/scopeService";
 import {
   createSupervisor,
@@ -75,7 +86,7 @@ export function backofficeRouter(deps: BackofficeDeps): Router {
   };
 
   const fail = (res: Response, next: NextFunction, error: unknown) => {
-    if (error instanceof SupervisorError || error instanceof AssignmentError || error instanceof ModerationError) {
+    if (error instanceof SupervisorError || error instanceof AssignmentError || error instanceof ModerationError || error instanceof AvailabilityError) {
       const code = error.code as BackofficeErrorCode;
       return void res.status(BACKOFFICE_ERROR_STATUS[code]).json({ error: code });
     }
@@ -177,6 +188,69 @@ export function backofficeRouter(deps: BackofficeDeps): Router {
       const q = countrySchema.safeParse(req.query);
       if (!q.success) return void invalid(res, q.error);
       res.json({ countries: await scopeCountries(db), areas: await scopeAreaTree(db, q.data.country) });
+    }),
+  );
+
+  // ── Supervisor availability (SPEC §4.2 B) ───────────────────────────────
+  // The super_admin for any supervisor; a supervisor for themselves (/me).
+  const availabilityOf = async (id: number) => ({
+    status: await supervisorStatus(db, id),
+    leaves: await listLeaves(db, { id, role: "supervisor" }, id),
+    backups: await backupCandidates(db, id),
+  });
+
+  router.get(
+    "/supervisors/:id/availability",
+    withId(async (_req, res, id) => {
+      await getSupervisor(db, actor(res), id); // 404 for a non-supervisor
+      res.json(await availabilityOf(id));
+    }),
+  );
+
+  router.post(
+    "/supervisors/:id/leaves",
+    withId(async (req, res, id) => {
+      const input = leaveSchema.safeParse(req.body ?? {});
+      if (!input.success) return void invalid(res, input.error);
+      res.status(201).json(await recordLeave(db, actor(res), id, input.data, ctx(req)));
+    }),
+  );
+
+  router.put(
+    "/supervisors/:id/capacity",
+    withId(async (req, res, id) => {
+      const input = capacitySchema.safeParse(req.body ?? {});
+      if (!input.success) return void invalid(res, input.error);
+      await setMaxOpenListings(db, actor(res), id, input.data.maxOpenListings, ctx(req));
+      res.json({ status: await supervisorStatus(db, id) });
+    }),
+  );
+
+  router.get(
+    "/me/availability",
+    handle(async (_req, res) => {
+      const me = actor(res);
+      if (me.role !== "supervisor") return void res.status(403).json({ error: "forbidden" });
+      res.json(await availabilityOf(me.id));
+    }),
+  );
+
+  router.post(
+    "/me/leaves",
+    handle(async (req, res) => {
+      const me = actor(res);
+      if (me.role !== "supervisor") return void res.status(403).json({ error: "forbidden" });
+      const input = leaveSchema.safeParse(req.body ?? {});
+      if (!input.success) return void invalid(res, input.error);
+      res.status(201).json(await recordLeave(db, me, me.id, input.data, ctx(req)));
+    }),
+  );
+
+  router.post(
+    "/leaves/:id/cancel",
+    withId(async (req, res, id) => {
+      await cancelLeave(db, actor(res), id, ctx(req));
+      res.json({ cancelled: true });
     }),
   );
 

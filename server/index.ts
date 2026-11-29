@@ -3,6 +3,7 @@ import { getDb } from "./db/knex";
 import { COMMISSION_TERMS_VERSION } from "../app/shared/terms";
 import { companyLegalFromEnv, env, isProduction, requireAuthSecrets, requireSecrets } from "./env";
 import { assertLaunchReady } from "./launchChecks";
+import { startAvailabilityScheduler } from "./services/availabilityService";
 
 // Auth keys are required: refuse to start without them (SPEC §13).
 const authSecrets = requireAuthSecrets();
@@ -24,3 +25,7 @@ const { app } = await createServer({
 app.listen(env.PORT, () => {
   console.log(`Server is running on http://localhost:${env.PORT}`);
 });
+
+// Supervisor availability: leaves starting, overdue reminders and reassignment, every 15 minutes
+// (SPEC §4.2 B, §26). In-process; safe with several instances (advisory lock).
+startAvailabilityScheduler(getDb());

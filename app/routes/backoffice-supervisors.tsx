@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import { data, Link, useLoaderData } from "react-router";
+import { AvailabilityBadge } from "~/components/backoffice/availability";
 import { useLocale, useT } from "~/i18n/useT";
 import { BACKOFFICE_HEADERS, requireStaff } from "~/utils/backoffice.server";
 import { listSupervisors } from "../../server/services/supervisorService";
@@ -51,6 +52,7 @@ export default function SupervisorsPage() {
                 <th scope="col" className="px-4 py-3 text-start font-medium">{t("backoffice.supervisors.workPhone")}</th>
                 <th scope="col" className="px-4 py-3 text-start font-medium">{t("backoffice.supervisors.scope")}</th>
                 <th scope="col" className="px-4 py-3 text-end font-medium">{t("backoffice.supervisors.open")}</th>
+                <th scope="col" className="px-4 py-3 text-start font-medium">{t("availability.column")}</th>
                 <th scope="col" className="px-4 py-3 text-start font-medium">{t("backoffice.supervisors.status")}</th>
               </tr>
             </thead>
@@ -82,7 +84,16 @@ export default function SupervisorsPage() {
                         <span className="text-muted">{t("backoffice.supervisors.noScope")}</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-end tabular-nums">{s.openListings.toLocaleString("en")}</td>
+                    <td className="px-4 py-3 text-end tabular-nums">
+                      {s.openListings.toLocaleString("en")}
+                      <span className="text-muted"> / {s.availability.maxOpenListings.toLocaleString("en")}</span>
+                      {s.availability.overdue > 0 && (
+                        <div className="text-xs font-semibold text-error-text">{t("availability.overdue", { count: s.availability.overdue })}</div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <AvailabilityBadge status={s.availability} />
+                    </td>
                     <td className="px-4 py-3">
                       <span
                         className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.isActive ? "bg-success/15 text-foreground" : "bg-muted/20 text-muted"}`}

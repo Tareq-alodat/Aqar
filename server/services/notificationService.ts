@@ -9,7 +9,14 @@ import type { Knex } from "knex";
 
 type Db = Knex | Knex.Transaction;
 
-export const NOTIFICATION_KINDS = ["listing_published", "listing_rejected", "listing_returned"] as const;
+export const NOTIFICATION_KINDS = [
+  "listing_published",
+  "listing_rejected",
+  "listing_returned",
+  // Staff (milestone 7b-2): a review past its deadline; a listing reassigned to them because it was overdue.
+  "review_overdue",
+  "review_reassigned",
+] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 export interface NotificationData {

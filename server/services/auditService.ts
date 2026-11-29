@@ -29,6 +29,9 @@ export const AUDIT_ACTIONS = [
   "listing_resubmitted",
   "listing_contact_viewed",
   "contact_details_detected",
+  "supervisor_leave_recorded",
+  "supervisor_leave_cancelled",
+  "supervisor_capacity_changed",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

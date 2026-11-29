@@ -39,9 +39,6 @@ export class ModerationError extends Error {
   }
 }
 
-/** Hours a pending listing may wait for review before it is overdue (SPEC §26; a setting from milestone 7b-2). */
-export const REVIEW_DEADLINE_HOURS = 48;
-
 export const QUEUES = ["mine", "all", "unassigned"] as const;
 export type Queue = (typeof QUEUES)[number];
 
@@ -98,7 +95,8 @@ export interface QueueResult {
 
 const PAGE_SIZE = 20;
 
-const SUBMITTED_AT = `COALESCE((SELECT max(h.created_at) FROM status_history h
+/** Submitted = when the review clock started (submission or resubmission, SPEC §4.2 B3). */
+const SUBMITTED_AT = `COALESCE(p.review_started_at, (SELECT max(h.created_at) FROM status_history h
   WHERE h.entity_type = 'listing' AND h.entity_id = p.id AND h.to_status = 'pending'), p.updated_at) AS submitted_at`;
 
 /**
@@ -145,6 +143,7 @@ export async function listQueue(
         "p.price",
         "p.currency",
         "c.currency_decimals",
+        "c.review_deadline_hours",
         "p.needs_location_review",
         "o.name as owner_name",
         "o.role as owner_role",
@@ -190,7 +189,8 @@ export async function listQueue(
       assignee: r.assignee_id ? { id: r.assignee_id as number, name: r.assignee_name as string } : null,
       submittedAt: submitted.toISOString(),
       waitingHours: Math.floor(waitingHours),
-      overdue: waitingHours > REVIEW_DEADLINE_HOURS,
+      // The country's review deadline (SPEC §4.2 B3; 48 h by default).
+      overdue: waitingHours >= (r.review_deadline_hours as number),
       needsLocationReview: Boolean(r.needs_location_review),
       contactDetails: Object.keys(spans).length > 0,
       resubmitted: Boolean(r.resubmitted),
@@ -411,7 +411,7 @@ export async function getReview(db: Knex, actor: Actor, id: number): Promise<Rev
     contacts: contactSpans(row),
     history,
     blocked: blockedFor(actor, row),
-    assignees: actor.role === "super_admin" ? await listAssignable(db, { adminAreaId: row.admin_area_id, ownerId: row.owner_id }) : null,
+    assignees: actor.role === "super_admin" ? await listAssignable(db, { adminAreaId: row.admin_area_id, ownerId: row.owner_id, id: row.id }, { ignoreCap: true }) : null,
     hasPhone: row.owner_phone_hash !== null,
   };
 }

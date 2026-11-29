@@ -240,3 +240,37 @@ describe("moderation pages (milestone 7b)", () => {
     expect((await get("/ar/account/notifications", await login("owner2@aqar.test"))).text).not.toContain("أضف صورة للمطبخ");
   });
 });
+
+describe("availability pages (milestone 7b-2)", () => {
+  it("the supervisors list and page show availability; the super_admin sets the cap through the page", async () => {
+    const admin = await login("admin@aqar.test");
+    const list = await get("/en/backoffice/supervisors", admin);
+    expect(list.status).toBe(200);
+    expect(list.text).toContain("Availability");
+    expect(list.text).toMatch(/Available|At capacity|On leave/);
+    const sup = await db("users").where({ email: "sup.amman@aqar.test" }).first("id");
+    const page = await get(`/ar/backoffice/supervisors/${sup.id}`, admin);
+    expect(page.status).toBe(200);
+    expect(page.text).toContain("الحد الأقصى لعبء العمل");
+    expectNamedControls(page.text, "supervisor page");
+    const bad = await post(`/ar/backoffice/supervisors/${sup.id}`, admin, { intent: "capacity", maxOpenListings: "0" });
+    expect(bad.status).toBe(400);
+    const ok = await post(`/ar/backoffice/supervisors/${sup.id}`, admin, { intent: "capacity", maxOpenListings: "250" });
+    expect(ok.status).toBe(200);
+    expect((await db("supervisor_profiles").where({ user_id: sup.id }).first("max_open_listings")).max_open_listings).toBe(250);
+  });
+
+  it("a supervisor sees their own availability; nobody else reaches the page", async () => {
+    const sup = await login("sup.amman@aqar.test");
+    const page = await get("/ar/backoffice/availability", sup);
+    expect(page.status).toBe(200);
+    expect(page.headers["cache-control"]).toBe("private, no-store");
+    expect(page.text).toContain("توفّري");
+    expectNamedControls(page.text, "my availability");
+    expect((await get("/en/backoffice/availability", sup)).text).toContain("My availability");
+    expect((await get("/ar/backoffice/availability", await login("admin@aqar.test"))).status).toBe(403);
+    expect((await get("/ar/backoffice/availability", await login("owner1@aqar.test"))).status).toBe(403);
+    // No other supervisor covers Amman city in the seed: no backup, so no leave form.
+    expect(page.text).toContain("لا يوجد مشرف نشط يغطي كل هذه المناطق");
+  });
+});
