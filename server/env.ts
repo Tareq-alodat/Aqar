@@ -36,6 +36,10 @@ const envSchema = z.object({
   COMPANY_TAX_NUMBER: optional(z.string().trim().regex(/^[0-9]{5,20}$/, "digits only")),
   COMPANY_SALES_TAX_REGISTERED: optional(z.enum(["true", "false"])),
   COMPANY_DLS_LICENSE_NUMBER: optional(z.string().trim().regex(/^[0-9A-Za-z/-]{1,40}$/, "letters, digits, / or - only")),
+  // Development seed photos (npm run db:seed): Pixabay key (optional; else Openverse, else placeholders),
+  // and SEED_PHOTOS=placeholder to skip the network entirely.
+  PIXABAY_API_KEY: optional(z.string().trim().min(10).max(100)),
+  SEED_PHOTOS: optional(z.enum(["auto", "placeholder"])),
   // Basemap styles (SPEC §1): OpenFreeMap, no API key. Empty means the default below.
   MAP_STYLE_URL_DARK: optional(z.url()).transform((v) => v ?? "https://tiles.openfreemap.org/styles/dark"),
   MAP_STYLE_URL_LIGHT: optional(z.url()).transform((v) => v ?? "https://tiles.openfreemap.org/styles/positron"),

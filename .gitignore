@@ -15,6 +15,9 @@ coverage/
 # Uploaded files (dev storage)
 uploads/
 
+# Dev seed photo downloads, search cache and credits (never committed)
+.seed-cache/
+
 # Logs & OS / editor files
 *.log
 npm-debug.log*

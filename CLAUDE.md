@@ -16,7 +16,7 @@ Node 24 LTS (`>=24 <25`, see `.nvmrc`). Copy `.env.example` to `.env` first.
 - `docker compose up -d` — start local PostGIS (dev only; production PostgreSQL + PostGIS runs on the VPS)
 - `npm run dev` — Express + Vite dev server with SSR on `PORT` (default 3000); `/` → `/ar/jo/map`
 - `npm run build` / `npm start` — production build (`build/`) and server (`NODE_ENV=production`)
-- `npm run db:migrate` / `npm run db:rollback` / `npm run db:seed` — Knex via `tsx` (`knexfile.ts`)
+- `npm run db:migrate` / `npm run db:rollback` / `npm run db:seed` — Knex via `tsx` (`knexfile.ts`); the seed adds the fixture listings and downloads dev photos into `.seed-cache/` (`SEED_PHOTOS=placeholder` for offline). `npm run seed:fixture -- <csv>` rebuilds `server/db/seeds/data/jo-listings.json` from a CSV kept outside the repo (never commit the CSV). Database tests call `seed(db, TEST_SEED)` (scenario listings only, no network).
 - `npm run typecheck` — `react-router typegen` + `tsc --noEmit`
 - `npm run lint` — ESLint (`eslint.config.ts`); custom rule `aqar/no-physical-direction` (`eslint-rules/`) fails on left/right Tailwind utilities in `app/` TS/TSX and CSS `@apply`; `css/prefer-logical-properties` covers left/right CSS properties
 - `npm test` — Vitest (`*.test.ts` next to the code)

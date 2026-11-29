@@ -1,17 +1,18 @@
-import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Knex } from "knex";
 import { AMENITY_TAGS, type Category, type ListingStatus, type ListingType } from "../../../app/shared/constants";
 import { COMMISSION_TERMS_VERSION } from "../../../app/shared/terms";
 import { env, requireSecrets } from "../../env";
 import { protectPhone } from "../../services/cryptoService";
-import { placeholderSvg } from "../seedPlaceholders";
 import { getIdentifierScheme, normalizeIdentifier, type IdentifierInput } from "../../services/identifierService";
 import { computeDisplayPoint, findAdminAreaForPoint, type LngLat } from "../../services/locationService";
 import { hashPassword } from "../../services/passwordService";
 import { findAssignee } from "../../services/scopeService";
+import { LocalDiskStorage } from "../../services/storageService";
 import { importBoundaries } from "../boundaries/importBoundaries";
 import { truncateForDev } from "../devTruncate";
+import { KIND_KEYWORDS_BY_CATEGORY, realisticPoint, seedFixtureListings } from "./support/fixtureListings";
+import { createPhotoSource, type PhotoMode } from "./support/photos";
 
 /**
  * Development data (SPEC §17). Refuses to run in production. Re-running
@@ -32,19 +33,6 @@ function rng(seed: number) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-/**
- * Writes a placeholder "photo" (SVG, generated here — nothing is downloaded)
- * to UPLOAD_DIR/seed and returns its public URL (/uploads/seed/…).
- * Colourful per category (design v2, ./placeholders.ts).
- */
-async function writePlaceholder(propertyId: number, n: number, category: Category): Promise<string> {
-  const dir = path.resolve(env.UPLOAD_DIR, "seed");
-  await mkdir(dir, { recursive: true });
-  const file = `${propertyId}-${n + 1}.svg`;
-  await writeFile(path.join(dir, file), placeholderSvg(category, propertyId + n, `${category} · ${propertyId} · ${n + 1}`), "utf8");
-  return `/uploads/seed/${file}`;
 }
 
 interface AreaRow {
@@ -88,14 +76,52 @@ const PRICE: Record<Category, { sale: [number, number]; rent: [number, number] }
   commercial: { sale: [150_000, 650_000], rent: [800, 5_000] },
 };
 
-export async function seed(knex: Knex): Promise<void> {
+export interface SeedOptions {
+  /** Add the listings of `data/jo-listings.json` (real areas + other governorates). */
+  fixtureListings: boolean;
+  /** "auto": real photos (Pixabay → Openverse → placeholders); "placeholder": local SVGs only, no network. */
+  photos: PhotoMode;
+}
+
+/** For the database tests: the 45 scenario listings only, placeholder photos, no network. */
+export const TEST_SEED: SeedOptions = { fixtureListings: false, photos: "placeholder" };
+
+/** `npm run db:seed`: everything; photos from the network unless SEED_PHOTOS=placeholder (never inside tests). */
+function defaultOptions(): SeedOptions {
+  const offline = Boolean(process.env.VITEST) || env.SEED_PHOTOS === "placeholder";
+  return { fixtureListings: true, photos: offline ? "placeholder" : "auto" };
+}
+
+/** Gitignored download cache and credits (photos are never committed). */
+const SEED_CACHE_DIR = path.resolve(".seed-cache");
+
+export async function seed(knex: Knex, options: SeedOptions = defaultOptions()): Promise<void> {
   if (process.env.NODE_ENV === "production") {
     throw new Error("Refusing to seed: NODE_ENV=production. Seed data and credentials are development-only.");
   }
   const secrets = requireSecrets();
+  const started = performance.now();
+  const lap = (() => {
+    let last = started;
+    return (label: string) => {
+      const now = performance.now();
+      console.log(`  ${label}: ${((now - last) / 1000).toFixed(1)} s`);
+      last = now;
+    };
+  })();
+  const photos = createPhotoSource({
+    mode: options.photos,
+    storage: new LocalDiskStorage(env.UPLOAD_DIR),
+    uploadDir: path.resolve(env.UPLOAD_DIR),
+    cacheDir: SEED_CACHE_DIR,
+    pixabayKey: env.PIXABAY_API_KEY,
+    log: (line) => console.log(`  [photos] ${line}`),
+  });
   const random = rng(20261126);
   // Separate stream for fields added later (amenities, photos), so earlier seed data stays the same.
   const extra = rng(20261128);
+  // Separate stream for realistic city points, so the rest of the seed data stays the same.
+  const pointRandom = rng(20261203);
   const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
   const between = (min: number, max: number) => min + random() * (max - min);
 
@@ -214,8 +240,10 @@ export async function seed(knex: Knex): Promise<void> {
 
   // ── Insert listings ──────────────────────────────────────────────────────
   const ids: number[] = [];
+  const corePhotos: Parameters<typeof photos.forListings>[0] = [];
   for (const [i, p] of plan.entries()) {
-    const point = p.point ?? (await randomPointIn(knex, p.area.id, 1000 + i));
+    // Neighbourhoods: anywhere in the cell; cities: around the town centre (not across the whole district).
+    const point = p.point ?? (await realisticPoint(knex, { id: p.area.id, level: p.area.level, nameAr: p.area.name_ar }, p.category, pointRandom, 1000 + i));
     const match = await findAdminAreaForPoint(knex, "JO", point);
     const area = match ? areas.find((a) => a.id === match.areaId) : undefined;
     // Every listing is public as an approximate area (milestone 6 decision).
@@ -289,12 +317,18 @@ export async function seed(knex: Knex): Promise<void> {
       .returning("id");
     ids.push(row.id);
 
-    // Placeholder photos (generated locally as SVG) for most published/sold listings, to exercise the gallery.
-    if (p.status !== "pending" && i % 4 !== 3) {
-      const count = 1 + Math.floor(extra() * 5);
-      for (let n = 0; n < count; n++) {
-        const url = await writePlaceholder(row.id, n, p.category);
-        await knex("property_images").insert({ property_id: row.id, url, thumbnail_url: url, width: 1200, height: 800, order_index: n });
+    // Every listing has 3–6 photos: local placeholders (tests, offline), or real photos fetched below
+    // with the fixture listings' photos. (The extra() draw keeps the earlier random stream unchanged.)
+    if (p.status !== "pending" && i % 4 !== 3) extra();
+    {
+      const count = 3 + (i % 4);
+      if (options.photos === "placeholder") {
+        const list = await photos.placeholders(row.id, p.category, count);
+        await knex("property_images").insert(
+          list.map((ph, n) => ({ property_id: row.id, url: ph.url, thumbnail_url: ph.thumbnailUrl, width: ph.width, height: ph.height, order_index: n })),
+        );
+      } else {
+        corePhotos.push({ propertyId: row.id, key: `core-${i}`, kind: p.category, category: p.category, photoSets: KIND_KEYWORDS_BY_CATEGORY[p.category], point, count });
       }
     }
 
@@ -305,6 +339,22 @@ export async function seed(knex: Knex): Promise<void> {
       await knex("properties").where({ id: row.id }).update({ price: dropped });
       await knex("price_history").insert({ property_id: row.id, price: dropped, currency: "JOD", changed_by: p.owner });
     }
+  }
+
+  if (corePhotos.length) {
+    for (const [propertyId, list] of await photos.forListings(corePhotos)) {
+      await knex("property_images").insert(
+        list.map((ph, n) => ({ property_id: propertyId, url: ph.url, thumbnail_url: ph.thumbnailUrl, width: ph.width, height: ph.height, order_index: n })),
+      );
+    }
+  }
+  lap(`${ids.length} scenario listings`);
+
+  // ── Fixture listings: real areas (mostly Amman) and the other governorates (data/jo-listings.json) ─
+  if (options.fixtureListings) {
+    const fixtureIds = await seedFixtureListings(knex, { owners, agents, secrets, phone, photos });
+    ids.push(...fixtureIds);
+    lap(`${fixtureIds.length} fixture listings`);
   }
 
   // ── Assignment (SPEC §4.2): every submitted listing goes to its area's supervisor ─
@@ -351,19 +401,13 @@ export async function seed(knex: Knex): Promise<void> {
   // ── Favorites ────────────────────────────────────────────────────────────
   await knex("saved_properties").insert(ids.slice(12, 16).map((property_id) => ({ user_id: owners[0], property_id })));
 
-  console.log(`Seeded ${ids.length} listings, ${owners.length + agents.length + 3} users. Dev password for all accounts: ${DEV_PASSWORD}`);
-}
-
-/** Deterministic random point inside an area (ST_GeneratePoints with a fixed seed). */
-async function randomPointIn(knex: Knex, areaId: number, seed: number): Promise<LngLat> {
-  const r = await knex.raw<{ rows: Array<{ lng: number; lat: number }> }>(
-    `SELECT ST_X(p) AS lng, ST_Y(p) AS lat
-       FROM (SELECT (ST_Dump(ST_GeneratePoints(boundary::geometry, 1, ?))).geom AS p FROM admin_areas WHERE id = ?) s`,
-    [seed, areaId],
+  await photos.writeCredits();
+  const st = photos.stats;
+  console.log(
+    `Seeded ${ids.length} listings, ${owners.length + agents.length + 3} users in ${((performance.now() - started) / 1000).toFixed(1)} s. ` +
+      `Photos: ${options.photos === "placeholder" ? "placeholders" : `${st.provider} (${st.searches} searches, ${st.searchesFromCache} cached; ${st.downloads} downloads, ${st.downloadsFromCache} cached; ${st.processed} processed)`}` +
+      `; listings with placeholders: ${st.listingsWithPlaceholders}; needing broader searches: ${st.broadSearchesUsed}. Dev password for all accounts: ${DEV_PASSWORD}`,
   );
-  const p = r.rows[0];
-  if (!p) throw new Error(`Could not place a point in area ${areaId}`);
-  return { lng: p.lng, lat: p.lat };
 }
 
 function foldAr(s: string) {
