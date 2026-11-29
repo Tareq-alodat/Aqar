@@ -78,10 +78,11 @@ beforeEach(async () => {
   await seed(db, TEST_SEED);
   ammanCity = (await db("admin_areas").where({ country_code: "JO", level: "city", name_ar: "عمان" }).first("id")).id;
   abdoun = (await db("admin_areas").where({ country_code: "JO", name_ar: "عبدون" }).first("id")).id;
-  // A second supervisor for Amman city: the backup.
+  // A second supervisor for Amman city: the backup. Like the seeded supervisors, it gets room for the
+  // whole seed (more than the default cap of 30 open listings in Amman); the cap tests set their own.
   const hash = (await db("users").where({ email: "sup.amman@aqar.test" }).first("password_hash")).password_hash;
   const [sup2] = await db("users").insert({ email: "sup.amman2@aqar.test", name: "مشرف ثانٍ", role: "supervisor", password_hash: hash }).returning("id");
-  await db("supervisor_profiles").insert({ user_id: sup2.id, work_phone_e164: "+962790000777", title_ar: "مشرف عمّان ٢", title_en: "Amman supervisor 2" });
+  await db("supervisor_profiles").insert({ user_id: sup2.id, work_phone_e164: "+962790000777", title_ar: "مشرف عمّان ٢", title_en: "Amman supervisor 2", max_open_listings: 300 });
   await db("supervisor_scopes").insert({ supervisor_id: sup2.id, admin_area_id: ammanCity });
   ids = {
     admin: await userId("admin@aqar.test"),

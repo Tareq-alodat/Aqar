@@ -399,7 +399,11 @@ describe("supervisor management API (super_admin)", () => {
     expect(list.headers["cache-control"]).toBe("private, no-store");
     expect(list.body.supervisors.map((s: { email: string }) => s.email).sort()).toEqual(["sup.amman@aqar.test", "sup.regions@aqar.test"]);
     expect(Object.keys(list.body.supervisors[0]).sort()).toEqual(
-      ["accountActive", "createdAt", "email", "id", "isActive", "mustChangePassword", "name", "openListings", "scopes", "titleAr", "titleEn", "whatsapp", "workPhone"].sort(),
+      ["accountActive", "availability", "createdAt", "email", "id", "isActive", "mustChangePassword", "name", "openListings", "scopes", "titleAr", "titleEn", "whatsapp", "workPhone"].sort(),
+    );
+    // Availability (7b-2): state and counts only.
+    expect(Object.keys(list.body.supervisors[0].availability).sort()).toEqual(
+      ["atCapacity", "leaveUntil", "maxOpenListings", "onLeave", "openListings", "overdue", "state"].sort(),
     );
   });
 
