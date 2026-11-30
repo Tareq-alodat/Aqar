@@ -133,7 +133,9 @@ function applySearch(q: Knex.QueryBuilder, countryCode: string, area: SearchArea
 
   if (area.kind === "bbox") {
     const [minLng, minLat, maxLng, maxLat] = area.bbox;
-    q.whereRaw("ST_Intersects(p.display_point, ST_MakeEnvelope(?, ?, ?, ?, 4326)::geography)", [minLng, minLat, maxLng, maxLat]);
+    // A flat lng/lat rectangle, like the map view and the client's pin count (countInView): a geography
+    // envelope has great-circle edges, so on wide views it disagreed with the pins near the edges.
+    q.whereRaw("(p.display_point::geometry) && ST_MakeEnvelope(?, ?, ?, ?, 4326)", [minLng, minLat, maxLng, maxLat]);
   } else if (area.kind === "polygon") {
     q.whereRaw("ST_Covers(ST_SetSRID(ST_GeomFromGeoJSON(?), 4326)::geography, p.display_point)", [polygonJson(area.ring)]);
   } else if (area.kind === "near") {
