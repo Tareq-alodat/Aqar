@@ -180,7 +180,7 @@ describe("properties constraints", () => {
 
   it("enforces one identifier per scheme per listing", async () => {
     const [p] = await db("properties").insert(draft()).returning("id");
-    const row = { property_id: p.id, country_code: "JO", scheme: "jo_land_parcel", value: "a/b/c/1", value_normalized: "A/B/C/1" };
+    const row = { property_id: p.id, country_code: "JO", scheme: "jo_land_parcel", value: "1/2/3/4", value_normalized: "000100200000004" };
     await db("property_identifiers").insert(row);
     await expect(db("property_identifiers").insert(row)).rejects.toThrow(/unique/);
   });

@@ -18,12 +18,21 @@ import {
   supervisorCreateSchema,
   supervisorUpdateSchema,
   type BackofficeErrorCode,
+  bulkApproveSchema,
+  countrySettingsSchema,
+  dlsCheckSchema,
+  priceProposalSchema,
 } from "../../app/shared/schemas/backoffice";
 import type { Secrets } from "../env";
 import type { AgentDeps } from "../services/agentService";
 import { requestMeta } from "../middleware/authenticate";
 import { AssignmentError, reassignListing } from "../services/assignmentService";
-import { approveListing, correctListingType, getReview, listQueue, ModerationError, rejectListing, returnListing, viewListerPhone } from "../services/moderationService";
+import { approveListing, bulkApprove, correctListingType, getReview, listQueue, ModerationError, rejectListing, returnListing, viewListerPhone } from "../services/moderationService";
+import { DlsError, recordDlsCheck } from "../services/dlsService";
+import { listCountrySettings, SettingsError, updateCountrySettings } from "../services/settingsService";
+import { listingProposals, proposePrice, staffRemoveImage, staffReorderImages, staffSave, StaffEditError } from "../services/staffEditService";
+import type { SubmissionDeps } from "../services/submissionService";
+import { reorderSchema, staffSaveSchema } from "../../app/shared/schemas/listingForm";
 import {
   AvailabilityError,
   backupCandidates,
@@ -76,6 +85,8 @@ export interface BackofficeDeps {
   phoneSecrets: () => Secrets;
   /** Agent registrations (milestone 7c): private documents; omitted only in tests of other routes. */
   agents?: AgentDeps;
+  /** Staff edits of listings (milestone 7d): the wizard's storage and services. */
+  submission?: SubmissionDeps;
 }
 
 const countrySchema = z.object({ country: z.string().regex(/^[A-Za-z]{2}$/).transform((v) => v.toUpperCase()).default("JO") });
@@ -105,7 +116,15 @@ export function backofficeRouter(deps: BackofficeDeps): Router {
 
   const fail = (res: Response, next: NextFunction, error: unknown) => {
     if (error instanceof AgentError) return void res.status(AGENT_ERROR_STATUS[error.code]).json({ error: error.code });
-    if (error instanceof SupervisorError || error instanceof AssignmentError || error instanceof ModerationError || error instanceof AvailabilityError) {
+    if (
+      error instanceof SupervisorError ||
+      error instanceof AssignmentError ||
+      error instanceof ModerationError ||
+      error instanceof AvailabilityError ||
+      error instanceof DlsError ||
+      error instanceof StaffEditError ||
+      error instanceof SettingsError
+    ) {
       const code = error.code as BackofficeErrorCode;
       return void res.status(BACKOFFICE_ERROR_STATUS[code]).json({ error: code });
     }
@@ -449,6 +468,98 @@ export function backofficeRouter(deps: BackofficeDeps): Router {
       }),
     );
   }
+
+  // ── Milestone 7d: bulk approve, DLS checks, staff edits, price proposals, settings ──
+
+  router.post(
+    "/listings/bulk-approve",
+    handle(async (req, res) => {
+      const input = bulkApproveSchema.safeParse(req.body ?? {});
+      if (!input.success) return void invalid(res, input.error);
+      res.json(await bulkApprove(db, actor(res), input.data.ids, ctx(req)));
+    }),
+  );
+
+  /** A DLS check copied by hand for one identifier (SPEC §2.4): marks it verified; audited. */
+  router.post(
+    "/listings/:id/identifiers/:identifierId/dls-check",
+    withId(async (req, res, id) => {
+      const identifierId = idParamSchema.safeParse(req.params.identifierId);
+      if (!identifierId.success) return void res.status(404).json({ error: "not_found" });
+      const input = dlsCheckSchema.safeParse(req.body ?? {});
+      if (!input.success) return void invalid(res, input.error);
+      const { lng, lat, ...rest } = input.data;
+      await recordDlsCheck(db, actor(res), id, identifierId.data, { ...rest, point: { lng, lat } }, ctx(req));
+      res.status(201).json({ verified: true });
+    }),
+  );
+
+  if (deps.submission) {
+    const submission = deps.submission;
+    /** Staff edit (SPEC §9): one or more wizard steps in one save; 409 `edit_conflict` when the listing changed meanwhile. */
+    router.patch(
+      "/listings/:id",
+      withId(async (req, res, id) => {
+        const input = staffSaveSchema.safeParse(req.body ?? {});
+        if (!input.success) return void invalid(res, input.error);
+        res.json(await staffSave(submission, actor(res), id, input.data, ctx(req)));
+      }),
+    );
+    router.delete(
+      "/listings/:id/images/:imageId",
+      withId(async (req, res, id) => {
+        const imageId = idParamSchema.safeParse(req.params.imageId);
+        if (!imageId.success) return void res.status(404).json({ error: "not_found" });
+        await staffRemoveImage(submission, actor(res), id, imageId.data, ctx(req));
+        res.status(204).end();
+      }),
+    );
+    router.put(
+      "/listings/:id/images/order",
+      withId(async (req, res, id) => {
+        const input = reorderSchema.safeParse(req.body ?? {});
+        if (!input.success) return void invalid(res, input.error);
+        await staffReorderImages(submission, actor(res), id, input.data.ids, ctx(req));
+        res.status(204).end();
+      }),
+    );
+  }
+
+  /** Price proposals for a published listing (the price is the commission base, SPEC §19). */
+  router.get(
+    "/listings/:id/price-proposals",
+    withId(async (_req, res, id) => {
+      await getReview(db, actor(res), id); // scope: an out-of-scope listing is not found
+      res.json({ proposals: await listingProposals(db, id) });
+    }),
+  );
+  router.post(
+    "/listings/:id/price-proposals",
+    withId(async (req, res, id) => {
+      const input = priceProposalSchema.safeParse(req.body ?? {});
+      if (!input.success) return void invalid(res, input.error);
+      res.status(201).json(await proposePrice(db, actor(res), id, input.data, ctx(req)));
+    }),
+  );
+
+  // ── Country settings (super_admin) ──
+  router.use("/settings", superAdminOnly);
+  router.get(
+    "/settings",
+    handle(async (_req, res) => {
+      res.json({ countries: await listCountrySettings(db, actor(res)) });
+    }),
+  );
+  router.put(
+    "/settings/:country",
+    handle(async (req, res) => {
+      const code = z.string().regex(/^[A-Za-z]{2}$/).safeParse(req.params.country);
+      if (!code.success) return void res.status(404).json({ error: "not_found" });
+      const input = countrySettingsSchema.safeParse(req.body ?? {});
+      if (!input.success) return void invalid(res, input.error);
+      res.json({ country: await updateCountrySettings(db, actor(res), code.data.toUpperCase(), input.data, ctx(req)) });
+    }),
+  );
 
   router.use((_req, res) => {
     res.status(404).json({ error: "not_found" });

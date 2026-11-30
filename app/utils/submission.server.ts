@@ -88,41 +88,18 @@ export async function loadEditListing(context: AppLoadContext, request: Request,
   }
 
   const code = draft.countryCode;
-  const [country, info, fields, tree, requirements, limits] = await Promise.all([
-    getCountry(submission.db, code),
-    getCountrySubmissionInfo(submission.db, code),
-    getCountryAddressFields(submission.db, code),
-    getAreaTree(submission.db, code),
-    getRequirements(submission.db, code),
-    getListerLimits(submission, lister),
-  ]);
-  if (!country || !info) throw data(null, { status: 404 });
-  const label = (f: { label_ar: string; label_en: string }) => (locale === "ar" ? f.label_ar : f.label_en);
-
-  const address: WizardField[] = fields
-    .filter((f) => f.kind === "text" || f.kind === "number")
-    .map((f) => ({ key: f.field_key, label: label(f), required: f.is_required, visibility: f.visibility }));
-  const identifiers: WizardIdentifier[] = [];
-  for (const f of fields.filter((f) => f.kind === "identifier")) {
-    const scheme = await getIdentifierScheme(submission.db, f.field_key);
-    if (!scheme) continue;
-    identifiers.push({
-      key: f.field_key,
-      label: label(f),
-      required: f.is_required,
-      parts: scheme.parts?.map((p) => ({ key: p.key, label: label(p), required: p.required, numeric: p.numeric })) ?? null,
-    });
-  }
+  const [form, requirements, limits] = await Promise.all([wizardFormData(submission.db, code, locale), getRequirements(submission.db, code), getListerLimits(submission, lister)]);
+  const info = form.info;
 
   return data(
     {
       step,
       draft,
-      country: { code, currency: info.currency, currencyDecimals: info.currencyDecimals, center: country.center, zoom: country.zoom },
-      address,
-      identifiers,
+      country: form.country,
+      address: form.address,
+      identifiers: form.identifiers,
       requirements,
-      jumpAreas: tree.areas,
+      jumpAreas: form.jumpAreas,
       // Masked only: the number itself never reaches the page (CLAUDE.md rule 1).
       maskedPhone: await maskedProfilePhone(submission, lister, info),
       limits,
@@ -130,10 +107,52 @@ export async function loadEditListing(context: AppLoadContext, request: Request,
       returned: await getReturnInfo(submission.db, lister, id),
       // The rate the listing will be submitted with (no agreements yet: the country default), shown before submitting (SPEC §19).
       terms: { version: COMMISSION_TERMS_VERSION, draft: isDraftTermsVersion(COMMISSION_TERMS_VERSION), rate: listingCommissionRate(info) },
-      styles: { dark: env.MAP_STYLE_URL_DARK, light: env.MAP_STYLE_URL_LIGHT },
+      styles: form.styles,
     },
     { headers: PRIVATE_HEADERS },
   );
+}
+
+/**
+ * The form data the wizard's steps need for a country: currency, map centre, typed address fields,
+ * identifier schemes (with the DLS parts' widths, defaults and groups), jump-to areas and map styles.
+ * Shared by the lister's wizard and staff edits (milestone 7d).
+ */
+export async function wizardFormData(db: Parameters<typeof getCountry>[0], code: string, locale: Locale) {
+  const [country, info, fields, tree] = await Promise.all([getCountry(db, code), getCountrySubmissionInfo(db, code), getCountryAddressFields(db, code), getAreaTree(db, code)]);
+  if (!country || !info) throw data(null, { status: 404 });
+  const label = (f: { label_ar: string; label_en: string }) => (locale === "ar" ? f.label_ar : f.label_en);
+  const address: WizardField[] = fields
+    .filter((f) => f.kind === "text" || f.kind === "number")
+    .map((f) => ({ key: f.field_key, label: label(f), required: f.is_required, visibility: f.visibility }));
+  const identifiers: WizardIdentifier[] = [];
+  for (const f of fields.filter((f) => f.kind === "identifier")) {
+    const scheme = await getIdentifierScheme(db, f.field_key);
+    if (!scheme) continue;
+    identifiers.push({
+      key: f.field_key,
+      label: label(f),
+      required: f.is_required,
+      parts:
+        scheme.parts?.map((p) => ({
+          key: p.key,
+          label: label(p),
+          required: p.required,
+          numeric: p.numeric,
+          ...(p.width ? { width: p.width } : {}),
+          ...(p.default !== undefined ? { def: p.default } : {}),
+          ...(p.required_group ? { group: p.required_group } : {}),
+        })) ?? null,
+    });
+  }
+  return {
+    info,
+    country: { code, currency: info.currency, currencyDecimals: info.currencyDecimals, center: country.center, zoom: country.zoom },
+    address,
+    identifiers,
+    jumpAreas: tree.areas,
+    styles: { dark: env.MAP_STYLE_URL_DARK, light: env.MAP_STYLE_URL_LIGHT },
+  };
 }
 
 /** /:lang/terms/commission — the text comes from `docs/legal/commission-terms.md` (rendered by the page). */

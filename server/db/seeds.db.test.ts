@@ -154,13 +154,15 @@ describe("dev seed (SPEC §17)", () => {
   });
 
   describe("property identifiers", () => {
-    it("has one verified identifier", async () => {
-      expect(await count(db("property_identifiers").whereNotNull("verified_at"))).toBe(1);
+    it("has two verified identifiers with DLS checks, and one legacy row flagged for DLS numbers (SPEC §2.4)", async () => {
+      expect(await count(db("property_identifiers").whereNotNull("verified_at"))).toBe(2);
+      expect(await count(db("property_identifier_dls_checks"))).toBe(2);
+      expect(await count(db("property_identifiers").where({ needs_dls_numbers: true }))).toBe(1);
     });
 
     it("detects the duplicate typed with different digits and letters", async () => {
       const scheme = (await getIdentifierScheme(db, "jo_land_parcel"))!;
-      const rows = await db("property_identifiers").orderBy("property_id").select("property_id", "value", "value_normalized");
+      const rows = await db("property_identifiers").where({ needs_dls_numbers: false }).orderBy("property_id").select("property_id", "value", "value_normalized");
       const [, dupA, dupB] = rows;
       expect(dupA.value).not.toBe(dupB.value);
       expect(dupA.value_normalized).toBe(dupB.value_normalized);
@@ -176,16 +178,15 @@ describe("dev seed (SPEC §17)", () => {
 
     it("reports apartments in the same parcel as same-building, not duplicates", async () => {
       const scheme = (await getIdentifierScheme(db, "jo_land_parcel"))!;
-      const rows = await db("property_identifiers").orderBy("property_id").select("property_id", "value_normalized");
-      const [, , , aptA, aptB] = rows;
-      const matches = await findIdentifierMatches(db, {
-        countryCode: "JO",
-        scheme,
-        valueNormalized: aptA.value_normalized,
-        excludePropertyId: aptA.property_id,
-      });
+      const flats = await db("property_identifiers").whereLike("value_normalized", "018501200400456/%").orderBy("property_id").select("property_id", "value_normalized");
+      // Apartments 4 and 7 (published), 9 and a pending duplicate of 4.
+      expect(flats.map((f) => f.value_normalized)).toEqual(["018501200400456/4", "018501200400456/7", "018501200400456/9", "018501200400456/4"]);
+      const seven = flats[1]!;
+      const matches = await findIdentifierMatches(db, { countryCode: "JO", scheme, valueNormalized: seven.value_normalized, excludePropertyId: seven.property_id });
       expect(matches.duplicates).toEqual([]);
-      expect(matches.sameBuilding.map((m) => m.property_id)).toEqual([aptB.property_id]);
+      expect(matches.sameBuilding.map((m) => m.property_id)).toEqual([flats[0]!.property_id, flats[2]!.property_id, flats[3]!.property_id]);
+      const four = await findIdentifierMatches(db, { countryCode: "JO", scheme, valueNormalized: flats[0]!.value_normalized, excludePropertyId: flats[0]!.property_id });
+      expect(four.duplicates.map((m) => m.property_id)).toEqual([flats[3]!.property_id]);
     });
   });
 });

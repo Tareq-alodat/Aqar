@@ -601,3 +601,89 @@ Every property type in the Jordanian market, before milestone 7d (SPEC §4.1).
 ### Known gaps
 - Listings flagged for type review show the flag in the pending queue and on the review screen. A list of flagged published listings comes with 7d's staff edit.
 - The listing purpose (sale / annual lease / investment lease / short-term) and its commission come with the commission model (milestone 11).
+
+## Spec — lister types, commission model v2, social publishing (2026-11-30)
+
+Spec and docs only; no code.
+
+- **Terms `2026-12-v2`:** committed as `docs/legal/commission-terms-2026-12-v2.md`.
+  - The live file (`docs/legal/commission-terms.md`, rendered on `/terms/commission`) stays `2026-12-v1` until milestone 10b. The page and the recorded consent (`COMMISSION_TERMS_VERSION`) must always match, so 10b swaps them together.
+  - Listings that accepted v1 stay on it.
+  - Only the separator between the Arabic and English texts was changed (two rules, as the renderer needs); the text is as written.
+- **SPEC §3, §19.1 lister types:**
+  - direct owner (developers treated as owners);
+  - real-estate company (7c);
+  - **broker**: unlicensed, registers without licence documents, identity and reputation verified by staff with who/when/what recorded, enabled per country.
+  - Owner-consent and true-commission declarations.
+- **§19.2 commission on deals:**
+  - owners and developers pay 1 % of a sale, 3 % of the first year of an annual lease, 1 % of the first year of an investment lease;
+  - companies and brokers pay 25 % of their declared commission, at least 0.5 % of the final price;
+  - no commission on renewals or exchanges;
+  - the lister always pays, never the client; 16 % sales tax when registered;
+  - concealed deals or under-declared commission: due in full on the documents (clause 5.11);
+  - all per-country settings, stored when they apply. This replaces the single agreed rate and the planned commission agreements.
+- **§19.3 short-term subscription:**
+  - JOD 5 / 10 / 20 / 50 by number of listings (per-country table);
+  - paid in advance with tax and an invoice; pay the difference to move up a tier;
+  - reminder at −7 days, 7-day grace, then listings hidden, not deleted;
+  - no refund after the first listing.
+- **§19.4 purpose and explicit consent:**
+  - the wizard asks the purpose and, for companies and brokers, their commission;
+  - a commission box shows what AQAR will charge;
+  - the consent checkbox is unticked by default, submit is disabled without it, and the server refuses with `terms_consent_required`;
+  - `listing_consents` stores the version, the rule, the expected amount, the time and the user;
+  - consent resets when the inputs change, and resubmission or a new terms version needs fresh consent.
+- **§19.5 supervisor share:** employees 0.5 % and collaborators 5 % of AQAR's share, only from confirmed collections, none from subscriptions; `supervisor_profiles.supervisor_type`.
+- **§30 social publishing and inbox (new milestone 13b):**
+  - Facebook Page and Instagram per country; an async queue with retries that never blocks approval; post ids per listing and channel; updates and deletions on later status changes; allow-listed content with UTM links;
+  - Meta webhooks turn comments and DMs into enquiries for the supervisor (unmatched ones go to the super_admin), with replies within the 24-hour window and standard public replies;
+  - encrypted, staff-only and audited; needs Meta verification and app review.
+- **Other sections:**
+  - **§0:** the revenue model and social publishing rows.
+  - **§4.1, §7:** purpose, declared commission, consent (10b).
+  - **§9:** settings.
+  - **§11:** My subscription.
+  - **§18:** new 10b (lister types and commission at listing, before 11); 11 now has the deal commission, subscription and shares; new 13b.
+  - **§29.6:** the lawyer question on unlicensed brokers.
+
+## Milestone 7d — Review tools and the DLS land parcel (2026-11-30)
+
+SPEC §2.4, §9, §18 (split 7d / 7e / 7f), §28.2, §28.5, §29.3.
+
+- **Migration** `…_review_tools_dls`:
+  - **`jo_land_parcel` takes the DLS parts:** directorate (name or number), village (4 digits), basin (3), hay (3, `000` = none), parcel (5), plus apartment for units in a building.
+  - **Key and parts:** `value_normalized` is the 15-digit parcel key (`/apartment` for units), and `property_identifiers.parts` keeps the parts.
+  - **Old rows** (names only) are kept and flagged `needs_dls_numbers`; a CHECK enforces the key format.
+  - **New tables and settings:** `property_identifier_dls_checks` (administrative price, DLS computed area, parcel point, who/when); `listing_price_proposals`; `countries.dls_area_tolerance_pct` (5), `dls_pin_distance_m` (150) and `default_max_open_listings` (30).
+- **Identifiers** (`identifierService`):
+  - **Normalizing:** fixed-width, zero-padded numbers; a required group (the directorate as a name or a number); a default (hay `000`).
+  - **Matching:** duplicate = same key; same building = same key with another apartment. Legacy rows and drafts are left out.
+  - **Wizard:** widths, the `000` placeholder, a "name or number" hint and a notice for old-format rows.
+  - **Verification:** cleared only when the value changes.
+- **Review** (`dlsService`):
+  - **Identifier panel:** parts, the parcel key, duplicates and same-building listings (linked when in scope, otherwise only a count), and the latest DLS check.
+  - **Two checks:** area (land: its area; types on their own plot: the land area) against the country tolerance, and the true pin's distance from the DLS point.
+  - **Verify form:** the assignee or the super_admin copies the figures by hand from maps.dls.gov.jo; audited, with the point stored as "[changed]".
+  - **Queue flags:** duplicate parcel, DLS warning, DLS numbers missing.
+- **Staff edit** (`staffEditService`, page `/:lang/backoffice/listings/:id/edit`, `PATCH /api/v1/backoffice/listings/:id`):
+  - **Who and what:** the assignee or the super_admin edits a pending or published listing with the wizard's steps. Photos can be removed or reordered, not added.
+  - **One save:** one transaction, one audit entry and one notification to the lister; a stale version gets 409 `edit_conflict`.
+  - **Price:** editable on pending listings. On published listings it is refused (409 `price_needs_proposal`).
+- **Price proposals:**
+  - **Staff:** send one from the review page; a newer one supersedes the open one.
+  - **Lister:** notified, accepts or declines on `/:lang/account/price-proposals/:id` (or the API). Accepting changes the price and writes price history; the proposer is notified. All of it is audited.
+- **Bulk approve:** queue checkboxes, at most 50. Each listing goes through the normal approval (audited with `bulk: true`). Listings needing a confirmation or showing a warning are skipped, with the reason listed.
+- **Country settings** (`/:lang/backoffice/settings`, super_admin, audited): review deadline, licence grace days, default workload cap (new supervisors take it from their country), DLS area tolerance and pin distance.
+- **Seed:**
+  - identifiers in the DLS format: a verified land parcel whose DLS check triggers both warnings, a verified villa with a clean check plus its duplicate typed differently, three apartments in one building;
+  - a pending duplicate (queue flag) and a pending same-building listing;
+  - one old-format row.
+- **Tests:**
+  - **Unit:** key building, padding, widths, groups, units.
+  - **DB/HTTP:** key storage and the CHECK, matches by scope, queue flag and bulk approve skips, the DLS checks and the verify action (rights, audit), area check by type and tolerance, staff edit (one audit, notification, price history, 409 conflict, published price refused, lister refused), price proposals (supersede, accept/decline, strangers 404), settings (ranges, audit, default cap), and no parcel data in public output.
+
+### Known gaps
+- The DLS figures are entered by hand; automated lookups need an official DLS agreement [P3].
+- The aggregated administrative price and the land indicators are built in 12b; the AML price-gap input comes in milestone 11.
+- Staff can't add photos (only remove or reorder).
+- Users, contact numbers, address fields and the audit-log browser are 7e; the boundary viewer and counts are 7f.

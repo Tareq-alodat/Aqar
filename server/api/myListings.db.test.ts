@@ -224,19 +224,20 @@ describe("location step", () => {
     const id = (await a.create()).body.id as number;
     const res = await a.patch(id, "location", {
       address: { street: "شارع زهران", building_number: "<script>", nonsense: "x" },
-      identifiers: { jo_land_parcel: { directorate: "عمان الغربية", village: "عبدون" } },
+      identifiers: { jo_land_parcel: { directorate_name: "عمان الغربية", village_no: "185" } },
     });
     expect(res.body.draft.address).toEqual({ street: "شارع زهران" });
-    expect(res.body.fieldErrors).toMatchObject({ "address.building_number": "invalid", "address.nonsense": "unknown", "identifiers.jo_land_parcel.basin": "required" });
+    expect(res.body.fieldErrors).toMatchObject({ "address.building_number": "invalid", "address.nonsense": "unknown", "identifiers.jo_land_parcel.basin_no": "required" });
     expect(res.body.draft.identifiers).toEqual({});
 
     const ok = await a.patch(id, "location", {
-      identifiers: { jo_land_parcel: { directorate: "عمان الغربية", village: "عبدون", basin: "12", parcel: "٠٤٥٦", apartment: "3" } },
+      identifiers: { jo_land_parcel: { directorate_name: "عمان الغربية", village_name: "عبدون", village_no: "185", basin_no: "12", parcel_no: "٠٤٥٦", apartment: "3" } },
     });
     expect(ok.body.fieldErrors).toEqual({});
-    expect(ok.body.draft.identifiers.jo_land_parcel).toMatchObject({ parcel: "0456", apartment: "3" });
+    expect(ok.body.draft.identifiers.jo_land_parcel).toMatchObject({ village_no: "0185", basin_no: "012", hay_no: "000", parcel_no: "00456", apartment: "3" });
     const row = await db("property_identifiers").where({ property_id: id }).first("value_normalized");
-    expect(row.value_normalized).toBe("عمان الغربيه/عبدون/12/456/3");
+    // The DLS parcel key (SPEC §2.4).
+    expect(row.value_normalized).toBe("018501200000456/3");
   });
 });
 
