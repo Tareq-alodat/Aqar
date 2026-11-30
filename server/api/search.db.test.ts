@@ -2,6 +2,8 @@ import express from "express";
 import type { Knex } from "knex";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { countInView, padBBox } from "../../app/components/map/pointsCache";
+import type { BBox } from "../../app/shared/geo";
 import { encodePolygon } from "../../app/shared/schemas/mapSearch";
 import { seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
@@ -337,6 +339,32 @@ describe("pins and list agree for the same search (map/list sync)", () => {
     expect(points.status).toBe(200);
     const list = await request(app).get(`/api/v1/listings?country=JO&poly=${encodeURIComponent(poly)}`);
     expect(points.body.features.length).toBe(list.body.total);
+  });
+});
+
+describe("map view = a flat lng/lat rectangle (dev hydration fix)", () => {
+  it("the list total equals the pins the client counts in the view, also near the edges of a wide view", async () => {
+    // Country zoom. A geography envelope has great-circle edges that bow north, so a listing just
+    // north of the view's top edge was in the list but not among the pins counted in the view.
+    const view: BBox = [34.85591, 31.346, 36.96529, 32.5578];
+    const edge = { lng: 35.91, lat: 32.5585 };
+    const geodesic = await db.raw(
+      "SELECT ST_Intersects(ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ST_MakeEnvelope(?, ?, ?, ?, 4326)::geography) AS hit",
+      [edge.lng, edge.lat, ...view],
+    );
+    expect(geodesic.rows[0].hit).toBe(true); // the case that used to disagree
+    const listing = await db("properties").where({ status: "published" }).orderBy("id").first("id", db.raw("ST_AsText(display_point::geometry) AS wkt"));
+    await db("properties").where({ id: listing.id }).update({ display_point: db.raw("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", [edge.lng, edge.lat]) });
+    try {
+      const padded = padBBox(view);
+      const points = await request(app).get(`/api/v1/map/points?country=JO&bbox=${padded.join(",")}`);
+      const list = await request(app).get(`/api/v1/listings?country=JO&bbox=${view.join(",")}`);
+      expect(points.status).toBe(200);
+      expect(points.body.features.some((f: { id: number }) => f.id === listing.id)).toBe(true);
+      expect(list.body.total).toBe(countInView(points.body.features, view));
+    } finally {
+      await db("properties").where({ id: listing.id }).update({ display_point: db.raw("ST_GeomFromText(?, 4326)::geography", [listing.wkt]) });
+    }
   });
 });
 

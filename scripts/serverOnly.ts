@@ -6,8 +6,8 @@ import type { Plugin } from "vite";
  * drives every guard:
  * - ESLint (`eslint.config.ts`): app modules other than `*.server.ts(x)` may not import
  *   `server/`, these packages or `node:` builtins.
- * - Vite (`vite.config.ts`): `optimizeDeps.exclude` for the client, so the dev server never
- *   pre-bundles them for the browser. React Router's dev CSS crawl walks the SSR import
+ * - Vite (`vite.config.ts`): `optimizeDeps.exclude` for the client (`OPTIMIZE_DEPS_EXCLUDE`: all of
+ *   them except `BROWSER_DEPENDENCY_PACKAGES`), so the dev server never pre-bundles them for the browser. React Router's dev CSS crawl walks the SSR import
  *   graph through the client resolver, which otherwise "discovers" them and forces a
  *   full reload ("optimized dependencies changed").
  * - `serverOnlyGuard()`: fails the client build if any `server/` module or one of these
@@ -33,6 +33,26 @@ export const SERVER_ONLY_PACKAGES = [
   "sharp",
   "tsx",
 ] as const;
+
+/**
+ * Server-only for our own code (ESLint, build guard), but imported in the browser by a client
+ * dependency, so the dev optimizer must still pre-bundle them. `cookie` is CommonJS and React
+ * Router imports it in the browser; excluded from pre-bundling, the map page never hydrated in
+ * dev ("does not provide an export named 'parse'"). The production client build tree-shakes it
+ * out, and the build guard and `check:client` still fail if it ever ships.
+ * `npm run check:dev-hydration` catches a missing entry here.
+ */
+export const BROWSER_DEPENDENCY_PACKAGES: readonly (typeof SERVER_ONLY_PACKAGES)[number][] = ["cookie"];
+
+/** `optimizeDeps.exclude` for the client: server-only packages nothing in the browser imports. */
+export const OPTIMIZE_DEPS_EXCLUDE: string[] = SERVER_ONLY_PACKAGES.filter((p) => !BROWSER_DEPENDENCY_PACKAGES.includes(p));
+
+/**
+ * `optimizeDeps.include`: client packages the optimizer would otherwise discover only on the
+ * first map visit, which on a cold cache forces a full reload ("optimized dependencies
+ * changed", 504 Outdated Optimize Dep). SPEC §18 item 14.
+ */
+export const OPTIMIZE_DEPS_INCLUDE = ["lucide-react", "zod", "zustand"];
 
 /** Bare imports that resolve to a server-only package (`pg`, `pg/lib/x`, `dotenv/config`…). */
 export const SERVER_ONLY_IMPORT_REGEX = `^(${SERVER_ONLY_PACKAGES.map((p) => p.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).join("|")})(/.*)?$`;

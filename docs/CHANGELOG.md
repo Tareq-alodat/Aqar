@@ -547,3 +547,20 @@ SPEC §3 (registration, office licence), §9 (agent registrations), §13 (privat
 - Reminders are in-app only; email comes with milestone 15.
 - The licence is checked against DLS by hand; there is no DLS API.
 - Whether listing during the grace period is allowed is an open legal question (SPEC §29.6 item 10).
+
+## Fix — dev map page never hydrated (2026-11-30)
+
+- **Bug:** in dev the map page never hydrated: "The requested module '/node_modules/cookie/dist/index.js' does not provide an export named 'parse'". PR #23 put `cookie` in `SERVER_ONLY_PACKAGES`, so `vite.config.ts` excluded it from the dev optimizer. But React Router imports `cookie` in the browser, and it is CommonJS, so it must be pre-bundled. Production was not affected (the client build tree-shakes it out, and the guards passed).
+- **Fix** (`scripts/serverOnly.ts`):
+  - `BROWSER_DEPENDENCY_PACKAGES` (`cookie`) lists the server-only packages that a client dependency imports. They stay in the ESLint rule, the build guard and `check:client`, but are left out of `optimizeDeps.exclude` (`OPTIMIZE_DEPS_EXCLUDE`).
+  - None of the other excluded packages is imported by a client dependency (checked).
+  - `OPTIMIZE_DEPS_INCLUDE` (`lucide-react`, `zod`, `zustand`) pre-bundles the packages found only on the first map visit. On a cold cache they caused 504 "Outdated Optimize Dep" and a full reload (SPEC §18 item 14).
+- **Found by the new check: a pins ↔ list refetch loop.**
+  - **Symptom:** after hydration, the map page sometimes kept refetching `/map/points` and `/listings` until the 60/min points limit returned 429.
+  - **Cause 1, the guard:** pins and list reconcile "once per search", but the tag included the list's refetch tick. Each refetch therefore got a new tag, and while the two disagreed they refetched each other forever. The tag is now the search without the ticks (`listSearchKey` in `useMapSearch`).
+  - **Cause 2, the disagreement:** the bbox filter used a geography envelope. Its edges are great circles, which bow towards the pole on wide views (country zoom). The list (geodesic) and the pins counted in the view (a flat rectangle, `countInView`) differed near the edges: 201 vs 199 on the dev seed.
+  - **Fix:** the server filters a flat lng/lat rectangle (`display_point::geometry && ST_MakeEnvelope(…)`), the rectangle the map shows. It is served by a new expression index (migration `…_display_point_planar_index`).
+  - **Test** (`search.db.test.ts`): the list total equals the client's pin count in the view for a listing just inside the old geodesic edge. It fails on the old filter.
+- **Regression checks:**
+  - **Unit** (`scripts/serverOnly.test.ts`): no client dependency, transitively, depends on a package excluded from pre-bundling. Without the fix it reports `react-router → cookie`.
+  - **Dev hydration** (`npm run check:dev-hydration`, also in CI): deletes `node_modules/.vite`, starts the dev server on its own port and opens `/ar/jo/map` and `/en/jo/map` in headless Chromium (Playwright, new dev dependency). It fails on a missing map canvas, console errors, page errors, failed module requests from our server, or more than 8 points or listings requests for one page load (a refetch loop). External tile/font errors (OpenFreeMap rate limits) are warnings only. It refuses to run while a dev server holds the HMR port.

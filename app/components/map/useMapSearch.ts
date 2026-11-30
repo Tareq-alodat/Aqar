@@ -107,7 +107,9 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
             ? { bbox: searchBBox }
             : null;
 
-  const listingsKey = requestArea ? [searchKey, scope, areaKey, state.sort, state.page, locale, retryTick, listTick].join("|") : "";
+  /** The search the list answers, without the refetch ticks: pins and list reconcile once per search. */
+  const listSearchKey = requestArea ? [searchKey, scope, areaKey, state.sort, state.page, locale].join("|") : "";
+  const listingsKey = requestArea ? [listSearchKey, retryTick, listTick].join("|") : "";
   /** The pins' cache key for this search (the view scope caches by filters only and checks the bounds). */
   const pointsKey = `${searchKey}|${scope}|${scope === "view" ? "" : areaKey}`;
   /** Result cards and the request they answer (loading = the current request is not that one). The server-rendered
@@ -183,6 +185,7 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
     if (!force && (scope === "view" ? canReuse(cache, key, searchBBox!) : cache?.filtersKey === key)) return;
     const bboxAtRequest = scope === "view" ? searchBBox : null;
     const listKeyAtRequest = listingsKey;
+    const listSearchAtRequest = listSearchKey;
 
     const controller = new AbortController();
     const padded = scope === "view" ? padBBox(searchBBox!) : null;
@@ -194,7 +197,9 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
         setNotice(null);
         // Fresh pins that disagree with the list already shown for this search: refetch the list (once).
         const shown = listingsRef.current;
-        const tag = `list:${listKeyAtRequest}`;
+        // Tagged by the search, not the request key: the refetch changes `listTick`, and a new tag each time
+        // would let pins and list refetch each other forever while they disagree.
+        const tag = `list:${listSearchAtRequest}`;
         if (shown.key === listKeyAtRequest && !shown.error && !reconciled.current.has(tag) && pinsDisagree(entry, key, bboxAtRequest, shown.page.total)) {
           reconciled.current.add(tag);
           setListTick((n) => n + 1);
@@ -216,7 +221,7 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
       .then((page) => {
         setListingsState({ key: listingsKey, page });
         // Cached pins that disagree with this list (the data changed meanwhile): refetch the pins (once).
-        const tag = `pins:${listingsKey}`;
+        const tag = `pins:${listSearchKey}`;
         if (!reconciled.current.has(tag) && pinsDisagree(cacheRef.current, pointsKey, bboxAtRequest, page.total)) {
           reconciled.current.add(tag);
           forcePoints.current = true;

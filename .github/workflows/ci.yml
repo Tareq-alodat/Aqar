@@ -58,3 +58,10 @@ jobs:
       - run: npm run build
       # No server-only code, server names or .env values in the browser files (scripts/serverOnly.ts).
       - run: npm run check:client
+      # Dev mode on a cold Vite cache: the map page hydrates and renders the map, no console errors
+      # (catches dev-optimizer problems such as a CommonJS package excluded from pre-bundling).
+      - name: Dev hydration check
+        run: |
+          npm run db:migrate
+          npx playwright install --with-deps chromium
+          npm run check:dev-hydration
