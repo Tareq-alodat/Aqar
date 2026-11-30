@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalSt
 import { Link, useLocation } from "react-router";
 import { useAuth } from "~/hooks/useAuth";
 import { useLocale, useT } from "~/i18n/useT";
-import type { AmenityTag, Category, Furnished } from "~/shared/constants";
+import type { AmenityTag, PropertyType, Furnished } from "~/shared/constants";
+import { hasField, typeConfig, type ApartmentStyle, type DetailField, type LandZoning } from "~/shared/propertyTypes";
 import { formatPhone, telHref, whatsappChatHref, whatsappShareHref } from "~/shared/contactLinks";
 import { DEFAULT_COUNTRY } from "~/shared/countries";
 import type { BBox } from "~/shared/geo";
@@ -48,8 +49,11 @@ export function AreaBreadcrumb({ path }: { path: Array<{ id: number; name: strin
 }
 
 export interface FeatureValues {
-  category: Category;
+  propertyType: PropertyType;
   areaSqm: number | null;
+  landAreaSqm: number | null;
+  landZoning: LandZoning | null;
+  apartmentStyle: ApartmentStyle | null;
   bedrooms: number | null;
   bathrooms: number | null;
   floors: number | null;
@@ -60,23 +64,27 @@ export interface FeatureValues {
   amenities: AmenityTag[];
 }
 
-/** Features grid + amenity chips (SPEC §10). Land listings hide room and floor fields. */
+/** Features grid + amenity chips (SPEC §10): only the fields the property type has (SPEC §4.1). */
 export function FeatureGrid({ v }: { v: FeatureValues }) {
   const t = useT();
   const locale = useLocale();
-  const isLand = v.category === "land";
+  const has = (f: DetailField) => hasField(v.propertyType, f);
   const rows: Array<[string, string]> = [];
-  if (v.areaSqm !== null) rows.push([t("detail.features.area"), t("listing.sqm", { area: formatNumber(v.areaSqm, locale) })]);
-  if (!isLand) {
-    if (v.bedrooms !== null) rows.push([t("detail.features.bedrooms"), formatNumber(v.bedrooms, locale)]);
-    if (v.bathrooms !== null) rows.push([t("detail.features.bathrooms"), formatNumber(v.bathrooms, locale)]);
-    if (v.floors !== null) rows.push([t("detail.features.floors"), formatNumber(v.floors, locale)]);
-    if (v.floorNumber !== null) rows.push([t("detail.features.floorNumber"), v.floorNumber === 0 ? t("detail.features.groundFloor") : formatNumber(v.floorNumber, locale)]);
-    if (v.ageYears !== null) rows.push([t("detail.features.age"), v.ageYears === 0 ? t("detail.features.new") : t("detail.features.years", { count: v.ageYears })]);
-    if (v.furnished) rows.push([t("detail.features.furnished"), t(`detail.furnished.${v.furnished}`)]);
+  const sqm = (n: number) => t("listing.sqm", { area: formatNumber(n, locale) });
+  if (v.areaSqm !== null) rows.push([t(v.propertyType === "land" ? "wizard.details.landArea" : "detail.features.area"), sqm(v.areaSqm)]);
+  if (v.landAreaSqm !== null && typeConfig(v.propertyType).ownPlot) rows.push([t("wizard.details.landArea"), sqm(v.landAreaSqm)]);
+  if (v.landZoning && v.propertyType === "land") rows.push([t("wizard.details.landZoning"), t(`landZoning.${v.landZoning}`)]);
+  if (v.apartmentStyle && v.propertyType === "apartment") rows.push([t("wizard.details.apartmentStyle"), t(`apartmentStyles.${v.apartmentStyle}`)]);
+  {
+    if (has("bedrooms") && v.bedrooms !== null) rows.push([t("detail.features.bedrooms"), formatNumber(v.bedrooms, locale)]);
+    if (has("bathrooms") && v.bathrooms !== null) rows.push([t("detail.features.bathrooms"), formatNumber(v.bathrooms, locale)]);
+    if (has("floors") && v.floors !== null) rows.push([t("detail.features.floors"), formatNumber(v.floors, locale)]);
+    if (has("floorNumber") && v.floorNumber !== null) rows.push([t("detail.features.floorNumber"), v.floorNumber === 0 ? t("detail.features.groundFloor") : formatNumber(v.floorNumber, locale)]);
+    if (has("ageYears") && v.ageYears !== null) rows.push([t("detail.features.age"), v.ageYears === 0 ? t("detail.features.new") : t("detail.features.years", { count: v.ageYears })]);
+    if (has("furnished") && v.furnished) rows.push([t("detail.features.furnished"), t(`detail.furnished.${v.furnished}`)]);
   }
   const chips = [
-    ...(["parking", "garden", "pool", "elevator"] as const).filter((k) => v.features[k]).map((k) => t(`filters.amen.${k}`)),
+    ...(["parking", "garden", "pool", "elevator"] as const).filter((k) => has(k) && v.features[k]).map((k) => t(`filters.amen.${k}`)),
     ...v.amenities.map((a) => t(`listing.amenityTags.${a}`)),
   ];
   return (

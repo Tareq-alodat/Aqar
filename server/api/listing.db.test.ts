@@ -77,7 +77,7 @@ interface Row {
   owner_id: number;
   status: string;
   location_precision: string;
-  category: string;
+  property_type: string;
   address: Record<string, string>;
   owner_phone_encrypted: string;
   px: number;
@@ -91,7 +91,7 @@ const rows = (q: Knex.QueryBuilder): Promise<Row[]> =>
     "p.owner_id",
     "p.status",
     "p.location_precision",
-    "p.category",
+    "p.property_type",
     "p.address",
     "p.owner_phone_encrypted",
     db.raw("ST_X(p.point::geometry) AS px"),
@@ -140,9 +140,9 @@ describe("GET /api/v1/listings/:id — privacy", () => {
       expect(res.body.access).toBe("public");
       expect(Object.keys(res.body.listing).sort()).toEqual(
         [
-          "address", "ageYears", "amenities", "areaPath", "areaSqm", "bathrooms", "bedrooms", "category", "contact", "currency",
+          "address", "ageYears", "amenities", "areaPath", "areaSqm", "apartmentStyle", "bathrooms", "bedrooms", "contact", "currency",
           "currencyDecimals", "description", "features", "floorNumber", "floors", "furnished", "id", "images", "isFeatured",
-          "listingType", "location", "owner", "price", "pricePerSqm", "publishedAt", "rentPeriod", "slug", "status", "title", "viewCount",
+          "landAreaSqm", "landZoning", "listingType", "location", "owner", "price", "pricePerSqm", "propertyType", "publishedAt", "rentPeriod", "slug", "status", "title", "viewCount",
         ].sort(),
       );
       expect(Object.keys(res.body.listing.owner).sort()).toEqual(["company", "memberSince", "name", "role"]);
@@ -155,7 +155,7 @@ describe("GET /api/v1/listings/:id — privacy", () => {
   });
 
   it("never shows exact_only or admin_only address fields (every listing is approximate)", async () => {
-    const apartments = await rows(db("properties as p").where({ "p.status": "published", "p.category": "apartment" }));
+    const apartments = await rows(db("properties as p").where({ "p.status": "published", "p.property_type": "apartment" }));
     expect(apartments.length).toBeGreaterThan(0);
     for (const r of apartments) {
       expect(r.address.street && r.address.apartment_number).toBeTruthy();
@@ -314,20 +314,20 @@ describe("resolveContactNumber fallback chain (SPEC §8 order, no supervisor)", 
 });
 
 describe("similar listings", () => {
-  it("published only, same category and type, nearest within 5 km first, at most 4", async () => {
-    const published = await db("properties").where({ status: "published" }).select("id", "category", "listing_type");
+  it("published only, same property type and listing type, nearest within 5 km first, at most 4", async () => {
+    const published = await db("properties").where({ status: "published" }).select("id", "property_type", "listing_type");
     let checked = 0;
     for (const p of published) {
       const res = await request(app).get(`/api/v1/listings/${p.id}/similar`);
       expect(res.status).toBe(200);
-      const items = res.body.items as Array<{ id: number; category: string; listingType: string; slug: string | null }>;
+      const items = res.body.items as Array<{ id: number; propertyType: string; listingType: string; slug: string | null }>;
       expect(items.length).toBeLessThanOrEqual(SIMILAR_COUNT);
       if (items.length === 0) continue;
       checked++;
       const ids = items.map((i) => i.id);
       expect(ids).not.toContain(p.id);
       expect(new Set(ids).size).toBe(ids.length);
-      for (const i of items) expect(i).toMatchObject({ category: p.category, listingType: p.listing_type });
+      for (const i of items) expect(i).toMatchObject({ propertyType: p.property_type, listingType: p.listing_type });
       const statuses = await db("properties").whereIn("id", ids).pluck("status");
       expect(new Set(statuses)).toEqual(new Set(["published"]));
 

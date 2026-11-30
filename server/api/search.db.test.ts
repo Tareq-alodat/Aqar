@@ -53,7 +53,7 @@ describe("GET /api/v1/map/points", () => {
     expect(res.body.features).toHaveLength(Number(published!.n));
     expect(res.body.truncated).toBe(false);
     for (const f of res.body.features) {
-      expect(Object.keys(f.properties).sort()).toEqual(["category", "currency", "id", "is_featured", "listing_type", "price", "rent_period"]);
+      expect(Object.keys(f.properties).sort()).toEqual(["currency", "id", "is_featured", "listing_type", "price", "property_type", "rent_period"]);
     }
   });
 
@@ -75,7 +75,10 @@ describe("GET /api/v1/map/points", () => {
     const ids = (fs: Array<{ id: number }>) => fs.map((f) => f.id);
 
     for (const f of await get("type=rent")) expect(f.properties.listing_type).toBe("rent");
-    for (const f of await get("cat=land&type=sale")) expect(f.properties).toMatchObject({ category: "land", listing_type: "sale" });
+    for (const f of await get("pt=land&type=sale")) expect(f.properties).toMatchObject({ property_type: "land", listing_type: "sale" });
+    for (const f of await get("g=commercial")) expect(["shop", "office", "clinic", "showroom", "warehouse", "commercial_building", "mixed_use_building", "hotel"]).toContain(f.properties.property_type);
+    // Old links: cat=land is pt=land.
+    expect(ids(await get("cat=land"))).toEqual(ids(await get("pt=land")));
 
     const priced = await get("minPrice=100000&maxPrice=200000");
     for (const f of priced) expect(f.properties.price).toBeGreaterThanOrEqual(100000);
@@ -150,7 +153,7 @@ describe("GET /api/v1/listings", () => {
     const p3 = await request(app).get(`/api/v1/listings?country=JO&bbox=${JORDAN}&page=3`);
     expect(p3.body.items).toHaveLength(points - 40);
     expect(Object.keys(p1.body.items[0]).sort()).toEqual(
-      ["areaName", "areaSqm", "bathrooms", "bedrooms", "category", "currency", "id", "isFeatured", "listingType", "price", "rentPeriod", "slug", "thumbnailUrl", "title"].sort(),
+      ["areaName", "areaSqm", "bathrooms", "bedrooms", "currency", "id", "isFeatured", "listingType", "price", "propertyType", "rentPeriod", "slug", "thumbnailUrl", "title"].sort(),
     );
     expect(JSON.stringify(p1.body)).not.toMatch(/phone|"point"|address|identifier/i);
   });
@@ -314,11 +317,11 @@ describe("pins and list agree for the same search (map/list sync)", () => {
       "bbox=35.80,31.90,35.95,32.02",
       "bbox=34.95,29.45,35.10,29.60",
       `bbox=${JORDAN}&type=sale`,
-      `bbox=${JORDAN}&type=rent&cat=apartment`,
+      `bbox=${JORDAN}&type=rent&pt=apartment`,
       "bbox=35.80,31.90,35.95,32.02&minPrice=50000&maxPrice=400000",
       `bbox=${JORDAN}&beds=2,3`,
       `bbox=${JORDAN}&area=${zarqa.id}`,
-      `bbox=35.80,31.90,35.95,32.02&area=${amman.id}&cat=villa`,
+      `bbox=35.80,31.90,35.95,32.02&area=${amman.id}&pt=villa`,
       "q=%D8%B9%D8%A8%D8%AF%D9%88%D9%86",
       "q=apartment&bbox=35.80,31.90,35.95,32.02&in=view",
       "near=35.87,31.95&radius=5",

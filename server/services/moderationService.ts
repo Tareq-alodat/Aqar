@@ -1,5 +1,5 @@
 import type { Knex } from "knex";
-import { RETURN_FIELD_KEYS, type Category, type ListingStatus, type ListingType, type RentPeriod, type ReturnField, type Role } from "../../app/shared/constants";
+import { RETURN_FIELD_KEYS, type PropertyType, type ListingStatus, type ListingType, type RentPeriod, type ReturnField, type Role } from "../../app/shared/constants";
 import { detectContacts, type ContactKind } from "../../app/shared/contactDetails";
 import type { AddressVisibility } from "../../app/shared/constants";
 import { needsRenewalConfirmation, type LicenseState, type LicenseStatus } from "../../app/shared/license";
@@ -11,7 +11,9 @@ import { decrypt } from "./cryptoService";
 import { companyLicenses, type CompanyLicense } from "./licenseService";
 import { notify } from "./notificationService";
 import { isOwnListing, listAssignable, whereListingInScope, type Actor, type AssignableSupervisor } from "./scopeService";
-import { CONTACT_TEXT_FIELDS, fieldFingerprints, listingViewById, type ContactTextField } from "./submissionService";
+import { clearedForType, CONTACT_TEXT_FIELDS, fieldFingerprints, listingViewById, type ContactTextField } from "./submissionService";
+import { allowedRentPeriods, typeConfig, type LandZoning } from "../../app/shared/propertyTypes";
+import type { Furnished } from "../../app/shared/constants";
 
 /**
  * Listing moderation (SPEC §4.2, §8.1, §9, §26): the review queues, the review
@@ -34,7 +36,8 @@ export type ModerationErrorCode =
   | "fields_required"
   | "confirm_location"
   | "confirm_contact_details"
-  | "confirm_license";
+  | "confirm_license"
+  | "type_conflict";
 
 export class ModerationError extends Error {
   constructor(readonly code: ModerationErrorCode) {
@@ -69,7 +72,9 @@ export interface QueueItem {
   id: number;
   titleAr: string | null;
   titleEn: string | null;
-  category: Category;
+  propertyType: PropertyType;
+  /** Migrated or guessed type/zoning the reviewer should check (SPEC §4.1). */
+  needsTypeReview: boolean;
   listingType: ListingType;
   rentPeriod: RentPeriod | null;
   price: number | null;
@@ -142,7 +147,8 @@ export async function listQueue(
         "p.title_en",
         "p.description_ar",
         "p.description_en",
-        "p.category",
+        "p.property_type",
+        "p.needs_type_review",
         "p.listing_type",
         "p.rent_period",
         "p.price",
@@ -188,7 +194,8 @@ export async function listQueue(
       id: r.id as number,
       titleAr: r.title_ar as string | null,
       titleEn: r.title_en as string | null,
-      category: r.category as Category,
+      propertyType: r.property_type as PropertyType,
+      needsTypeReview: Boolean(r.needs_type_review),
       listingType: r.listing_type as ListingType,
       rentPeriod: r.rent_period as RentPeriod | null,
       price: r.price === null ? null : Number(r.price),
@@ -259,6 +266,10 @@ export interface ReviewView {
   /** Super_admin only: supervisors this listing can be reassigned to. */
   assignees: AssignableSupervisor[] | null;
   hasPhone: boolean;
+  /** The type was set by the taxonomy migration (SPEC §4.1): the reviewer corrects or confirms it. */
+  needsTypeReview: boolean;
+  /** The actor may correct the type (the assignee or the super_admin, never on their own listing). */
+  canCorrectType: boolean;
   /** The submitter's office licence (agents with a company): in grace or expired, approval needs a confirmation. */
   submitterLicense: (Pick<CompanyLicense, "companyId" | "nameAr" | "nameEn"> & LicenseStatus) | null;
 }
@@ -272,6 +283,7 @@ interface ListingRow {
   assigned_supervisor_id: number | null;
   admin_area_id: number | null;
   needs_location_review: boolean;
+  needs_type_review: boolean;
   owner_phone_hash: string | null;
   title_ar: string | null;
   title_en: string | null;
@@ -289,6 +301,7 @@ const ROW_COLUMNS = [
   "p.assigned_supervisor_id",
   "p.admin_area_id",
   "p.needs_location_review",
+  "p.needs_type_review",
   "p.owner_phone_hash",
   "p.title_ar",
   "p.title_en",
@@ -428,6 +441,8 @@ export async function getReview(db: Knex, actor: Actor, id: number): Promise<Rev
     blocked: blockedFor(actor, row),
     assignees: actor.role === "super_admin" ? await listAssignable(db, { adminAreaId: row.admin_area_id, ownerId: row.owner_id, id: row.id }, { ignoreCap: true }) : null,
     hasPhone: row.owner_phone_hash !== null,
+    needsTypeReview: row.needs_type_review,
+    canCorrectType: typeCorrectable(actor, row),
     submitterLicense: await submitterLicense(db, owner),
   };
 }
@@ -505,6 +520,62 @@ export async function approveListing(
       ipHash: ctx.ipHash ?? null,
     });
     await notify(trx, row.owner_id, "listing_published", { type: "listing", id }, titles(row));
+  });
+}
+
+/** Statuses whose type a reviewer may correct: the listing is with AQAR (not the lister's draft, not closed). */
+const TYPE_CORRECTABLE: readonly ListingStatus[] = ["pending", "returned", "published", "reserved"];
+
+function typeCorrectable(actor: Actor, row: ListingRow): boolean {
+  if (isOwnListing(actor, { ownerId: row.owner_id })) return false;
+  if (!TYPE_CORRECTABLE.includes(row.status)) return false;
+  return actor.role === "super_admin" || row.assigned_supervisor_id === actor.id;
+}
+
+/**
+ * Corrects or confirms a listing's property type and land zoning (SPEC §4.1): listings migrated to the taxonomy
+ * (`commercial` → `shop`, land without zoning) are flagged; the assignee or the super_admin sets the right type.
+ * Fields the new type does not have are cleared; the listing and rent types must suit it. Audited; clears the flag.
+ */
+export async function correctListingType(
+  db: Knex,
+  actor: Actor,
+  id: number,
+  input: { propertyType: PropertyType; landZoning: LandZoning | null },
+  ctx: DecisionContext = {},
+): Promise<void> {
+  await db.transaction(async (trx) => {
+    const row = await scopedRow(trx, actor, id, true);
+    if (isOwnListing(actor, { ownerId: row.owner_id })) throw new ModerationError("own_listing");
+    if (!typeCorrectable(actor, row)) throw new ModerationError("not_assignee");
+    const current = (await trx("properties").where({ id }).first("property_type", "land_zoning", "listing_type", "rent_period", "furnished")) as {
+      property_type: PropertyType;
+      land_zoning: LandZoning | null;
+      listing_type: ListingType;
+      rent_period: RentPeriod | null;
+      furnished: Furnished | null;
+    };
+    const cfg = typeConfig(input.propertyType);
+    if (!cfg.listingTypes.includes(current.listing_type)) throw new ModerationError("type_conflict");
+    if (current.rent_period && !allowedRentPeriods(input.propertyType, current.furnished).includes(current.rent_period)) throw new ModerationError("type_conflict");
+    const zoning = input.propertyType === "land" ? input.landZoning : null;
+    await trx("properties")
+      .where({ id })
+      .update({
+        ...(input.propertyType !== current.property_type ? clearedForType(input.propertyType) : {}),
+        property_type: input.propertyType,
+        land_zoning: zoning,
+        needs_type_review: false,
+      });
+    await recordAudit(trx, {
+      actorUserId: actor.id,
+      action: "listing_type_corrected",
+      entityType: "listing",
+      entityId: id,
+      before: { property_type: current.property_type, land_zoning: current.land_zoning },
+      after: { property_type: input.propertyType, land_zoning: zoning },
+      ipHash: ctx.ipHash ?? null,
+    });
   });
 }
 

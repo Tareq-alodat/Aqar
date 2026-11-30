@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { useLocale, useT } from "~/i18n/useT";
-import { CATEGORIES, LISTING_TYPES, type Category, type ListingType } from "~/shared/constants";
+import { LISTING_TYPES, type ListingType } from "~/shared/constants";
+import { PROPERTY_GROUPS, typesInGroup } from "~/shared/propertyTypes";
 import { AMENITIES, BED_OPTIONS, BEDS_OR_MORE, countFilters, type Amenity, type SearchFilters } from "~/shared/schemas/mapSearch";
 import type { AreaSummary } from "./types";
 
@@ -97,23 +98,32 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
           </button>
         ))}
       </Group>
-      <Group label={t("filters.category")}>
-        <select
-          id={`${uid}-cat`}
-          name="cat"
-          aria-label={t("filters.category")}
-          value={filters.cat ?? ""}
-          onChange={(e) => set({ cat: (e.target.value || undefined) as Category | undefined })}
-          className={field}
-        >
-          <option value="">{t("filters.any")}</option>
-          {CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {t(`listing.categories.${c}`)}
-            </option>
-          ))}
-        </select>
+      {/* Property group chips, then the group's types as a multi-select (SPEC §4.1, §5.3). */}
+      <Group label={t("filters.group")}>
+        <button type="button" className={chip(!filters.g)} aria-pressed={!filters.g} onClick={() => set({ g: undefined, pt: undefined })}>
+          {t("filters.any")}
+        </button>
+        {PROPERTY_GROUPS.map((g) => (
+          <button key={g} type="button" className={chip(filters.g === g)} aria-pressed={filters.g === g} onClick={() => set({ g, pt: undefined })}>
+            {t(`propertyGroups.${g}`)}
+          </button>
+        ))}
       </Group>
+      {filters.g && typesInGroup(filters.g).length > 1 && (
+        <Group label={t("filters.propertyType")}>
+          {typesInGroup(filters.g).map((p) => (
+            <button
+              key={p}
+              type="button"
+              className={chip(Boolean(filters.pt?.includes(p)))}
+              aria-pressed={Boolean(filters.pt?.includes(p))}
+              onClick={() => set({ pt: toggle(filters.pt, p) })}
+            >
+              {t(`propertyTypes.${p}`)}
+            </button>
+          ))}
+        </Group>
+      )}
       <Group label={t("filters.price")}>
         <NumberBox name="minPrice" label={t("filters.minPrice")} value={filters.minPrice} onCommit={(minPrice) => set({ minPrice })} />
         <span className="text-muted">–</span>

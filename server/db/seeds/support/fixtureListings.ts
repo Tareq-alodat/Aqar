@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Knex } from "knex";
-import { AMENITY_TAGS, type Category, type ListingType, type RentPeriod } from "../../../../app/shared/constants";
+import { AMENITY_TAGS, type PropertyType, type ListingType, type RentPeriod } from "../../../../app/shared/constants";
+import { hasField, typeConfig, type ApartmentStyle, type LandZoning } from "../../../../app/shared/propertyTypes";
 import { COMMISSION_TERMS_VERSION } from "../../../../app/shared/terms";
 import type { Secrets } from "../../../env";
 import { protectPhone } from "../../../services/cryptoService";
@@ -12,7 +13,8 @@ import type { PhotoSource } from "./photos";
 /**
  * Listings from the dev fixture `../data/jo-listings.json` (built by
  * scripts/build-seed-fixture.ts): real-area listings (mostly Amman) and
- * synthetic ones in the other 11 governorates. The fixture only has a kind,
+ * synthetic ones in the other 11 governorates, plus `EXTRA_LISTINGS` for the property types
+ * the fixture CSV has no rows for (SPEC §4.1 taxonomy). The fixture only has a kind,
  * an area and image keywords; everything else is generated here —
  * deterministically (fixed random seed) — with prices by area tier
  * (west Amman > middle > east Amman > other cities > rural). Every listing
@@ -21,7 +23,8 @@ import type { PhotoSource } from "./photos";
  * terms version and rate; supervisor assignment runs after (01_dev_data).
  */
 
-export type Kind = "apartment" | "penthouse" | "studio" | "villa" | "house" | "land" | "office" | "shop" | "chalet" | "farm";
+/** Fixture kinds: the property types, plus penthouse and studio (apartments with a style, SPEC §4.1). */
+export type Kind = PropertyType | "penthouse" | "studio";
 
 export interface FixtureListing {
   id: string;
@@ -38,18 +41,68 @@ export function loadFixture(): FixtureListing[] {
   return (JSON.parse(readFileSync(FIXTURE, "utf8")) as { listings: FixtureListing[] }).listings;
 }
 
-export const KIND_CATEGORY: Record<Kind, Category> = {
+/** Kind → property type; a penthouse is an apartment with style `roof`, a studio one with style `studio`. */
+export const KIND_TYPE: Record<Kind, PropertyType> = {
   apartment: "apartment",
   penthouse: "apartment",
   studio: "apartment",
   villa: "villa",
-  chalet: "villa",
   house: "house",
-  farm: "house",
+  townhouse: "townhouse",
+  residential_building: "residential_building",
+  hotel_apartment: "hotel_apartment",
+  room: "room",
+  chalet: "chalet",
+  farm: "farm",
+  shop: "shop",
+  office: "office",
+  clinic: "clinic",
+  showroom: "showroom",
+  warehouse: "warehouse",
+  commercial_building: "commercial_building",
+  mixed_use_building: "mixed_use_building",
+  hotel: "hotel",
+  factory: "factory",
   land: "land",
-  office: "commercial",
-  shop: "commercial",
 };
+export const KIND_STYLE: Partial<Record<Kind, ApartmentStyle>> = { penthouse: "roof", studio: "studio" };
+
+/**
+ * Listings for the types the fixture CSV has no rows for (deterministic, real areas). Same shape as
+ * the fixture; ids `x…`.
+ */
+export const EXTRA_LISTINGS: FixtureListing[] = (
+  [
+    ["townhouse", "عمان / عمان / دابوق", [["townhouse", "exterior"], ["house", "livingroom"], ["garden", "house"]]],
+    ["townhouse", "عمان / عمان / خلدا", [["townhouse", "exterior"], ["house", "kitchen"], ["garden", "house"]]],
+    ["townhouse", "عمان / عمان / الجندويل", [["townhouse", "exterior"], ["house", "livingroom"], ["house", "bedroom"]]],
+    ["residential_building", "عمان / عمان / تلاع العلي", [["residential", "building"], ["apartment", "building"], ["building", "facade"]]],
+    ["residential_building", "عمان / عمان / الجبيهة", [["residential", "building"], ["building", "facade"], ["apartment", "building"]]],
+    ["residential_building", "الزرقاء / الزرقاء", [["residential", "building"], ["building", "facade"], ["apartment", "building"]]],
+    ["hotel_apartment", "عمان / عمان / الشميساني", [["hotel", "suite"], ["hotel", "bedroom"], ["apartment", "livingroom"]]],
+    ["hotel_apartment", "عمان / عمان / الصويفية", [["hotel", "suite"], ["hotel", "room"], ["apartment", "kitchen"]]],
+    ["hotel_apartment", "العقبة / العقبة", [["hotel", "suite"], ["sea", "view", "balcony"], ["hotel", "bedroom"]]],
+    ["room", "عمان / عمان / الجبيهة", [["student", "room"], ["bedroom", "desk"], ["dormitory"]]],
+    ["room", "إربد / إربد", [["student", "room"], ["bedroom", "desk"], ["dormitory"]]],
+    ["room", "عمان / عمان / تلاع العلي", [["bedroom", "furnished"], ["bedroom", "desk"], ["apartment", "kitchen"]]],
+    ["clinic", "عمان / عمان / الشميساني", [["clinic", "interior"], ["medical", "office"], ["doctor", "office"]]],
+    ["clinic", "عمان / عمان / الجاردنز", [["clinic", "interior"], ["medical", "office"], ["waiting", "room"]]],
+    ["clinic", "إربد / إربد", [["clinic", "interior"], ["medical", "office"], ["doctor", "office"]]],
+    ["showroom", "عمان / عمان / الرابية", [["showroom", "interior"], ["store", "glass", "front"], ["retail", "interior"]]],
+    ["showroom", "الزرقاء / الزرقاء", [["showroom", "interior"], ["car", "showroom"], ["retail", "interior"]]],
+    ["warehouse", "عمان / عمان / ماركا الشمالية", [["warehouse", "interior"], ["warehouse", "exterior"], ["storage", "shelves"]]],
+    ["warehouse", "الزرقاء / الزرقاء", [["warehouse", "interior"], ["warehouse", "exterior"], ["loading", "dock"]]],
+    ["warehouse", "عمان / عمان / طبربور", [["warehouse", "interior"], ["warehouse", "exterior"], ["storage", "shelves"]]],
+    ["commercial_building", "عمان / عمان / الشميساني", [["office", "building"], ["commercial", "building"], ["building", "facade"]]],
+    ["commercial_building", "عمان / عمان / الصويفية", [["commercial", "building"], ["shopping", "mall"], ["building", "facade"]]],
+    ["mixed_use_building", "عمان / عمان / جبل عمان", [["mixed", "use", "building"], ["shops", "street"], ["building", "facade"]]],
+    ["mixed_use_building", "إربد / إربد", [["building", "shops"], ["commercial", "street"], ["building", "facade"]]],
+    ["hotel", "العقبة / العقبة", [["hotel", "exterior"], ["hotel", "lobby"], ["hotel", "pool"]]],
+    ["hotel", "عمان / عمان / جبل عمان", [["hotel", "exterior"], ["hotel", "lobby"], ["hotel", "room"]]],
+    ["factory", "الزرقاء / الزرقاء", [["factory", "exterior"], ["industrial", "building"], ["factory", "interior"]]],
+    ["factory", "عمان / عمان / ماركا الشمالية", [["factory", "exterior"], ["industrial", "building"], ["warehouse", "exterior"]]],
+  ] as Array<[Kind, string, string[][]]>
+).map(([kind, area, photos], i) => ({ id: `x${String(i + 1).padStart(3, "0")}`, synthetic: false, kind, area, photos }));
 
 export type Tier = "amman_west" | "amman_mid" | "amman_east" | "city" | "rural";
 export const TIERS: readonly Tier[] = ["amman_west", "amman_mid", "amman_east", "city", "rural"];
@@ -97,6 +150,17 @@ export const SALE_PER_SQM: Record<Kind, Record<Tier, Range>> = {
   land: T([450, 900], [220, 450], [120, 250], [60, 160], [8, 45]),
   office: T([1000, 1500], [750, 1000], [500, 750], [450, 700], [350, 500]),
   shop: T([1500, 2500], [1000, 1500], [700, 1100], [600, 1000], [400, 700]),
+  townhouse: T([1000, 1500], [700, 1000], [450, 700], [400, 600], [300, 450]),
+  residential_building: T([700, 1100], [500, 750], [350, 550], [300, 500], [220, 380]),
+  hotel_apartment: T([1100, 1600], [800, 1100], [500, 750], [700, 1100], [400, 650]),
+  room: T([700, 1000], [500, 700], [350, 500], [300, 450], [200, 350]),
+  clinic: T([1100, 1600], [800, 1100], [550, 800], [500, 750], [350, 550]),
+  showroom: T([1400, 2200], [900, 1400], [650, 1000], [550, 900], [400, 650]),
+  warehouse: T([400, 700], [300, 500], [220, 380], [180, 320], [120, 250]),
+  commercial_building: T([900, 1400], [650, 950], [450, 700], [400, 650], [300, 480]),
+  mixed_use_building: T([850, 1300], [600, 900], [420, 650], [380, 600], [280, 450]),
+  hotel: T([1200, 1900], [900, 1300], [600, 900], [800, 1300], [500, 800]),
+  factory: T([300, 550], [250, 420], [180, 320], [150, 280], [100, 220]),
 };
 
 /** Monthly rent (JOD). */
@@ -111,6 +175,17 @@ export const RENT_MONTHLY: Record<Kind, Record<Tier, Range>> = {
   land: T([400, 900], [250, 500], [150, 300], [100, 250], [50, 200]),
   office: T([600, 2000], [400, 900], [250, 500], [250, 600], [150, 350]),
   shop: T([900, 2500], [500, 1100], [300, 600], [300, 700], [180, 400]),
+  townhouse: T([1100, 2500], [800, 1300], [500, 800], [450, 700], [300, 500]),
+  residential_building: T([4000, 9000], [2500, 5000], [1500, 3000], [1200, 2500], [800, 1600]),
+  hotel_apartment: T([700, 1500], [500, 900], [350, 600], [450, 900], [300, 500]),
+  room: T([180, 350], [120, 220], [80, 150], [80, 150], [60, 110]),
+  clinic: T([500, 1300], [350, 700], [220, 400], [220, 450], [150, 300]),
+  showroom: T([1500, 4000], [900, 2000], [600, 1200], [500, 1100], [300, 700]),
+  warehouse: T([1200, 3000], [900, 2000], [600, 1400], [500, 1200], [300, 800]),
+  commercial_building: T([8000, 20000], [5000, 10000], [3000, 6000], [2500, 5000], [1500, 3000]),
+  mixed_use_building: T([6000, 14000], [4000, 8000], [2500, 5000], [2000, 4000], [1200, 2500]),
+  hotel: T([25000, 60000], [15000, 35000], [10000, 20000], [15000, 40000], [8000, 18000]),
+  factory: T([3000, 7000], [2500, 5000], [1800, 3500], [1500, 3000], [1000, 2200]),
 };
 
 const SIZE: Record<Kind, Range> = {
@@ -120,10 +195,45 @@ const SIZE: Record<Kind, Range> = {
   villa: [350, 900],
   chalet: [150, 450],
   house: [140, 380],
-  farm: [3000, 15000],
+  farm: [100, 300],
   land: [500, 3000],
   office: [60, 220],
   shop: [30, 160],
+  townhouse: [220, 380],
+  residential_building: [600, 1800],
+  hotel_apartment: [55, 140],
+  room: [14, 28],
+  clinic: [70, 180],
+  showroom: [120, 450],
+  warehouse: [300, 2500],
+  commercial_building: [1200, 4500],
+  mixed_use_building: [900, 3000],
+  hotel: [2500, 9000],
+  factory: [800, 5000],
+};
+
+/** Plot area (m²) for kinds built on their own plot (SPEC §4.1 `ownPlot`); farms: the whole farm. */
+const PLOT: Partial<Record<Kind, Range>> = {
+  villa: [500, 1500],
+  house: [300, 900],
+  townhouse: [250, 500],
+  residential_building: [500, 1200],
+  chalet: [500, 2000],
+  farm: [3000, 15000],
+  warehouse: [800, 4000],
+  commercial_building: [800, 2500],
+  mixed_use_building: [600, 1800],
+  hotel: [1500, 6000],
+  factory: [2000, 10000],
+};
+
+/** Land zoning by price tier (seed only). */
+const ZONING: Record<Tier, LandZoning[]> = {
+  amman_west: ["residential_a", "residential_b"],
+  amman_mid: ["residential_b", "residential_c", "commercial"],
+  amman_east: ["residential_c", "residential_d", "industrial"],
+  city: ["residential_c", "residential_d", "commercial"],
+  rural: ["agricultural", "agricultural", "other"],
 };
 
 const LISTING_MIX: Record<Kind, Partial<Record<ListingType, number>>> = {
@@ -137,6 +247,17 @@ const LISTING_MIX: Record<Kind, Partial<Record<ListingType, number>>> = {
   land: { sale: 85, exchange: 10, rent: 5 },
   office: { rent: 70, sale: 30 },
   shop: { rent: 65, sale: 35 },
+  townhouse: { sale: 70, rent: 30 },
+  residential_building: { sale: 85, rent: 15 },
+  hotel_apartment: { rent: 80, sale: 20 },
+  room: { rent: 100 },
+  clinic: { rent: 70, sale: 30 },
+  showroom: { rent: 70, sale: 30 },
+  warehouse: { rent: 60, sale: 40 },
+  commercial_building: { sale: 75, rent: 25 },
+  mixed_use_building: { sale: 80, rent: 20 },
+  hotel: { sale: 85, rent: 15 },
+  factory: { sale: 60, rent: 40 },
 };
 
 const NAME: Record<Kind, [string, string]> = {
@@ -150,6 +271,17 @@ const NAME: Record<Kind, [string, string]> = {
   land: ["قطعة أرض", "Land plot"],
   office: ["مكتب", "Office"],
   shop: ["محل تجاري", "Shop"],
+  townhouse: ["تاون هاوس", "Townhouse"],
+  residential_building: ["عمارة سكنية", "Residential building"],
+  hotel_apartment: ["شقة فندقية", "Hotel apartment"],
+  room: ["غرفة", "Room"],
+  clinic: ["عيادة", "Clinic"],
+  showroom: ["معرض", "Showroom"],
+  warehouse: ["مستودع", "Warehouse"],
+  commercial_building: ["مجمع تجاري", "Commercial building"],
+  mixed_use_building: ["عمارة سكنية تجارية", "Mixed-use building"],
+  hotel: ["فندق", "Hotel"],
+  factory: ["مصنع", "Factory"],
 };
 const TYPE: Record<ListingType, [string, string]> = { sale: ["للبيع", "for sale"], rent: ["للإيجار", "for rent"], exchange: ["للبدل", "for exchange"] };
 const FLOOR_AR = ["الأرضي", "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن"];
@@ -157,7 +289,10 @@ const FLOOR_EN = ["ground", "first", "second", "third", "fourth", "fifth", "sixt
 const STREETS = ["الملكة رانيا", "زهران", "مكة", "الأمير حسن", "عبدالله غوشة", "المدينة المنورة", "الجامعة", "الملك عبدالله الثاني", "وصفي التل", "الشهيد"];
 
 export interface Generated {
-  category: Category;
+  propertyType: PropertyType;
+  apartmentStyle: ApartmentStyle | null;
+  landZoning: LandZoning | null;
+  landAreaSqm: number | null;
   listingType: ListingType;
   rentPeriod: RentPeriod | null;
   price: number | null;
@@ -190,31 +325,102 @@ function pickWeighted<T extends string>(random: () => number, weights: Partial<R
 export function generateListing(kind: Kind, tier: Tier, place: { ar: string; en: string }, random: () => number): Generated {
   const between = (r: Range) => r[0] + random() * (r[1] - r[0]);
   const pick = <T>(xs: readonly T[]) => xs[Math.floor(random() * xs.length)]!;
-  const category = KIND_CATEGORY[kind];
+  const propertyType = KIND_TYPE[kind];
+  const cfg = typeConfig(propertyType);
   const listingType = pickWeighted(random, LISTING_MIX[kind]);
   const outdoor = kind === "land" || kind === "farm";
-  const rentPeriod: RentPeriod | null = listingType === "rent" ? (outdoor || random() < 0.25 ? "yearly" : "monthly") : null;
+  const isBuilding = kind === "residential_building" || kind === "commercial_building" || kind === "mixed_use_building" || kind === "hotel" || kind === "warehouse" || kind === "factory";
   const sizeRange: Range = kind === "land" && tier === "rural" ? [800, 10000] : SIZE[kind];
   const areaSqm = Math.round(between(sizeRange) / 5) * 5;
+  const plot = PLOT[kind];
+  const landAreaSqm = plot ? Math.round(Math.max(between(plot), kind === "warehouse" || kind === "factory" ? areaSqm * 1.3 : 0) / 10) * 10 : null;
+
+  const rooms =
+    kind === "studio"
+      ? 1
+      : kind === "apartment"
+        ? areaSqm < 110
+          ? 2
+          : areaSqm < 170
+            ? 3
+            : pick([3, 4])
+        : kind === "penthouse"
+          ? pick([3, 4])
+          : kind === "villa"
+            ? pick([4, 5, 6])
+            : kind === "townhouse"
+              ? pick([3, 4])
+              : kind === "house"
+                ? Math.min(pick([3, 4, 5]), Math.max(2, Math.floor(areaSqm / 40)))
+                : kind === "chalet"
+                  ? Math.min(pick([2, 3, 4]), Math.max(1, Math.floor(areaSqm / 50)))
+                  : kind === "hotel_apartment"
+                    ? pick([1, 1, 2])
+                    : kind === "farm"
+                      ? pick([2, 3])
+                      : null;
+  const baths = rooms === null ? (kind === "office" || kind === "clinic" ? pick([1, 2]) : kind === "room" ? 1 : null) : Math.max(1, Math.min(rooms, Math.round(rooms * 0.75 + random())));
+  const floorNumber =
+    kind === "penthouse"
+      ? pick([4, 5, 6, 7])
+      : kind === "apartment" || kind === "studio" || kind === "room"
+        ? pick([0, 1, 1, 2, 2, 3, 4, 5])
+        : kind === "office" || kind === "clinic" || kind === "hotel_apartment"
+          ? pick([1, 2, 3, 4, 5, 6])
+          : kind === "shop" || kind === "showroom"
+            ? 0
+            : null;
+  const floors =
+    kind === "villa" || kind === "townhouse"
+      ? pick([2, 3])
+      : kind === "house" || kind === "chalet"
+        ? pick([1, 2])
+        : kind === "residential_building" || kind === "mixed_use_building"
+          ? pick([3, 4, 5, 6])
+          : kind === "commercial_building"
+            ? pick([3, 4, 5, 6, 8])
+            : kind === "hotel"
+              ? pick([4, 6, 8, 10, 12])
+              : null;
+  const ageYears = kind === "land" ? null : Math.round(between([0, kind === "villa" ? 15 : 25]));
+  const tall = (floorNumber ?? 0) >= 2 || (floors ?? 0) >= 3;
+  const elevator = tall && random() > 0.2;
+  const pool =
+    kind === "chalet" ? random() > 0.15 : kind === "villa" || kind === "hotel" ? random() > 0.5 : (kind === "farm" || kind === "hotel_apartment") && random() > 0.6;
+  const garden = kind === "villa" || kind === "chalet" || kind === "farm" || ((kind === "house" || kind === "townhouse") && random() > 0.4);
+  const parking = !outdoor && kind !== "studio" && kind !== "room" ? random() > 0.25 : kind === "farm";
+  const furnished: Generated["furnished"] = outdoor
+    ? null
+    : kind === "hotel_apartment"
+      ? "yes"
+      : kind === "studio" || kind === "chalet" || kind === "room"
+        ? pick(["yes", "yes", "partial"])
+        : pick(["no", "no", "no", "partial", "yes"]);
+  const amenities = outdoor || isBuilding ? [] : AMENITY_TAGS.filter(() => random() < 0.25);
+
+  // Rent period: short-term (daily/weekly) only where the type allows it (SPEC §4.1, §19).
+  const shortTerm = cfg.shortTermRent === "always" || (cfg.shortTermRent === "furnished" && furnished === "yes" && random() < 0.3);
+  const rentPeriod: RentPeriod | null =
+    listingType !== "rent"
+      ? null
+      : shortTerm
+        ? kind === "farm"
+          ? pick(["daily", "daily", "yearly"] as const)
+          : pick(["daily", "daily", "weekly", "monthly"] as const)
+        : outdoor || isBuilding || random() < 0.25
+          ? "yearly"
+          : "monthly";
 
   let price: number | null = null;
-  if (listingType === "sale") price = Math.round((areaSqm * between(SALE_PER_SQM[kind][tier]) + (kind === "farm" ? between([40_000, 120_000]) : 0)) / 1000) * 1000;
-  else if (listingType === "rent") {
+  if (listingType === "sale") {
+    // Farms are priced by their plot plus the farmhouse; everything else by its own area.
+    const base = kind === "farm" ? landAreaSqm! * between(SALE_PER_SQM.farm[tier]) + between([40_000, 120_000]) : areaSqm * between(SALE_PER_SQM[kind][tier]);
+    price = Math.round(base / 1000) * 1000;
+  } else if (listingType === "rent") {
     const monthly = between(RENT_MONTHLY[kind][tier]);
-    price = Math.round((rentPeriod === "yearly" ? monthly * 12 * 0.95 : monthly) / 10) * 10;
+    const amount = { daily: monthly * 0.1, weekly: monthly * 0.35, monthly, yearly: monthly * 12 * 0.95 }[rentPeriod!];
+    price = Math.round(amount / (rentPeriod === "daily" || rentPeriod === "weekly" ? 5 : 10)) * (rentPeriod === "daily" || rentPeriod === "weekly" ? 5 : 10);
   }
-
-  const rooms = kind === "studio" ? 1 : kind === "apartment" ? (areaSqm < 110 ? 2 : areaSqm < 170 ? 3 : pick([3, 4])) : kind === "penthouse" ? pick([3, 4]) : kind === "villa" ? pick([4, 5, 6]) : kind === "house" ? Math.min(pick([3, 4, 5]), Math.max(2, Math.floor(areaSqm / 40))) : kind === "chalet" ? Math.min(pick([2, 3, 4]), Math.max(1, Math.floor(areaSqm / 50))) : kind === "farm" ? pick([2, 3]) : null;
-  const baths = rooms === null ? (kind === "office" ? pick([1, 2]) : kind === "shop" ? 1 : null) : Math.max(1, Math.min(rooms, Math.round(rooms * 0.75 + random())));
-  const floorNumber = kind === "penthouse" ? pick([4, 5, 6, 7]) : kind === "apartment" || kind === "studio" ? pick([0, 1, 1, 2, 2, 3, 4, 5]) : kind === "office" ? pick([1, 2, 3, 4, 5, 6]) : kind === "shop" ? 0 : null;
-  const floors = kind === "villa" ? pick([2, 3]) : kind === "house" || kind === "chalet" ? pick([1, 2]) : kind === "farm" ? 1 : null;
-  const ageYears = kind === "land" ? null : Math.round(between([0, kind === "villa" ? 15 : 25]));
-  const elevator = (kind === "apartment" || kind === "penthouse" || kind === "office") && (floorNumber ?? 0) >= 2 && random() > 0.2;
-  const pool = kind === "chalet" ? random() > 0.15 : kind === "villa" ? random() > 0.5 : kind === "farm" && random() > 0.6;
-  const garden = kind === "villa" || kind === "chalet" || kind === "farm" || (kind === "house" && random() > 0.4);
-  const parking = !outdoor && kind !== "studio" ? random() > 0.25 : kind === "farm";
-  const furnished: Generated["furnished"] = outdoor ? null : kind === "studio" || kind === "chalet" ? pick(["yes", "yes", "partial"]) : pick(["no", "no", "no", "partial", "yes"]);
-  const amenities = outdoor ? [] : AMENITY_TAGS.filter(() => random() < 0.25);
 
   // ── Text (written for the seed; no source text) ──
   const [kindAr, kindEn] = NAME[kind];
@@ -223,9 +429,10 @@ export function generateListing(kind: Kind, tier: Tier, place: { ar: string; en:
   const furnishedEn = furnished === "yes" && listingType === "rent" ? "Furnished " : "";
   const roomsAr = rooms && (kind === "apartment" || kind === "penthouse") ? ` ${rooms} غرف نوم` : "";
   const roomsEn = rooms && (kind === "apartment" || kind === "penthouse") ? `${rooms}-bedroom ` : "";
-  const titleAr = `${kindAr}${roomsAr}${kind === "chalet" || kind === "studio" ? "" : furnishedAr} ${typeAr} في ${place.ar}`.replace(/\s+/g, " ");
-  const prefixed = Boolean(furnishedEn || roomsEn);
-  const titleEn = `${furnishedEn}${roomsEn}${prefixed ? kindEn.toLowerCase() : kindEn} ${typeEn} in ${place.en}`.replace(/^./, (c) => c.toUpperCase());
+  const plainTitle = kind === "chalet" || kind === "studio" || kind === "hotel_apartment" || kind === "room" || isBuilding || cfg.group === "commercial";
+  const titleAr = `${kindAr}${roomsAr}${plainTitle ? "" : furnishedAr} ${typeAr} في ${place.ar}`.replace(/\s+/g, " ");
+  const prefixed = Boolean((plainTitle ? "" : furnishedEn) || roomsEn);
+  const titleEn = `${plainTitle ? "" : furnishedEn}${roomsEn}${prefixed ? kindEn.toLowerCase() : kindEn} ${typeEn} in ${place.en}`.replace(/^./, (c) => c.toUpperCase());
 
   const ar: string[] = [];
   const en: string[] = [];
@@ -243,59 +450,110 @@ export function generateListing(kind: Kind, tier: Tier, place: { ar: string; en:
     ar.push(n[0]);
     en.push(n[1]);
   } else if (kind === "farm") {
-    ar.push(`مزرعة مساحتها ${areaSqm} م² في ${place.ar} مع بيت ريفي من ${rooms} غرف.`);
-    en.push(`A ${areaSqm} m² farm in ${place.en} with a ${rooms}-room farmhouse.`);
+    ar.push(`مزرعة مساحتها ${landAreaSqm} م² في ${place.ar} مع بيت ريفي من ${rooms} غرف.`);
+    en.push(`A ${landAreaSqm} m² farm in ${place.en} with a ${rooms}-room farmhouse.`);
     ar.push(pick(["فيها أشجار زيتون ومثمرة وبئر ماء.", "مسوّرة بالكامل ومزروعة بأشجار مثمرة.", "مناسبة للاستجمام أو الاستثمار الزراعي."]));
     en.push(pick(["Olive and fruit trees and a water well.", "Fully fenced and planted with fruit trees.", "Suits weekends away or farming."]));
-  } else if (kind === "office" || kind === "shop") {
+  } else if (isBuilding) {
+    ar.push(`${kindAr} بمساحة بناء ${areaSqm} م²${landAreaSqm ? ` على أرض مساحتها ${landAreaSqm} م²` : ""}${floors ? ` من ${floors} طوابق` : ""} في ${place.ar}.`);
+    en.push(`A ${kindEn.toLowerCase()} with ${areaSqm} m² built${landAreaSqm ? ` on a ${landAreaSqm} m² plot` : ""}${floors ? ` over ${floors} floors` : ""} in ${place.en}.`);
+    const notes: Array<[string, string]> =
+      kind === "warehouse" || kind === "factory"
+        ? [
+            ["مدخل للشاحنات وارتفاع سقف مناسب.", "Truck access and a high ceiling."],
+            ["قريب من الطرق الرئيسية.", "Close to the main roads."],
+            ["كهرباء صناعية ثلاثية الطور.", "Three-phase industrial power."],
+          ]
+        : [
+            ["مؤجرة بالكامل بدخل ثابت.", "Fully let with a steady income."],
+            ["على شارع رئيسي بواجهة واسعة.", "On a main road with a wide frontage."],
+            ["قريبة من الخدمات والمواصلات.", "Close to services and transport."],
+          ];
+    const n = pick(notes);
+    ar.push(n[0]);
+    en.push(n[1]);
+  } else if (kind === "room") {
+    ar.push(`غرفة${furnished === "yes" ? " مفروشة" : ""} بمساحة ${areaSqm} م² في ${place.ar}، مع حمام ومطبخ مشترك.`);
+    en.push(`A ${areaSqm} m² ${furnished === "yes" ? "furnished " : ""}room in ${place.en}, with a bathroom and a shared kitchen.`);
+    ar.push(pick(["مناسبة للطلاب والموظفين.", "قريبة من الجامعة والمواصلات.", "الفواتير مشمولة."]));
+    en.push(pick(["Suits students and professionals.", "Close to the university and transport.", "Bills included."]));
+  } else if (cfg.group === "commercial") {
     ar.push(`${kindAr} بمساحة ${areaSqm} م²${floorNumber ? ` في الطابق ${FLOOR_AR[floorNumber]}` : " على الشارع"} في ${place.ar}.`);
     en.push(`A ${areaSqm} m² ${kindEn.toLowerCase()}${floorNumber ? ` on the ${FLOOR_EN[floorNumber]} floor` : " at street level"} in ${place.en}.`);
-    ar.push(kind === "shop" ? pick(["واجهة زجاجية وحركة مارة جيدة.", "مناسب لمختلف الأنشطة التجارية.", "قريب من المحلات والبنوك."]) : pick(["مقسّم إلى غرف مع قاعة اجتماعات.", "تكييف مركزي وموقف سيارات.", "في مبنى إداري حديث."]));
-    en.push(kind === "shop" ? pick(["Glass front and good foot traffic.", "Suits many kinds of business.", "Near shops and banks."]) : pick(["Divided into rooms with a meeting room.", "Central air conditioning and parking.", "In a modern office building."]));
+    const notes: Array<[string, string]> =
+      kind === "shop" || kind === "showroom"
+        ? [
+            ["واجهة زجاجية وحركة مارة جيدة.", "Glass front and good foot traffic."],
+            ["مناسب لمختلف الأنشطة التجارية.", "Suits many kinds of business."],
+            ["قريب من المحلات والبنوك.", "Near shops and banks."],
+          ]
+        : kind === "clinic"
+          ? [
+              ["مرخصة كعيادة مع غرفة انتظار.", "Licensed as a clinic, with a waiting room."],
+              ["في مجمع طبي قريب من المستشفيات.", "In a medical centre near the hospitals."],
+              ["غرفتا كشف ومختبر صغير.", "Two consulting rooms and a small lab."],
+            ]
+          : [
+              ["مقسّم إلى غرف مع قاعة اجتماعات.", "Divided into rooms with a meeting room."],
+              ["تكييف مركزي وموقف سيارات.", "Central air conditioning and parking."],
+              ["في مبنى إداري حديث.", "In a modern office building."],
+            ];
+    const n = pick(notes);
+    ar.push(n[0]);
+    en.push(n[1]);
   } else {
     const floorAr = floorNumber !== null ? ` في الطابق ${FLOOR_AR[floorNumber]}` : floors ? ` من ${floors === 1 ? "طابق واحد" : `${floors} طوابق`}` : "";
     const floorEn = floorNumber !== null ? ` on the ${FLOOR_EN[floorNumber]} floor` : floors ? ` on ${floors === 1 ? "one floor" : `${floors} floors`}` : "";
     ar.push(`${kindAr} بمساحة ${areaSqm} م²${floorAr} في ${place.ar}، فيها ${rooms} ${rooms === 1 ? "غرفة" : "غرف"} نوم و${baths} ${baths === 1 ? "حمام" : "حمامات"}.`);
     en.push(`A ${areaSqm} m² ${kindEn.toLowerCase()}${floorEn} in ${place.en} with ${rooms} bedroom${rooms === 1 ? "" : "s"} and ${baths} bathroom${baths === 1 ? "" : "s"}.`);
     const extras: Array<[string, string]> = [];
+    if (landAreaSqm) extras.push([`على أرض مساحتها ${landAreaSqm} م².`, `On a ${landAreaSqm} m² plot.`]);
     if (pool) extras.push(["مسبح خاص.", "Private pool."]);
     if (garden) extras.push(["حديقة خارجية.", "Outdoor garden."]);
     if (elevator) extras.push(["مصعد.", "Lift."]);
     if (parking) extras.push(["موقف سيارات.", "Parking."]);
     if (furnished === "yes") extras.push(["مفروشة بالكامل.", "Fully furnished."]);
-    extras.push(pick<[string, string]>([
-      ["تشطيبات حديثة وإطلالة مفتوحة.", "Modern finishes and an open view."],
-      ["قريبة من المدارس والخدمات.", "Close to schools and services."],
-      ["حي هادئ وجيران مريحون.", "A quiet, friendly neighbourhood."],
-      ["تدفئة مركزية ومطبخ راكب.", "Central heating and a fitted kitchen."],
-    ]));
+    extras.push(
+      pick<[string, string]>([
+        ["تشطيبات حديثة وإطلالة مفتوحة.", "Modern finishes and an open view."],
+        ["قريبة من المدارس والخدمات.", "Close to schools and services."],
+        ["حي هادئ وجيران مريحون.", "A quiet, friendly neighbourhood."],
+        ["تدفئة مركزية ومطبخ راكب.", "Central heating and a fitted kitchen."],
+      ]),
+    );
     ar.push(extras.map((e) => e[0]).join(" "));
     en.push(extras.map((e) => e[1]).join(" "));
   }
 
+  // Only the fields the type has (SPEC §4.1), like a listing saved through the wizard.
+  const has = (f: Parameters<typeof hasField>[1]) => hasField(propertyType, f);
   return {
-    category,
+    propertyType,
+    apartmentStyle: KIND_STYLE[kind] ?? null,
+    landZoning: propertyType === "land" ? pick(ZONING[tier]) : null,
+    landAreaSqm: cfg.ownPlot ? landAreaSqm : null,
     listingType,
     rentPeriod,
     price,
     areaSqm,
-    bedrooms: rooms,
-    bathrooms: baths,
-    floors,
-    floorNumber,
-    ageYears,
-    parking,
-    garden,
-    pool,
-    elevator,
-    furnished,
-    amenities,
+    bedrooms: has("bedrooms") ? rooms : null,
+    bathrooms: has("bathrooms") ? baths : null,
+    floors: has("floors") ? floors : null,
+    floorNumber: has("floorNumber") ? floorNumber : null,
+    ageYears: has("ageYears") ? ageYears : null,
+    parking: has("parking") && parking,
+    garden: has("garden") && garden,
+    pool: has("pool") && pool,
+    elevator: has("elevator") && elevator,
+    furnished: has("furnished") ? furnished : null,
+    amenities: has("amenities") ? amenities : [],
     titleAr,
     titleEn,
     descriptionAr: ar.join(" "),
     descriptionEn: en.join(" "),
   };
 }
+
 
 async function areaIdByPath(knex: Knex, areaPath: string, cache: Map<string, { id: number; level: string; nameAr: string; nameEn: string }>) {
   const hit = cache.get(areaPath);
@@ -342,7 +600,7 @@ export const TOWN_ANCHORS: Record<string, [number, number]> = {
 };
 
 /** Kinds that may sit outside the built-up area (still near a town and its roads). */
-const SPREAD_KINDS = new Set<string>(["land", "farm", "chalet"]);
+const SPREAD_KINDS = new Set<string>(["land", "farm", "chalet", "factory", "warehouse"]);
 const BUILT_RADIUS_M = 2500;
 const SPREAD_RADIUS_M = 5000;
 
@@ -388,14 +646,18 @@ export async function realisticPoint(
   throw new Error(`Could not place a realistic point in ${area.nameAr}`);
 }
 
-/** Photo keyword sets for the scenario listings (by category; same searches as the fixture kinds). */
-export const KIND_KEYWORDS_BY_CATEGORY: Record<Category, string[][]> = {
+/** Photo keyword sets for the scenario listings (by property type; same searches as the fixture kinds). */
+export const KIND_KEYWORDS_BY_TYPE: Record<PropertyType, string[][]> = {
+  ...(Object.fromEntries(EXTRA_LISTINGS.map((l) => [KIND_TYPE[l.kind], l.photos])) as Partial<Record<PropertyType, string[][]>>),
   apartment: [["apartment", "livingroom"], ["apartment", "bedroom"], ["residential", "building"]],
   villa: [["villa", "house", "exterior"], ["villa", "livingroom"], ["garden", "house"]],
   house: [["house", "exterior"], ["house", "livingroom"], ["house", "kitchen"]],
+  chalet: [["chalet", "pool"], ["chalet", "livingroom"], ["chalet", "garden"]],
+  farm: [["farm", "house"], ["farm", "trees"], ["farm", "land"]],
+  shop: [["shop", "storefront"], ["shop", "interior"], ["commercial", "street"]],
+  office: [["office", "interior"], ["office", "desk"], ["office", "building"]],
   land: [["land", "plot"], ["field", "land"], ["empty", "lot"]],
-  commercial: [["shop", "storefront"], ["office", "interior"], ["commercial", "street"]],
-};
+} as Record<PropertyType, string[][]>;
 
 export interface FixtureSeedContext {
   owners: number[];
@@ -419,7 +681,7 @@ export async function seedFixtureListings(knex: Knex, ctx: FixtureSeedContext): 
   const ids: number[] = [];
   const forPhotos: Parameters<PhotoSource["forListings"]>[0] = [];
 
-  for (const [i, f] of loadFixture().entries()) {
+  for (const [i, f] of [...loadFixture(), ...EXTRA_LISTINGS].entries()) {
     const area = await areaIdByPath(knex, f.area, areaCache);
     const point = await realisticPoint(knex, area, f.kind, random, 5000 + i, f.place);
     const match = await findAdminAreaForPoint(knex, "JO", point);
@@ -443,7 +705,10 @@ export async function seedFixtureListings(knex: Knex, ctx: FixtureSeedContext): 
         title_en: g.titleEn,
         description_ar: g.descriptionAr,
         description_en: g.descriptionEn,
-        category: g.category,
+        property_type: g.propertyType,
+        land_zoning: g.landZoning,
+        apartment_style: g.apartmentStyle,
+        land_area_sqm: g.landAreaSqm,
         listing_type: g.listingType,
         rent_period: g.rentPeriod,
         price: g.price,
@@ -463,7 +728,7 @@ export async function seedFixtureListings(knex: Knex, ctx: FixtureSeedContext): 
         display_point: knex.raw("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", [display.lng, display.lat]),
         location_precision: "approximate",
         address: JSON.stringify(
-          g.category === "land" ? {} : { street: `شارع ${STREETS[Math.floor(random() * STREETS.length)]}`, building_number: String(1 + Math.floor(random() * 150)) },
+          g.propertyType === "land" ? {} : { street: `شارع ${STREETS[Math.floor(random() * STREETS.length)]}`, building_number: String(1 + Math.floor(random() * 150)) },
         ),
         owner_phone_encrypted: phone.encrypted,
         owner_phone_hash: phone.hash,
@@ -480,7 +745,7 @@ export async function seedFixtureListings(knex: Knex, ctx: FixtureSeedContext): 
       .returning("id");
     ids.push(row.id);
     await knex("price_history").insert({ property_id: row.id, price: g.price, currency: "JOD", changed_by: owner });
-    forPhotos.push({ propertyId: row.id, key: f.id, kind: f.kind, category: g.category, photoSets: f.photos, point });
+    forPhotos.push({ propertyId: row.id, key: f.id, kind: f.kind, propertyType: g.propertyType, photoSets: f.photos, point });
   }
 
   const photos = await ctx.photos.forListings(forPhotos);

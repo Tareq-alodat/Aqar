@@ -49,7 +49,7 @@ export function shortNumber(value: number): string {
 }
 
 /**
- * Pin label: "85K", "1.2M", rentals "450/mo" (suffix translated: `map.perMonth` / `map.perYear`).
+ * Pin label: "85K", "1.2M", rentals "450/mo" (suffix translated: `map.per.<period>`).
  * Exchange listings without a price get the translated "exchange" word.
  */
 export function shortPrice(
@@ -59,8 +59,7 @@ export function shortPrice(
 ): string {
   if (price === null) return t("listing.types.exchange");
   const base = shortNumber(price);
-  if (rentPeriod === "monthly") return `${base}${t("map.perMonth")}`;
-  if (rentPeriod === "yearly") return `${base}${t("map.perYear")}`;
+  if (rentPeriod) return `${base}${t(`map.per.${rentPeriod}`)}`;
   return base;
 }
 

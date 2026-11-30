@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { MODERATION_REASON_MAX, RETURN_FIELD_KEYS } from "../constants";
+import { MODERATION_REASON_MAX, PROPERTY_TYPES, RETURN_FIELD_KEYS } from "../constants";
+import { LAND_ZONINGS } from "../propertyTypes";
 import { normalizePhone, PHONE_RULES, type PhoneCountry } from "../phone";
 import { emailSchema, PASSWORD_MAX, PASSWORD_MIN } from "./auth";
 
@@ -31,6 +32,7 @@ export const BACKOFFICE_ERROR_CODES = [
   "confirm_location",
   "confirm_contact_details",
   "confirm_license",
+  "type_conflict",
   "date_invalid",
   "invalid_dates",
   "backup_invalid",
@@ -62,6 +64,7 @@ export const BACKOFFICE_ERROR_STATUS: Record<BackofficeErrorCode, number> = {
   confirm_location: 409,
   confirm_contact_details: 409,
   confirm_license: 409,
+  type_conflict: 409,
   date_invalid: 400,
   invalid_dates: 400,
   backup_invalid: 400,
@@ -169,6 +172,18 @@ export const approveSchema = z.object({
   confirmLicenseRenewal: checkbox.default(false),
   note: noteSchema,
 });
+/**
+ * Correct (or confirm) a listing's property type and land zoning (SPEC §4.1): listings migrated to the taxonomy are
+ * flagged for the reviewer. Land needs a zoning.
+ */
+export const typeCorrectionSchema = z
+  .object({
+    propertyType: z.enum(PROPERTY_TYPES, { error: "invalid_input" }),
+    landZoning: z.preprocess(emptyToNull, z.enum(LAND_ZONINGS, { error: "invalid_input" }).nullable()).default(null),
+  })
+  .refine((v) => v.propertyType !== "land" || v.landZoning !== null, { path: ["landZoning"], error: "fields_required" });
+export type TypeCorrectionInput = z.infer<typeof typeCorrectionSchema>;
+
 export const rejectSchema = z.object({ reason: decisionReasonSchema, note: noteSchema });
 export const returnSchema = z.object({
   reason: decisionReasonSchema,
