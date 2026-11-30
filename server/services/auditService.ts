@@ -27,6 +27,12 @@ export const AUDIT_ACTIONS = [
   "listing_rejected",
   "listing_returned",
   "listing_type_corrected",
+  "identifier_verified",
+  "listing_edited_by_staff",
+  "price_proposal_created",
+  "price_proposal_accepted",
+  "price_proposal_declined",
+  "country_settings_changed",
   "listing_resubmitted",
   "listing_contact_viewed",
   "contact_details_detected",
@@ -49,7 +55,7 @@ export const AUDIT_ACTIONS = [
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export type AuditEntityType = "user" | "listing" | "agent_application" | "company";
+export type AuditEntityType = "user" | "listing" | "agent_application" | "company" | "country";
 export type StatusEntityType = "listing" | "agent_application";
 
 export type AuditValue = string | number | boolean | null | number[] | string[];

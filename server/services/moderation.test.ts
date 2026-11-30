@@ -16,6 +16,7 @@ const view = (): DraftView => ({
   location: { point: { lng: 35.9, lat: 31.95 }, displayPoint: { lng: 35.901, lat: 31.951 }, areaPath: [], needsReview: false },
   address: { street: "شارع زهران", building_number: "12" },
   identifiers: {},
+  identifiersNeedingDls: [],
   details: {
     price: 100000,
     areaSqm: 150,

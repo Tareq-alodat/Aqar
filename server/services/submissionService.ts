@@ -183,7 +183,7 @@ export async function createDraft(deps: SubmissionDeps, user: Lister, countryCod
   });
 }
 
-interface DraftRow {
+export interface DraftRow {
   id: number;
   owner_id: number;
   status: ListingStatus;
@@ -263,6 +263,16 @@ const DRAFT_COLUMNS = [
 
 /** The lister's own listing, or not_found (someone else's listings are indistinguishable from missing ones). */
 async function ownedRow(db: Knex, user: Lister, id: number, lock = false): Promise<DraftRow> {
+  const row = await listingRow(db, id, lock);
+  if (!row || row.owner_id !== user.id) throw new SubmissionError("not_found");
+  return row;
+}
+
+/**
+ * Any listing's editing row (true pin included), with no ownership check: the wizard checks the owner, and
+ * staff edits (milestone 7d, `staffEditService`) check scope and rights first. Null if missing.
+ */
+export async function listingRow(db: Knex, id: number, lock = false): Promise<DraftRow | null> {
   const q = db("properties")
     .where({ id })
     .first(
@@ -274,9 +284,35 @@ async function ownedRow(db: Knex, user: Lister, id: number, lock = false): Promi
     );
   if (lock) q.forUpdate();
   const row = (await q) as DraftRow | undefined;
-  if (!row || row.owner_id !== user.id) throw new SubmissionError("not_found");
+  if (!row) return null;
   row.country_code = row.country_code.trim();
   return row;
+}
+
+/** Applies one wizard step to a listing row (type, location, details); field problems go to `errors`. */
+export async function applyStep(trx: Knex, row: DraftRow, input: Exclude<SaveStep, { step: "review" }>, errors: FieldErrors): Promise<void> {
+  if (input.step === "type") await saveType(trx, row, input.data);
+  else if (input.step === "location") await saveLocation(trx, row, input.data, errors);
+  else await saveDetails(trx, row, input.data, errors);
+}
+
+/** Removes one photo of a listing (inside the caller's transaction); returns its files to delete after commit. */
+export async function removeImage(trx: Knex, id: number, imageId: number): Promise<{ url: string; thumbnail_url: string } | null> {
+  const img = await trx("property_images").where({ id: imageId, property_id: id }).first("url", "thumbnail_url");
+  if (!img) return null;
+  await trx("property_images").where({ id: imageId }).delete();
+  const rest = await trx("property_images").where({ property_id: id }).orderBy("order_index").pluck("id");
+  await renumber(trx, rest as number[]);
+  return img as { url: string; thumbnail_url: string };
+}
+
+/** Sets a listing's photo order; false when `ids` is not exactly its photos. */
+export async function setImageOrder(trx: Knex, id: number, ids: number[]): Promise<boolean> {
+  const current = (await trx("property_images").where({ property_id: id }).pluck("id")) as number[];
+  const same = ids.length === current.length && new Set(ids).size === ids.length && ids.every((i) => current.includes(i));
+  if (!same) return false;
+  await renumber(trx, ids);
+  return true;
 }
 
 /** The lister's listing while they may edit it: a draft, or a listing returned for changes (SPEC §4.2). */
@@ -296,9 +332,23 @@ async function identifierSchemes(db: Knex, fields: CountryAddressField[]): Promi
   return out;
 }
 
-/** Stored identifier value → the form's input (parts split back; optional parts are last). */
-function identifierToInput(scheme: IdentifierScheme, value: string, propertyType: PropertyType): string | Record<string, string> {
+/**
+ * Stored identifier → the form's input. Key schemes (the DLS parcel) keep their parts; rows saved before the
+ * DLS format (`needs_dls_numbers`) come back empty, so the lister enters the numbers. Older multi-part values
+ * are split back (optional parts are last).
+ */
+function identifierToInput(
+  scheme: IdentifierScheme,
+  row: { value: string; parts: Record<string, string> | null; needs_dls_numbers: boolean },
+  propertyType: PropertyType,
+): string | Record<string, string> {
+  const value = row.value;
   if (!scheme.parts) return value;
+  if (row.needs_dls_numbers) return {};
+  if (row.parts) {
+    const unit = typeConfig(propertyType).unit;
+    return Object.fromEntries(Object.entries(row.parts).filter(([k]) => k !== "apartment" || unit));
+  }
   const parts = scheme.parts.filter((p) => p.key !== "apartment" || typeConfig(propertyType).unit);
   const values = value.split(IDENT_SEPARATOR);
   const out: Record<string, string> = {};
@@ -312,7 +362,10 @@ function round6(v: number) {
   return Number(Number(v).toFixed(6));
 }
 
-function toView(row: DraftRow, extra: { path: DraftView["location"]["areaPath"]; identifiers: DraftView["identifiers"]; images: DraftView["images"] }): DraftView {
+function toView(
+  row: DraftRow,
+  extra: { path: DraftView["location"]["areaPath"]; identifiers: DraftView["identifiers"]; identifiersNeedingDls: string[]; images: DraftView["images"] },
+): DraftView {
   return {
     id: row.id,
     status: row.status,
@@ -328,6 +381,7 @@ function toView(row: DraftRow, extra: { path: DraftView["location"]["areaPath"];
     },
     address: Object.fromEntries(Object.entries(row.address ?? {}).filter(([, v]) => typeof v === "string")),
     identifiers: extra.identifiers,
+    identifiersNeedingDls: extra.identifiersNeedingDls,
     details: {
       price: num(row.price),
       areaSqm: num(row.area_sqm),
@@ -357,22 +411,25 @@ function toView(row: DraftRow, extra: { path: DraftView["location"]["areaPath"];
   };
 }
 
-async function buildView(db: Knex, row: DraftRow): Promise<DraftView> {
+export async function buildView(db: Knex, row: DraftRow): Promise<DraftView> {
   const fields = await getCountryAddressFields(db, row.country_code);
   const schemes = await identifierSchemes(db, fields);
   const [path, idRows, images] = await Promise.all([
     row.admin_area_id ? getAreaPath(db, row.admin_area_id) : Promise.resolve([]),
-    db("property_identifiers").where({ property_id: row.id }).select("scheme", "value"),
+    db("property_identifiers").where({ property_id: row.id }).select("scheme", "value", "parts", "needs_dls_numbers"),
     db("property_images").where({ property_id: row.id }).orderBy("order_index").select("id", "url", "thumbnail_url", "width", "height"),
   ]);
   const identifiers: DraftView["identifiers"] = {};
-  for (const r of idRows as Array<{ scheme: string; value: string }>) {
+  const needingDls: string[] = [];
+  for (const r of idRows as Array<{ scheme: string; value: string; parts: Record<string, string> | null; needs_dls_numbers: boolean }>) {
     const scheme = schemes.get(r.scheme);
-    if (scheme) identifiers[r.scheme] = identifierToInput(scheme, r.value, row.property_type);
+    if (scheme) identifiers[r.scheme] = identifierToInput(scheme, r, row.property_type);
+    if (r.needs_dls_numbers) needingDls.push(r.scheme);
   }
   return toView(row, {
     path: path.map((a) => ({ id: a.id, level: a.level, nameAr: a.name_ar, nameEn: a.name_en })),
     identifiers,
+    identifiersNeedingDls: needingDls,
     images: images.map((i: { id: number; url: string; thumbnail_url: string; width: number; height: number }) => ({
       id: i.id,
       url: i.url,
@@ -615,10 +672,20 @@ async function saveLocation(trx: Knex, row: DraftRow, data: LocationStep, errors
       }
       try {
         const n = normalizeIdentifier(scheme, input as IdentifierInput, row.property_type);
+        const parts = n.parts ? JSON.stringify(n.parts) : null;
+        const existing = await trx("property_identifiers").where({ property_id: row.id, scheme: key }).first("value_normalized", "needs_dls_numbers");
+        // A verification (and its DLS check, SPEC §2.4) belongs to the value checked: it is cleared only when the value changes.
+        const sameValue = existing && !existing.needs_dls_numbers && existing.value_normalized === n.value_normalized;
         await trx("property_identifiers")
-          .insert({ property_id: row.id, country_code: row.country_code, scheme: key, value: n.value, value_normalized: n.value_normalized })
+          .insert({ property_id: row.id, country_code: row.country_code, scheme: key, value: n.value, value_normalized: n.value_normalized, parts })
           .onConflict(["property_id", "scheme"])
-          .merge({ value: n.value, value_normalized: n.value_normalized, verified_by: null, verified_at: null });
+          .merge({
+            value: n.value,
+            value_normalized: n.value_normalized,
+            parts,
+            needs_dls_numbers: false,
+            ...(sameValue ? {} : { verified_by: null, verified_at: null }),
+          });
       } catch (error) {
         if (!(error instanceof IdentifierError)) throw error;
         errors[`identifiers.${key}${error.part ? `.${error.part}` : ""}`] = error.code;

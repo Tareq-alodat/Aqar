@@ -13,6 +13,9 @@ import { notify } from "./notificationService";
 import { isOwnListing, listAssignable, whereListingInScope, type Actor, type AssignableSupervisor } from "./scopeService";
 import { clearedForType, CONTACT_TEXT_FIELDS, fieldFingerprints, listingViewById, type ContactTextField } from "./submissionService";
 import { allowedRentPeriods, typeConfig, type LandZoning } from "../../app/shared/propertyTypes";
+import { STAFF_EDIT_STATUSES, staffBlock } from "./staffAccess";
+import { DLS_WARNING_SQL, DUPLICATE_IDENTIFIER_SQL, identifierReview, NEEDS_DLS_NUMBERS_SQL, type IdentifierReview } from "./dlsService";
+import { getIdentifierScheme } from "./identifierService";
 import type { Furnished } from "../../app/shared/constants";
 
 /**
@@ -75,6 +78,10 @@ export interface QueueItem {
   propertyType: PropertyType;
   /** Migrated or guessed type/zoning the reviewer should check (SPEC §4.1). */
   needsTypeReview: boolean;
+  /** Identifier flags (SPEC §2.4, milestone 7d): another listing has the same identifier; a DLS check disagrees; DLS numbers missing. */
+  duplicateIdentifier: boolean;
+  dlsWarning: boolean;
+  needsDlsNumbers: boolean;
   listingType: ListingType;
   rentPeriod: RentPeriod | null;
   price: number | null;
@@ -149,6 +156,9 @@ export async function listQueue(
         "p.description_en",
         "p.property_type",
         "p.needs_type_review",
+        db.raw(`${DUPLICATE_IDENTIFIER_SQL} AS duplicate_identifier`),
+        db.raw(`${DLS_WARNING_SQL} AS dls_warning`),
+        db.raw(`${NEEDS_DLS_NUMBERS_SQL} AS needs_dls_numbers`),
         "p.listing_type",
         "p.rent_period",
         "p.price",
@@ -196,6 +206,9 @@ export async function listQueue(
       titleEn: r.title_en as string | null,
       propertyType: r.property_type as PropertyType,
       needsTypeReview: Boolean(r.needs_type_review),
+      duplicateIdentifier: Boolean(r.duplicate_identifier),
+      dlsWarning: Boolean(r.dls_warning),
+      needsDlsNumbers: Boolean(r.needs_dls_numbers),
       listingType: r.listing_type as ListingType,
       rentPeriod: r.rent_period as RentPeriod | null,
       price: r.price === null ? null : Number(r.price),
@@ -259,7 +272,10 @@ export interface ReviewView {
   submitter: { id: number; name: string; role: Role; company: string | null };
   assignee: { id: number; name: string } | null;
   address: Array<{ key: string; labelAr: string; labelEn: string; visibility: AddressVisibility; value: string }>;
-  identifiers: Array<{ scheme: string; labelAr: string; labelEn: string; value: string; verified: boolean }>;
+  /** Identifiers with their duplicate / same-building matches and DLS checks (SPEC §2.4; staff only). */
+  identifiers: Array<IdentifierReview & { labelAr: string; labelEn: string; partLabels: Record<string, { ar: string; en: string }> }>;
+  canVerify: boolean;
+  canEdit: boolean;
   contacts: Partial<Record<ContactTextField, ContactSpan[]>>;
   history: HistoryEntry[];
   blocked: BlockedReason;
@@ -350,12 +366,11 @@ export async function getReview(db: Knex, actor: Actor, id: number): Promise<Rev
   const listing = await listingViewById(db, id);
   if (!listing) throw new ModerationError("not_found");
 
-  const [owner, assignee, country, fields, identifiers, statusRows, auditRows] = await Promise.all([
+  const [owner, assignee, country, fields, statusRows, auditRows] = await Promise.all([
     db("users as u").leftJoin("companies as c", "c.id", "u.company_id").where("u.id", row.owner_id).first("u.id", "u.name", "u.role", "u.company_id", "c.name_ar", "c.name_en"),
     row.assigned_supervisor_id ? db("users").where({ id: row.assigned_supervisor_id }).first("id", "name") : null,
     db("countries").where({ code: row.country_code }).first("currency", "currency_decimals"),
     getCountryAddressFields(db, row.country_code),
-    db("property_identifiers").where({ property_id: id }).orderBy("scheme").select("scheme", "value", "verified_at"),
     db("status_history as h")
       .leftJoin("users as u", "u.id", "h.actor_user_id")
       .where({ "h.entity_type": "listing", "h.entity_id": id })
@@ -429,13 +444,20 @@ export async function getReview(db: Knex, actor: Actor, id: number): Promise<Rev
     submitter: { id: owner.id, name: owner.name, role: owner.role, company: owner.name_ar ?? owner.name_en ?? null },
     assignee: assignee ? { id: assignee.id, name: assignee.name } : null,
     address,
-    identifiers: (identifiers as Array<{ scheme: string; value: string; verified_at: Date | null }>).map((i) => ({
-      scheme: i.scheme,
-      labelAr: label.get(i.scheme)?.label_ar ?? i.scheme,
-      labelEn: label.get(i.scheme)?.label_en ?? i.scheme,
-      value: i.value,
-      verified: i.verified_at !== null,
-    })),
+    identifiers: await Promise.all(
+      (await identifierReview(db, actor, id)).map(async (i) => {
+        const scheme = await getIdentifierScheme(db, i.scheme);
+        return {
+          ...i,
+          labelAr: label.get(i.scheme)?.label_ar ?? i.scheme,
+          labelEn: label.get(i.scheme)?.label_en ?? i.scheme,
+          partLabels: Object.fromEntries((scheme?.parts ?? []).map((p) => [p.key, { ar: p.label_ar, en: p.label_en }])),
+        };
+      }),
+    ),
+    // Verify (DLS check) and edit: the assignee or the super_admin, never on their own listing (SPEC §9, 7d).
+    canVerify: staffBlock(actor, row) === null,
+    canEdit: staffBlock(actor, row, STAFF_EDIT_STATUSES) === null,
     contacts: contactSpans(row),
     history,
     blocked: blockedFor(actor, row),
@@ -480,7 +502,7 @@ export async function approveListing(
   db: Knex,
   actor: Actor,
   id: number,
-  input: { confirmLocation?: boolean; confirmContactDetails?: boolean; confirmLicenseRenewal?: boolean; note?: string | null },
+  input: { confirmLocation?: boolean; confirmContactDetails?: boolean; confirmLicenseRenewal?: boolean; note?: string | null; bulk?: boolean },
   ctx: DecisionContext = {},
 ): Promise<void> {
   await db.transaction(async (trx) => {
@@ -516,6 +538,7 @@ export async function approveListing(
         ...(hasContacts ? { contact_details_confirmed: true } : {}),
         ...(licenseCheck ? { license_renewal_confirmed: true, license_state: license.state } : {}),
         ...(clean(input.note) ? { note: clean(input.note) } : {}),
+        ...(input.bulk ? { bulk: true } : {}),
       },
       ipHash: ctx.ipHash ?? null,
     });
@@ -523,13 +546,9 @@ export async function approveListing(
   });
 }
 
-/** Statuses whose type a reviewer may correct: the listing is with AQAR (not the lister's draft, not closed). */
-const TYPE_CORRECTABLE: readonly ListingStatus[] = ["pending", "returned", "published", "reserved"];
-
+/** The assignee or the super_admin, on a listing with AQAR, never their own (`staffAccess.ts`). */
 function typeCorrectable(actor: Actor, row: ListingRow): boolean {
-  if (isOwnListing(actor, { ownerId: row.owner_id })) return false;
-  if (!TYPE_CORRECTABLE.includes(row.status)) return false;
-  return actor.role === "super_admin" || row.assigned_supervisor_id === actor.id;
+  return staffBlock(actor, row) === null;
 }
 
 /**
@@ -653,4 +672,82 @@ export async function viewListerPhone(db: Knex, actor: Actor, id: number, secret
     await recordAudit(trx, { actorUserId: actor.id, action: "listing_contact_viewed", entityType: "listing", entityId: id, ipHash: ctx.ipHash ?? null });
     return decrypt(row.owner_phone_encrypted, secrets().encryptionKey);
   });
+}
+
+// ── Bulk approve (SPEC §9, milestone 7d) ───────────────────────────────────
+
+export const BULK_APPROVE_MAX = 50;
+
+export type BulkSkipReason =
+  | "not_found"
+  | "own_listing"
+  | "not_assignee"
+  | "not_pending"
+  | "location_review"
+  | "contact_details"
+  | "license"
+  | "type_review"
+  | "duplicate_identifier"
+  | "dls_warning"
+  | "needs_dls_numbers";
+
+/**
+ * Approves several pending listings, each in its own transaction through `approveListing` (status history,
+ * audit with `bulk: true`, notification). A listing that needs a confirmation or shows any warning is
+ * skipped with the reason and must be approved on its own review screen.
+ */
+export async function bulkApprove(
+  db: Knex,
+  actor: Actor,
+  ids: number[],
+  ctx: DecisionContext = {},
+): Promise<{ approved: number[]; skipped: Array<{ id: number; reason: BulkSkipReason }> }> {
+  if (!isStaff(actor.role)) throw new ModerationError("forbidden");
+  const approved: number[] = [];
+  const skipped: Array<{ id: number; reason: BulkSkipReason }> = [];
+  for (const id of [...new Set(ids)].slice(0, BULK_APPROVE_MAX)) {
+    const row = (await whereListingInScope(db("properties as p").where("p.id", id), actor).first(
+      ...ROW_COLUMNS,
+      db.raw(`${DUPLICATE_IDENTIFIER_SQL} AS duplicate_identifier`),
+      db.raw(`${DLS_WARNING_SQL} AS dls_warning`),
+      db.raw(`${NEEDS_DLS_NUMBERS_SQL} AS needs_dls_numbers`),
+    )) as (ListingRow & { duplicate_identifier: boolean; dls_warning: boolean; needs_dls_numbers: boolean }) | undefined;
+    if (!row) {
+      skipped.push({ id, reason: "not_found" });
+      continue;
+    }
+    const blocked = blockedFor(actor, row);
+    const owner = await db("users").where({ id: row.owner_id }).first("role", "company_id");
+    const license = await submitterLicense(db, owner);
+    const reason: BulkSkipReason | null = blocked
+      ? blocked
+      : row.needs_location_review
+        ? "location_review"
+        : Object.keys(contactSpans(row)).length > 0
+          ? "contact_details"
+          : license !== null && needsRenewalConfirmation(license)
+            ? "license"
+            : row.needs_type_review
+              ? "type_review"
+              : row.duplicate_identifier
+                ? "duplicate_identifier"
+                : row.dls_warning
+                  ? "dls_warning"
+                  : row.needs_dls_numbers
+                    ? "needs_dls_numbers"
+                    : null;
+    if (reason) {
+      skipped.push({ id, reason });
+      continue;
+    }
+    try {
+      await approveListing(db, actor, id, { bulk: true }, ctx);
+      approved.push(id);
+    } catch (error) {
+      // Changed meanwhile (e.g. decided by someone else): reported, not fatal for the others.
+      if (error instanceof ModerationError) skipped.push({ id, reason: error.code === "not_pending" ? "not_pending" : "not_found" });
+      else throw error;
+    }
+  }
+  return { approved, skipped };
 }

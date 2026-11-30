@@ -1,12 +1,12 @@
 import { ImageOff } from "lucide-react";
-import { data, Form, Link, useLoaderData } from "react-router";
+import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
 import { Flag, Waiting } from "~/components/backoffice/moderation";
-import { SelectField } from "~/components/backoffice/parts";
+import { Notice, SelectField } from "~/components/backoffice/parts";
 import { useLocale, useT } from "~/i18n/useT";
-import { queueQuerySchema } from "~/shared/schemas/backoffice";
+import { bulkApproveSchema, queueQuerySchema } from "~/shared/schemas/backoffice";
 import { formatPrice } from "~/utils/format";
-import { BACKOFFICE_HEADERS, requireStaff } from "~/utils/backoffice.server";
-import { listQueue, queueCounts } from "~/utils/backofficeServices.server";
+import { auditContext, BACKOFFICE_HEADERS, requireStaff } from "~/utils/backoffice.server";
+import { bulkApprove, listQueue, queueCounts } from "~/utils/backofficeServices.server";
 import type { Queue } from "~/utils/backofficeServices.server";
 import type { Route } from "./+types/backoffice-listings";
 
@@ -36,10 +36,27 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   return data({ role: staff.role, result, counts, supervisors, supervisorId }, { headers: BACKOFFICE_HEADERS });
 }
 
+/**
+ * Bulk approve (SPEC §9, milestone 7d): each checked listing is approved on its own; listings that need a
+ * confirmation or show a warning are skipped and listed, to be decided on their review screens.
+ */
+export async function action({ request, context }: Route.ActionArgs) {
+  const staff = await requireStaff(context, request);
+  const form = await request.formData();
+  const input = bulkApproveSchema.safeParse({ ids: form.getAll("ids").map(Number) });
+  if (!input.success) return data({ ok: false as const }, { status: 400, headers: BACKOFFICE_HEADERS });
+  const result = await bulkApprove(context.services.backoffice.db, staff, input.data.ids, auditContext(context));
+  return data({ ok: true as const, ...result }, { headers: BACKOFFICE_HEADERS });
+}
+
 export default function ListingsQueue() {
   const t = useT();
   const locale = useLocale();
   const { role, result, counts, supervisors, supervisorId } = useLoaderData<typeof loader>();
+  const bulk = useActionData<typeof action>();
+  const navigation = useNavigation();
+  // Bulk approve where the actor decides: their own queue, or any queue for the super_admin.
+  const canBulk = result.items.length > 0 && (role === "super_admin" || result.queue === "mine");
   const base = `/${locale}/backoffice/listings`;
   const tabs: Array<{ queue: Queue; label: string; count: number | null }> =
     role === "super_admin"
@@ -104,6 +121,33 @@ export default function ListingsQueue() {
         </Form>
       )}
 
+      {bulk?.ok && (
+        <Notice tone={bulk.skipped.length ? "info" : "success"}>
+          {t("bulk.result", { approved: bulk.approved.length, skipped: bulk.skipped.length })}
+          {bulk.skipped.length > 0 && (
+            <ul className="mt-1 list-inside list-disc text-sm">
+              {bulk.skipped.map((s) => (
+                <li key={s.id}>
+                  <Link to={`${base}/${s.id}`} className="underline">
+                    #{s.id}
+                  </Link>{" "}
+                  — {t(`bulk.skip.${s.reason}`)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Notice>
+      )}
+      {bulk && !bulk.ok && <Notice tone="error">{t("bulk.none")}</Notice>}
+      {canBulk && (
+        <Form method="post" id="bulk-approve" className="flex flex-wrap items-center gap-3">
+          <button type="submit" disabled={navigation.state !== "idle"} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60">
+            {t("bulk.approve")}
+          </button>
+          <span className="text-xs text-muted">{t("bulk.hint")}</span>
+        </Form>
+      )}
+
       {result.items.length === 0 ? (
         <p className="rounded-2xl border border-border bg-card p-6 text-center text-muted">{t("moderation.queue.empty")}</p>
       ) : (
@@ -112,10 +156,20 @@ export default function ListingsQueue() {
             const title = (locale === "ar" ? item.titleAr || item.titleEn : item.titleEn || item.titleAr) || t("moderation.review.untitled");
             const area = locale === "ar" ? item.areaAr : item.areaEn;
             return (
-              <li key={item.id}>
+              <li key={item.id} className="flex items-start gap-2">
+                {canBulk && (
+                  <input
+                    type="checkbox"
+                    form="bulk-approve"
+                    name="ids"
+                    value={item.id}
+                    aria-label={t("bulk.select", { title })}
+                    className="mt-5 size-4 shrink-0 accent-primary"
+                  />
+                )}
                 <Link
                   to={`${base}/${item.id}`}
-                  className="flex gap-3 rounded-2xl border border-border bg-card p-3 transition-colors duration-150 hover:border-primary-text sm:p-4"
+                  className="flex min-w-0 flex-1 gap-3 rounded-2xl border border-border bg-card p-3 transition-colors duration-150 hover:border-primary-text sm:p-4"
                 >
                   <div className="size-20 shrink-0 overflow-hidden rounded-lg bg-surface sm:size-24">
                     {item.thumbnailUrl ? (
@@ -157,6 +211,13 @@ export default function ListingsQueue() {
                       {item.needsLocationReview && <Flag icon="location">{t("moderation.queue.locationFlag")}</Flag>}
                       {item.contactDetails && <Flag icon="contact">{t("moderation.queue.contactFlag")}</Flag>}
                       {item.needsTypeReview && <Flag icon="type">{t("moderation.flags.typeReview")}</Flag>}
+                      {item.duplicateIdentifier && <Flag icon="identifier">{t("moderation.flags.duplicateIdentifier")}</Flag>}
+                      {item.dlsWarning && <Flag icon="identifier">{t("moderation.flags.dlsWarning")}</Flag>}
+                      {item.needsDlsNumbers && (
+                        <Flag icon="identifier" tone="info">
+                          {t("moderation.flags.needsDlsNumbers")}
+                        </Flag>
+                      )}
                       {item.licenseState && <Flag icon="license">{t(`agents.license.queueFlag.${item.licenseState}`)}</Flag>}
                     </div>
                   </div>
