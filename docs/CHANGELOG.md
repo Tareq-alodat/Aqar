@@ -564,3 +564,47 @@ SPEC §3 (registration, office licence), §9 (agent registrations), §13 (privat
 - **Regression checks:**
   - **Unit** (`scripts/serverOnly.test.ts`): no client dependency, transitively, depends on a package excluded from pre-bundling. Without the fix it reports `react-router → cookie`.
   - **Dev hydration** (`npm run check:dev-hydration`, also in CI): deletes `node_modules/.vite`, starts the dev server on its own port and opens `/ar/jo/map` and `/en/jo/map` in headless Chromium (Playwright, new dev dependency). It fails on a missing map canvas, console errors, page errors, failed module requests from our server, or more than 8 points or listings requests for one page load (a refetch loop). External tile/font errors (OpenFreeMap rate limits) are warnings only. It refuses to run while a dev server holds the HMR port.
+
+## Spec — lister types, commission model v2, social publishing (2026-11-30)
+
+Spec and docs only; no code.
+
+- **Terms `2026-12-v2`:** committed as `docs/legal/commission-terms-2026-12-v2.md`.
+  - The live file (`docs/legal/commission-terms.md`, rendered on `/terms/commission`) stays `2026-12-v1` until milestone 10b. The page and the recorded consent (`COMMISSION_TERMS_VERSION`) must always match, so 10b swaps them together.
+  - Listings that accepted v1 stay on it.
+  - Only the separator between the Arabic and English texts was changed (two rules, as the renderer needs); the text is as written.
+- **SPEC §3, §19.1 lister types:**
+  - direct owner (developers treated as owners);
+  - real-estate company (7c);
+  - **broker**: unlicensed, registers without licence documents, identity and reputation verified by staff with who/when/what recorded, enabled per country.
+  - Owner-consent and true-commission declarations.
+- **§19.2 commission on deals:**
+  - owners and developers pay 1 % of a sale, 3 % of the first year of an annual lease, 1 % of the first year of an investment lease;
+  - companies and brokers pay 25 % of their declared commission, at least 0.5 % of the final price;
+  - no commission on renewals or exchanges;
+  - the lister always pays, never the client; 16 % sales tax when registered;
+  - concealed deals or under-declared commission: due in full on the documents (clause 5.11);
+  - all per-country settings, stored when they apply. This replaces the single agreed rate and the planned commission agreements.
+- **§19.3 short-term subscription:**
+  - JOD 5 / 10 / 20 / 50 by number of listings (per-country table);
+  - paid in advance with tax and an invoice; pay the difference to move up a tier;
+  - reminder at −7 days, 7-day grace, then listings hidden, not deleted;
+  - no refund after the first listing.
+- **§19.4 purpose and explicit consent:**
+  - the wizard asks the purpose and, for companies and brokers, their commission;
+  - a commission box shows what AQAR will charge;
+  - the consent checkbox is unticked by default, submit is disabled without it, and the server refuses with `terms_consent_required`;
+  - `listing_consents` stores the version, the rule, the expected amount, the time and the user;
+  - consent resets when the inputs change, and resubmission or a new terms version needs fresh consent.
+- **§19.5 supervisor share:** employees 0.5 % and collaborators 5 % of AQAR's share, only from confirmed collections, none from subscriptions; `supervisor_profiles.supervisor_type`.
+- **§30 social publishing and inbox (new milestone 13b):**
+  - Facebook Page and Instagram per country; an async queue with retries that never blocks approval; post ids per listing and channel; updates and deletions on later status changes; allow-listed content with UTM links;
+  - Meta webhooks turn comments and DMs into enquiries for the supervisor (unmatched ones go to the super_admin), with replies within the 24-hour window and standard public replies;
+  - encrypted, staff-only and audited; needs Meta verification and app review.
+- **Other sections:**
+  - **§0:** the revenue model and social publishing rows.
+  - **§4.1, §7:** purpose, declared commission, consent (10b).
+  - **§9:** settings.
+  - **§11:** My subscription.
+  - **§18:** new 10b (lister types and commission at listing, before 11); 11 now has the deal commission, subscription and shares; new 13b.
+  - **§29.6:** the lawyer question on unlicensed brokers.
