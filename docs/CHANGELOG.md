@@ -1,6 +1,6 @@
 # Changelog
 
-One short entry per milestone (see `docs/SPEC.md` §18).
+One short entry per milestone (see `docs/SPEC.md` §18). New entries are written in `docs/changelog/unreleased/<branch-name>.md` and moved here by `npm run changelog:collect` when a release is cut — don't edit this file in a PR.
 
 ## Milestone 1 — Scaffold (2026-11-25)
 

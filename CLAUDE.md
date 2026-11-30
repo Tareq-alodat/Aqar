@@ -20,6 +20,7 @@ Node 24 LTS (`>=24 <25`, see `.nvmrc`). Copy `.env.example` to `.env` first.
 - `npm run typecheck` — `react-router typegen` + `tsc --noEmit`
 - `npm run lint` — ESLint (`eslint.config.ts`); custom rule `aqar/no-physical-direction` (`eslint-rules/`) fails on left/right Tailwind utilities in `app/` TS/TSX and CSS `@apply`; `css/prefer-logical-properties` covers left/right CSS properties; `no-restricted-imports` keeps `server/`, server-only packages and `node:` out of `app/` modules other than `*.server.ts(x)` (one list in `scripts/serverOnly.ts`, also used by the Vite build guard)
 - `npm test` — Vitest (`*.test.ts` next to the code)
+- `npm run changelog:collect` — when a release is cut: moves `docs/changelog/unreleased/*.md` into `docs/CHANGELOG.md` (date order) and deletes them; `-- --dry-run` only lists them
 
 ## Layout notes
 - `server/index.ts` — entry: reads env and calls `createServer()` (`server/createServer.ts`): origin check (CSRF), `/api/v1` (`server/api`: rate limit → `authenticate` → routers), `/uploads` (dev only — Caddy serves it in production), then `authenticate` + the React Router handler, created there for both modes (dev: Vite's `virtual:react-router/server-build`; production: `build/server/index.js`) with `createGetLoadContext(services)` from `server/loadContext.ts`. `npm run dev` runs `tsx watch`, so the server restarts when server code changes (e.g. after `git pull`); route modules reload through Vite.
@@ -37,7 +38,8 @@ Node 24 LTS (`>=24 <25`, see `.nvmrc`). Copy `.env.example` to `.env` first.
 - **Review existing code and docs before writing new code.** Before changing a feature, read the files involved and summarize what exists.
 - Work one milestone from `docs/SPEC.md` §18 at a time. For anything larger than a small fix, propose a short plan and wait for approval.
 - Stay inside the requested scope. Do not build `[P2]` features unless asked.
-- After each milestone: typecheck and lint clean, tests pass, add a short entry to `docs/CHANGELOG.md`.
+- After each milestone: typecheck and lint clean, tests pass, and a short changelog entry.
+- **Changelog entries go in their own file, never in `docs/CHANGELOG.md`:** each PR writes `docs/changelog/unreleased/<branch-name>.md`, starting with a dated `## Title (YYYY-MM-DD)` heading (see the README there). `docs/CHANGELOG.md` changes only through `npm run changelog:collect` when a release is cut, so parallel PRs never conflict.
 - If the spec is ambiguous or contradicts the code, ask — don't guess silently.
 
 ## Non-negotiable rules

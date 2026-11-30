@@ -21,7 +21,8 @@
     "db:import-boundaries": "tsx scripts/import-boundaries.ts",
     "test:db": "vitest run --config vitest.db.config.ts",
     "icons": "tsx scripts/generate-icons.ts",
-    "seed:fixture": "tsx scripts/build-seed-fixture.ts"
+    "seed:fixture": "tsx scripts/build-seed-fixture.ts",
+    "changelog:collect": "tsx scripts/changelog-collect.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "^5.3.0",
