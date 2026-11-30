@@ -27,7 +27,7 @@ Map-based real estate website for Jordan and the Gulf, Arabic-first (RTL) with E
 | Hosting | **One Linux VPS** (provider TBD, e.g. GoDaddy VPS) running **Node 24 LTS** (app), **PostgreSQL 16 + PostGIS** (database) and **Caddy** (reverse proxy, automatic HTTPS). Port read from `process.env.PORT`. `engines.node` is `>=24 <25` (Node 24 LTS). |
 | Production database | PostgreSQL 16 + PostGIS **on the same VPS**, connected via `DATABASE_URL` (listening on localhost only), with the **`postgresql-contrib`** package installed (the `pg_trgm` extension used by text search, §5.6). Docker PostGIS (`docker-compose.yml`) is for local development. |
 | Image storage | Always behind the storage interface. **`LocalDiskStorage` in development and production** — on the VPS, files live on its disk under `UPLOAD_DIR` and are served at `/uploads`. |
-| Backups | **Nightly** `pg_dump` of the database and a copy of `UPLOAD_DIR`, kept off the VPS (destination TBD with the provider). |
+| Backups | **Nightly** `pg_dump` of the database and a copy of `UPLOAD_DIR` and `PRIVATE_UPLOAD_DIR` (private files, encrypted at rest: useless without `ENCRYPTION_KEY`, which is kept separately), kept off the VPS (destination TBD with the provider). |
 | Revenue model | **Commission on completed deals**, paid by the lister (agent or owner): 1 % by default, per country, overridable per agreement, stored per deal; the deal's supervisor earns a share of collected commission (§19). Collected manually in phase 1 (bank transfer / CliQ, proof required, confirmed by super_admin); online payment [P2]. Waivers, downward price corrections, refunds and cancellations need super_admin approval. Brokerage licensing and the terms text need legal review per country before charging. |
 | Currency | Listings stay in their country's currency. Other currencies are a **display conversion only**, marked "≈", no margin (§24). |
 | Financing | Phase 1: an estimate calculator on the listing page. Licensed banks and financial brokers as financing providers are **[P2]**; AQAR takes no fee from them (§25). |
@@ -121,10 +121,38 @@ Visitors (not logged in) can browse the map, view listings, call the listing's s
 
 **Registration and approval.**
 - **Owners and visitors** self-register (email verification from milestone 15, §20) and are active at once.
-- **Agents / companies** register as agents (or an owner applies to become one) with company name (ar/en), licence number, logo, office area (an `admin_area`, which routes the review) and optional documents (private files, never under public `/uploads`). Status: `submitted → under_review → approved | rejected (reason) | info_requested` (the applicant answers → `under_review` again). The review goes to the **supervisor whose scope contains the office area** (deepest match; else the super_admin). Approval sets `role = agent`, creates or links the `company` and marks it verified. Until approved, the account can sign in and see its status but cannot submit listings as an agent.
+- **Agents / companies** (built in milestone 7c):
+  - **Who applies:** someone who registers with "I'm a real-estate agent / brokerage" (an `owner` account with `users.agent_signup_at`, sent on to the registration), or an existing owner who applies later. One open registration per user; after a rejection they may apply again.
+  - **Fields:**
+    - office type: a **company office** or an **individual agent's own office** (registered as the company);
+    - office name (ar, optional en);
+    - the **Department of Lands and Survey (DLS) real-estate office licence number** (required);
+    - the **licence expiry date** (required, not in the past);
+    - the **commercial registration number** (required for a company office, optional for an individual's own office);
+    - the office's **contact mobile** (encrypted, staff only, "show phone" audited);
+    - the **office area** (an `admin_area`, which routes the review);
+    - an optional logo.
+  - **Documents:** a copy of the **office licence** (required) and of the **commercial registration** (required for a company office); anything else through "request more information".
+    - **Formats:** images (JPEG/PNG/WebP, re-encoded) or PDF (checked by its file signature, stored as-is), at most 10 MB each.
+    - **Storage:** **private and encrypted at rest** (§13), one row per file in `agent_application_documents` (replaces the `documents jsonb` column below).
+    - **Who sees them:** staff in scope and the super_admin only. **PDFs download only** (`Content-Disposition: attachment`, never rendered inline). Every view is audited. The applicant sees the list of their files, not their contents.
+  - **Status:** `submitted → under_review → approved | rejected (reason) | info_requested` (the applicant answers → `under_review` again).
+    - **Under review:** the first time the assignee or the super_admin opens a submitted application.
+    - **More information:** the reviewer picks the items to change and writes a message. The answer is refused until every requested item changed (fingerprints, as for returned listings).
+  - **Routing:** the review goes to the **supervisor whose scope contains the office area** (deepest match, active, not on leave; ties → fewer open applications). Else it goes to the super_admin's queue. The super_admin may reassign with a reason.
+  - **Approval:** the reviewer confirms they **checked the licence with DLS** (manually; no API), recorded as `companies.license_verified_by` / `license_verified_at`. Approval sets `role = agent` (signs the user out once, §13) and **creates** the `company` (verified) or **links** an existing one with the same licence number (one licence = one office). It publishes the logo.
+  - **While pending:**
+    - Someone who **registered as an agent cannot submit listings** until approved (drafts are saved).
+    - An **existing owner who applies keeps listing as an owner**. Their earlier listings stay owner listings after approval (owner card, owner pays the commission), and listings submitted after approval are agent listings.
+- **Office licence** (milestone 7c): the DLS licence belongs to the **office** (the `companies` row); its agents inherit its status.
+  - **Reminders:** an in-app reminder to each agent every **2 days from 7 days before expiry**, until a renewed licence is approved or the grace period ends (§26).
+  - **Grace period:** `countries.license_grace_days`, **default 15** (setting per country; no edit screen before 7d).
+    - **During grace** the agent can still submit listings. The supervisor sees "licence expired – in grace period until <date>" on the agent's listings (queue flag and review screen). Approving them needs a "**renewal checked**" confirmation (audited).
+    - **After the grace period** the agent **can't submit or resubmit** listings until a renewed licence is approved. Drafts are saved; existing listings stay and are flagged for the supervisor.
+  - **Renewal:** any agent of the office submits the renewed licence: number, a **later** expiry date and a copy. It goes through the same queue, routing and decisions. Approval updates the office's licence and verification, which ends the reminders and the block.
 - **Suspend / reactivate** (any user) — super_admin only, with a reason.
 - **Status history** for every registration and account status change: actor, time, reason (§26).
-- `agent_applications (id, user_id FK, company_name_ar, company_name_en, license_number, logo_url, office_admin_area_id FK, documents jsonb, status ENUM[submitted, under_review, info_requested, approved, rejected], reason, assigned_supervisor_id FK nullable, company_id FK nullable, decided_by FK, decided_at, created_at, updated_at)`.
+- `agent_applications (id, kind ENUM[registration, renewal], user_id FK, company_id FK nullable (renewal: the office; registration: set on approval), applicant_type ENUM[company, individual], company_name_ar, company_name_en, license_number, license_expires_on, commercial_registration_number, contact_phone_encrypted, contact_phone_hash, office_admin_area_id FK, status ENUM[submitted, under_review, info_requested, approved, rejected], status_reason, requested_fields text[], requested_snapshot jsonb (hashes), assigned_supervisor_id FK nullable, assigned_at, review_started_at, submitted_at, answered_at, decided_by FK, decided_at, created_at, updated_at)` and `agent_application_documents (id, application_id FK, kind ENUM[license, commercial_registration, other, logo], storage_key, content_type ENUM[image/webp, application/pdf], byte_size, sha256, uploaded_by, uploaded_at, removed_at, removed_by)`. `companies` gains `kind`, `commercial_registration_number`, `license_expires_on`, `license_verified_by`, `license_verified_at`, `license_reminded_on` and `office_admin_area_id` (licence number unique, case-insensitive).
 
 ---
 
@@ -301,7 +329,7 @@ All contact goes through the supervisor, so **listers must not put their own con
 One back office for both roles; **supervisors see only their scope**, the super_admin sees everything (§3). Every list shows items **overdue** per §26.
 
 - **Supervisors (super_admin):** create supervisor accounts (never self-registered), set work mobile, scopes (area tree, several countries allowed), activate/deactivate; a supervisor's open work is reassigned when deactivated.
-- **Agent registrations** (§3): queue per scope; approve / reject (reason) / request more information; documents viewer (private). Suspend/reactivate users — super_admin only.
+- **Agent registrations** (§3): queue per scope; approve / reject (reason) / request more information; documents viewer (private). Built in 7c: `/:lang/backoffice/agents` (queues and the offices' licences) and `/:lang/backoffice/agents/:id` (review, decisions, reassign, "show phone", documents through the audited API), with registrations and licence renewals in one queue. Suspend/reactivate users — super_admin only (7d).
 - **Moderation queue:** pending listings assigned to me (super_admin: all, plus the unassigned queue); thumbnail, title, price, submitter, area, submitted at, waiting time, location-review flag, **contact-details flag** (detected text highlighted, §8.1); detail view with the **true pin** and identifiers (duplicate / same-building warnings, verify action, §2.4); **approve, reject (reason), return for changes (reason)**, edit any field; bulk approve. Reassign (super_admin). Built in 7b: the queues, the detail view, the decisions and reassignment; "edit any field", bulk approve and the identifier duplicate/same-building warnings with the verify action follow in 7d.
 - **Lister contact:** "show phone" on a listing in scope (audited, §8).
 - **Enquiries & viewings** (§22), **offers** (§21), **deals** (§23): queues and detail screens per scope.
@@ -385,6 +413,7 @@ Offers moved into phase 1 (§21). Larger later-phase items are in §27 (and fina
 - Rate limits (in memory, one process): 100 req/min general (`/api/v1`, including listings and area calls), 5 req/min auth (login + register, API and page forms combined), 60 req/min on `/api/v1/map/points` per IP (its own limit, not counted in the general one; milestone 4 decision); 120 req/min on `/api/v1/areas/suggest` per IP (location autocomplete; its own limit, milestone 4b); plus 10 failed logins per email per 15 min; photo uploads 30/min per user; listing submissions `SUBMISSIONS_PER_DAY` per user per rolling 24 h (default 10, counted in the database so restarts do not reset it). 429 with `Retry-After`. Behind Caddy, Express trusts the loopback proxy for the client IP.
 - Parameterized SQL only. Uploads: MIME sniffing (not extension), images only, 10 MB max, re-encoded by sharp (strips EXIF incl. GPS).
 - AES-256-GCM for phones and buyers' contact details (owner, user, supervisor-recorded caller and enquiry phones); private files (agent documents, payment proofs, deal evidence, financing documents [P2]) are never served from public `/uploads`; key only from env; never logged.
+- **Private files (milestone 7c):** stored under `PRIVATE_UPLOAD_DIR` (outside `UPLOAD_DIR`, checked at startup), **encrypted at rest** with AES-256-GCM (`ENCRYPTION_KEY`), with server-generated keys (never the uploaded name). They are never served by a URL: an authorized, audited endpoint reads them (`private, no-store`, `nosniff`, a sandboxing CSP; PDFs as downloads only).
 - Back-office actions, real-phone and contact views, exact-location shares and failed logins go to the append-only `audit_log` (§9).
 - Seed credentials are **development only**; seed script refuses to run when `NODE_ENV=production`.
 - **One-time passwords (milestone 7a):** supervisor accounts are created (and their passwords reset) by the super_admin with a server-generated one-time password, shown once in that response and never stored in plain text, logged or audited (the audit entry is `password_issued`). It sets `users.must_change_password`: until the user picks their own password, pages redirect to `/:lang/account/password`, other page form submissions and every API route except `/auth/password`, `/auth/me`, `/auth/refresh`, `/auth/logout` and `/health` return 403 `password_change_required`. A reset revokes the user's sessions.
@@ -482,6 +511,7 @@ MAP_STYLE_URL_DARK=
 MAP_STYLE_URL_LIGHT=
 PUBLIC_BASE_URL=http://localhost:3000
 UPLOAD_DIR=./uploads
+PRIVATE_UPLOAD_DIR=./private-uploads   # private files (encrypted); outside UPLOAD_DIR; back it up
 SUBMISSIONS_PER_DAY=10   # listing submissions per user per rolling 24 h
 # §24: free exchange-rate source (to be chosen; free products only).
 EXCHANGE_RATES_URL=
@@ -514,7 +544,7 @@ COMPANY_DLS_LICENSE_NUMBER=
 
 ## 18. Phase 1 build order (one milestone per Claude Code session)
 
-Done: 1–6, 4b, 7a (supervisor model), 7b (moderation) and 7b-2 (supervisor availability); 7c–7e follow, see `docs/CHANGELOG.md`. The order from milestone 7 on follows the business model v2: the supervisor model, assignment and contact come with the back office (7); offers, enquiries/viewings, deals, commission and collections are phase 1 milestones (9–11).
+Done: 1–6, 4b, 7a (supervisor model), 7b (moderation), 7b-2 (supervisor availability) and 7c (agent registration and office licences); 7d–7e follow, see `docs/CHANGELOG.md`. The order from milestone 7 on follows the business model v2: the supervisor model, assignment and contact come with the back office (7); offers, enquiries/viewings, deals, commission and collections are phase 1 milestones (9–11).
 
 1. **Scaffold:** RR v7 + Express + TS + Tailwind, Docker PostGIS, Knex, `.env.example`, ar/en routing with RTL/LTR, theme toggle, layout shell.
 2. **Database:** all phase 1 migrations (+ P2 tables that phase 1 writes to, e.g. `price_history`), address field catalog and country settings, property identifiers, boundary import script, seeds.
@@ -537,7 +567,7 @@ Done: 1–6, 4b, 7a (supervisor model), 7b (moderation) and 7b-2 (supervisor ava
 
 **12b. Aqar Intelligence baseline & phase-1 indicators** (after milestone 12): `market_baselines` and its versioned CSV import (area matching, governorate aliases, the parent mapping in §28.1, report of rows still unmatched), super_admin editing (audited); optional **`finishing`** and **`view`** fields on the listing form (wizard step and edit, both languages; used by the value-range factors); `market_series` seeded from its CSV and updated monthly; per-listing indicators (price vs area, estimated value range v0, confidence, estimated monthly mortgage payment) on the listing page and in the submit wizard, with the "reference estimate" label and the friendly notice above +25 % (§28.1–28.3).
 13. **SEO:** area pages, meta/JSON-LD, hreflang, sitemap, robots.
-14. **Hardening:** tests for contact privacy (real phone, buyers' details, true point never in public responses or rendered HTML; scope isolation between supervisors), Playwright happy paths, performance check with 10k seeded listings. **First map load:** after a dev server restart the first map page load sometimes showed no pins or no map; check first-load behaviour (SSR first paint, client hydration, MapLibre init) and fix it if it is real (and not only the dev server's first-request bundling).
+14. **Hardening:** tests for contact privacy (real phone, buyers' details, true point never in public responses or rendered HTML; scope isolation between supervisors), Playwright happy paths, performance check with 10k seeded listings. **First map load:** after a dev server restart the first map page load sometimes showed no pins or no map; check first-load behaviour (SSR first paint, client hydration, MapLibre init) and fix it if it is real (and not only the dev server's first-request bundling). **Dev first-load reload:** pre-bundle `lucide-react`, `zod` and `zustand` at dev startup (`optimizeDeps.include` in `vite.config.ts`): on a fresh cache Vite discovers them on the first map visit and forces a full reload ("optimized dependencies changed").
 15. **Launch readiness:** the server refuses to start in production while the active terms version is a draft (§20); email sending (free-tier provider), password reset, email verification (required before submitting listings), new-device login notice, personal-data export and account deletion (§20). **Account deletion anonymises the user** instead of deleting the `users` row (personal fields cleared or replaced, sessions and refresh tokens revoked, listings handled per §20), because `audit_log` and `status_history` reference users with `ON DELETE RESTRICT`.
 16. **Deployment:** the VPS setup from §0 — Node 24 LTS app, PostgreSQL 16 + PostGIS on localhost (with `postgresql-contrib` for `pg_trgm`), Caddy with automatic HTTPS (behind Cloudflare: Caddy trusts Cloudflare's IP ranges and forwards the real client IP, so rate limits see visitors, not Cloudflare), `/uploads` served by Caddy, private files outside it, nightly `pg_dump` + file backups off the VPS; **two database roles:** a migration/owner role that owns the schema and runs migrations, and a runtime app role with only the privileges it needs — on `audit_log` and `status_history` only `INSERT` and `SELECT` (no `UPDATE`, `DELETE` or `TRUNCATE`, and not the table owner), so the append-only rule holds even if the app is compromised (the triggers stay as a second line).
 
@@ -687,7 +717,7 @@ Each milestone ends with: typecheck clean, tests passing, short note in `docs/CH
 
 - **Workflows are fixed and predefined in code** (listing review, agent registration, enquiries, viewings, offers, deals, payments, approvals). There is **no configurable workflow, SLA or permission engine in phase 1** (§27).
 - **Every status change is stored** with actor, time and reason: `status_history (id bigserial, entity_type, entity_id, from_status, to_status, actor_user_id FK nullable, reason, created_at)` — append-only like `audit_log`, so an engine can be added later without losing history.
-- **Overdue reminders (simple):** a scheduled job in the app process (every 15 minutes) flags items waiting longer than fixed thresholds — **48 h** for pending listing reviews, agent registrations, offers under review or awaiting the lister, viewing requests without a proposal, and payments awaiting confirmation. Overdue items are highlighted in the back office (per supervisor and for the super_admin) and, from milestone 15, emailed daily to the person responsible. Thresholds are constants in code, except the listing review deadline, a per-country setting (§4.2 B3; the job runs from milestone 7b-2 and also reassigns listing reviews at twice the deadline).
+- **Overdue reminders (simple):** a scheduled job in the app process (every 15 minutes) flags items waiting longer than fixed thresholds — **48 h** for pending listing reviews, agent registrations, offers under review or awaiting the lister, viewing requests without a proposal, and payments awaiting confirmation. Overdue items are highlighted in the back office (per supervisor and for the super_admin) and, from milestone 15, emailed daily to the person responsible. Thresholds are constants in code, except the listing review deadline, a per-country setting (§4.2 B3; the job runs from milestone 7b-2 and also reassigns listing reviews at twice the deadline). Agent registrations and licence renewals show the 48 h overdue badge in their queue (milestone 7c; waiting for the applicant is not overdue). **Office licence reminders** (milestone 7c, same job): every 2 days from 7 days before the DLS licence expires until a renewal is approved or the grace period ends, one in-app reminder to each agent of the office (`companies.license_reminded_on` makes it once per day).
 
 ---
 
@@ -873,4 +903,5 @@ AQAR is a real-estate business. Under Jordan's **Anti-Money Laundering and Count
    - that the indicators and the "reference estimate, not an official valuation" wording do not count as regulated valuation (§28.2, §28.6);
    - the licensing of the source data used in the baselines (§28.1);
    - the anonymisation standard for paid data and the Partner API (§28.4).
-10. **Already in the spec:** brokerage licensing and the commission terms per country (§19), and the retention rules for personal data (§20).
+10. **Listing during the licence grace period** (§3): whether an agent may keep listing for the grace period after the office's DLS licence has expired (default 15 days), and what AQAR must check or record meanwhile.
+11. **Already in the spec:** brokerage licensing and the commission terms per country (§19), and the retention rules for personal data (§20).

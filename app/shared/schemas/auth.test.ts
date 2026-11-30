@@ -6,7 +6,8 @@ const register = registerSchema("JO");
 describe("auth schemas", () => {
   it("normalizes the email and treats an empty phone as absent", () => {
     const r = register.parse({ name: "  Sami  ", email: " Sami@Example.COM ", password: "12345678", phone: "  " });
-    expect(r).toEqual({ name: "Sami", email: "sami@example.com", password: "12345678", phone: undefined });
+    expect(r).toEqual({ name: "Sami", email: "sami@example.com", password: "12345678", phone: undefined, asAgent: false });
+    expect(register.parse({ name: "Sami", email: "s@e.com", password: "12345678", asAgent: "on" }).asAgent).toBe(true);
   });
 
   it("accepts Jordanian phone formats", () => {

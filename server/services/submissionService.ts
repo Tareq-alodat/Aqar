@@ -1,3 +1,4 @@
+import { todayIn } from "../../app/shared/license";
 import { createHash, randomUUID } from "node:crypto";
 import type { Knex } from "knex";
 import {
@@ -44,6 +45,7 @@ import { recordAudit, recordStatusChange } from "./auditService";
 import { decrypt, protectPhone } from "./cryptoService";
 import { getIdentifierScheme, IdentifierError, normalizeIdentifier, type IdentifierInput, type IdentifierScheme } from "./identifierService";
 import { processImage } from "./imageService";
+import { listingSubmitBlock } from "./licenseService";
 import { computeDisplayPoint, findAdminAreaForPoint, getAreaPath } from "./locationService";
 import type { Storage } from "./storageService";
 
@@ -69,7 +71,10 @@ export type SubmissionErrorCode =
   | "invalid_order"
   | "requested_unchanged"
   | "supervisor_unavailable"
-  | "supervisor_change_used";
+  | "supervisor_change_used"
+  // Milestone 7c (SPEC §3): registered as an agent and not approved yet; the office licence is past its grace period.
+  | "agent_approval_pending"
+  | "license_expired";
 
 export class SubmissionError extends Error {
   constructor(
@@ -138,8 +143,11 @@ async function recentSubmissions(db: Knex, userId: number, now: Date): Promise<{
 export async function getListerLimits(deps: Pick<SubmissionDeps, "db" | "submissionsPerDay" | "now">, user: Lister) {
   const now = deps.now?.() ?? new Date();
   const perDay = deps.submissionsPerDay ?? DEFAULT_SUBMISSIONS_PER_DAY;
-  const [drafts, recent] = await Promise.all([draftCount(deps.db, user.id), recentSubmissions(deps.db, user.id, now)]);
+  const [drafts, recent, gate] = await Promise.all([draftCount(deps.db, user.id), recentSubmissions(deps.db, user.id, now), listingSubmitBlock(deps.db, user.id, todayIn(undefined, now))]);
   return {
+    // Why submitting is not possible now (drafts can still be saved), and the agent's office licence.
+    submitBlock: gate.block,
+    license: gate.license ? { state: gate.license.status.state, expiresOn: gate.license.status.expiresOn, graceUntil: gate.license.status.graceUntil } : null,
     drafts,
     draftLimit: DRAFT_LIMIT,
     atDraftLimit: drafts >= DRAFT_LIMIT,
@@ -747,6 +755,9 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
     const userRow = await trx("users").where({ id: user.id }).forUpdate().first("id", "role", "phone_encrypted", "phone_hash");
     if (!userRow) throw new SubmissionError("forbidden");
     const row = await ownedDraft(trx, user, id, true);
+    // Pending agent registration, or an office licence past its grace period (SPEC §3): no submit or resubmit.
+    const gate = await listingSubmitBlock(trx, user.id, todayIn(undefined, now));
+    if (gate.block) throw new SubmissionError(gate.block);
     // A returned listing is resubmitted (SPEC §4.2): same supervisor unless the lister changes it (once),
     // only after the requested fields changed, and it does not count as a new submission.
     const resubmit = row.status === "returned";

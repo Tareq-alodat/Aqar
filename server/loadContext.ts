@@ -5,6 +5,7 @@ import { requestMeta } from "./middleware/authenticate";
 import type { BackofficeDeps } from "./api/backoffice";
 import type { AuthCookies } from "./services/authCookies";
 import type { AuthService, RequestMeta, Session } from "./services/authService";
+import type { AgentDeps } from "./services/agentService";
 import type { SubmissionDeps } from "./services/submissionService";
 import type { ViewConfig } from "./services/viewService";
 
@@ -20,6 +21,8 @@ export interface AppServices {
   submission: SubmissionDeps;
   /** Back office (SPEC §9): database and the key for audit IP hashes. */
   backoffice: BackofficeDeps;
+  /** Agent registration and licence renewal (SPEC §3): private documents, public logo storage, phone keys. */
+  agents: AgentDeps;
   /** Origin of PUBLIC_BASE_URL (e.g. https://aqar.example), for absolute URLs such as canonical links. */
   publicOrigin: string;
 }

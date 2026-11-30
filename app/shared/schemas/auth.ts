@@ -83,6 +83,8 @@ export function registerSchema(countryCode: string) {
         )
         .optional(),
     ),
+    /** "I'm a real-estate agent / brokerage" (SPEC §3): the account starts as an owner, continues to the agent registration, and can't list until approved. */
+    asAgent: z.preprocess((v) => v === true || v === "on" || v === "true", z.boolean()).default(false),
   });
 }
 export type RegisterInput = z.infer<ReturnType<typeof registerSchema>>;

@@ -19,6 +19,7 @@ import {
   type BackofficeErrorCode,
 } from "../../app/shared/schemas/backoffice";
 import type { Secrets } from "../env";
+import type { AgentDeps } from "../services/agentService";
 import { requestMeta } from "../middleware/authenticate";
 import { AssignmentError, reassignListing } from "../services/assignmentService";
 import { approveListing, getReview, listQueue, ModerationError, rejectListing, returnListing, viewListerPhone } from "../services/moderationService";
@@ -32,6 +33,20 @@ import {
   supervisorStatus,
 } from "../services/availabilityService";
 import { getStaffAccess, type Actor } from "../services/scopeService";
+import { AgentError } from "../services/agentService";
+import {
+  agentQueueCounts,
+  approveAgentApplication,
+  getAgentReview,
+  listAgentQueue,
+  listCompanyLicenses,
+  readApplicationDocument,
+  reassignAgentApplication,
+  rejectAgentApplication,
+  requestAgentInfo,
+  viewApplicationPhone,
+} from "../services/agentReviewService";
+import { AGENT_ERROR_STATUS, agentApproveSchema, agentIssueCodes, agentQueueQuerySchema, agentRejectSchema, agentRequestInfoSchema } from "../../app/shared/schemas/agents";
 import {
   createSupervisor,
   getSupervisor,
@@ -58,6 +73,8 @@ export interface BackofficeDeps {
   ipHashSecret: Buffer;
   /** Decrypts the lister's phone for "show phone" (SPEC §8, audited). */
   phoneSecrets: () => Secrets;
+  /** Agent registrations (milestone 7c): private documents; omitted only in tests of other routes. */
+  agents?: AgentDeps;
 }
 
 const countrySchema = z.object({ country: z.string().regex(/^[A-Za-z]{2}$/).transform((v) => v.toUpperCase()).default("JO") });
@@ -86,6 +103,7 @@ export function backofficeRouter(deps: BackofficeDeps): Router {
   };
 
   const fail = (res: Response, next: NextFunction, error: unknown) => {
+    if (error instanceof AgentError) return void res.status(AGENT_ERROR_STATUS[error.code]).json({ error: error.code });
     if (error instanceof SupervisorError || error instanceof AssignmentError || error instanceof ModerationError || error instanceof AvailabilityError) {
       const code = error.code as BackofficeErrorCode;
       return void res.status(BACKOFFICE_ERROR_STATUS[code]).json({ error: code });
@@ -319,6 +337,106 @@ export function backofficeRouter(deps: BackofficeDeps): Router {
       res.json(await reassignListing(db, actor(res), id, { ...input.data, ...ctx(req) }));
     }),
   );
+
+  // ── Agent registrations and licence renewals (SPEC §3, §9) ──────────────
+  // Scope by the office area; decisions by the assignee or the super_admin; phone and documents audited.
+  const agents = deps.agents;
+  if (agents) {
+    const invalidAgent = (res: Response, error: z.ZodError) => res.status(400).json({ error: "invalid_input", fields: agentIssueCodes(error) });
+
+    router.get(
+      "/agent-applications",
+      handle(async (req, res) => {
+        const q = agentQueueQuerySchema.safeParse(req.query);
+        if (!q.success) return void invalidAgent(res, q.error);
+        res.json({ ...(await listAgentQueue(db, actor(res), q.data)), counts: await agentQueueCounts(db, actor(res)) });
+      }),
+    );
+
+    router.get(
+      "/agent-applications/:id",
+      withId(async (_req, res, id) => {
+        res.json({ review: await getAgentReview(db, actor(res), id) });
+      }),
+    );
+
+    router.get(
+      "/agent-applications/:id/contact",
+      withId(async (req, res, id) => {
+        res.json({ phone: await viewApplicationPhone(db, actor(res), id, deps.phoneSecrets, ctx(req)) });
+      }),
+    );
+
+    // A document (staff in scope; every view audited). PDFs only as downloads, never rendered inline.
+    router.get(
+      "/agent-applications/:id/documents/:docId",
+      withId(async (req, res, id) => {
+        const docId = idParamSchema.safeParse(req.params.docId);
+        if (!docId.success) return void res.status(404).json({ error: "not_found" });
+        const doc = await readApplicationDocument(agents, actor(res), id, docId.data, ctx(req));
+        const pdf = doc.contentType === "application/pdf";
+        res
+          .set({
+            "Content-Type": doc.contentType,
+            "Content-Disposition": `${pdf ? "attachment" : "inline"}; filename="${doc.kind}-${id}-${docId.data}.${pdf ? "pdf" : "webp"}"`,
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; img-src 'self'; sandbox",
+            "Cross-Origin-Resource-Policy": "same-origin",
+            "X-Robots-Tag": "noindex",
+          })
+          .send(doc.data);
+      }),
+    );
+
+    router.post(
+      "/agent-applications/:id/approve",
+      withId(async (req, res, id) => {
+        const input = agentApproveSchema.safeParse(req.body ?? {});
+        if (!input.success) return void invalidAgent(res, input.error);
+        res.json({ status: "approved", ...(await approveAgentApplication(agents, actor(res), id, input.data, ctx(req))) });
+      }),
+    );
+
+    router.post(
+      "/agent-applications/:id/reject",
+      withId(async (req, res, id) => {
+        const input = agentRejectSchema.safeParse(req.body ?? {});
+        if (!input.success) return void invalidAgent(res, input.error);
+        await rejectAgentApplication(db, actor(res), id, input.data, ctx(req));
+        res.json({ status: "rejected" });
+      }),
+    );
+
+    router.post(
+      "/agent-applications/:id/request-info",
+      withId(async (req, res, id) => {
+        const input = agentRequestInfoSchema.safeParse(req.body ?? {});
+        if (!input.success) return void invalidAgent(res, input.error);
+        await requestAgentInfo(db, actor(res), id, input.data, ctx(req));
+        res.json({ status: "info_requested" });
+      }),
+    );
+
+    router.post(
+      "/agent-applications/:id/assignment",
+      superAdminOnly,
+      withId(async (req, res, id) => {
+        const input = reassignSchema.safeParse(req.body ?? {});
+        if (!input.success) return void invalid(res, input.error);
+        await reassignAgentApplication(db, actor(res), id, input.data, ctx(req));
+        res.json({ assigned: input.data.supervisorId });
+      }),
+    );
+
+    router.get(
+      "/licenses",
+      handle(async (req, res) => {
+        const q = z.object({ page: z.coerce.number().int().min(1).max(10_000).default(1) }).safeParse(req.query);
+        if (!q.success) return void invalid(res, q.error);
+        res.json(await listCompanyLicenses(db, actor(res), q.data));
+      }),
+    );
+  }
 
   router.use((_req, res) => {
     res.status(404).json({ error: "not_found" });

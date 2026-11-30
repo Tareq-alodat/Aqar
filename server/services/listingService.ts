@@ -93,6 +93,16 @@ export function publicOwnerName(fullName: string, role: Role): string {
   return name.split(/\s+/u)[0] ?? "";
 }
 
+/**
+ * How the listing was listed (milestone 7c): an owner who later becomes an agent keeps their
+ * earlier listings as owner listings (first name, no company), as recorded at submission
+ * (`commission_payer_type`); listings without that record follow the current role.
+ */
+function listedAs(row: { owner_role: Role; commission_payer_type: "agent" | "owner" | null }): Role {
+  if (row.commission_payer_type === "owner" && row.owner_role === "agent") return "owner";
+  return row.owner_role;
+}
+
 export type DetailAccess = "public" | "preview";
 
 interface DetailRow {
@@ -134,6 +144,7 @@ interface DetailRow {
   lat: number | null;
   owner_name: string;
   owner_role: Role;
+  commission_payer_type: "agent" | "owner" | null;
   owner_since: Date;
   company_name_ar: string | null;
   company_name_en: string | null;
@@ -232,6 +243,7 @@ export async function getListingDetail(
       db.raw("ST_Y(p.display_point::geometry) AS lat"),
       "u.name as owner_name",
       "u.role as owner_role",
+      "p.commission_payer_type",
       "u.created_at as owner_since",
       "co.name_ar as company_name_ar",
       "co.name_en as company_name_en",
@@ -301,11 +313,11 @@ export async function getListingDetail(
         .map((f) => ({ key: f.field_key, label: locale === "ar" ? f.label_ar : f.label_en, value: visible[f.field_key]! })),
       images: images.map((i) => ({ url: i.url, thumbnailUrl: i.thumbnail_url, width: i.width, height: i.height })),
       owner: {
-        name: publicOwnerName(row.owner_name, row.owner_role),
-        role: row.owner_role,
+        name: publicOwnerName(row.owner_name, listedAs(row)),
+        role: listedAs(row),
         memberSince: row.owner_since.toISOString(),
         company:
-          row.owner_role === "agent" && (row.company_name_ar || row.company_name_en)
+          listedAs(row) === "agent" && (row.company_name_ar || row.company_name_en)
             ? {
                 name: pick(row.company_name_ar, row.company_name_en) ?? "",
                 logoUrl: row.company_logo,

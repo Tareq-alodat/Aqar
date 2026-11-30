@@ -40,7 +40,7 @@ export function loader({ params, request, context }: Route.LoaderArgs) {
 interface ActionResult {
   error?: AuthErrorCode;
   fields?: Record<string, AuthErrorCode>;
-  values: { name: string; email: string; phone: string };
+  values: { name: string; email: string; phone: string; asAgent: boolean };
 }
 
 export async function action({ params, request, context }: Route.ActionArgs) {
@@ -54,6 +54,7 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     name: String(form.get("name") ?? "").slice(0, 80),
     email: String(form.get("email") ?? "").slice(0, 254),
     phone: String(form.get("phone") ?? "").slice(0, 32),
+    asAgent: form.get("asAgent") === "on",
   };
 
   // Phase 1: registration is for Jordan (phone rules of the active country).
@@ -63,6 +64,7 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     email: form.get("email"),
     password: form.get("password"),
     phone: form.get("phone") ?? undefined,
+    asAgent: form.get("asAgent") ?? undefined,
   });
   if (!input.success) {
     return data<ActionResult>({ fields: fieldErrors(input.error), values }, { status: 400 });
@@ -80,7 +82,9 @@ export async function action({ params, request, context }: Route.ActionArgs) {
       { status: AUTH_ERROR_STATUS[result.error], headers },
     );
   }
-  return redirect(next, { headers: cookieHeaders(context.services.cookies.issue(result.issued, new Date())) });
+  // Agents continue to the agent registration (SPEC §3).
+  const to = input.data.asAgent ? `/${locale}/account/agent-application` : next;
+  return redirect(to, { headers: cookieHeaders(context.services.cookies.issue(result.issued, new Date())) });
 }
 
 export default function RegisterPage() {
@@ -147,6 +151,13 @@ export default function RegisterPage() {
           hint={t("auth.register.phoneHint")}
           error={fieldError("phone")}
         />
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" name="asAgent" defaultChecked={result?.values.asAgent} className="mt-0.5 size-4 accent-primary" />
+          <span>
+            <span className="font-medium">{t("auth.register.asAgent")}</span>
+            <span className="block text-muted">{t("auth.register.asAgentHint")}</span>
+          </span>
+        </label>
         <SubmitButton label={t("auth.register.submit")} busy={busy} />
       </Form>
     </AuthCard>

@@ -30,6 +30,7 @@ export const BACKOFFICE_ERROR_CODES = [
   "fields_required",
   "confirm_location",
   "confirm_contact_details",
+  "confirm_license",
   "date_invalid",
   "invalid_dates",
   "backup_invalid",
@@ -60,6 +61,7 @@ export const BACKOFFICE_ERROR_STATUS: Record<BackofficeErrorCode, number> = {
   fields_required: 400,
   confirm_location: 409,
   confirm_contact_details: 409,
+  confirm_license: 409,
   date_invalid: 400,
   invalid_dates: 400,
   backup_invalid: 400,
@@ -163,6 +165,8 @@ const noteSchema = z.preprocess(emptyToNull, z.string().trim().max(MODERATION_RE
 export const approveSchema = z.object({
   confirmLocation: checkbox.default(false),
   confirmContactDetails: checkbox.default(false),
+  /** The agent's office licence is in its grace period or past it (SPEC §3): the reviewer confirms the renewal first. */
+  confirmLicenseRenewal: checkbox.default(false),
   note: noteSchema,
 });
 export const rejectSchema = z.object({ reason: decisionReasonSchema, note: noteSchema });

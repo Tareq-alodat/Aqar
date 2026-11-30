@@ -12,8 +12,9 @@ dist/
 .react-router/
 coverage/
 
-# Uploaded files (dev storage)
+# Uploaded files (dev storage) and private files (encrypted; never committed)
 uploads/
+private-uploads/
 
 # Dev seed photo downloads, search cache and credits (never committed)
 .seed-cache/

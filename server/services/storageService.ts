@@ -14,7 +14,7 @@ export interface Storage {
 }
 
 /** `listings/42/3f9c…-thumb.webp`: lowercase letters, digits, `-`, `_`, one extension. */
-const KEY = /^[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_-]*)*\.[a-z0-9]+$/;
+export const STORAGE_KEY = /^[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_-]*)*\.[a-z0-9]+$/;
 
 export class InvalidStorageKeyError extends Error {
   constructor() {
@@ -37,7 +37,7 @@ export class LocalDiskStorage implements Storage {
   }
 
   private fileFor(key: string): string {
-    if (!KEY.test(key)) throw new InvalidStorageKeyError();
+    if (!STORAGE_KEY.test(key)) throw new InvalidStorageKeyError();
     const file = path.resolve(this.root, key);
     // Defence in depth: the key pattern already excludes "..".
     if (!file.startsWith(this.root + path.sep)) throw new InvalidStorageKeyError();
@@ -55,7 +55,7 @@ export class LocalDiskStorage implements Storage {
     const prefix = `${this.publicPrefix}/`;
     if (!url.startsWith(prefix)) return;
     const key = url.slice(prefix.length);
-    if (!KEY.test(key)) return;
+    if (!STORAGE_KEY.test(key)) return;
     await rm(this.fileFor(key), { force: true });
   }
 }

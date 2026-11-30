@@ -32,11 +32,24 @@ export const AUDIT_ACTIONS = [
   "supervisor_leave_recorded",
   "supervisor_leave_cancelled",
   "supervisor_capacity_changed",
+  // Agent registration and office licences (milestone 7c).
+  "agent_application_submitted",
+  "agent_application_answered",
+  "agent_application_assigned",
+  "agent_application_reassigned",
+  "agent_application_approved",
+  "agent_application_rejected",
+  "agent_application_info_requested",
+  "agent_application_contact_viewed",
+  "agent_document_viewed",
+  "agent_document_removed",
+  "company_created",
+  "company_license_renewed",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export type AuditEntityType = "user" | "listing";
-export type StatusEntityType = "listing";
+export type AuditEntityType = "user" | "listing" | "agent_application" | "company";
+export type StatusEntityType = "listing" | "agent_application";
 
 export type AuditValue = string | number | boolean | null | number[] | string[];
 export type AuditValues = Record<string, AuditValue>;
@@ -44,8 +57,8 @@ export type AuditValues = Record<string, AuditValue>;
 /** Recorded in place of a personal value (SPEC §9: "the entry records that the field changed"). */
 export const CHANGED = "[changed]";
 
-/** Field names whose values are personal data or secrets (deliberately broad: when in doubt, don't copy). */
-const PERSONAL = /name|email|phone|password|e164/i;
+/** Field names whose values are personal data or secrets (deliberately broad: when in doubt, don't copy). Licence and registration numbers count too. */
+const PERSONAL = /name|email|phone|password|e164|license_number|registration_number/i;
 
 export function isPersonalField(key: string): boolean {
   return PERSONAL.test(key);

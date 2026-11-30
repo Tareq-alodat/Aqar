@@ -162,7 +162,7 @@ export function createAuthService(deps: AuthDeps) {
   }
 
   async function register(
-    input: RegisterInput,
+    input: Omit<RegisterInput, "asAgent"> & { asAgent?: boolean },
     options: { countryCode: string; locale: Locale; theme: Theme },
     meta: RequestMeta,
   ): Promise<AuthSuccess | AuthFailure> {
@@ -184,6 +184,7 @@ export function createAuthService(deps: AuthDeps) {
             locale: options.locale,
             theme: options.theme,
             last_login_at: now,
+            agent_signup_at: input.asAgent ? now : null,
           })
           .returning(USER_COLUMNS.map((c) => c.slice(2)))) as UserRow[];
         return startSession(trx, toSessionUser(row!), meta, now);

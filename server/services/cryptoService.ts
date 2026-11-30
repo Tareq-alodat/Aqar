@@ -53,3 +53,30 @@ export function protectPhone(phone: string, countryCode: string, keys: { encrypt
 function assertKey(key: Buffer) {
   if (key.length !== 32) throw new Error("Key must be 32 bytes");
 }
+
+/**
+ * Files at rest (private documents, SPEC §13): AES-256-GCM over the bytes.
+ * Layout: "AQF1" (4 bytes) | IV (12) | auth tag (16) | ciphertext.
+ */
+const FILE_MAGIC = Buffer.from("AQF1", "ascii");
+const TAG_BYTES = 16;
+
+export function encryptBuffer(data: Buffer, key: Buffer): Buffer {
+  assertKey(key);
+  const iv = randomBytes(IV_BYTES);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const body = Buffer.concat([cipher.update(data), cipher.final()]);
+  return Buffer.concat([FILE_MAGIC, iv, cipher.getAuthTag(), body]);
+}
+
+/** Throws if the file was tampered with, is not one of ours, or the key is wrong. */
+export function decryptBuffer(payload: Buffer, key: Buffer): Buffer {
+  assertKey(key);
+  const head = FILE_MAGIC.length + IV_BYTES + TAG_BYTES;
+  if (payload.length < head || !payload.subarray(0, FILE_MAGIC.length).equals(FILE_MAGIC)) throw new Error("Unrecognized encrypted file");
+  const iv = payload.subarray(FILE_MAGIC.length, FILE_MAGIC.length + IV_BYTES);
+  const tag = payload.subarray(FILE_MAGIC.length + IV_BYTES, head);
+  const decipher = createDecipheriv("aes-256-gcm", key, iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(payload.subarray(head)), decipher.final()]);
+}

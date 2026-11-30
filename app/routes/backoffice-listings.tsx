@@ -156,6 +156,7 @@ export default function ListingsQueue() {
                       )}
                       {item.needsLocationReview && <Flag icon="location">{t("moderation.queue.locationFlag")}</Flag>}
                       {item.contactDetails && <Flag icon="contact">{t("moderation.queue.contactFlag")}</Flag>}
+                      {item.licenseState && <Flag icon="license">{t(`agents.license.queueFlag.${item.licenseState}`)}</Flag>}
                     </div>
                   </div>
                 </Link>

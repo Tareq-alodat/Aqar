@@ -16,6 +16,7 @@ const { app } = await createServer({
   port: env.PORT,
   publicBaseUrl: env.PUBLIC_BASE_URL,
   uploadDir: env.UPLOAD_DIR,
+  privateUploadDir: env.PRIVATE_UPLOAD_DIR,
   db: getDb(),
   authSecrets,
   phoneSecrets: requireSecrets,
@@ -26,6 +27,6 @@ app.listen(env.PORT, () => {
   console.log(`Server is running on http://localhost:${env.PORT}`);
 });
 
-// Supervisor availability: leaves starting, overdue reminders and reassignment, every 15 minutes
+// Supervisor availability and office licence reminders: leaves starting, overdue reminders and reassignment, every 15 minutes
 // (SPEC §4.2 B, §26). In-process; safe with several instances (advisory lock).
 startAvailabilityScheduler(getDb());

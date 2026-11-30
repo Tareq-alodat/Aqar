@@ -2,6 +2,7 @@ import type { Knex } from "knex";
 import { OPEN_LISTING_STATUSES } from "../../app/shared/constants";
 import { AUTO_REASONS, LISTING_COLUMNS, setAssignee, type ListingRow } from "./assignmentService";
 import { recordAudit } from "./auditService";
+import { runLicenseReminders } from "./licenseService";
 import { notify } from "./notificationService";
 import { canBeAssigned, findAssignee, isAreaInScope, LEAVE_TIME_ZONE, supervisorAvailability, type Actor, type Availability } from "./scopeService";
 
@@ -266,6 +267,8 @@ export interface JobResult {
   listingsMoved: number;
   reminded: number;
   reassigned: number;
+  /** Offices whose agents got a licence reminder this run (milestone 7c). */
+  licenseReminders: number;
 }
 
 /**
@@ -275,11 +278,12 @@ export interface JobResult {
  * 2. pending listings past the deadline (from submission or resubmission): one in-app reminder
  *    to the assignee and to every active super_admin (`review_reminded_at`);
  * 3. past twice the deadline: one automatic reassignment to another available supervisor in
- *    scope, or the super_admin's queue, audited with reason `overdue` (`overdue_reassigned_at`).
+ *    scope, or the super_admin's queue, audited with reason `overdue` (`overdue_reassigned_at`);
+ * 4. office licence reminders to the agents (`companies.license_reminded_on`, milestone 7c).
  */
 export async function runAvailabilityJob(db: Knex): Promise<JobResult> {
   return db.transaction(async (trx) => {
-    const result: JobResult = { skipped: false, leavesStarted: 0, listingsMoved: 0, reminded: 0, reassigned: 0 };
+    const result: JobResult = { skipped: false, leavesStarted: 0, listingsMoved: 0, reminded: 0, reassigned: 0, licenseReminders: 0 };
     const lock = await trx.raw<{ rows: Array<{ ok: boolean }> }>("SELECT pg_try_advisory_xact_lock(?) AS ok", [JOB_LOCK]);
     if (!lock.rows[0]?.ok) return { ...result, skipped: true };
 
@@ -337,6 +341,9 @@ export async function runAvailabilityJob(db: Knex): Promise<JobResult> {
       }
       await trx("properties").where({ id: row.id }).update({ overdue_reassigned_at: trx.fn.now() });
     }
+
+    // 4. Office licence reminders (SPEC §3, §26): every 2 days from 7 days before expiry to the end of the grace period.
+    result.licenseReminders = await runLicenseReminders(trx);
     return result;
   });
 }
@@ -357,8 +364,10 @@ export function startAvailabilityScheduler(
     running = true;
     try {
       const r = await runAvailabilityJob(db);
-      if (!r.skipped && (r.leavesStarted || r.reminded || r.reassigned)) {
-        log(`Availability job: ${r.leavesStarted} leaves started (${r.listingsMoved} listings moved), ${r.reminded} overdue reminders, ${r.reassigned} reassigned`);
+      if (!r.skipped && (r.leavesStarted || r.reminded || r.reassigned || r.licenseReminders)) {
+        log(
+          `Availability job: ${r.leavesStarted} leaves started (${r.listingsMoved} listings moved), ${r.reminded} overdue reminders, ${r.reassigned} reassigned, ${r.licenseReminders} licence reminders`,
+        );
       }
     } catch (error) {
       log(`Availability job failed: ${(error as Error).message}`);

@@ -30,13 +30,14 @@ describe("dev seed (SPEC §17)", () => {
     }
   });
 
-  it("creates 1 super_admin, 2 supervisors, 2 agents in a verified company and 3 owners", async () => {
-    expect(await db("users").orderBy("role").pluck("role")).toEqual(["agent", "agent", "owner", "owner", "owner", "super_admin", "supervisor", "supervisor"]);
+  it("creates 1 super_admin, 2 supervisors, 2 agents in a verified company, 3 owners and 1 owner who registered as an agent", async () => {
+    expect(await db("users").orderBy("role").pluck("role")).toEqual(["agent", "agent", "owner", "owner", "owner", "owner", "super_admin", "supervisor", "supervisor"]);
     expect(await count(db("users").where({ role: "agent" }).whereNotNull("company_id"))).toBe(2);
     expect((await db("companies").first()).is_verified).toBe(true);
     const admin = await db("users").where({ role: "super_admin" }).first();
     expect(await verifyPassword(DEV_PASSWORD, admin.password_hash)).toBe(true);
     expect(await count(db("users").where({ must_change_password: true }))).toBe(0);
+    expect(await db("users").whereNotNull("agent_signup_at").pluck("email")).toEqual(["new.agent@aqar.test"]);
   });
 
   it("gives the supervisors work mobiles and scopes: Amman city, and the other governorates", async () => {

@@ -58,6 +58,8 @@ const STATUS: Record<SubmissionError["code"], number> = {
   requested_unchanged: 400,
   supervisor_unavailable: 409,
   supervisor_change_used: 409,
+  agent_approval_pending: 403,
+  license_expired: 403,
 };
 
 const lister = (res: Response): Lister => {

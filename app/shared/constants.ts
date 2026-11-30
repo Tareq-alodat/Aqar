@@ -131,3 +131,52 @@ export const UPLOAD_FORMATS = ["jpeg", "png", "webp"] as const;
 /** Longest edge of the stored photo and of its thumbnail (px). */
 export const PHOTO_MAX_EDGE = 2000;
 export const THUMB_MAX_EDGE = 400;
+
+// ── Agent registration and office licences (SPEC §3, milestone 7c) ───────────
+
+/** Application status values (SPEC §3): exactly these. */
+export const AGENT_APPLICATION_STATUSES = ["submitted", "under_review", "info_requested", "approved", "rejected"] as const;
+export type AgentApplicationStatus = (typeof AGENT_APPLICATION_STATUSES)[number];
+/** Open = not decided yet (one open registration per user, one open renewal per office). */
+export const OPEN_AGENT_APPLICATION_STATUSES = ["submitted", "under_review", "info_requested"] as const satisfies readonly AgentApplicationStatus[];
+/** Statuses a reviewer decides on (`info_requested` waits for the applicant). */
+export const DECIDABLE_AGENT_APPLICATION_STATUSES = ["submitted", "under_review"] as const satisfies readonly AgentApplicationStatus[];
+
+/** A registration (become an agent) or a licence renewal for the agent's office. */
+export const AGENT_APPLICATION_KINDS = ["registration", "renewal"] as const;
+export type AgentApplicationKind = (typeof AGENT_APPLICATION_KINDS)[number];
+
+/** A company office, or an individual agent's own office (registered as the company). */
+export const APPLICANT_TYPES = ["company", "individual"] as const;
+export type ApplicantType = (typeof APPLICANT_TYPES)[number];
+
+/** Private documents: the DLS office licence, the commercial registration, anything else asked for, and the logo (public after approval). */
+export const AGENT_DOCUMENT_KINDS = ["license", "commercial_registration", "other", "logo"] as const;
+export type AgentDocumentKind = (typeof AGENT_DOCUMENT_KINDS)[number];
+/** Most active files per kind on one application. */
+export const AGENT_DOCUMENT_LIMITS: Record<AgentDocumentKind, number> = { license: 3, commercial_registration: 3, other: 3, logo: 1 };
+/** Images (re-encoded) and PDF (stored as-is, encrypted, download only). */
+export const AGENT_DOCUMENT_TYPES = ["image/webp", "application/pdf"] as const;
+export type AgentDocumentType = (typeof AGENT_DOCUMENT_TYPES)[number];
+/** Whole multipart request (several files of up to `MAX_UPLOAD_BYTES` each). */
+export const AGENT_UPLOAD_REQUEST_MAX_BYTES = 45 * 1024 * 1024;
+/** Registrations or renewals one user may submit per rolling 24 h. */
+export const AGENT_APPLICATIONS_PER_DAY = 3;
+/** Pending agent registrations and renewals are overdue after 48 h (SPEC §26). */
+export const AGENT_REVIEW_DEADLINE_HOURS = 48;
+
+/** What a reviewer can ask the applicant to change ("request more information"). */
+export const AGENT_REQUEST_FIELDS = [
+  "company_name",
+  "applicant_type",
+  "license_number",
+  "license_expires_on",
+  "commercial_registration_number",
+  "contact_phone",
+  "office_area",
+  "logo",
+  "license_document",
+  "commercial_registration_document",
+  "other_documents",
+] as const;
+export type AgentRequestField = (typeof AGENT_REQUEST_FIELDS)[number];

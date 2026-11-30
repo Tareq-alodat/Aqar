@@ -2,11 +2,13 @@ import type { Knex } from "knex";
 import { RETURN_FIELD_KEYS, type Category, type ListingStatus, type ListingType, type RentPeriod, type ReturnField, type Role } from "../../app/shared/constants";
 import { detectContacts, type ContactKind } from "../../app/shared/contactDetails";
 import type { AddressVisibility } from "../../app/shared/constants";
+import { needsRenewalConfirmation, type LicenseState, type LicenseStatus } from "../../app/shared/license";
 import type { DraftView } from "../../app/shared/schemas/listingForm";
 import type { Secrets } from "../env";
 import { recordAudit, recordStatusChange } from "./auditService";
 import { getCountryAddressFields } from "./countryService";
 import { decrypt } from "./cryptoService";
+import { companyLicenses, type CompanyLicense } from "./licenseService";
 import { notify } from "./notificationService";
 import { isOwnListing, listAssignable, whereListingInScope, type Actor, type AssignableSupervisor } from "./scopeService";
 import { CONTACT_TEXT_FIELDS, fieldFingerprints, listingViewById, type ContactTextField } from "./submissionService";
@@ -31,7 +33,8 @@ export type ModerationErrorCode =
   | "reason_required"
   | "fields_required"
   | "confirm_location"
-  | "confirm_contact_details";
+  | "confirm_contact_details"
+  | "confirm_license";
 
 export class ModerationError extends Error {
   constructor(readonly code: ModerationErrorCode) {
@@ -83,6 +86,8 @@ export interface QueueItem {
   needsLocationReview: boolean;
   contactDetails: boolean;
   resubmitted: boolean;
+  /** The agent's office licence when it is in its grace period or past it (SPEC §3); null otherwise. */
+  licenseState: Extract<LicenseState, "grace" | "expired"> | null;
 }
 
 export interface QueueResult {
@@ -147,6 +152,7 @@ export async function listQueue(
         "p.needs_location_review",
         "o.name as owner_name",
         "o.role as owner_role",
+        "o.company_id as owner_company_id",
         "a.name_ar as area_ar",
         "a.name_en as area_en",
         "s.id as assignee_id",
@@ -163,7 +169,13 @@ export async function listQueue(
     base().count({ n: "*" }).first(),
   ]);
 
+  const licenses = await companyLicenses(
+    db,
+    rows.filter((r: Record<string, unknown>) => r.owner_role === "agent" && r.owner_company_id).map((r: Record<string, unknown>) => r.owner_company_id as number),
+  );
   const items = rows.map((r: Record<string, unknown>) => {
+    const license = r.owner_role === "agent" && r.owner_company_id ? licenses.get(r.owner_company_id as number) : undefined;
+    const licenseState = license && needsRenewalConfirmation(license.status) ? (license.status.state as "grace" | "expired") : null;
     const submitted = new Date(r.submitted_at as string | Date);
     const waitingHours = Math.max(0, (now.getTime() - submitted.getTime()) / 3_600_000);
     const spans = contactSpans({
@@ -194,6 +206,7 @@ export async function listQueue(
       needsLocationReview: Boolean(r.needs_location_review),
       contactDetails: Object.keys(spans).length > 0,
       resubmitted: Boolean(r.resubmitted),
+      licenseState,
     } satisfies QueueItem;
   });
   return { queue, items, total: Number(total?.n ?? 0), page, pageSize: PAGE_SIZE };
@@ -246,6 +259,8 @@ export interface ReviewView {
   /** Super_admin only: supervisors this listing can be reassigned to. */
   assignees: AssignableSupervisor[] | null;
   hasPhone: boolean;
+  /** The submitter's office licence (agents with a company): in grace or expired, approval needs a confirmation. */
+  submitterLicense: (Pick<CompanyLicense, "companyId" | "nameAr" | "nameEn"> & LicenseStatus) | null;
 }
 
 interface ListingRow {
@@ -323,7 +338,7 @@ export async function getReview(db: Knex, actor: Actor, id: number): Promise<Rev
   if (!listing) throw new ModerationError("not_found");
 
   const [owner, assignee, country, fields, identifiers, statusRows, auditRows] = await Promise.all([
-    db("users as u").leftJoin("companies as c", "c.id", "u.company_id").where("u.id", row.owner_id).first("u.id", "u.name", "u.role", "c.name_ar", "c.name_en"),
+    db("users as u").leftJoin("companies as c", "c.id", "u.company_id").where("u.id", row.owner_id).first("u.id", "u.name", "u.role", "u.company_id", "c.name_ar", "c.name_en"),
     row.assigned_supervisor_id ? db("users").where({ id: row.assigned_supervisor_id }).first("id", "name") : null,
     db("countries").where({ code: row.country_code }).first("currency", "currency_decimals"),
     getCountryAddressFields(db, row.country_code),
@@ -413,7 +428,14 @@ export async function getReview(db: Knex, actor: Actor, id: number): Promise<Rev
     blocked: blockedFor(actor, row),
     assignees: actor.role === "super_admin" ? await listAssignable(db, { adminAreaId: row.admin_area_id, ownerId: row.owner_id, id: row.id }, { ignoreCap: true }) : null,
     hasPhone: row.owner_phone_hash !== null,
+    submitterLicense: await submitterLicense(db, owner),
   };
+}
+
+async function submitterLicense(db: Db, owner: { role: Role; company_id: number | null }): Promise<ReviewView["submitterLicense"]> {
+  if (owner.role !== "agent" || !owner.company_id) return null;
+  const l = (await companyLicenses(db, [owner.company_id])).get(owner.company_id);
+  return l ? { companyId: l.companyId, nameAr: l.nameAr, nameEn: l.nameEn, ...l.status } : null;
 }
 
 // ── Decisions ───────────────────────────────────────────────────────────────
@@ -443,7 +465,7 @@ export async function approveListing(
   db: Knex,
   actor: Actor,
   id: number,
-  input: { confirmLocation?: boolean; confirmContactDetails?: boolean; note?: string | null },
+  input: { confirmLocation?: boolean; confirmContactDetails?: boolean; confirmLicenseRenewal?: boolean; note?: string | null },
   ctx: DecisionContext = {},
 ): Promise<void> {
   await db.transaction(async (trx) => {
@@ -451,6 +473,11 @@ export async function approveListing(
     if (row.needs_location_review && !input.confirmLocation) throw new ModerationError("confirm_location");
     const hasContacts = Object.keys(contactSpans(row)).length > 0;
     if (hasContacts && !input.confirmContactDetails) throw new ModerationError("confirm_contact_details");
+    // The agent's office licence is in its grace period or past it (SPEC §3): confirm the renewal first.
+    const owner = await trx("users").where({ id: row.owner_id }).first("role", "company_id");
+    const license = await submitterLicense(trx, owner);
+    const licenseCheck = license !== null && needsRenewalConfirmation(license);
+    if (licenseCheck && !input.confirmLicenseRenewal) throw new ModerationError("confirm_license");
     await trx("properties")
       .where({ id })
       .update({
@@ -472,6 +499,7 @@ export async function approveListing(
         status: "published",
         ...(row.needs_location_review ? { location_confirmed: true } : {}),
         ...(hasContacts ? { contact_details_confirmed: true } : {}),
+        ...(licenseCheck ? { license_renewal_confirmed: true, license_state: license.state } : {}),
         ...(clean(input.note) ? { note: clean(input.note) } : {}),
       },
       ipHash: ctx.ipHash ?? null,
