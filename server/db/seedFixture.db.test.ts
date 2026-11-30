@@ -4,7 +4,7 @@ import { maskContacts } from "../../app/shared/contactDetails";
 import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
 import { seed } from "./seeds/01_dev_data";
 import { distanceMeters } from "../services/locationService";
-import { loadFixture, tierFor, TIERS, TOWN_ANCHORS } from "./seeds/support/fixtureListings";
+import { EXTRA_LISTINGS, loadFixture, tierFor, TIERS, TOWN_ANCHORS } from "./seeds/support/fixtureListings";
 import { createTestDb } from "./test/testDb";
 
 /**
@@ -17,7 +17,8 @@ import { createTestDb } from "./test/testDb";
 let db: Knex;
 let started = 0;
 let seconds = 0;
-const fixture = loadFixture();
+// The fixture file, then the listings for the types it has no rows for (SPEC §4.1), in insert order.
+const fixture = [...loadFixture(), ...EXTRA_LISTINGS];
 
 beforeAll(async () => {
   db = createTestDb();
@@ -65,16 +66,16 @@ describe("dev seed with the fixture listings", () => {
 
   it("puts built-up listings near a town (land, farms and chalets within ~5 km), never across a whole district", async () => {
     const towns = [...Object.values(TOWN_ANCHORS).map(([lng, lat]) => ({ lng, lat })), ...fixture.filter((f) => f.place).map((f) => f.place!)];
-    const rows = await db.raw<{ rows: Array<{ id: number; category: string; lng: number; lat: number; cell: boolean }> }>(
-      `SELECT p.id, p.category, ST_X(p.point::geometry) AS lng, ST_Y(p.point::geometry) AS lat, (a.level = 'area') AS cell
+    const rows = await db.raw<{ rows: Array<{ id: number; property_type: string; lng: number; lat: number; cell: boolean }> }>(
+      `SELECT p.id, p.property_type, ST_X(p.point::geometry) AS lng, ST_Y(p.point::geometry) AS lat, (a.level = 'area') AS cell
          FROM properties p JOIN admin_areas a ON a.id = p.admin_area_id`,
     );
     let checked = 0;
     for (const r of rows.rows.filter((x) => !x.cell)) {
       const nearest = Math.min(...towns.map((t) => distanceMeters(t, r)));
       const fixtureEntry = r.id > SCENARIO ? fixture[r.id - SCENARIO - 1] : undefined;
-      const spread = r.category === "land" || fixtureEntry?.kind === "farm" || fixtureEntry?.kind === "chalet";
-      expect(nearest, `listing ${r.id} (${r.category})`).toBeLessThanOrEqual(spread ? 5100 : 2600);
+      const spread = r.property_type === "land" || ["farm", "chalet", "factory", "warehouse"].includes(fixtureEntry?.kind ?? "");
+      expect(nearest, `listing ${r.id} (${r.property_type})`).toBeLessThanOrEqual(spread ? 5100 : 2600);
       checked++;
     }
     expect(checked).toBeGreaterThan(80);
@@ -115,13 +116,13 @@ describe("dev seed with the fixture listings", () => {
   });
 
   it("prices sale listings by area tier: west Amman > middle > east Amman > other cities > rural (per m²)", async () => {
-    const rows = await fixtureRows().select("listing_type", "category", "price", "area_sqm");
+    const rows = await fixtureRows().select("listing_type", "property_type", "price", "area_sqm");
     const byTier = new Map<string, number[]>();
     rows.forEach((r, i) => {
       const f = fixture[i]!;
-      if (r.listing_type !== "sale" || !["apartment", "house", "villa", "land"].includes(r.category)) return;
+      if (r.listing_type !== "sale" || !["apartment", "house", "villa", "land"].includes(r.property_type)) return;
       // Normalise per kind, so the mix of kinds per tier does not decide the order.
-      const base = { apartment: 1, house: 1, villa: 1.3, land: 0.35 }[r.category as "apartment"]!;
+      const base = { apartment: 1, house: 1, villa: 1.3, land: 0.35 }[r.property_type as "apartment"]!;
       const key = tierFor(f.area, f.place);
       byTier.set(key, [...(byTier.get(key) ?? []), Number(r.price) / Number(r.area_sqm) / base]);
     });

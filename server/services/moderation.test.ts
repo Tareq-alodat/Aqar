@@ -10,7 +10,7 @@ const view = (): DraftView => ({
   id: 1,
   status: "pending",
   countryCode: "JO",
-  category: "apartment",
+  propertyType: "apartment",
   listingType: "sale",
   rentPeriod: null,
   location: { point: { lng: 35.9, lat: 31.95 }, displayPoint: { lng: 35.901, lat: 31.951 }, areaPath: [], needsReview: false },
@@ -19,6 +19,9 @@ const view = (): DraftView => ({
   details: {
     price: 100000,
     areaSqm: 150,
+    landAreaSqm: null,
+    landZoning: null,
+    apartmentStyle: null,
     bedrooms: 3,
     bathrooms: 2,
     floors: null,

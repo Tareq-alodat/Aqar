@@ -9,6 +9,7 @@ export { AssignmentError, reassignListing } from "../../server/services/assignme
 export { AvailabilityError, backupCandidates, listLeaves, setMaxOpenListings, supervisorStatus } from "../../server/services/availabilityService";
 export {
   approveListing,
+  correctListingType,
   getReview,
   listQueue,
   ModerationError,

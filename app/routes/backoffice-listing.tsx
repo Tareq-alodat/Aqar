@@ -7,13 +7,15 @@ import { Gallery } from "~/components/listing/Gallery";
 import { useTheme } from "~/hooks/useTheme";
 import { useLocale, useT } from "~/i18n/useT";
 import { RETURN_FIELD_KEYS } from "~/shared/constants";
+import { LAND_ZONINGS, PROPERTY_GROUPS, typesInGroup, type PropertyType } from "~/shared/propertyTypes";
 import { dirFor } from "~/shared/locales";
-import { approveSchema, issueCodes, reassignSchema, rejectSchema, returnSchema } from "~/shared/schemas/backoffice";
+import { approveSchema, issueCodes, reassignSchema, rejectSchema, returnSchema, typeCorrectionSchema } from "~/shared/schemas/backoffice";
 import { formatDay, formatPrice } from "~/utils/format";
 import { auditContext, BACKOFFICE_HEADERS, idParam, requireStaff } from "~/utils/backoffice.server";
 import {
   approveListing,
   AssignmentError,
+  correctListingType,
   getReview,
   mapStyles,
   ModerationError,
@@ -53,7 +55,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   }
 }
 
-type Intent = "approve" | "reject" | "return" | "reassign" | "phone";
+type Intent = "approve" | "reject" | "return" | "reassign" | "type" | "phone";
 type DecisionResult = { intent: Exclude<Intent, "phone">; ok: boolean; error?: string; fields?: Record<string, string> };
 type ActionResult = DecisionResult | { intent: "phone"; ok: true; phone: string | null };
 
@@ -97,6 +99,12 @@ export async function action({ params, request, context }: Route.ActionArgs) {
         const input = reassignSchema.safeParse({ supervisorId: str("supervisorId"), reason: str("reason") });
         if (!input.success) return reply({ intent, ok: false, fields: issueCodes(input.error) }, 400);
         await reassignListing(db, staff, id, { ...input.data, ...ctx });
+        return reply({ intent, ok: true });
+      }
+      case "type": {
+        const input = typeCorrectionSchema.safeParse({ propertyType: str("propertyType"), landZoning: str("landZoning") });
+        if (!input.success) return reply({ intent, ok: false, fields: issueCodes(input.error) }, 400);
+        await correctListingType(db, staff, id, input.data, ctx);
         return reply({ intent, ok: true });
       }
       case "phone": {
@@ -153,7 +161,7 @@ export default function ListingReview() {
             <HighlightedText text={title} spans={r.contacts[titleKey]} />
           </h1>
           <p className="mt-1 text-sm text-muted">
-            {t("moderation.review.ref", { id: l.id })} · {t(`listing.categories.${l.category}`)} · {t(`listing.types.${l.listingType}`)}
+            {t("moderation.review.ref", { id: l.id })} · {t(`propertyTypes.${l.propertyType}`)} · {t(`listing.types.${l.listingType}`)}
           </p>
         </div>
         <StatusBadge status={r.status} />
@@ -169,6 +177,8 @@ export default function ListingReview() {
         </Notice>
       )}
       {l.location.needsReview && <Warning>{t("moderation.review.locationFlag")}</Warning>}
+      {r.needsTypeReview && <Warning>{t("moderation.typeReview.hint")}</Warning>}
+      {res("type")?.ok && <Notice tone="success">{t("moderation.typeReview.saved")}</Notice>}
       {Object.keys(r.contacts).length > 0 && <Warning>{t("moderation.review.contactFlag")}</Warning>}
       {licenseFlag(r.submitterLicense) && (
         <Warning>
@@ -191,7 +201,7 @@ export default function ListingReview() {
           <Card title={t("moderation.review.details")}>
             <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
               <Row k={t("moderation.fields.price")} v={d.price === null ? t("listing.types.exchange") : <bdi>{formatPrice(d.price, r.currency, r.currencyDecimals, locale)}</bdi>} />
-              {l.rentPeriod && <Row k={t("moderation.review.rentPeriod")} v={t(l.rentPeriod === "monthly" ? "listing.perMonth" : "listing.perYear")} />}
+              {l.rentPeriod && <Row k={t("moderation.review.rentPeriod")} v={t(`listing.per.${l.rentPeriod}`)} />}
               <Row k={t("moderation.review.photos")} v={String(l.images.length)} />
             </dl>
             <div className="mt-4 flex flex-col gap-4">
@@ -221,8 +231,11 @@ export default function ListingReview() {
           <div className="rounded-2xl border border-border bg-card p-5">
             <FeatureGrid
               v={{
-                category: l.category,
+                propertyType: l.propertyType,
                 areaSqm: d.areaSqm,
+                landAreaSqm: d.landAreaSqm,
+                landZoning: d.landZoning,
+                apartmentStyle: d.apartmentStyle,
                 bedrooms: d.bedrooms,
                 bathrooms: d.bathrooms,
                 floors: d.floors,
@@ -336,6 +349,15 @@ export default function ListingReview() {
             )}
           </Card>
 
+          {r.canCorrectType && (r.needsTypeReview || res("type")) && (
+            <TypeCorrection
+              current={l.propertyType}
+              zoning={l.details.landZoning}
+              busy={busy === "type"}
+              error={res("type") && !res("type")!.ok ? (res("type")!.error ?? Object.values(res("type")!.fields ?? {})[0] ?? "invalid_input") : undefined}
+            />
+          )}
+
           {!r.blocked && !decided && <Decisions review={r} busy={busy} result={result} />}
 
           {role === "super_admin" && r.assignees && ["pending", "returned", "published", "reserved"].includes(r.status) && (
@@ -364,6 +386,42 @@ export default function ListingReview() {
 }
 
 type Review = ReturnType<typeof useLoaderData<typeof loader>>["review"];
+
+/** Correct or confirm the property type and land zoning of a listing migrated to the taxonomy (SPEC §4.1). Audited. */
+function TypeCorrection({ current, zoning, busy, error }: { current: PropertyType; zoning: string | null; busy: boolean; error?: string }) {
+  const t = useT();
+  const [type, setType] = useState<PropertyType>(current);
+  return (
+    <Card title={t("moderation.typeReview.title")}>
+      <Form method="post" className="flex flex-col gap-3" noValidate>
+        <input type="hidden" name="intent" value="type" />
+        {error && <Notice tone="error">{backofficeErrorText(t, error)}</Notice>}
+        <SelectField label={t("wizard.type.propertyType")} name="propertyType" value={type} onChange={(e) => setType(e.target.value as PropertyType)}>
+          {PROPERTY_GROUPS.map((g) => (
+            <optgroup key={g} label={t(`propertyGroups.${g}`)}>
+              {typesInGroup(g).map((p) => (
+                <option key={p} value={p}>
+                  {t(`propertyTypes.${p}`)}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </SelectField>
+        {type === "land" && (
+          <SelectField label={t("wizard.details.landZoning")} name="landZoning" defaultValue={zoning ?? ""} required>
+            <option value="">{t("wizard.details.notSet")}</option>
+            {LAND_ZONINGS.map((z) => (
+              <option key={z} value={z}>
+                {t(`landZoning.${z}`)}
+              </option>
+            ))}
+          </SelectField>
+        )}
+        <PrimaryButton busy={busy}>{t("moderation.typeReview.save")}</PrimaryButton>
+      </Form>
+    </Card>
+  );
+}
 
 /** Approve / return for changes / reject (SPEC §4.2). Reasons are shown to the lister; notes stay with staff. */
 function Decisions({ review: r, busy, result }: { review: Review; busy: unknown; result: ActionResult | undefined }) {

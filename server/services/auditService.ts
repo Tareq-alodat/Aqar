@@ -26,6 +26,7 @@ export const AUDIT_ACTIONS = [
   "listing_approved",
   "listing_rejected",
   "listing_returned",
+  "listing_type_corrected",
   "listing_resubmitted",
   "listing_contact_viewed",
   "contact_details_detected",

@@ -1,19 +1,31 @@
 import { z } from "zod";
 import {
   AMENITY_TAGS,
-  CATEGORIES,
+  PROPERTY_TYPES,
   FURNISHED_OPTIONS,
   LISTING_TYPES,
   OFFERS_VISIBILITIES,
   RENT_PERIODS,
   type AmenityTag,
-  type Category,
+  type PropertyType,
   type Furnished,
   type ListingStatus,
   type ListingType,
   type OffersVisibility,
   type RentPeriod,
 } from "../constants";
+import {
+  APARTMENT_STYLES,
+  allowedRentPeriods,
+  hasField,
+  LAND_ZONINGS,
+  photosRequired,
+  possibleRentPeriods,
+  typeConfig,
+  type ApartmentStyle,
+  type DetailField,
+  type LandZoning,
+} from "../propertyTypes";
 
 /**
  * Submit wizard (SPEC §7): one schema per step, shared by the page and
@@ -31,12 +43,16 @@ const optionalText = (max: number) => z.string().trim().max(max).nullable().opti
 /** Step 1 — also the body that creates a draft. */
 export const typeStepSchema = z
   .object({
-    category: z.enum(CATEGORIES),
+    propertyType: z.enum(PROPERTY_TYPES),
     listingType: z.enum(LISTING_TYPES),
     rentPeriod: z.enum(RENT_PERIODS).nullable(),
   })
   .strict()
-  .refine((v) => (v.listingType === "rent") === (v.rentPeriod !== null), { path: ["rentPeriod"], message: "rent_period" });
+  .refine((v) => (v.listingType === "rent") === (v.rentPeriod !== null), { path: ["rentPeriod"], message: "rent_period" })
+  // The type's rules (SPEC §4.1, app/shared/propertyTypes.ts): e.g. rooms are rent only; daily/weekly rent only for
+  // chalets, farms, hotel apartments and furnished apartments (furnishing is checked again on submit).
+  .refine((v) => typeConfig(v.propertyType).listingTypes.includes(v.listingType), { path: ["listingType"], message: "listing_type" })
+  .refine((v) => v.rentPeriod === null || possibleRentPeriods(v.propertyType).includes(v.rentPeriod), { path: ["rentPeriod"], message: "rent_period" });
 export type TypeStep = z.infer<typeof typeStepSchema>;
 
 export const lngLatSchema = z.object({ lng: z.number().min(-180).max(180), lat: z.number().min(-90).max(90) }).strict();
@@ -60,6 +76,10 @@ export const detailsStepSchema = z
   .object({
     price: z.number().min(0).max(100_000_000_000).nullable().optional(),
     areaSqm: z.number().positive().max(100_000_000).nullable().optional(),
+    /** Types built on their own plot (SPEC §4.1): the plot's area. Land listings use `areaSqm`. */
+    landAreaSqm: z.number().positive().max(100_000_000).nullable().optional(),
+    landZoning: z.enum(LAND_ZONINGS).nullable().optional(),
+    apartmentStyle: z.enum(APARTMENT_STYLES).nullable().optional(),
     bedrooms: count(50).nullable().optional(),
     bathrooms: count(50).nullable().optional(),
     floors: count(200).nullable().optional(),
@@ -111,7 +131,7 @@ export interface DraftView {
   id: number;
   status: ListingStatus;
   countryCode: string;
-  category: Category;
+  propertyType: PropertyType;
   listingType: ListingType;
   rentPeriod: RentPeriod | null;
   location: {
@@ -127,6 +147,9 @@ export interface DraftView {
   details: {
     price: number | null;
     areaSqm: number | null;
+    landAreaSqm: number | null;
+    landZoning: LandZoning | null;
+    apartmentStyle: ApartmentStyle | null;
     bedrooms: number | null;
     bathrooms: number | null;
     floors: number | null;
@@ -160,8 +183,35 @@ export interface SubmitRequirements {
   requiredIdentifiers: string[];
 }
 
-/** Photos are required except for land (milestone 6 decision; SPEC §4.4). */
-export const photosRequired = (category: Category) => category !== "land";
+/** Photos are required except for land (SPEC §4.4), per the type config. */
+export { photosRequired };
+
+/**
+ * Detail fields saved for a type that the type does not have (SPEC §4.1): they are cleared when the type
+ * changes and refused when saved. Maps the step's keys to the config's field names.
+ */
+export const DETAIL_FIELD_OF = {
+  bedrooms: "bedrooms",
+  bathrooms: "bathrooms",
+  floors: "floors",
+  floorNumber: "floorNumber",
+  ageYears: "ageYears",
+  furnished: "furnished",
+  parking: "parking",
+  garden: "garden",
+  pool: "pool",
+  elevator: "elevator",
+  amenities: "amenities",
+} as const satisfies Partial<Record<keyof DetailsStep, DetailField>>;
+
+/** Whether a details-step key applies to the type (price, area, titles and descriptions always do). */
+export function detailApplies(type: PropertyType, key: keyof DetailsStep): boolean {
+  if (key === "landZoning") return type === "land";
+  if (key === "apartmentStyle") return type === "apartment";
+  if (key === "landAreaSqm") return typeConfig(type).ownPlot;
+  const field = (DETAIL_FIELD_OF as Partial<Record<keyof DetailsStep, DetailField>>)[key];
+  return field ? hasField(type, field) : true;
+}
 
 /** Fields still needed before the draft can be submitted (the phone and the terms are checked at submit). */
 export function missingForSubmit(d: DraftView, req: SubmitRequirements): MissingField[] {
@@ -171,7 +221,12 @@ export function missingForSubmit(d: DraftView, req: SubmitRequirements): Missing
   for (const key of req.requiredIdentifiers) if (!d.identifiers[key]) missing.push({ step: "location", field: `identifiers.${key}` });
   if (d.listingType !== "exchange" && d.details.price === null) missing.push({ step: "details", field: "price" });
   if (!d.details.titleAr?.trim() && !d.details.titleEn?.trim()) missing.push({ step: "details", field: "title" });
-  if (photosRequired(d.category) && d.images.length === 0) missing.push({ step: "photos", field: "images" });
+  if (photosRequired(d.propertyType) && d.images.length === 0) missing.push({ step: "photos", field: "images" });
+  // The type's rules (SPEC §4.1): land needs its zoning; the listing and rent types must suit the type
+  // (short-term rent for apartments only when furnished).
+  if (d.propertyType === "land" && !d.details.landZoning) missing.push({ step: "details", field: "landZoning" });
+  if (!typeConfig(d.propertyType).listingTypes.includes(d.listingType)) missing.push({ step: "type", field: "listingType" });
+  if (d.rentPeriod && !allowedRentPeriods(d.propertyType, d.details.furnished).includes(d.rentPeriod)) missing.push({ step: "type", field: "rentPeriod" });
   return missing;
 }
 

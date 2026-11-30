@@ -1,3 +1,4 @@
+import { typeConfig } from "~/shared/propertyTypes";
 import { lazy, Suspense, useMemo, useState, useSyncExternalStore } from "react";
 import type { AreaSummary } from "~/components/map/types";
 import { useTheme } from "~/hooks/useTheme";
@@ -130,7 +131,7 @@ export function StepLocation({
         <IdentifierInputs
           key={s.key}
           scheme={s}
-          category={draft.category}
+          propertyType={draft.propertyType}
           value={identifiers[s.key]}
           errors={errors}
           onChange={(v) => changeIdentifier(s.key, v)}
@@ -220,19 +221,19 @@ function AddressInput({ f, value, error, onChange }: { f: WizardField; value: st
 
 function IdentifierInputs({
   scheme,
-  category,
+  propertyType,
   value,
   errors,
   onChange,
 }: {
   scheme: WizardIdentifier;
-  category: DraftView["category"];
+  propertyType: DraftView["propertyType"];
   value: string | Record<string, string> | undefined;
   errors: FieldErrors;
   onChange: (v: string | Record<string, string>) => void;
 }) {
   const t = useT();
-  const parts = scheme.parts?.filter((p) => p.key !== "apartment" || category === "apartment") ?? null;
+  const parts = scheme.parts?.filter((p) => p.key !== "apartment" || typeConfig(propertyType).unit) ?? null;
   const values = typeof value === "object" ? value : {};
   const schemeError = Object.entries(errors).find(([k]) => k === `identifiers.${scheme.key}` || k.startsWith(`identifiers.${scheme.key}.`));
   const partError = (key: string) => errors[`identifiers.${scheme.key}.${key}`];

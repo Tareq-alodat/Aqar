@@ -91,7 +91,7 @@ function expectNoLeak(html: string, r: Row) {
 
 describe("listing detail page", () => {
   it("renders an approximate listing in Arabic without leaking private data", async () => {
-    const r = await find({ status: "published", category: "apartment" });
+    const r = await find({ status: "published", property_type: "apartment" });
     const res = await request(server.app).get(`/ar/property/${r.id}-${r.slug}`);
     expect(res.status).toBe(200);
     expect(res.text).toContain('dir="rtl"');
@@ -111,7 +111,7 @@ describe("listing detail page", () => {
   });
 
   it("renders listings in English with no exact_only or admin_only address fields", async () => {
-    const r = await find({ status: "published", category: "apartment" });
+    const r = await find({ status: "published", property_type: "apartment" });
     const res = await request(server.app).get(`/en/property/${r.id}-${r.slug}`);
     expect(res.status).toBe(200);
     expect(res.text).toContain('dir="ltr"');
@@ -192,7 +192,7 @@ describe("submit wizard pages", () => {
       .post("/api/v1/my/listings")
       .set("Origin", BASE)
       .set("Cookie", cookie)
-      .send({ category: "apartment", listingType: "sale", rentPeriod: null });
+      .send({ propertyType: "apartment", listingType: "sale", rentPeriod: null });
     expect(res.status).toBe(201);
     return res.body.id as number;
   };
@@ -205,7 +205,7 @@ describe("submit wizard pages", () => {
     const page = await request(server.app).get("/en/listings/new").set("Cookie", await login("owner2@aqar.test"));
     expect(page.status).toBe(200);
     expect(page.headers["cache-control"]).toBe("private, no-store");
-    expect(page.text).toContain('name="category"');
+    expect(page.text).toContain('name="propertyType"');
     expect(page.text).toContain('<meta name="robots" content="noindex"/>');
 
     const adminPage = await request(server.app).get("/en/listings/new").set("Cookie", await login("admin@aqar.test"));
@@ -221,7 +221,7 @@ describe("submit wizard pages", () => {
       .set("Origin", BASE)
       .set("Cookie", cookie)
       .type("form")
-      .send({ category: "house", listingType: "rent" });
+      .send({ propertyType: "house", listingType: "rent" });
     expect(res.status).toBe(302);
     const m = /^\/ar\/listings\/(\d+)\/edit\?step=location$/.exec(res.headers.location ?? "");
     expect(m).not.toBeNull();
@@ -299,7 +299,7 @@ describe("form controls have an id or a name (browser 'form field' issue)", () =
   it("on the map, auth, wizard and back-office pages; ids are unique per page", async () => {
     const owner = await login("owner1@aqar.test");
     const admin = await login("admin@aqar.test");
-    const draft = await request(server.app).post("/api/v1/my/listings").set("Origin", BASE).set("Cookie", owner).send({ category: "apartment", listingType: "sale", rentPeriod: null });
+    const draft = await request(server.app).post("/api/v1/my/listings").set("Origin", BASE).set("Cookie", owner).send({ propertyType: "apartment", listingType: "sale", rentPeriod: null });
     const pages: Array<[string, string | undefined]> = [
       ["/ar/jo/map", undefined],
       ["/en/jo/map?type=rent", undefined],

@@ -99,7 +99,7 @@ export default function NewListingPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{title}</p>
                     <p className="text-xs text-muted">
-                      {t(`listing.categories.${d.category}`)} · {t(`listing.types.${d.listingType}`)} · {t("wizard.drafts.updated", { date: date(d.updatedAt) })}
+                      {t(`propertyTypes.${d.propertyType}`)} · {t(`listing.types.${d.listingType}`)} · {t("wizard.drafts.updated", { date: date(d.updatedAt) })}
                     </p>
                   </div>
                   <Link to={`/${locale}/listings/${d.id}/edit?step=location`} className="rounded-lg px-3 py-1.5 text-sm font-medium text-primary-text hover:bg-card">

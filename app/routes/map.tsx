@@ -197,12 +197,12 @@ export default function MapPage() {
     return {
       id: p.id,
       slug: null, // the detail page redirects to the full URL
-      title: t(`listing.categories.${p.category}`),
+      title: t(`propertyTypes.${p.property_type}`),
       price: p.price,
       currency: p.currency,
       listingType: p.listing_type,
       rentPeriod: p.rent_period,
-      category: p.category,
+      propertyType: p.property_type,
       areaName: null,
       bedrooms: null,
       bathrooms: null,

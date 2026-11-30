@@ -54,7 +54,7 @@ export async function createListingAction(context: AppLoadContext, request: Requ
   const form = await request.formData();
   const rent = form.get("rentPeriod");
   const parsed = typeStepSchema.safeParse({
-    category: form.get("category"),
+    propertyType: form.get("propertyType"),
     listingType: form.get("listingType"),
     // Without JavaScript the rent-period choice may not be shown yet: default to monthly (editable in the wizard).
     rentPeriod: form.get("listingType") === "rent" ? (typeof rent === "string" && rent ? rent : "monthly") : null,

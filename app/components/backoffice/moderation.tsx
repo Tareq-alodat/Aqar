@@ -1,4 +1,4 @@
-import { BadgeAlert, AlertTriangle, Clock, MapPinOff, MessageSquareWarning, RotateCcw } from "lucide-react";
+import { BadgeAlert, AlertTriangle, Clock, MapPinOff, MessageSquareWarning, RotateCcw, Shapes } from "lucide-react";
 import type { ReactNode } from "react";
 import { useT } from "~/i18n/useT";
 import type { ListingStatus } from "~/shared/constants";
@@ -26,8 +26,8 @@ export function StatusBadge({ status }: { status: ListingStatus }) {
   );
 }
 
-export function Flag({ icon, tone = "warn", children }: { icon: "location" | "contact" | "overdue" | "resubmitted" | "license"; tone?: "warn" | "info"; children: ReactNode }) {
-  const Icon = { location: MapPinOff, contact: MessageSquareWarning, overdue: Clock, resubmitted: RotateCcw, license: BadgeAlert }[icon];
+export function Flag({ icon, tone = "warn", children }: { icon: "location" | "contact" | "overdue" | "resubmitted" | "license" | "type"; tone?: "warn" | "info"; children: ReactNode }) {
+  const Icon = { location: MapPinOff, contact: MessageSquareWarning, overdue: Clock, resubmitted: RotateCcw, license: BadgeAlert, type: Shapes }[icon];
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${

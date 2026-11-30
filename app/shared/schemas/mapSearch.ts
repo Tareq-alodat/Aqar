@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { CATEGORIES, LISTING_TYPES, type Category, type ListingType } from "../constants";
+import { PROPERTY_TYPES, LISTING_TYPES, type PropertyType, type ListingType } from "../constants";
+import { groupOf, PROPERTY_GROUPS, type PropertyGroup } from "../propertyTypes";
 import { ACTIVE_COUNTRIES, toCountryCode } from "../countries";
 import type { BBox } from "../geo";
 import { decodePolyline, encodePolyline, type LngLatPair } from "../polyline";
@@ -7,7 +8,8 @@ import { decodePolyline, encodePolyline, type LngLatPair } from "../polyline";
 /**
  * Map search state (SPEC §5.2–5.4). One definition for the URL (`useMapUrlState`),
  * the page loader and `/api/v1/map/*` + `/api/v1/listings`:
- * `?lat=31.95&lng=35.91&z=12&type=sale&cat=apartment&minPrice=50000&beds=2,3&poly=<encoded>`.
+ * `?lat=31.95&lng=35.91&z=12&type=sale&g=residential&pt=apartment,villa&minPrice=50000&beds=2,3&poly=<encoded>`.
+ * Property group `g` and types `pt` (SPEC §4.1); the old `cat=` is still read (`LEGACY_CAT`).
  * Text search (§5.6, milestone 4b) adds `q`, `near=lng,lat&radius=` and `in=view`.
  * URLs are parsed leniently (bad values are dropped); the API is strict (400).
  */
@@ -44,7 +46,10 @@ export interface LngLat {
 
 export interface SearchFilters {
   type?: ListingType;
-  cat?: Category;
+  /** Property group (chips). */
+  g?: PropertyGroup;
+  /** Property types (multi-select), within `g` when both are set. */
+  pt?: PropertyType[];
   minPrice?: number;
   maxPrice?: number;
   minArea?: number;
@@ -122,7 +127,10 @@ const csv = z
 /** Filter fields as URL strings → typed values. */
 const FILTER_FIELDS = {
   type: z.enum(LISTING_TYPES),
-  cat: z.enum(CATEGORIES),
+  g: z.enum(PROPERTY_GROUPS),
+  pt: csv
+    .pipe(z.array(z.enum(PROPERTY_TYPES)).min(1).max(PROPERTY_TYPES.length))
+    .transform((xs) => [...new Set(xs)].sort()),
   minPrice: money,
   maxPrice: money,
   minArea: sqm,
@@ -163,6 +171,31 @@ function orderRange(f: SearchFilters, min: "minPrice" | "minArea", max: "maxPric
   }
 }
 
+/** The five categories before the taxonomy (SPEC §4.1) → the new filters. */
+export const LEGACY_CAT = {
+  house: { pt: ["house"] },
+  apartment: { pt: ["apartment"] },
+  land: { pt: ["land"] },
+  villa: { pt: ["villa"] },
+  commercial: { g: "commercial" },
+} as const satisfies Record<string, Pick<SearchFilters, "g" | "pt">>;
+
+/** Types outside the chosen group are dropped (and the type list with them if none is left). */
+function normalizeTypes(f: SearchFilters) {
+  if (f.g && f.pt) {
+    const kept = f.pt.filter((t) => groupOf(t) === f.g);
+    if (kept.length) f.pt = kept;
+    else delete f.pt;
+  }
+}
+
+/** The property types a search allows (undefined = all): the chosen types, else the group's. */
+export function searchTypes(f: SearchFilters): PropertyType[] | undefined {
+  if (f.pt?.length) return f.pt;
+  if (f.g) return PROPERTY_TYPES.filter((t) => groupOf(t) === f.g);
+  return undefined;
+}
+
 export function decodePolygon(value: string): LngLatPair[] | null {
   const points = decodePolyline(value);
   if (!points || points.length < 3) return null;
@@ -198,6 +231,14 @@ export function parseMapSearch(params: Params): ParseResult {
   }
   orderRange(filters, "minPrice", "maxPrice");
   orderRange(filters, "minArea", "maxArea");
+  normalizeTypes(filters);
+  // Links from before the taxonomy (`cat=`, SPEC §4.1): read once, written back as g/pt.
+  const rawCat = getParam(params, "cat");
+  if (rawCat !== undefined && !filters.g && !filters.pt) {
+    const legacy = (LEGACY_CAT as Record<string, Pick<SearchFilters, "g" | "pt">>)[rawCat];
+    if (legacy) Object.assign(filters, legacy);
+    else invalid.push("cat");
+  }
 
   let view: MapView | undefined;
   const rawView = { lat: getParam(params, "lat"), lng: getParam(params, "lng"), z: getParam(params, "z") };

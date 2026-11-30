@@ -29,7 +29,7 @@ function buildApp() {
   return a;
 }
 
-type Card = { id: number; title: string; category: string; areaName: string | null };
+type Card = { id: number; title: string; propertyType: string; areaName: string | null };
 
 /** Every result card of a search (all pages). */
 async function search(qs: string): Promise<{ total: number; items: Card[] }> {
@@ -86,7 +86,7 @@ describe("text search (q)", () => {
     expect(base.length).toBeGreaterThan(0);
     for (const variant of ["شقه", "شَقَّة", "شقـــة"]) expect(ids(await search(q(variant))), variant).toEqual(base);
     const apartments = await search(q("شقة"));
-    for (const i of apartments.items) expect(i.category).toBe("apartment");
+    for (const i of apartments.items) expect(i.propertyType).toBe("apartment");
 
     const abdoun = ids(await search(q("عبدون")));
     expect(ids(await search(q("عبدوم")))).toEqual(abdoun);
@@ -97,7 +97,7 @@ describe("text search (q)", () => {
   it("needs every word to match, skipping stop words", async () => {
     const khalda = await area("area", "Khalda");
     const inKhalda = await publishedInside(khalda.id);
-    const villas = await db("properties").whereIn("id", inKhalda).where({ category: "villa" }).orderBy("id").pluck("id");
+    const villas = await db("properties").whereIn("id", inKhalda).where({ property_type: "villa" }).orderBy("id").pluck("id");
     expect(villas.length).toBeGreaterThan(0);
     expect(ids(await search(q("فيلا في خلدا")))).toEqual(villas);
     expect(ids(await search(q("villa in khalda")))).toEqual(villas);
@@ -211,7 +211,7 @@ describe("near me", () => {
     const both = await search(`${near(10)}&${q("شقة")}`);
     const onlyNear = await search(near(10));
     expect(both.total).toBeLessThanOrEqual(onlyNear.total);
-    for (const i of both.items) expect(i.category).toBe("apartment");
+    for (const i of both.items) expect(i.propertyType).toBe("apartment");
     const points = await request(app).get(`/api/v1/map/points?country=JO&${near(10)}`);
     expect(points.body.features).toHaveLength(onlyNear.total);
   });
@@ -271,5 +271,26 @@ describe("GET /api/v1/areas/suggest", () => {
     expect(Number(limited.headers["retry-after"])).toBeGreaterThan(0);
     for (let i = 0; i < 100; i++) expect((await request(fresh).get("/api/v1/health")).status).toBe(200);
     expect((await request(fresh).get("/api/v1/health")).status).toBe(429);
+  });
+});
+
+describe("type words (SPEC §5.6, §4.1)", () => {
+  it("a type word in the query becomes a type filter; the rest is matched as text", async () => {
+    const villas = await db("properties").where({ status: "published", property_type: "villa" }).orderBy("id").pluck("id");
+    expect(villas.length).toBeGreaterThan(0);
+    // Every villa, whatever its title says.
+    expect(ids(await search(q("فلل")))).toEqual(villas);
+    expect(ids(await search(q("villas")))).toEqual(villas);
+    // Type word + place: apartments in Abdoun only.
+    const flats = await search(q("شقق عبدون"));
+    for (const i of flats.items) expect(i.propertyType).toBe("apartment");
+    const abdoun = new Set(ids(await search(q("عبدون"))));
+    for (const id of ids(flats)) expect(abdoun.has(id)).toBe(true);
+    // An explicit type filter wins over the word.
+    for (const i of (await search(`${q("شقق")}&pt=villa`)).items) expect(i.propertyType).toBe("villa");
+    // Pins agree with the list.
+    const points = await request(app).get(`/api/v1/map/points?country=JO&${q("شقق عبدون")}`);
+    expect(points.body.features.length).toBe(flats.total);
+    expect(points.body.bbox).not.toBeNull();
   });
 });

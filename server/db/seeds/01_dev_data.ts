@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Knex } from "knex";
-import { AMENITY_TAGS, type Category, type ListingStatus, type ListingType, type ReturnField } from "../../../app/shared/constants";
+import { AMENITY_TAGS, type PropertyType, type ListingStatus, type ListingType, type ReturnField } from "../../../app/shared/constants";
 import { COMMISSION_TERMS_VERSION } from "../../../app/shared/terms";
 import { env, requireSecrets } from "../../env";
 import { protectPhone } from "../../services/cryptoService";
@@ -17,7 +17,7 @@ import { addDays, todayIn } from "../../../app/shared/license";
 import sharp from "sharp";
 import { importBoundaries } from "../boundaries/importBoundaries";
 import { truncateForDev } from "../devTruncate";
-import { KIND_KEYWORDS_BY_CATEGORY, realisticPoint, seedFixtureListings } from "./support/fixtureListings";
+import { KIND_KEYWORDS_BY_TYPE, realisticPoint, seedFixtureListings } from "./support/fixtureListings";
 import { createPhotoSource, type PhotoMode } from "./support/photos";
 
 /**
@@ -58,18 +58,21 @@ interface AreaRow {
 interface ListingPlan {
   owner: number;
   area: AreaRow;
-  category: Category;
+  propertyType: CoreType;
   type: ListingType;
   status: ListingStatus;
   point?: LngLat;
 }
 
-const CATEGORY_NAMES: Record<Category, [string, string]> = {
+/** The scenario listings use five types (the fixture listings cover all of SPEC §4.1). */
+type CoreType = Extract<PropertyType, "apartment" | "villa" | "house" | "land" | "shop">;
+
+const CATEGORY_NAMES: Record<CoreType, [string, string]> = {
   apartment: ["شقة", "Apartment"],
   villa: ["فيلا", "Villa"],
   house: ["بيت", "House"],
   land: ["أرض", "Land"],
-  commercial: ["محل تجاري", "Commercial unit"],
+  shop: ["محل تجاري", "Shop"],
 };
 const TYPE_NAMES: Record<ListingType, [string, string]> = {
   sale: ["للبيع", "for sale"],
@@ -78,15 +81,15 @@ const TYPE_NAMES: Record<ListingType, [string, string]> = {
 };
 
 /** Categories of the first five listings, which carry identifiers (land, duplicate villas, same-building apartments). */
-const IDENTIFIER_CATEGORIES: readonly Category[] = ["land", "villa", "villa", "apartment", "apartment"];
+const IDENTIFIER_CATEGORIES: readonly CoreType[] = ["land", "villa", "villa", "apartment", "apartment"];
 
 /** Price ranges in JOD (rent = monthly). */
-const PRICE: Record<Category, { sale: [number, number]; rent: [number, number] }> = {
+const PRICE: Record<CoreType, { sale: [number, number]; rent: [number, number] }> = {
   apartment: { sale: [55_000, 260_000], rent: [300, 1_500] },
   villa: { sale: [320_000, 1_200_000], rent: [1_500, 6_000] },
   house: { sale: [110_000, 420_000], rent: [450, 2_000] },
   land: { sale: [40_000, 850_000], rent: [200, 1_000] },
-  commercial: { sale: [150_000, 650_000], rent: [800, 5_000] },
+  shop: { sale: [150_000, 650_000], rent: [800, 5_000] },
 };
 
 export interface SeedOptions {
@@ -247,7 +250,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
 
   // ── Listing plan: 40 published, 3 pending, 2 sold ───────────────────────
   const plan: ListingPlan[] = [];
-  const categories: Category[] = ["apartment", "apartment", "apartment", "villa", "house", "land", "commercial"];
+  const categories: CoreType[] = ["apartment", "apartment", "apartment", "villa", "house", "land", "shop"];
   const types: ListingType[] = ["sale", "sale", "rent", "rent", "sale", "exchange"];
   const location = (i: number) => (i < 30 ? seedAreas[i % seedAreas.length]! : i < 36 ? otherCities[i % 3]! : amman);
   for (let i = 0; i < 40; i++) {
@@ -256,39 +259,39 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     // The first five get land-registry identifiers below, so their categories are fixed.
     const category = IDENTIFIER_CATEGORIES[i] ?? pick(categories);
     const type = i < IDENTIFIER_CATEGORIES.length ? "sale" : category === "land" ? pick<ListingType>(["sale", "sale", "exchange"]) : pick(types);
-    plan.push({ owner, area: location(i), category, type, status: "published" });
+    plan.push({ owner, area: location(i), propertyType: category, type, status: "published" });
   }
   for (let i = 0; i < 3; i++) {
-    plan.push({ owner: owners[i]!, area: seedAreas[i]!, category: "apartment", type: "sale", status: "pending" });
+    plan.push({ owner: owners[i]!, area: seedAreas[i]!, propertyType: "apartment", type: "sale", status: "pending" });
   }
   // Pending listing whose pin is outside every boundary (~1 km across the border north of Ramtha, no area centroid within
   // 5 km) → location review with no area.
   plan[42]!.point = { lng: 36.0105, lat: 32.67 };
   for (let i = 0; i < 2; i++) {
-    plan.push({ owner: agents[i]!, area: seedAreas[3 + i]!, category: "apartment", type: "sale", status: "sold" });
+    plan.push({ owner: agents[i]!, area: seedAreas[3 + i]!, propertyType: "apartment", type: "sale", status: "sold" });
   }
   // Moderation examples (milestone 7b): one returned for changes (owner1), one rejected (owner2).
   const RETURNED_AT = plan.length;
-  plan.push({ owner: owners[0]!, area: seedAreas[1]!, category: "apartment", type: "rent", status: "returned" });
-  plan.push({ owner: owners[1]!, area: seedAreas[2]!, category: "villa", type: "sale", status: "rejected" });
+  plan.push({ owner: owners[0]!, area: seedAreas[1]!, propertyType: "apartment", type: "rent", status: "returned" });
+  plan.push({ owner: owners[1]!, area: seedAreas[2]!, propertyType: "villa", type: "sale", status: "rejected" });
 
   // ── Insert listings ──────────────────────────────────────────────────────
   const ids: number[] = [];
   const corePhotos: Parameters<typeof photos.forListings>[0] = [];
   for (const [i, p] of plan.entries()) {
     // Neighbourhoods: anywhere in the cell; cities: around the town centre (not across the whole district).
-    const point = p.point ?? (await realisticPoint(knex, { id: p.area.id, level: p.area.level, nameAr: p.area.name_ar }, p.category, pointRandom, 1000 + i));
+    const point = p.point ?? (await realisticPoint(knex, { id: p.area.id, level: p.area.level, nameAr: p.area.name_ar }, p.propertyType, pointRandom, 1000 + i));
     const match = await findAdminAreaForPoint(knex, "JO", point);
     const area = match ? areas.find((a) => a.id === match.areaId) : undefined;
     // Every listing is public as an approximate area (milestone 6 decision).
     const display = computeDisplayPoint(point, random);
-    const [catAr, catEn] = CATEGORY_NAMES[p.category];
+    const [catAr, catEn] = CATEGORY_NAMES[p.propertyType];
     const [typeAr, typeEn] = TYPE_NAMES[p.type];
     const placeAr = area?.name_ar ?? p.area.name_ar;
     const placeEn = area?.name_en ?? p.area.name_en;
-    const range = p.type === "exchange" ? null : PRICE[p.category][p.type === "rent" ? "rent" : "sale"];
+    const range = p.type === "exchange" ? null : PRICE[p.propertyType][p.type === "rent" ? "rent" : "sale"];
     const price = range ? Math.round(between(range[0], range[1]) / (p.type === "rent" ? 10 : 1000)) * (p.type === "rent" ? 10 : 1000) : null;
-    const isLand = p.category === "land";
+    const isLand = p.propertyType === "land";
     const ownerPhone = protectPhone(phone(), "JO", secrets);
     const publishedAt = p.status === "published" || p.status === "sold" ? knex.raw(`now() - interval '${45 - i} days'`) : null;
 
@@ -307,21 +310,22 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
         status_reason: SEED_REASONS[p.status] ?? null,
         returned_fields: p.status === "returned" ? SEED_RETURNED_FIELDS : null,
         description_en: i % 7 === 6 ? null : `${catEn} ${typeEn} in ${placeEn}. Development sample data.`,
-        category: p.category,
+        property_type: p.propertyType,
+        land_zoning: isLand ? pick(["residential_a", "residential_b", "residential_c", "agricultural"] as const) : null,
         listing_type: p.type,
         rent_period: p.type === "rent" ? pick(["monthly", "monthly", "yearly"]) : null,
         price,
-        area_sqm: isLand ? Math.round(between(500, 5000)) : Math.round(between(80, p.category === "villa" ? 900 : 350)),
-        bedrooms: isLand || p.category === "commercial" ? null : Math.round(between(1, p.category === "villa" ? 7 : 4)),
-        bathrooms: isLand ? null : Math.round(between(1, p.category === "villa" ? 6 : 3)),
-        floors: p.category === "villa" || p.category === "house" ? Math.round(between(1, 3)) : null,
-        floor_number: p.category === "apartment" ? Math.round(between(0, 6)) : null,
+        area_sqm: isLand ? Math.round(between(500, 5000)) : Math.round(between(80, p.propertyType === "villa" ? 900 : 350)),
+        bedrooms: isLand || p.propertyType === "shop" ? null : Math.round(between(1, p.propertyType === "villa" ? 7 : 4)),
+        bathrooms: isLand || p.propertyType === "shop" ? null : Math.round(between(1, p.propertyType === "villa" ? 6 : 3)),
+        floors: p.propertyType === "villa" || p.propertyType === "house" ? Math.round(between(1, 3)) : null,
+        floor_number: p.propertyType === "apartment" ? Math.round(between(0, 6)) : p.propertyType === "shop" ? 0 : null,
         age_years: isLand ? null : Math.round(between(0, 30)),
         parking: !isLand && random() > 0.3,
-        garden: p.category === "villa" || (p.category === "house" && random() > 0.5),
-        pool: p.category === "villa" && random() > 0.5,
-        elevator: p.category === "apartment" && random() > 0.4,
-        furnished: isLand ? null : pick(["yes", "no", "no", "partial"]),
+        garden: p.propertyType === "villa" || (p.propertyType === "house" && random() > 0.5),
+        pool: p.propertyType === "villa" && random() > 0.5,
+        elevator: p.propertyType === "apartment" && random() > 0.4,
+        furnished: isLand || p.propertyType === "shop" ? null : pick(["yes", "no", "no", "partial"]),
         point: knex.raw("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", [point.lng, point.lat]),
         display_point: knex.raw("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", [display.lng, display.lat]),
         location_precision: "approximate",
@@ -332,7 +336,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
                 street: `شارع ${pick(["الملكة رانيا", "زهران", "مكة", "الأمير حسن", "عبدالله غوشة"])}`,
                 building_number: String(Math.round(between(1, 120))),
                 // admin_only in Jordan (SPEC §2.3): never shown publicly.
-                ...(p.category === "apartment" ? { apartment_number: String(1 + Math.floor(extra() * 20)) } : {}),
+                ...(p.propertyType === "apartment" ? { apartment_number: String(1 + Math.floor(extra() * 20)) } : {}),
               },
         ),
         amenities: isLand ? [] : AMENITY_TAGS.filter(() => extra() < 0.3),
@@ -342,7 +346,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
         is_featured: p.status === "published" && i % 9 === 0,
         // Never-public listings have no views.
         view_count: p.status === "pending" || p.status === "returned" || p.status === "rejected" ? 0 : Math.round(between(5, 900)),
-        slug: `${p.category}-${p.type}-${placeEn}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+        slug: `${p.propertyType}-${p.type}-${placeEn}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
         published_at: publishedAt,
         // Submitted listings accepted the commission terms (milestone 6); dated in the past so the
         // seed does not use up today's submission limit.
@@ -361,12 +365,12 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     {
       const count = 3 + (i % 4);
       if (options.photos === "placeholder") {
-        const list = await photos.placeholders(row.id, p.category, count);
+        const list = await photos.placeholders(row.id, p.propertyType, count);
         await knex("property_images").insert(
           list.map((ph, n) => ({ property_id: row.id, url: ph.url, thumbnail_url: ph.thumbnailUrl, width: ph.width, height: ph.height, order_index: n })),
         );
       } else {
-        corePhotos.push({ propertyId: row.id, key: `core-${i}`, kind: p.category, category: p.category, photoSets: KIND_KEYWORDS_BY_CATEGORY[p.category], point, count });
+        corePhotos.push({ propertyId: row.id, key: `core-${i}`, kind: p.propertyType, propertyType: p.propertyType, photoSets: KIND_KEYWORDS_BY_TYPE[p.propertyType], point, count });
       }
     }
 
@@ -457,7 +461,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   // ── Property identifiers (SPEC §2.4) ─────────────────────────────────────
   const scheme = await getIdentifierScheme(knex, "jo_land_parcel");
   if (!scheme) throw new Error("jo_land_parcel scheme missing (run migrations)");
-  const addIdentifier = async (propertyId: number, category: Category, input: IdentifierInput, verified = false) => {
+  const addIdentifier = async (propertyId: number, category: PropertyType, input: IdentifierInput, verified = false) => {
     const n = normalizeIdentifier(scheme, input, category);
     await knex("property_identifiers").insert({
       property_id: propertyId,

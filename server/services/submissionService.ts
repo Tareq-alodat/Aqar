@@ -10,7 +10,7 @@ import {
   MAX_PHOTOS,
   RETURN_FIELDS,
   type AmenityTag,
-  type Category,
+  type PropertyType,
   type CommissionPayerType,
   type Furnished,
   type ListingStatus,
@@ -24,6 +24,8 @@ import { detectContacts } from "../../app/shared/contactDetails";
 import { maskPhone, normalizePhone } from "../../app/shared/phone";
 import { buildAddressSchema, type CountryAddressField } from "../../app/shared/schemas/address";
 import {
+  type DETAIL_FIELD_OF,
+  detailApplies,
   hasAtMostDecimals,
   missingForSubmit,
   type DetailsStep,
@@ -35,6 +37,7 @@ import {
   type SubmitRequirements,
   type TypeStep,
 } from "../../app/shared/schemas/listingForm";
+import { typeConfig, type ApartmentStyle, type LandZoning } from "../../app/shared/propertyTypes";
 import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
 import type { Secrets } from "../env";
 import { getCountryAddressFields, getCountrySubmissionInfo, type CountrySubmissionInfo } from "./countryService";
@@ -170,7 +173,7 @@ export async function createDraft(deps: SubmissionDeps, user: Lister, countryCod
       .insert({
         owner_id: user.id,
         country_code: countryCode,
-        category: type.category,
+        property_type: type.propertyType,
         listing_type: type.listingType,
         rent_period: type.rentPeriod,
         status: "draft",
@@ -185,10 +188,14 @@ interface DraftRow {
   owner_id: number;
   status: ListingStatus;
   country_code: string;
-  category: Category;
+  property_type: PropertyType;
   listing_type: ListingType;
   rent_period: RentPeriod | null;
   admin_area_id: number | null;
+  land_zoning: LandZoning | null;
+  apartment_style: ApartmentStyle | null;
+  land_area_sqm: string | null;
+  needs_type_review: boolean;
   needs_location_review: boolean;
   address: Record<string, string>;
   price: string | null;
@@ -222,7 +229,7 @@ const DRAFT_COLUMNS = [
   "owner_id",
   "status",
   "country_code",
-  "category",
+  "property_type",
   "listing_type",
   "rent_period",
   "admin_area_id",
@@ -230,6 +237,10 @@ const DRAFT_COLUMNS = [
   "address",
   "price",
   "area_sqm",
+  "land_area_sqm",
+  "land_zoning",
+  "apartment_style",
+  "needs_type_review",
   "bedrooms",
   "bathrooms",
   "floors",
@@ -286,9 +297,9 @@ async function identifierSchemes(db: Knex, fields: CountryAddressField[]): Promi
 }
 
 /** Stored identifier value → the form's input (parts split back; optional parts are last). */
-function identifierToInput(scheme: IdentifierScheme, value: string, category: Category): string | Record<string, string> {
+function identifierToInput(scheme: IdentifierScheme, value: string, propertyType: PropertyType): string | Record<string, string> {
   if (!scheme.parts) return value;
-  const parts = scheme.parts.filter((p) => p.key !== "apartment" || category === "apartment");
+  const parts = scheme.parts.filter((p) => p.key !== "apartment" || typeConfig(propertyType).unit);
   const values = value.split(IDENT_SEPARATOR);
   const out: Record<string, string> = {};
   parts.forEach((p, i) => {
@@ -306,7 +317,7 @@ function toView(row: DraftRow, extra: { path: DraftView["location"]["areaPath"];
     id: row.id,
     status: row.status,
     countryCode: row.country_code,
-    category: row.category,
+    propertyType: row.property_type,
     listingType: row.listing_type,
     rentPeriod: row.rent_period,
     location: {
@@ -320,6 +331,9 @@ function toView(row: DraftRow, extra: { path: DraftView["location"]["areaPath"];
     details: {
       price: num(row.price),
       areaSqm: num(row.area_sqm),
+      landAreaSqm: num(row.land_area_sqm),
+      landZoning: row.land_zoning,
+      apartmentStyle: row.apartment_style,
       bedrooms: row.bedrooms,
       bathrooms: row.bathrooms,
       floors: row.floors,
@@ -354,7 +368,7 @@ async function buildView(db: Knex, row: DraftRow): Promise<DraftView> {
   const identifiers: DraftView["identifiers"] = {};
   for (const r of idRows as Array<{ scheme: string; value: string }>) {
     const scheme = schemes.get(r.scheme);
-    if (scheme) identifiers[r.scheme] = identifierToInput(scheme, r.value, row.category);
+    if (scheme) identifiers[r.scheme] = identifierToInput(scheme, r.value, row.property_type);
   }
   return toView(row, {
     path: path.map((a) => ({ id: a.id, level: a.level, nameAr: a.name_ar, nameEn: a.name_en })),
@@ -401,11 +415,25 @@ export async function listingViewById(db: Knex, id: number): Promise<DraftView |
 export function fieldFingerprints(view: DraftView, phoneHash: string | null): Record<ReturnField, string> {
   const d = view.details;
   const parts: Record<ReturnField, unknown> = {
-    type: [view.category, view.listingType, view.rentPeriod],
+    // New fields join the fingerprint only when set, so listings returned before they existed keep their hashes.
+    type: [view.propertyType, view.listingType, view.rentPeriod, ...(view.details.landZoning ? [view.details.landZoning] : [])],
     title: [d.titleAr ?? "", d.titleEn ?? ""],
     description: [d.descriptionAr ?? "", d.descriptionEn ?? ""],
     price: d.price,
-    features: [d.areaSqm, d.bedrooms, d.bathrooms, d.floors, d.floorNumber, d.ageYears, d.parking, d.garden, d.pool, d.elevator, d.furnished],
+    features: [
+      d.areaSqm,
+      d.bedrooms,
+      d.bathrooms,
+      d.floors,
+      d.floorNumber,
+      d.ageYears,
+      d.parking,
+      d.garden,
+      d.pool,
+      d.elevator,
+      d.furnished,
+      ...(d.landAreaSqm !== null || d.apartmentStyle !== null ? [d.landAreaSqm, d.apartmentStyle] : []),
+    ],
     amenities: [...d.amenities].sort(),
     location: view.location.point,
     address: Object.entries(view.address).sort(([a], [b]) => a.localeCompare(b)),
@@ -441,16 +469,16 @@ export async function listDrafts(db: Knex, user: Lister) {
     .orderBy("p.updated_at", "desc")
     .select(
       "p.id",
-      "p.category",
+      "p.property_type",
       "p.listing_type",
       "p.title_ar",
       "p.title_en",
       "p.updated_at",
       db.raw("(SELECT i.thumbnail_url FROM property_images i WHERE i.property_id = p.id ORDER BY i.order_index LIMIT 1) AS thumbnail_url"),
     );
-  return rows.map((r: { id: number; category: Category; listing_type: ListingType; title_ar: string | null; title_en: string | null; updated_at: Date; thumbnail_url: string | null }) => ({
+  return rows.map((r: { id: number; property_type: PropertyType; listing_type: ListingType; title_ar: string | null; title_en: string | null; updated_at: Date; thumbnail_url: string | null }) => ({
     id: r.id,
-    category: r.category,
+    propertyType: r.property_type,
     listingType: r.listing_type,
     titleAr: r.title_ar,
     titleEn: r.title_en,
@@ -485,12 +513,42 @@ export async function saveStep(deps: SubmissionDeps, user: Lister, id: number, i
   return { draft: await getDraft(deps.db, user, id), fieldErrors };
 }
 
+/** Columns of the detail fields, cleared when the type no longer has them (SPEC §4.1). */
+const DETAIL_COLUMNS: Record<keyof typeof DETAIL_FIELD_OF, { column: string; empty: unknown }> = {
+  bedrooms: { column: "bedrooms", empty: null },
+  bathrooms: { column: "bathrooms", empty: null },
+  floors: { column: "floors", empty: null },
+  floorNumber: { column: "floor_number", empty: null },
+  ageYears: { column: "age_years", empty: null },
+  furnished: { column: "furnished", empty: null },
+  parking: { column: "parking", empty: false },
+  garden: { column: "garden", empty: false },
+  pool: { column: "pool", empty: false },
+  elevator: { column: "elevator", empty: false },
+  amenities: { column: "amenities", empty: [] },
+};
+
+/** Clears what the type does not have: detail fields, zoning, apartment style, land area (SPEC §4.1). */
+export function clearedForType(type: PropertyType): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, { column, empty }] of Object.entries(DETAIL_COLUMNS)) {
+    if (!detailApplies(type, key as keyof DetailsStep)) out[column] = empty;
+  }
+  if (type !== "land") out.land_zoning = null;
+  if (type !== "apartment") out.apartment_style = null;
+  if (!typeConfig(type).ownPlot) out.land_area_sqm = null;
+  return out;
+}
+
 async function saveType(trx: Knex, row: DraftRow, data: TypeStep) {
-  await trx("properties").where({ id: row.id }).update({
-    category: data.category,
-    listing_type: data.listingType,
-    rent_period: data.rentPeriod,
-  });
+  await trx("properties")
+    .where({ id: row.id })
+    .update({
+      property_type: data.propertyType,
+      listing_type: data.listingType,
+      rent_period: data.rentPeriod,
+      ...(data.propertyType !== row.property_type ? clearedForType(data.propertyType) : {}),
+    });
 }
 
 async function saveLocation(trx: Knex, row: DraftRow, data: LocationStep, errors: FieldErrors) {
@@ -556,7 +614,7 @@ async function saveLocation(trx: Knex, row: DraftRow, data: LocationStep, errors
         continue;
       }
       try {
-        const n = normalizeIdentifier(scheme, input as IdentifierInput, row.category);
+        const n = normalizeIdentifier(scheme, input as IdentifierInput, row.property_type);
         await trx("property_identifiers")
           .insert({ property_id: row.id, country_code: row.country_code, scheme: key, value: n.value, value_normalized: n.value_normalized })
           .onConflict(["property_id", "scheme"])
@@ -578,8 +636,16 @@ async function saveDetails(trx: Knex, row: DraftRow, data: DetailsStep, errors: 
     if (data.price !== null && country && !hasAtMostDecimals(data.price, country.currencyDecimals)) errors.price = "decimals";
     else update.price = data.price;
   }
+  // Fields the type does not have are refused, not saved (SPEC §4.1).
+  for (const key of Object.keys(data) as Array<keyof DetailsStep>) {
+    if (data[key] !== undefined && !detailApplies(row.property_type, key)) errors[key] = "not_applicable";
+  }
+  const applies = (key: keyof DetailsStep) => data[key] !== undefined && !errors[key];
   const map: Array<[keyof DetailsStep, string]> = [
     ["areaSqm", "area_sqm"],
+    ["landAreaSqm", "land_area_sqm"],
+    ["landZoning", "land_zoning"],
+    ["apartmentStyle", "apartment_style"],
     ["bedrooms", "bedrooms"],
     ["bathrooms", "bathrooms"],
     ["floors", "floors"],
@@ -591,8 +657,8 @@ async function saveDetails(trx: Knex, row: DraftRow, data: DetailsStep, errors: 
     ["elevator", "elevator"],
     ["furnished", "furnished"],
   ];
-  for (const [key, column] of map) if (data[key] !== undefined) update[column] = data[key];
-  if (data.amenities !== undefined) update.amenities = [...new Set(data.amenities)];
+  for (const [key, column] of map) if (applies(key)) update[column] = data[key];
+  if (applies("amenities")) update.amenities = [...new Set(data.amenities)];
   const text: Array<[keyof DetailsStep, string]> = [
     ["titleAr", "title_ar"],
     ["titleEn", "title_en"],
@@ -735,7 +801,7 @@ export async function maskedProfilePhone(deps: SubmissionDeps, user: Lister, cou
 }
 
 /** Slug from category, type and the area's English slug (never the title, so no personal data in URLs). */
-function slugFor(category: Category, type: ListingType, areaSlug: string | undefined): string {
+function slugFor(category: PropertyType, type: ListingType, areaSlug: string | undefined): string {
   return [category, type, areaSlug].filter(Boolean).join("-").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
@@ -790,7 +856,7 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
     for (const [key, value] of Object.entries(view.identifiers)) {
       const scheme = schemes.get(key);
       try {
-        if (scheme) normalizeIdentifier(scheme, value, row.category);
+        if (scheme) normalizeIdentifier(scheme, value, row.property_type);
       } catch {
         missing.push({ step: "location", field: `identifiers.${key}` });
       }
@@ -840,7 +906,7 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
         owner_phone_hash: phone.hash,
         commission_payer_type: payer,
         ...(newTerms ? { commission_terms_version: input.termsVersion, commission_terms_accepted_at: now, commission_rate: listingCommissionRate(info) } : {}),
-        slug: slugFor(row.category, row.listing_type, areaSlug),
+        slug: slugFor(row.property_type, row.listing_type, areaSlug),
       });
     // Every status change is recorded (SPEC §26), and the listing goes to a supervisor (§4.2).
     await recordStatusChange(trx, { entityType: "listing", entityId: id, from: row.status, to: "pending", actorUserId: user.id });

@@ -210,7 +210,7 @@ describe("workload cap (SPEC §4.2 B2)", () => {
   it("the lister's choice is refused for supervisors on leave, at the cap, or out of scope", async () => {
     const owner = await login("owner1@aqar.test");
     const draft = await db("properties")
-      .insert({ owner_id: ids.owner1, country_code: "JO", category: "apartment", listing_type: "sale", status: "draft", admin_area_id: abdoun })
+      .insert({ owner_id: ids.owner1, country_code: "JO", property_type: "apartment", listing_type: "sale", status: "draft", admin_area_id: abdoun })
       .returning("id");
     const id = draft[0].id as number;
     const offered = async () => ((await request(app).get(`/api/v1/my/listings/${id}/supervisors`).set("Cookie", owner)).body.supervisors as Array<{ id: number }>).map((s) => s.id).sort();
