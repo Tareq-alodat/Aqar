@@ -1,6 +1,7 @@
 import type { Knex } from "knex";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { findAdminAreaForPoint, getAreaPath } from "../../services/locationService";
+import { truncateForDev } from "../devTruncate";
 import { createTestDb } from "../test/testDb";
 import { importBoundaries, type ImportReport } from "./importBoundaries";
 
@@ -9,12 +10,13 @@ let first: ImportReport;
 
 beforeAll(async () => {
   db = createTestDb();
-  await db.raw("TRUNCATE admin_areas RESTART IDENTITY CASCADE");
+  // The cascade reaches users (companies.office_admin_area_id) and so the append-only tables.
+  await truncateForDev(db, ["admin_areas"]);
   first = await importBoundaries(db, "JO");
 });
 afterAll(async () => {
   // Undo the "re-running" edits (renamed manual area) so later files start from clean boundaries.
-  await db.raw("TRUNCATE admin_areas RESTART IDENTITY CASCADE");
+  await truncateForDev(db, ["admin_areas"]);
   await db.destroy();
 });
 

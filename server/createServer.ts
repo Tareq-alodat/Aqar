@@ -8,6 +8,7 @@ import type { ServerBuild } from "react-router";
 import type { AuthSecrets, Secrets } from "./env";
 import { createApiRouter } from "./api";
 import { LocalDiskStorage } from "./services/storageService";
+import { assertSeparateDirs, EncryptedDiskStorage } from "./services/privateStorage";
 import { DEFAULT_SUBMISSIONS_PER_DAY } from "../app/shared/constants";
 import { createGetLoadContext } from "./loadContext";
 import { authenticate } from "./middleware/authenticate";
@@ -24,6 +25,8 @@ export interface ServerOptions {
   port: number;
   publicBaseUrl: string;
   uploadDir: string;
+  /** Private files (agent documents): encrypted, never served; outside uploadDir. Default ./private-uploads. */
+  privateUploadDir?: string;
   db: Knex;
   authSecrets: AuthSecrets;
   phoneSecrets: () => Secrets;
@@ -67,9 +70,19 @@ export async function createServer(o: ServerOptions): Promise<AqarServer> {
     phoneSecrets: o.phoneSecrets,
     submissionsPerDay: o.submissionsPerDay ?? DEFAULT_SUBMISSIONS_PER_DAY,
   };
+  // Agent registration (SPEC §3): documents in private storage, encrypted with ENCRYPTION_KEY and never
+  // served by a URL; the logo goes to public storage only once approved.
+  const privateDir = o.privateUploadDir ?? "./private-uploads";
+  assertSeparateDirs(o.uploadDir, privateDir);
+  const agents = {
+    db: o.db,
+    files: new EncryptedDiskStorage(privateDir, () => o.phoneSecrets().encryptionKey),
+    publicStorage: submission.storage,
+    phoneSecrets: o.phoneSecrets,
+  };
   // Back office: audit entries carry an IP hash keyed like the refresh-token IP hashes.
-  const backoffice = { db: o.db, ipHashSecret: o.authSecrets.refreshTokenSecret, phoneSecrets: o.phoneSecrets };
-  const services = { auth, cookies, db: o.db, views, publicOrigin, submission, backoffice };
+  const backoffice = { db: o.db, ipHashSecret: o.authSecrets.refreshTokenSecret, phoneSecrets: o.phoneSecrets, agents };
+  const services = { auth, cookies, db: o.db, views, publicOrigin, submission, backoffice, agents };
   // Compute the dummy password hash now rather than on the first failed login.
   auth.warmUp().catch(() => console.error("[auth] could not prepare the dummy password hash"));
 
@@ -89,7 +102,7 @@ export async function createServer(o: ServerOptions): Promise<AqarServer> {
 
   app.use(
     "/api/v1",
-    createApiRouter({ isProduction: o.isProduction, checkDatabase, auth: { service: auth, cookies }, limiters, db: o.db, views, submission, backoffice }),
+    createApiRouter({ isProduction: o.isProduction, checkDatabase, auth: { service: auth, cookies }, limiters, db: o.db, views, submission, backoffice, agents }),
   );
 
   // Local image storage is development-only here; Caddy serves /uploads in production (SPEC §0).

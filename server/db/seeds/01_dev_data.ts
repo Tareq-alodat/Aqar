@@ -10,6 +10,11 @@ import { hashPassword } from "../../services/passwordService";
 import { findAssignee } from "../../services/scopeService";
 import { fieldFingerprints, listingViewById } from "../../services/submissionService";
 import { LocalDiskStorage } from "../../services/storageService";
+import { submitRegistration } from "../../services/agentService";
+import { rejectAgentApplication, requestAgentInfo } from "../../services/agentReviewService";
+import { EncryptedDiskStorage } from "../../services/privateStorage";
+import { addDays, todayIn } from "../../../app/shared/license";
+import sharp from "sharp";
 import { importBoundaries } from "../boundaries/importBoundaries";
 import { truncateForDev } from "../devTruncate";
 import { KIND_KEYWORDS_BY_CATEGORY, realisticPoint, seedFixtureListings } from "./support/fixtureListings";
@@ -133,11 +138,17 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
   const between = (min: number, max: number) => min + random() * (max - min);
 
+  // Private files of the agent documents about to be truncated: removed by their exact keys (dev only).
+  const oldFiles = new EncryptedDiskStorage(env.PRIVATE_UPLOAD_DIR, () => secrets.encryptionKey);
+  for (const key of (await knex("agent_application_documents").pluck("storage_key")) as string[]) await oldFiles.remove(key);
+
   // The audit log and status history are append-only; dev cleanup goes through truncateForDev.
   await truncateForDev(knex, [
     "audit_log",
     "status_history",
     "notifications",
+    "agent_application_documents",
+    "agent_applications",
     "supervisor_leaves",
     "supervisor_scopes",
     "supervisor_profiles",
@@ -480,13 +491,161 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   // ── Favorites ────────────────────────────────────────────────────────────
   await knex("saved_properties").insert(ids.slice(12, 16).map((property_id) => ({ user_id: owners[0], property_id })));
 
+  // ── Agent registrations and the office licence (SPEC §3, milestone 7c) ───
+  const newAgent = await seedAgentRegistrations(knex, {
+    secrets,
+    companyId: company.id,
+    admin,
+    supervisorRegions,
+    owners,
+    user,
+    areas: { abdoun: abdoun.id, irbid: otherCities[0]!.id, ammanGovernorate: ammanGovernorateId },
+    // Dev: the seeded office's licence expires in 5 days (reminders show); tests: well ahead.
+    licenseExpiresInDays: options.fixtureListings ? 5 : 120,
+  });
+
   await photos.writeCredits();
   const st = photos.stats;
   console.log(
-    `Seeded ${ids.length} listings, ${owners.length + agents.length + 3} users in ${((performance.now() - started) / 1000).toFixed(1)} s. ` +
+    `Seeded ${ids.length} listings, ${owners.length + agents.length + 3 + (newAgent ? 1 : 0)} users in ${((performance.now() - started) / 1000).toFixed(1)} s. ` +
       `Photos: ${options.photos === "placeholder" ? "placeholders" : `${st.provider} (${st.searches} searches, ${st.searchesFromCache} cached; ${st.downloads} downloads, ${st.downloadsFromCache} cached; ${st.processed} processed)`}` +
       `; listings with placeholders: ${st.listingsWithPlaceholders}; needing broader searches: ${st.broadSearchesUsed}. Dev password for all accounts: ${DEV_PASSWORD}`,
   );
+}
+
+/**
+ * Agent registrations (milestone 7c), created through the real services so routing, history,
+ * audit and notifications are as in production. Documents are generated (a small PDF and
+ * images) and stored encrypted under PRIVATE_UPLOAD_DIR.
+ * - owner2: a company office in Abdoun, submitted → Amman supervisor;
+ * - owner3: an individual office in Irbid, more information requested by the regions supervisor;
+ * - owner1: an earlier registration, rejected (owner1 may apply again);
+ * - new.agent@aqar.test: registered as an agent (can't list yet), office in Amman governorate
+ *   outside the city → the super_admin's queue, waiting 60 h (overdue).
+ */
+async function seedAgentRegistrations(
+  knex: Knex,
+  o: {
+    secrets: ReturnType<typeof requireSecrets>;
+    companyId: number;
+    admin: number;
+    supervisorRegions: number;
+    owners: number[];
+    user: (email: string, name: string, role: "owner") => Promise<number>;
+    areas: { abdoun: number; irbid: number; ammanGovernorate: number };
+    licenseExpiresInDays: number;
+  },
+): Promise<boolean> {
+  const today = todayIn();
+  await knex("companies").where({ id: o.companyId }).update({
+    kind: "company",
+    commercial_registration_number: "DEV-CR-0001",
+    license_expires_on: addDays(today, o.licenseExpiresInDays),
+    office_admin_area_id: o.areas.abdoun,
+    license_verified_by: o.admin,
+    license_verified_at: knex.fn.now(),
+  });
+
+  const deps = {
+    db: knex,
+    files: new EncryptedDiskStorage(env.PRIVATE_UPLOAD_DIR, () => o.secrets.encryptionKey),
+    publicStorage: new LocalDiskStorage(env.UPLOAD_DIR),
+    phoneSecrets: () => o.secrets,
+  };
+  const pdf = (label: string) => Buffer.from(`%PDF-1.4
+1 0 obj << /Type /Catalog >> endobj
+% ${label} ${"-".repeat(64)}
+trailer << /Root 1 0 R >>
+%%EOF
+`);
+  const scan = (color: string) => sharp({ create: { width: 900, height: 640, channels: 3, background: color } }).jpeg().toBuffer();
+  const logo = await sharp({ create: { width: 256, height: 256, channels: 3, background: "#0e7c66" } }).png().toBuffer();
+  const later = addDays(today, 300);
+
+  // owner2: company office in Abdoun (Amman supervisor).
+  await submitRegistration(
+    deps,
+    o.owners[1]!,
+    {
+      applicantType: "company",
+      companyNameAr: "مكتب رنا للعقارات",
+      companyNameEn: "Rana Real Estate Office",
+      licenseNumber: "DLS-2026-1187",
+      licenseExpiresOn: later,
+      commercialRegistrationNumber: "CR-55120",
+      contactPhone: "+962790000301",
+      officeAreaId: o.areas.abdoun,
+    },
+    [
+      { kind: "license", data: pdf("office licence") },
+      { kind: "commercial_registration", data: await scan("#f2efe6") },
+      { kind: "logo", data: logo },
+    ],
+  );
+
+  // owner3: individual office in Irbid; the regions supervisor asked for a clearer licence copy.
+  const irbidApp = await submitRegistration(
+    deps,
+    o.owners[2]!,
+    {
+      applicantType: "individual",
+      companyNameAr: "مكتب خالد النابلسي العقاري",
+      companyNameEn: null,
+      licenseNumber: "DLS-2026-2290",
+      licenseExpiresOn: addDays(today, 200),
+      commercialRegistrationNumber: null,
+      contactPhone: "+962790000302",
+      officeAreaId: o.areas.irbid,
+    },
+    [{ kind: "license", data: await scan("#ddd8cc") }],
+  );
+  await requestAgentInfo(knex, { id: o.supervisorRegions, role: "supervisor" }, irbidApp, {
+    reason: "صورة الرخصة غير واضحة: أرفق نسخة واضحة تظهر فيها تاريخ الانتهاء.",
+    fields: ["license_document"],
+    note: null,
+  });
+
+  // owner1: an earlier registration, rejected by the super_admin.
+  const rejected = await submitRegistration(
+    deps,
+    o.owners[0]!,
+    {
+      applicantType: "individual",
+      companyNameAr: "مكتب أحمد العقاري",
+      companyNameEn: null,
+      licenseNumber: "DLS-2025-0042",
+      licenseExpiresOn: addDays(today, 30),
+      commercialRegistrationNumber: null,
+      contactPhone: "+962790000303",
+      officeAreaId: o.areas.abdoun,
+    },
+    [{ kind: "license", data: pdf("expired copy") }],
+  );
+  await rejectAgentApplication(knex, { id: o.admin, role: "super_admin" }, rejected, { reason: "رقم الرخصة لا يطابق سجلات دائرة الأراضي والمساحة.", note: null });
+
+  // Registered as an agent: office in Amman governorate outside the city → the super_admin's queue, overdue.
+  const id = await o.user("new.agent@aqar.test", "سلمى الحسن", "owner");
+  await knex("users").where({ id }).update({ agent_signup_at: knex.fn.now() });
+  const waiting = await submitRegistration(
+    deps,
+    id,
+    {
+      applicantType: "company",
+      companyNameAr: "شركة الأفق للوساطة العقارية",
+      companyNameEn: "Al-Ofoq Real Estate Brokerage",
+      licenseNumber: "DLS-2026-3305",
+      licenseExpiresOn: later,
+      commercialRegistrationNumber: "CR-77031",
+      contactPhone: "+962790000304",
+      officeAreaId: o.areas.ammanGovernorate,
+    },
+    [
+      { kind: "license", data: pdf("office licence") },
+      { kind: "commercial_registration", data: pdf("commercial registration") },
+    ],
+  );
+  await knex("agent_applications").where({ id: waiting }).update({ review_started_at: knex.raw("now() - interval '60 hours'"), submitted_at: knex.raw("now() - interval '60 hours'") });
+  return true;
 }
 
 function foldAr(s: string) {

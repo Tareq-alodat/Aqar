@@ -6,6 +6,7 @@ import { getT } from "~/i18n";
 import { useLocale, useT } from "~/i18n/useT";
 import { langParamsSchema } from "~/shared/schemas/routeParams";
 import { createListingAction, loadNewListing } from "~/utils/submission.server";
+import { SubmitBlockNotice } from "~/components/form/SubmitBlockNotice";
 import type { Route } from "./+types/listing-new";
 
 export async function loader({ params, request, context }: Route.LoaderArgs) {
@@ -59,6 +60,7 @@ export default function NewListingPage() {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-6">
       <h1 className="text-2xl font-bold">{t("wizard.title")}</h1>
+      <SubmitBlockNotice limits={limits} />
       <p className="text-sm text-muted">
         {limits.atSubmissionLimit ? t("wizard.limits.submissionLimit", { max: limits.submissionsPerDay }) : t("wizard.limits.submissionsLeft", { count: left })}
       </p>

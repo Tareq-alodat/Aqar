@@ -1,4 +1,4 @@
-import { Bell } from "lucide-react";
+import { Bell, BriefcaseBusiness } from "lucide-react";
 import { Form, Link, useLocation, useRouteLoaderData } from "react-router";
 import { useAuth } from "~/hooks/useAuth";
 import type { loader as rootLoader } from "~/root";
@@ -43,6 +43,16 @@ export function UserMenu({ hideLoginLink = false }: { hideLoginLink?: boolean })
           </span>
         )}
       </Link>
+      {(user.role === "owner" || user.role === "agent") && (
+        <Link
+          to={`/${locale}/account/agent-application`}
+          aria-label={t(user.role === "agent" ? "agents.menu.office" : "agents.menu.become")}
+          title={t(user.role === "agent" ? "agents.menu.office" : "agents.menu.become")}
+          className={`${headerControl} flex size-9 items-center justify-center`}
+        >
+          <BriefcaseBusiness aria-hidden="true" className="size-5" />
+        </Link>
+      )}
       <span className="hidden max-w-32 truncate text-sm text-on-header/85 sm:inline" title={t("auth.signedInAs", { name: user.name })}>
         {user.name}
       </span>

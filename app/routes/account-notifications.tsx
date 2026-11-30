@@ -6,6 +6,7 @@ import { getT } from "~/i18n";
 import { useLocale, useT } from "~/i18n/useT";
 import { langParamsSchema } from "~/shared/schemas/routeParams";
 import { requireUser } from "~/utils/auth.server";
+import { formatDay } from "~/utils/format";
 import { listNotifications, markRead, unreadCount } from "~/utils/notifications.server";
 import type { NotificationView } from "~/utils/notifications.server";
 import type { Route } from "./+types/account-notifications";
@@ -82,10 +83,16 @@ export default function NotificationsPage() {
 function NotificationItem({ n }: { n: NotificationView }) {
   const t = useT();
   const locale = useLocale();
-  const title = (locale === "ar" ? n.data.titleAr || n.data.titleEn : n.data.titleEn || n.data.titleAr) || t("moderation.review.untitled");
-  const id = n.data.listingId ?? n.entityId;
+  const office = (locale === "ar" ? n.data.companyNameAr || n.data.companyNameEn : n.data.companyNameEn || n.data.companyNameAr) ?? "";
+  const title = office || (locale === "ar" ? n.data.titleAr || n.data.titleEn : n.data.titleEn || n.data.titleAr) || t("moderation.review.untitled");
+  const id = n.data.listingId ?? n.data.applicationId ?? n.entityId;
+  const dates: Record<string, string> = n.data.expiresOn ? { expiresOn: formatDay(n.data.expiresOn, locale), graceUntil: n.data.graceUntil ? formatDay(n.data.graceUntil, locale) : "" } : {};
   const link =
-    id == null
+    n.kind === "agent_application_assigned" || n.kind === "agent_application_answered"
+      ? { to: `/${locale}/backoffice/agents/${id}`, label: t("notifications.reviewApplication") }
+      : n.kind.startsWith("agent_application_") || n.kind.startsWith("license_")
+        ? { to: `/${locale}/account/agent-application`, label: t(n.kind.startsWith("license_") && !n.kind.startsWith("license_renewal") ? "notifications.renewLicense" : "notifications.viewApplication") }
+        : id == null
       ? null
       : n.kind === "review_overdue" || n.kind === "review_reassigned"
         ? { to: `/${locale}/backoffice/listings/${id}`, label: t("notifications.reviewListing") }
@@ -97,7 +104,7 @@ function NotificationItem({ n }: { n: NotificationView }) {
   return (
     <li className={`rounded-2xl border bg-card p-4 ${n.read ? "border-border" : "border-primary-text"}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h2 className="font-semibold">{t(`notifications.kinds.${n.kind}`, { title })}</h2>
+        <h2 className="font-semibold">{t(`notifications.kinds.${n.kind}`, { title, ...dates })}</h2>
         <time dateTime={n.createdAt} className="text-xs text-muted">
           {new Date(n.createdAt).toLocaleString(locale === "ar" ? "ar-u-nu-latn" : "en", { dateStyle: "medium", timeStyle: "short" })}
         </time>
@@ -109,7 +116,11 @@ function NotificationItem({ n }: { n: NotificationView }) {
         </p>
       )}
       {n.data.fields && n.data.fields.length > 0 && (
-        <p className="mt-1 text-sm">{t("notifications.fields", { fields: joinList(n.data.fields.map((f) => t(`moderation.fields.${f}`)), locale) })}</p>
+        <p className="mt-1 text-sm">
+          {t("notifications.fields", {
+            fields: joinList(n.data.fields.map((f) => t(n.kind.includes("agent_application") || n.kind.startsWith("license_") ? `agents.fields.${f}` : `moderation.fields.${f}`)), locale),
+          })}
+        </p>
       )}
       {link && (
         <Link to={link.to} className="mt-3 inline-block text-sm font-semibold text-primary-text hover:underline">

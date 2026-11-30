@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { normalizePhone } from "../../app/shared/phone";
-import { decrypt, encrypt, hashPhone, protectPhone } from "./cryptoService";
+import { decrypt, decryptBuffer, encrypt, encryptBuffer, hashPhone, protectPhone } from "./cryptoService";
 
 const key = randomBytes(32);
 const hashKey = randomBytes(32);
@@ -70,5 +70,25 @@ describe("protectPhone", () => {
 
   it("rejects a number that is invalid for the country", () => {
     expect(() => protectPhone("0791234567", "SA", { encryptionKey: key, phoneHashKey: hashKey })).toThrow("Invalid phone number");
+  });
+});
+
+describe("encryptBuffer / decryptBuffer (private files)", () => {
+  const fileKey = randomBytes(32);
+  it("round-trips bytes, with a fresh IV each time, and never contains the plaintext", () => {
+    const data = Buffer.from("%PDF-1.7 licence 12345 %%EOF");
+    const a = encryptBuffer(data, fileKey);
+    const b = encryptBuffer(data, fileKey);
+    expect(a.equals(b)).toBe(false);
+    expect(a.includes(Buffer.from("licence 12345"))).toBe(false);
+    expect(decryptBuffer(a, fileKey).equals(data)).toBe(true);
+  });
+  it("refuses a tampered file, the wrong key, and files that are not ours", () => {
+    const enc = encryptBuffer(Buffer.from("secret document"), fileKey);
+    const tampered = Buffer.from(enc);
+    tampered[tampered.length - 1] = tampered[tampered.length - 1]! ^ 1;
+    expect(() => decryptBuffer(tampered, fileKey)).toThrow();
+    expect(() => decryptBuffer(enc, randomBytes(32))).toThrow();
+    expect(() => decryptBuffer(Buffer.from("%PDF-1.7 plain"), fileKey)).toThrow("Unrecognized encrypted file");
   });
 });

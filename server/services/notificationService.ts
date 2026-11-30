@@ -16,6 +16,19 @@ export const NOTIFICATION_KINDS = [
   // Staff (milestone 7b-2): a review past its deadline; a listing reassigned to them because it was overdue.
   "review_overdue",
   "review_reassigned",
+  // Agent registration and office licences (milestone 7c). Applicant: the decision on their
+  // registration or renewal. Staff: an application assigned to them, or the applicant's answer.
+  // Agents: the office licence expires soon or is in its grace period (every 2 days).
+  "agent_application_approved",
+  "agent_application_rejected",
+  "agent_application_info_requested",
+  "license_renewal_approved",
+  "license_renewal_rejected",
+  "license_renewal_info_requested",
+  "agent_application_assigned",
+  "agent_application_answered",
+  "license_expiring",
+  "license_grace",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -25,6 +38,13 @@ export interface NotificationData {
   titleEn?: string | null;
   reason?: string;
   fields?: string[];
+  /** Agent applications and licences: the office name (display only), dates, and whether it is a renewal. */
+  applicationId?: number;
+  companyNameAr?: string | null;
+  companyNameEn?: string | null;
+  applicationKind?: "registration" | "renewal";
+  expiresOn?: string;
+  graceUntil?: string;
 }
 
 export interface NotificationView {
@@ -42,7 +62,7 @@ export async function notify(
   db: Db,
   userId: number,
   kind: NotificationKind,
-  entity: { type: "listing"; id: number } | null,
+  entity: { type: "listing" | "agent_application" | "company"; id: number } | null,
   data: NotificationData,
 ): Promise<void> {
   await db("notifications").insert({

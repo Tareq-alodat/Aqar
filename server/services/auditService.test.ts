@@ -30,8 +30,8 @@ describe("audit values (SPEC §9: no personal data in before/after)", () => {
       assigned_supervisor_id: null,
     });
     expect(sanitizeAuditValues(undefined)).toBeNull();
-    for (const k of ["contactName", "buyer_email", "PhoneNumber", "new_password"]) expect(isPersonalField(k)).toBe(true);
-    for (const k of ["status", "is_active", "reason_code"]) expect(isPersonalField(k)).toBe(false);
+    for (const k of ["contactName", "buyer_email", "PhoneNumber", "new_password", "license_number", "commercial_registration_number"]) expect(isPersonalField(k)).toBe(true);
+    for (const k of ["status", "is_active", "reason_code", "license_expires_on", "license_checked"]) expect(isPersonalField(k)).toBe(false);
   });
 });
 

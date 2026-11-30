@@ -63,3 +63,10 @@ export function shortPrice(
   if (rentPeriod === "yearly") return `${base}${t("map.perYear")}`;
   return base;
 }
+
+/** A calendar day (`YYYY-MM-DD`, no time zone) in the reader's language, Western digits (e.g. licence expiry). */
+export function formatDay(day: string, locale: Locale): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return day;
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-u-nu-latn" : "en", { dateStyle: "medium", timeZone: "UTC" }).format(d);
+}

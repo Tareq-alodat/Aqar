@@ -96,7 +96,7 @@ describe("decision input", () => {
   });
 
   it("approve confirmations come from checkboxes or JSON", () => {
-    expect(approveSchema.parse({})).toEqual({ confirmLocation: false, confirmContactDetails: false, note: null });
-    expect(approveSchema.parse({ confirmLocation: "on", confirmContactDetails: true, note: "" })).toEqual({ confirmLocation: true, confirmContactDetails: true, note: null });
+    expect(approveSchema.parse({})).toEqual({ confirmLocation: false, confirmContactDetails: false, confirmLicenseRenewal: false, note: null });
+    expect(approveSchema.parse({ confirmLocation: "on", confirmContactDetails: true, confirmLicenseRenewal: "on", note: "" })).toEqual({ confirmLocation: true, confirmContactDetails: true, confirmLicenseRenewal: true, note: null });
   });
 });

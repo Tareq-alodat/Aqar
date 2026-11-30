@@ -66,3 +66,33 @@ async function transform(input: Buffer): Promise<ProcessedImage> {
     throw new ImageError("invalid");
   }
 }
+
+/**
+ * A document scan or a logo (milestone 7c): same checks as photos (format from the content,
+ * JPEG/PNG/WebP only, pixel limit), rotated per EXIF and re-encoded to one WebP of at most
+ * `maxEdge` px, so no metadata (EXIF, GPS) survives. Higher quality than photos: text must stay legible.
+ */
+export function processDocumentImage(input: Buffer, maxEdge: number): Promise<{ data: Buffer; width: number; height: number }> {
+  if (input.length > MAX_UPLOAD_BYTES) return Promise.reject(new ImageError("too_large"));
+  return limiter.run(async () => {
+    const open = () => sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, failOn: "error", animated: false });
+    let meta: Metadata;
+    try {
+      meta = await open().metadata();
+    } catch {
+      throw new ImageError("invalid");
+    }
+    if (!meta.format || !(UPLOAD_FORMATS as readonly string[]).includes(meta.format)) throw new ImageError("unsupported");
+    if (!meta.width || !meta.height || meta.width * meta.height > MAX_INPUT_PIXELS) throw new ImageError("too_large");
+    try {
+      const out = await open()
+        .rotate()
+        .resize({ width: maxEdge, height: maxEdge, fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 88 })
+        .toBuffer({ resolveWithObject: true });
+      return { data: out.data, width: out.info.width, height: out.info.height };
+    } catch {
+      throw new ImageError("invalid");
+    }
+  });
+}

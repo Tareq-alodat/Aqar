@@ -6,6 +6,7 @@ import { ltrIsolate } from "~/shared/digits";
 import type { DraftView, MissingField, WizardStep } from "~/shared/schemas/listingForm";
 import { formatPrice } from "~/utils/format";
 import { ApiError, listerSupervisors, submitDraft, type SupervisorChoice } from "./api";
+import { SubmitBlockNotice } from "./SubmitBlockNotice";
 import { card, field, primaryButton, type WizardData } from "./types";
 
 /**
@@ -64,7 +65,7 @@ export function StepReview({
     return t(`wizard.review.missingFields.${m.field}`);
   };
   const shownMissing = serverMissing ?? missing;
-  const blocked = shownMissing.length > 0 || data.limits.atSubmissionLimit;
+  const blocked = shownMissing.length > 0 || data.limits.atSubmissionLimit || data.limits.submitBlock !== null;
 
   const submit = async () => {
     setError(null);
@@ -95,6 +96,8 @@ export function StepReview({
         "requested_unchanged",
         "supervisor_unavailable",
         "supervisor_change_used",
+        "agent_approval_pending",
+        "license_expired",
       ];
       setError(t(`wizard.review.errors.${known.includes(code) ? code : "generic"}`, { max: data.limits.submissionsPerDay }));
     } finally {
@@ -237,6 +240,9 @@ export function StepReview({
           </span>
         </label>
 
+        <div className="mt-3">
+          <SubmitBlockNotice limits={data.limits} />
+        </div>
         {data.limits.atSubmissionLimit && (
           <p className="mt-3 text-sm text-error-text">{t("wizard.limits.submissionLimit", { max: data.limits.submissionsPerDay })}</p>
         )}

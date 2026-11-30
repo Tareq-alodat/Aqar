@@ -1,4 +1,4 @@
-import { CalendarClock, ClipboardCheck, LayoutDashboard, Users } from "lucide-react";
+import { BadgeCheck, CalendarClock, ClipboardCheck, LayoutDashboard, Users } from "lucide-react";
 import { data, NavLink, Outlet, useLoaderData } from "react-router";
 import { getT } from "~/i18n";
 import { useLocale, useT } from "~/i18n/useT";
@@ -37,6 +37,7 @@ export default function BackofficeLayout() {
   const items = [
     { to: base, label: t("backoffice.nav.home"), icon: LayoutDashboard, end: true },
     { to: `${base}/listings`, label: t("backoffice.nav.listings"), icon: ClipboardCheck, end: false },
+    { to: `${base}/agents`, label: t("backoffice.nav.agents"), icon: BadgeCheck, end: false },
     ...(role === "supervisor" ? [{ to: `${base}/availability`, label: t("backoffice.nav.availability"), icon: CalendarClock, end: false }] : []),
     ...(role === "super_admin" ? [{ to: `${base}/supervisors`, label: t("backoffice.nav.supervisors"), icon: Users, end: false }] : []),
   ];

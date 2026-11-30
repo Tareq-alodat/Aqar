@@ -185,7 +185,9 @@
       "haveAccount": "Already have an account?",
       "loginLink": "Log in",
       "passwordHint": "At least {min} characters.",
-      "phoneHint": "Optional. For example 079 123 4567 or 06 512 3456. You'll need it to submit a listing."
+      "phoneHint": "Optional. For example 079 123 4567 or 06 512 3456. You'll need it to submit a listing.",
+      "asAgent": "I'm a real-estate agent or brokerage",
+      "asAgentHint": "You'll register your office next. You can list once it is approved."
     },
     "fields": {
       "name": "Full name",
@@ -479,7 +481,9 @@
         "requested_unchanged": "Change what the reviewer asked for before resubmitting (see the list above).",
         "supervisor_unavailable": "This supervisor can't take the listing now. Choose another one, or leave the choice to us.",
         "supervisor_change_used": "You have already changed the supervisor for this listing once.",
-        "generic": "Couldn't submit. Try again."
+        "generic": "Couldn't submit. Try again.",
+        "agent_approval_pending": "You can submit listings once your agent registration is approved.",
+        "license_expired": "Your office licence is past its grace period: renew it first."
       },
       "supervisor": "Supervisor for this listing",
       "supervisorHint": "AQAR's supervisor for the area reviews your listing and handles every enquiry for it. You can choose one, or leave it to us.",
@@ -559,7 +563,8 @@
       "home": "Overview",
       "listings": "Listing review",
       "availability": "My availability",
-      "supervisors": "Supervisors"
+      "supervisors": "Supervisors",
+      "agents": "Agent registrations"
     },
     "home": {
       "heading": "Overview",
@@ -568,7 +573,10 @@
       "assignedOpen": "Open listings assigned to me",
       "allPending": "All pending listings",
       "queuePending": "Pending listings in the unassigned queue",
-      "supervisors": "Active supervisors"
+      "supervisors": "Active supervisors",
+      "agentsMine": "Agent registrations assigned to me",
+      "agentsAll": "Agent registrations waiting",
+      "agentsUnassigned": "Agent registrations in the unassigned queue"
     },
     "supervisors": {
       "heading": "Supervisors",
@@ -681,7 +689,8 @@
       "backup_invalid": "Choose an active supervisor as the backup.",
       "backup_not_covering": "The backup's areas must cover all of this supervisor's areas.",
       "leave_overlap": "This leave overlaps leave already recorded.",
-      "capacity_invalid": "Enter a whole number from 1 to 100,000."
+      "capacity_invalid": "Enter a whole number from 1 to 100,000.",
+      "confirm_license": "The agent's office licence is in its grace period or expired: confirm the renewal first."
     }
   },
   "availability": {
@@ -903,13 +912,26 @@
       "listing_rejected": "Your listing “{title}” was not approved",
       "listing_returned": "Your listing “{title}” needs changes",
       "review_overdue": "Review overdue: “{title}”",
-      "review_reassigned": "Assigned to you (overdue review): “{title}”"
+      "review_reassigned": "Assigned to you (overdue review): “{title}”",
+      "agent_application_approved": "Your agent registration for “{title}” is approved",
+      "agent_application_rejected": "Your agent registration for “{title}” was not approved",
+      "agent_application_info_requested": "More information needed for your agent registration (“{title}”)",
+      "license_renewal_approved": "The renewed licence of “{title}” is approved",
+      "license_renewal_rejected": "The licence renewal of “{title}” was not approved",
+      "license_renewal_info_requested": "More information needed for the licence renewal of “{title}”",
+      "agent_application_assigned": "Agent registration to review: “{title}”",
+      "agent_application_answered": "The applicant answered: “{title}”",
+      "license_expiring": "The office licence of “{title}” expires on {expiresOn}",
+      "license_grace": "The office licence of “{title}” expired on {expiresOn}: you can submit listings until {graceUntil}"
     },
     "reviewListing": "Open the review",
     "reason": "Reviewer's note:",
     "fields": "To change: {fields}",
     "viewListing": "View the listing",
-    "editListing": "Edit and resubmit"
+    "editListing": "Edit and resubmit",
+    "reviewApplication": "Open the application",
+    "viewApplication": "View the registration",
+    "renewLicense": "Renew the licence"
   },
   "legal": {
     "cr": "Commercial registration no. {number}",
@@ -917,5 +939,263 @@
     "salesTaxRegistered": "Registered for general sales tax",
     "salesTaxNotRegistered": "Not registered for general sales tax",
     "dlsLicense": "Real-estate office licence (Department of Lands and Survey) no. {number}"
+  },
+  "agents": {
+    "errors": {
+      "invalid_input": "Please check the form.",
+      "forbidden": "You can't do this with this account.",
+      "not_found": "Not found.",
+      "applicant_type_invalid": "Choose a company office or your own office.",
+      "company_name_invalid": "Enter the office name (2 to 120 characters).",
+      "license_number_invalid": "Enter the licence number as on the licence (letters, digits, / or -).",
+      "commercial_registration_invalid": "Enter the registration number as registered (letters, digits, / or -).",
+      "commercial_registration_required": "A company office needs its commercial registration number.",
+      "date_invalid": "Enter a valid date.",
+      "phone_invalid": "Enter a valid Jordanian mobile number.",
+      "area_invalid": "Choose the area where the office is.",
+      "license_expiry_past": "This licence has already expired. Renew it with the Department of Lands and Survey first.",
+      "license_expiry_not_later": "The renewed licence must expire later than the current one.",
+      "license_document_required": "Attach a copy of the office licence.",
+      "commercial_registration_document_required": "Attach a copy of the commercial registration.",
+      "too_many_documents": "Too many files of one kind (licence, registration and other documents: up to 3 each; logo: 1).",
+      "document_unsupported": "Use JPEG, PNG or WebP images, or PDF (the logo must be an image).",
+      "document_too_large": "Each file can be at most 10 MB.",
+      "document_invalid": "This file could not be read. Try another copy.",
+      "upload_too_large": "The files are too large together. Send fewer or smaller files.",
+      "application_open": "You already have a registration in progress.",
+      "renewal_open": "A renewal for this office is already in progress.",
+      "application_rate_limited": "Too many requests today. Try again tomorrow.",
+      "not_editable": "This can't be changed now.",
+      "requested_unchanged": "Change what was requested first:",
+      "rate_limited": "Too many uploads. Wait a minute and try again.",
+      "reason_required": "Enter a message for the applicant.",
+      "fields_required": "Choose at least one thing to change.",
+      "not_reviewable": "This is not waiting for a decision.",
+      "not_assignee": "Only the assigned supervisor (or the super admin) can decide on this.",
+      "own_application": "This is your own application.",
+      "confirm_license_checked": "Confirm that you checked the licence with the Department of Lands and Survey.",
+      "company_invalid": "Choose a new office or one of the offices listed.",
+      "license_taken": "An office with this licence already exists: link the agent to it instead.",
+      "license_mismatch": "The chosen office has a different licence number.",
+      "invalid_assignee": "This supervisor can't take it (not active, on leave, or outside their areas).",
+      "already_in_state": "Nothing to change."
+    },
+    "fields": {
+      "company_name": "Office name",
+      "applicant_type": "Company or own office",
+      "license_number": "Licence number",
+      "license_expires_on": "Licence expiry date",
+      "commercial_registration_number": "Commercial registration number",
+      "contact_phone": "Contact mobile",
+      "office_area": "Office area",
+      "logo": "Logo",
+      "license_document": "Licence copy",
+      "commercial_registration_document": "Commercial registration copy",
+      "other_documents": "Other documents"
+    },
+    "statuses": {
+      "submitted": "Submitted",
+      "under_review": "Under review",
+      "info_requested": "More information needed",
+      "approved": "Approved",
+      "rejected": "Not approved"
+    },
+    "kinds": {
+      "registration": "Agent registration",
+      "renewal": "Licence renewal"
+    },
+    "applicantTypes": {
+      "company": "Company office",
+      "individual": "My own office"
+    },
+    "applicantTypeHints": {
+      "company": "A brokerage company: the commercial registration is required.",
+      "individual": "An individual agent registering their own office: the commercial registration is optional."
+    },
+    "menu": {
+      "become": "Become an agent",
+      "office": "My office licence"
+    },
+    "page": {
+      "title": "Agent registration",
+      "intro": "Register your real-estate office. A supervisor checks the office licence with the Department of Lands and Survey before approving.",
+      "officeTitle": "My office licence",
+      "officeIntro": "Your office's licence from the Department of Lands and Survey. Agents of the office share it.",
+      "signupIntro": "You registered as an agent. Complete the registration below: you can list properties once it is approved.",
+      "done": {
+        "apply": "Your registration was sent. We'll tell you when the supervisor decides.",
+        "answer": "Your changes were sent to the supervisor.",
+        "renew": "Your renewed licence was sent for review."
+      }
+    },
+    "form": {
+      "heading": "Register as an agent",
+      "applyAgain": "Apply again",
+      "applicantType": "Office type",
+      "companyNameAr": "Office name (Arabic)",
+      "companyNameEn": "Office name (English)",
+      "licenseNumber": "Real-estate office licence number (DLS)",
+      "licenseNumberHint": "As on the licence from the Department of Lands and Survey.",
+      "licenseExpiresOn": "Licence expiry date",
+      "newExpiry": "New expiry date",
+      "crNumber": "Commercial registration number",
+      "crRequired": "Required for a company office.",
+      "crOptional": "Optional for your own office.",
+      "contactPhone": "Office contact mobile",
+      "contactPhoneHint": "Seen only by the supervisor reviewing your registration; never shown publicly.",
+      "contactPhoneAgain": "Enter it again (it is stored encrypted and not shown back).",
+      "officeArea": "Office area",
+      "chooseArea": "Choose an area…",
+      "wholeGovernorate": "{name} (whole governorate)",
+      "officeAreaHint": "Your registration goes to the supervisor of this area.",
+      "requested": "requested",
+      "submit": "Send registration",
+      "answerSubmit": "Send changes"
+    },
+    "documents": {
+      "heading": "Documents",
+      "privacy": "Stored privately and encrypted. Only the supervisor reviewing your registration and the super admin can open them; every view is recorded.",
+      "current": "Current files",
+      "none": "No files.",
+      "image": "Image",
+      "remove": "Remove",
+      "kinds": {
+        "license": "Office licence copy",
+        "commercial_registration": "Commercial registration copy",
+        "other": "Other documents",
+        "logo": "Office logo"
+      },
+      "fileHint": "PDF or an image (JPEG, PNG, WebP), up to 10 MB each; up to {max} files.",
+      "logoHint": "An image (JPEG, PNG, WebP). Shown on your listings once approved.",
+      "renewedHint": "A copy of the renewed licence (PDF or image).",
+      "download": "download",
+      "open": "open",
+      "removedAt": "removed {date}",
+      "audited": "Opening a document is recorded in the audit log. PDFs download; they are never opened in the browser."
+    },
+    "status": {
+      "heading": "Your registration",
+      "steps": "Registration steps",
+      "submittedAt": "Submitted",
+      "pendingSignup": "You can list properties once your registration is approved.",
+      "pendingOwner": "Until then you can keep listing as an owner. Listings you submit after approval are agent listings.",
+      "rejected": "Not approved:",
+      "infoRequested": "The supervisor needs more information:",
+      "toChange": "To change: {fields}",
+      "approved": "Approved. Welcome — your listings now show your office."
+    },
+    "license": {
+      "expiry": "Licence validity",
+      "noExpiry": "No expiry date recorded",
+      "states": {
+        "valid": "Valid",
+        "expiring": "Expires soon",
+        "grace": "Expired – grace period",
+        "expired": "Expired",
+        "unknown": "Expiry not recorded"
+      },
+      "dates": {
+        "valid": "Valid until {expiresOn}",
+        "expiring": "Expires on {expiresOn}",
+        "grace": "Expired on {expiresOn} – grace period until {graceUntil}",
+        "expired": "Expired on {expiresOn} – grace period ended {graceUntil}",
+        "unknown": "No expiry date recorded"
+      },
+      "expiredBlock": "You can't submit new listings until the renewed licence is approved. Your existing listings stay published.",
+      "listingFlag": {
+        "grace": "The agent's office licence ({office}) expired on {expiresOn} – grace period until {graceUntil}. Confirm the renewal before approving.",
+        "expired": "The agent's office licence ({office}) expired on {expiresOn}; the grace period ended {graceUntil}. Confirm the renewal before approving."
+      },
+      "queueFlag": {
+        "grace": "Licence: grace period",
+        "expired": "Licence expired"
+      },
+      "confirmRenewal": "I checked that the office licence has been renewed (or the renewal is in progress)."
+    },
+    "renewal": {
+      "heading": "Licence renewal",
+      "newHeading": "Submit a renewed licence",
+      "intro": "When the Department of Lands and Survey renews the office licence, send the new expiry date and a copy. A supervisor checks it.",
+      "submit": "Send renewed licence"
+    },
+    "wizard": {
+      "pending": "You registered as an agent: you can submit listings once your registration is approved. Drafts are saved.",
+      "pendingLink": "Registration status",
+      "expired": "Your office licence expired on {expiresOn} and the grace period ended {graceUntil}. You can't submit until the renewed licence is approved; drafts are saved.",
+      "grace": "Your office licence expired on {expiresOn}. You can still submit until {graceUntil}.",
+      "expiring": "Your office licence expires on {expiresOn}.",
+      "renewLink": "Renew the licence"
+    },
+    "queue": {
+      "heading": "Agent registrations",
+      "intro": "Registrations and licence renewals for offices in your areas, oldest first. Overdue after 48 hours.",
+      "tabsLabel": "Queues",
+      "tabs": {
+        "mine": "Assigned to me",
+        "scope": "In my areas",
+        "all": "All",
+        "unassigned": "Unassigned",
+        "licenses": "Office licences"
+      },
+      "empty": "Nothing waiting.",
+      "applicant": "Applicant: {name}",
+      "since": "Waiting since {date}",
+      "answered": "Answered",
+      "noOffices": "No offices.",
+      "noArea": "No area recorded",
+      "agents": {
+        "one": "1 agent",
+        "other": "{count} agents"
+      },
+      "verifiedAt": "checked {date}",
+      "openRenewal": "Renewal waiting – open"
+    },
+    "review": {
+      "back": "← Back to agent registrations",
+      "ref": "Application #{id}",
+      "done": {
+        "approve": "Approved. The applicant was notified.",
+        "reject": "Not approved. The applicant was notified with the reason.",
+        "request": "Request sent to the applicant."
+      },
+      "blocked": {
+        "own_application": "This is your own application.",
+        "not_assignee": "This application is assigned to another supervisor. You can view it but not decide on it.",
+        "not_reviewable": "This application is not waiting for a decision."
+      },
+      "requested": "Waiting for the applicant:",
+      "rejectedWith": "Reason given to the applicant:",
+      "details": "Office details",
+      "dlsHint": "Check the licence number and expiry with the Department of Lands and Survey before approving (there is no automatic check).",
+      "currentLicense": "The office's current licence",
+      "office": "Office",
+      "state": "State",
+      "applicant": "Applicant",
+      "memberSince": "Member since",
+      "contactPhone": "Contact mobile",
+      "showPhone": "Show contact mobile"
+    },
+    "history": {
+      "assignment": "Assigned: {from} → {to}",
+      "request": "More information requested: {fields}",
+      "answer": "The applicant answered"
+    },
+    "actions": {
+      "request": "Request info",
+      "approveHint": "The applicant becomes an agent of the office, which is shown as verified.",
+      "approveRenewalHint": "The office's licence is updated: reminders stop and the agents can submit listings again.",
+      "expiredCannotApprove": "The licence in this application has expired: request a renewed one or reject.",
+      "office": "Office",
+      "newOffice": "Create a new office from this application",
+      "linkOffice": "Link to {name} ({count} agents)",
+      "confirmLicenseChecked": "I checked this licence with the Department of Lands and Survey.",
+      "approveSubmit": "Approve",
+      "fieldsLegend": "What should the applicant change?",
+      "message": "Message to the applicant",
+      "messageHint": "Shown to the applicant. Say what is missing or unclear.",
+      "requestSubmit": "Send request",
+      "reasonToApplicant": "Reason (shown to the applicant)",
+      "reasonHint": "The applicant sees this reason and may apply again."
+    }
   }
 }

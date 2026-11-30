@@ -37,13 +37,14 @@ export async function getStaffAccess(
  * supervisor's scope. Binding: the supervisor id. `areaColumn` must be a
  * trusted column reference such as `p.admin_area_id`.
  */
+// Aliases inside are prefixed (`scope_`), so they never shadow the caller's tables (e.g. `a`).
 const inScopeSql = (areaColumn: string) => `EXISTS (
-  WITH RECURSIVE up AS (
-    SELECT a.id, a.parent_id FROM admin_areas a WHERE a.id = ${areaColumn}
+  WITH RECURSIVE scope_up AS (
+    SELECT scope_area.id, scope_area.parent_id FROM admin_areas scope_area WHERE scope_area.id = ${areaColumn}
     UNION ALL
-    SELECT a.id, a.parent_id FROM admin_areas a JOIN up ON a.id = up.parent_id
+    SELECT scope_area.id, scope_area.parent_id FROM admin_areas scope_area JOIN scope_up ON scope_area.id = scope_up.parent_id
   )
-  SELECT 1 FROM up JOIN supervisor_scopes s ON s.admin_area_id = up.id WHERE s.supervisor_id = ?
+  SELECT 1 FROM scope_up JOIN supervisor_scopes scope_s ON scope_s.admin_area_id = scope_up.id WHERE scope_s.supervisor_id = ?
 )`;
 
 const COLUMN = /^[a-z_]+\.[a-z_]+$/;
@@ -219,4 +220,63 @@ export async function listAssignable(
     [listing.adminAreaId, listing.ownerId, ...(opts.ignoreCap ? [] : availableBindings(listing.id))],
   );
   return r.rows.map((row) => ({ id: row.id, name: row.name, titleAr: row.title_ar, titleEn: row.title_en }));
+}
+
+// ── Agent applications and offices (SPEC §3, milestone 7c) ────────────────────
+
+/**
+ * Limits a query to rows whose area column (`areaColumn`, a trusted `alias.column`) the actor
+ * may see: everything for the super_admin, the scope for a supervisor (descendants included),
+ * nothing for anyone else. Agent applications use their office area; companies theirs.
+ */
+export function whereAreaInScope<T extends Knex.QueryBuilder>(qb: T, actor: Actor, areaColumn: string): T {
+  if (!COLUMN.test(areaColumn)) throw new Error("invalid column");
+  if (actor.role === "super_admin") return qb;
+  if (actor.role === "supervisor") return qb.whereRaw(inScopeSql(areaColumn), [actor.id]) as T;
+  return qb.whereRaw("false") as T;
+}
+
+/** Open agent applications per supervisor (the tie-break for application assignment). */
+const OPEN_APPLICATIONS_SQL = `(SELECT count(*) FROM agent_applications aa
+   WHERE aa.assigned_supervisor_id = c.supervisor_id AND aa.status IN ('submitted', 'under_review', 'info_requested'))`;
+
+/**
+ * The supervisor an agent application for an office in `areaId` goes to (SPEC §3): the deepest
+ * scope on the area's path; ties → fewer open applications, then the lowest id. Active profile
+ * and account, not on leave; the listing workload cap does not apply (it counts listings).
+ * Never the applicant or anyone in `exclude`. Null → the super_admin's queue.
+ */
+export async function findAreaAssignee(db: Db, areaId: number, applicantId: number, exclude: number[] = []): Promise<number | null> {
+  const r = await db.raw<{ rows: Array<{ supervisor_id: number }> }>(
+    `WITH RECURSIVE up AS (
+       SELECT id, parent_id, 0 AS depth FROM admin_areas WHERE id = ?
+       UNION ALL
+       SELECT a.id, a.parent_id, up.depth + 1 FROM admin_areas a JOIN up ON a.id = up.parent_id
+     ),
+     c AS (
+       SELECT s.supervisor_id, min(up.depth) AS depth
+         FROM supervisor_scopes s
+         JOIN up ON up.id = s.admin_area_id
+         JOIN supervisor_profiles sp ON sp.user_id = s.supervisor_id AND sp.is_active
+         JOIN users u ON u.id = s.supervisor_id AND u.status = 'active' AND u.role = 'supervisor'
+        WHERE s.supervisor_id <> ? AND NOT (s.supervisor_id = ANY(?::int[])) AND ${NOT_ON_LEAVE_SQL}
+        GROUP BY s.supervisor_id
+     )
+     SELECT c.supervisor_id FROM c ORDER BY c.depth, ${OPEN_APPLICATIONS_SQL}, c.supervisor_id LIMIT 1`,
+    [areaId, applicantId, exclude],
+  );
+  return r.rows[0]?.supervisor_id ?? null;
+}
+
+/**
+ * Supervisors an application for an office in `areaId` can be reassigned to (super_admin):
+ * active, the area in their scope, not on leave, never the applicant. Deepest scope first.
+ */
+export async function listApplicationAssignees(db: Db, areaId: number, applicantId: number): Promise<AssignableSupervisor[]> {
+  return listAssignable(db, { adminAreaId: areaId, ownerId: applicantId }, { ignoreCap: true });
+}
+
+/** Whether `supervisorId` can take an application for an office in `areaId` now (same rules as above). */
+export async function canTakeApplication(db: Db, supervisorId: number, areaId: number, applicantId: number): Promise<boolean> {
+  return (await listApplicationAssignees(db, areaId, applicantId)).some((s) => s.id === supervisorId);
 }

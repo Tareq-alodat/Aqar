@@ -1,6 +1,7 @@
 import { data, useLoaderData } from "react-router";
 import { useT } from "~/i18n/useT";
 import { OPEN_LISTING_STATUSES } from "~/shared/constants";
+import { agentQueueCounts } from "~/utils/agents.server";
 import { BACKOFFICE_HEADERS, requireStaff } from "~/utils/backoffice.server";
 import type { Route } from "./+types/backoffice-home";
 
@@ -25,7 +26,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
           supervisors: await count(db("supervisor_profiles").where({ is_active: true })),
         }
       : null;
-  return data({ name: staff.name, role: staff.role, mine, totals }, { headers: BACKOFFICE_HEADERS });
+  // Agent registrations and licence renewals waiting for a decision (SPEC §3).
+  const agents = await agentQueueCounts(db, staff);
+  return data({ name: staff.name, role: staff.role, mine, totals, agents }, { headers: BACKOFFICE_HEADERS });
 }
 
 function Stat({ label, value }: { label: string; value: number }) {
@@ -39,7 +42,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 
 export default function BackofficeHome() {
   const t = useT();
-  const { name, role, mine, totals } = useLoaderData<typeof loader>();
+  const { name, role, mine, totals, agents } = useLoaderData<typeof loader>();
   return (
     <section className="flex flex-col gap-5">
       <div>
@@ -51,6 +54,7 @@ export default function BackofficeHome() {
           <>
             <Stat label={t("backoffice.home.assignedPending")} value={mine.assignedPending} />
             <Stat label={t("backoffice.home.assignedOpen")} value={mine.assignedOpen} />
+            <Stat label={t("backoffice.home.agentsMine")} value={agents.mine} />
           </>
         )}
         {totals && (
@@ -58,6 +62,8 @@ export default function BackofficeHome() {
             <Stat label={t("backoffice.home.allPending")} value={totals.allPending} />
             <Stat label={t("backoffice.home.queuePending")} value={totals.queuePending} />
             <Stat label={t("backoffice.home.supervisors")} value={totals.supervisors} />
+            <Stat label={t("backoffice.home.agentsAll")} value={agents.all} />
+            <Stat label={t("backoffice.home.agentsUnassigned")} value={agents.unassigned ?? 0} />
           </>
         )}
       </div>

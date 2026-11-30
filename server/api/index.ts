@@ -6,6 +6,8 @@ import type { Limiters } from "../services/rateLimitService";
 import type { SubmissionDeps } from "../services/submissionService";
 import type { ViewConfig } from "../services/viewService";
 import { apiPasswordGate } from "../middleware/passwordChangeGate";
+import type { AgentDeps } from "../services/agentService";
+import { agentsRouter } from "./agents";
 import { authRouter, type AuthApiDeps } from "./auth";
 import { backofficeRouter, type BackofficeDeps } from "./backoffice";
 import { healthRouter, type HealthDeps } from "./health";
@@ -25,6 +27,8 @@ export interface ApiDeps extends HealthDeps {
   submission?: SubmissionDeps;
   /** Back office (supervisors, assignment); omitted only in tests of other routers. */
   backoffice?: BackofficeDeps;
+  /** Agent registration and licence renewal (applicant side); needs `backoffice` for the audit IP key. */
+  agents?: AgentDeps;
 }
 
 /**
@@ -47,6 +51,7 @@ export function createApiRouter(deps: ApiDeps): Router {
   if (deps.db) api.use(searchRouter({ db: deps.db, limiters: deps.limiters }));
   if (deps.db && deps.views) api.use(listingRouter({ db: deps.db, views: deps.views, limiters: deps.limiters }));
   if (deps.submission) api.use(myListingsRouter({ ...deps.submission, limiters: deps.limiters }));
+  if (deps.agents && deps.backoffice) api.use(agentsRouter({ ...deps.agents, limiters: deps.limiters, ipHashSecret: deps.backoffice.ipHashSecret }));
   if (deps.backoffice) api.use("/backoffice", backofficeRouter(deps.backoffice));
 
   api.use((_req, res) => {

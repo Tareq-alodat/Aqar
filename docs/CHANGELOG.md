@@ -506,3 +506,44 @@ Section B of SPEC §4.2, split out of 7b.
   - **Build:** `serverOnlyGuard()` fails the client build if a chunk contains a `server/` or `.server` module or a server-only package.
   - **CI:** `npm run check:client` runs after the build and scans `build/client` for server markers and `.env` values.
 - `tsconfig`: `allowImportingTsExtensions`, so `vite.config.ts` imports `./scripts/serverOnly.ts` with its extension (for Vite's native config loader).
+
+## Milestone 7c — Agent registration and office licences (2026-11-30)
+
+SPEC §3 (registration, office licence), §9 (agent registrations), §13 (private files), §26 (reminders).
+
+- **Migration** `…_agent_registration`:
+  - **`agent_applications`** reworked: `kind` (registration / renewal), office type (company / individual), DLS licence number and expiry, commercial registration number, encrypted contact mobile (+ hash), requested fields and their fingerprints, assignment and review timestamps.
+  - **`agent_application_documents`:** one row per private file (licence, commercial registration, other, logo), with size, SHA-256 and soft removal.
+  - **`companies`** gains `kind`, `commercial_registration_number`, `license_expires_on`, `license_verified_by` / `_at`, `license_reminded_on` and `office_admin_area_id`; licence number unique, case-insensitive.
+  - **`countries.license_grace_days`** (default 15) and `users.agent_signup_at`.
+- **Private files** (`privateStorage.ts`, `documentService.ts`):
+  - Stored under `PRIVATE_UPLOAD_DIR` (must be outside `UPLOAD_DIR`, checked at startup), encrypted with AES-256-GCM, server-generated keys.
+  - Images re-encoded to WebP; PDFs checked by file signature and stored as-is; 10 MB each.
+  - Read only through the audited back-office endpoint: `private, no-store`, `nosniff`, a sandboxing CSP; PDFs always `Content-Disposition: attachment`.
+- **Applying** (`agentService.ts`, `/api/v1/my/agent-application`, page `/:lang/account/agent-application`):
+  - "I'm a real-estate agent / brokerage" on the register form, or an existing owner applying later; one open application per user.
+  - Required: office name, DLS licence number and a future expiry date, office area, contact mobile, a licence copy; commercial registration number and copy for a company office.
+  - **Routing:** the supervisor whose scope contains the office area (deepest, available, fewer open applications), else the super_admin's queue; the assignee is notified.
+  - **More information:** the answer is refused until every requested item changed (fingerprints), and goes back to the same reviewer.
+- **Review** (`agentReviewService.ts`, `/api/v1/backoffice/agent-applications`, pages `/:lang/backoffice/agents` and `/agents/:id`):
+  - Queues by scope (mine / all / unassigned for the super_admin), 48 h overdue badge; out of scope is a 404; opening a submitted application starts the review.
+  - Approve (with "licence checked with DLS"), reject (reason), request more information (items + message), reassign (super_admin, reason), "show phone" (audited), document views (audited).
+  - **Approval** creates the verified company or links the one with the same licence, sets `role = agent` (sessions end once) and publishes the logo. Earlier listings of an owner stay owner listings.
+  - Every decision writes `status_history`, `audit_log` and a notification in one transaction.
+- **Office licence** (`licenseService.ts`):
+  - Agents inherit the office's licence status. During the grace period they can still submit; the supervisor sees the flag in the queue and on the review screen and must confirm "renewal checked" to approve (audited).
+  - After the grace period submit and resubmit are refused (`SubmitBlockNotice` in the wizard); drafts are kept. A pending agent registration blocks submitting the same way.
+  - **Renewal:** any agent of the office submits a later expiry with a copy, through the same queue; approval updates the office and ends the block.
+  - **Reminders** in the availability job: every 2 days from 7 days before expiry, once per day per office (`license_reminded_on`), to every agent of the office.
+  - Back office "Licences" list of the offices in scope with their status.
+- **Seed:** an office whose licence expires in 5 days, applications in each state (submitted in the Amman queue, info requested in Irbid, rejected, and an overdue one in the super_admin's queue).
+- **Tests:**
+  - **Unit:** licence status and grace dates, PDF signature and document preparation, private storage (encryption, separate directories), crypto helpers.
+  - **Database/HTTP:** registration and routing, field and document checks (refused requests leave no files), scope queues and 404s, document and phone views audited, request-info round trip, approval (company, role, sessions, logo, earlier listings), reject and re-apply, reassignment, grace / block / resubmit, renewal, reminders (two instances at once), and no licence/registration numbers, document keys or office phones in public listing output.
+  - **Pages:** the application page and the back-office queue and review (ar/en).
+
+### Known gaps
+- The grace period has no settings screen yet (7d); suspend / reactivate users is 7d.
+- Reminders are in-app only; email comes with milestone 15.
+- The licence is checked against DLS by hand; there is no DLS API.
+- Whether listing during the grace period is allowed is an open legal question (SPEC §29.6 item 10).

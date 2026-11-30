@@ -25,6 +25,10 @@ export interface ListerLimits {
   submittedToday: number;
   submissionsPerDay: number;
   atSubmissionLimit: boolean;
+  /** Submitting is not possible now (SPEC §3): registered as an agent and not approved yet, or the office licence is past its grace period. */
+  submitBlock: "agent_approval_pending" | "license_expired" | null;
+  /** The agent's office licence (null for owners). */
+  license: { state: "valid" | "expiring" | "grace" | "expired" | "unknown"; expiresOn: string | null; graceUntil: string | null } | null;
 }
 
 /** Loader data of /:lang/listings/:id/edit. */

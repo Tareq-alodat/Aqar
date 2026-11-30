@@ -9,7 +9,7 @@ import { useLocale, useT } from "~/i18n/useT";
 import { RETURN_FIELD_KEYS } from "~/shared/constants";
 import { dirFor } from "~/shared/locales";
 import { approveSchema, issueCodes, reassignSchema, rejectSchema, returnSchema } from "~/shared/schemas/backoffice";
-import { formatPrice } from "~/utils/format";
+import { formatDay, formatPrice } from "~/utils/format";
 import { auditContext, BACKOFFICE_HEADERS, idParam, requireStaff } from "~/utils/backoffice.server";
 import {
   approveListing,
@@ -70,7 +70,12 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   try {
     switch (intent) {
       case "approve": {
-        const input = approveSchema.safeParse({ confirmLocation: str("confirmLocation"), confirmContactDetails: str("confirmContactDetails"), note: str("note") });
+        const input = approveSchema.safeParse({
+          confirmLocation: str("confirmLocation"),
+          confirmContactDetails: str("confirmContactDetails"),
+          confirmLicenseRenewal: str("confirmLicenseRenewal"),
+          note: str("note"),
+        });
         if (!input.success) return reply({ intent, ok: false, fields: issueCodes(input.error) }, 400);
         await approveListing(db, staff, id, input.data, ctx);
         return reply({ intent, ok: true });
@@ -165,6 +170,15 @@ export default function ListingReview() {
       )}
       {l.location.needsReview && <Warning>{t("moderation.review.locationFlag")}</Warning>}
       {Object.keys(r.contacts).length > 0 && <Warning>{t("moderation.review.contactFlag")}</Warning>}
+      {licenseFlag(r.submitterLicense) && (
+        <Warning>
+          {t(`agents.license.listingFlag.${r.submitterLicense!.state}`, {
+            office: lang(r.submitterLicense!.nameAr, r.submitterLicense!.nameEn ?? r.submitterLicense!.nameAr),
+            expiresOn: formatDay(r.submitterLicense!.expiresOn!, locale),
+            graceUntil: formatDay(r.submitterLicense!.graceUntil!, locale),
+          })}
+        </Warning>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-5">
@@ -387,6 +401,7 @@ function Decisions({ review: r, busy, result }: { review: Review; busy: unknown;
           <p className="text-sm text-muted">{t("moderation.actions.approveHint")}</p>
           {r.listing.location.needsReview && <Confirm name="confirmLocation" label={t("moderation.actions.confirmLocation")} />}
           {hasContacts && <Confirm name="confirmContactDetails" label={t("moderation.actions.confirmContactDetails")} />}
+          {licenseFlag(r.submitterLicense) && <Confirm name="confirmLicenseRenewal" label={t("agents.license.confirmRenewal")} />}
           <TextAreaField label={t("moderation.actions.note")} name="note" maxLength={1000} hint={t("moderation.actions.noteHint")} />
           <PrimaryButton busy={busy === "approve"}>{t("moderation.actions.approveSubmit")}</PrimaryButton>
         </Form>
@@ -445,6 +460,9 @@ function Decisions({ review: r, busy, result }: { review: Review; busy: unknown;
     </Card>
   );
 }
+
+/** The agent's office licence is in its grace period or past it (SPEC §3). */
+const licenseFlag = (l: { state: string } | null): boolean => l !== null && (l.state === "grace" || l.state === "expired");
 
 function Confirm({ name, label }: { name: string; label: string }) {
   return (
