@@ -3,6 +3,7 @@ import type { Knex } from "knex";
 import { z } from "zod";
 import {
   approveSchema,
+  typeCorrectionSchema,
   BACKOFFICE_ERROR_STATUS,
   capacitySchema,
   leaveSchema,
@@ -22,7 +23,7 @@ import type { Secrets } from "../env";
 import type { AgentDeps } from "../services/agentService";
 import { requestMeta } from "../middleware/authenticate";
 import { AssignmentError, reassignListing } from "../services/assignmentService";
-import { approveListing, getReview, listQueue, ModerationError, rejectListing, returnListing, viewListerPhone } from "../services/moderationService";
+import { approveListing, correctListingType, getReview, listQueue, ModerationError, rejectListing, returnListing, viewListerPhone } from "../services/moderationService";
 import {
   AvailabilityError,
   backupCandidates,
@@ -296,6 +297,17 @@ export function backofficeRouter(deps: BackofficeDeps): Router {
       if (!input.success) return void invalid(res, input.error);
       await approveListing(db, actor(res), id, input.data, ctx(req));
       res.json({ status: "published" });
+    }),
+  );
+
+  // Correct or confirm a migrated listing's property type and zoning (SPEC §4.1).
+  router.post(
+    "/listings/:id/type",
+    withId(async (req, res, id) => {
+      const input = typeCorrectionSchema.safeParse(req.body ?? {});
+      if (!input.success) return void invalid(res, input.error);
+      await correctListingType(db, actor(res), id, input.data, ctx(req));
+      res.json({ propertyType: input.data.propertyType });
     }),
   );
 

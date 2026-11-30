@@ -123,7 +123,7 @@ export function Wizard({ data }: { data: WizardData }) {
       {step === "location" && <StepLocation data={data} draft={draft} errors={saver.fieldErrors.location ?? {}} onSave={(v, now) => saver.schedule("location", v, now)} />}
       {step === "details" && (
         <StepDetails
-          key={draft.category}
+          key={draft.propertyType}
           draft={draft}
           currency={data.country.currency}
           decimals={data.country.currencyDecimals}

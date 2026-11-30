@@ -134,7 +134,7 @@ export function StepReview({
           {t("wizard.review.summary")}
         </h2>
         <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-          <Row k={t("wizard.type.category")} v={`${t(`listing.categories.${draft.category}`)} · ${t(`listing.types.${draft.listingType}`)}`} />
+          <Row k={t("wizard.type.propertyType")} v={`${t(`propertyTypes.${draft.propertyType}`)} · ${t(`listing.types.${draft.listingType}`)}`} />
           <Row k={t("wizard.details.price")} v={d.price === null ? "—" : formatPrice(d.price, data.country.currency, data.country.currencyDecimals, locale)} ltr />
           <Row k={t("wizard.details.title")} v={title} />
           <Row k={t("wizard.location.area")} v={area} />

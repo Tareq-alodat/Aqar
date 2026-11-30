@@ -1,10 +1,11 @@
 import type { Knex } from "knex";
-import type { Category, ListingType, RentPeriod } from "../../app/shared/constants";
+import type { PropertyType, ListingType, RentPeriod } from "../../app/shared/constants";
 import type { BBox } from "../../app/shared/geo";
 import type { Locale } from "../../app/shared/locales";
 import { maskContacts } from "../../app/shared/contactDetails";
 import type { LngLatPair } from "../../app/shared/polyline";
-import { BEDS_OR_MORE, PAGE_SIZE, POINTS_CAP, type LngLat, type SearchFilters, type Sort } from "../../app/shared/schemas/mapSearch";
+import { extractTypeWords } from "../../app/shared/propertyTypes";
+import { BEDS_OR_MORE, PAGE_SIZE, POINTS_CAP, searchTypes, type LngLat, type SearchFilters, type Sort } from "../../app/shared/schemas/mapSearch";
 
 /**
  * Map search (SPEC §5.4) and text search (§5.6). Public: published listings
@@ -27,7 +28,7 @@ export interface PointProperties {
   currency: string;
   listing_type: ListingType;
   rent_period: RentPeriod | null;
-  category: Category;
+  property_type: PropertyType;
   is_featured: boolean;
 }
 
@@ -53,7 +54,7 @@ export interface ListingCard {
   currency: string;
   listingType: ListingType;
   rentPeriod: RentPeriod | null;
-  category: Category;
+  propertyType: PropertyType;
   areaName: string | null;
   bedrooms: number | null;
   bathrooms: number | null;
@@ -128,6 +129,17 @@ function applyText(q: Knex.QueryBuilder, text: string) {
 
 const RANK_SQL = "(ts_rank(p.search_tsv, sq.rank_q) + word_similarity(sq.nq, p.search_norm))";
 
+/**
+ * Type words in the text (SPEC §5.6): "شقق عبدون" searches apartments for "عبدون". Without type filters the
+ * words become one; with them, the filters win and the words are dropped. Returns the text left to match.
+ */
+export function splitTypeWords(f: SearchFilters, text: string | undefined): { filters: SearchFilters; text: string | undefined } {
+  if (!text) return { filters: f, text };
+  const { types, rest } = extractTypeWords(text);
+  if (!types.length) return { filters: f, text };
+  return { filters: f.pt?.length || f.g ? f : { ...f, pt: types }, text: rest || undefined };
+}
+
 function applySearch(q: Knex.QueryBuilder, countryCode: string, area: SearchArea, f: SearchFilters, text?: string) {
   q.where("p.country_code", countryCode).where("p.status", "published");
 
@@ -148,7 +160,8 @@ function applySearch(q: Knex.QueryBuilder, countryCode: string, area: SearchArea
   if (text) applyText(q, text);
 
   if (f.type) q.where("p.listing_type", f.type);
-  if (f.cat) q.where("p.category", f.cat);
+  const types = searchTypes(f);
+  if (types) q.whereIn("p.property_type", types);
   if (f.minPrice !== undefined) q.where("p.price", ">=", f.minPrice);
   if (f.maxPrice !== undefined) q.where("p.price", "<=", f.maxPrice);
   if (f.minArea !== undefined) q.where("p.area_sqm", ">=", f.minArea);
@@ -189,7 +202,7 @@ interface PointRow {
   currency: string;
   listing_type: ListingType;
   rent_period: RentPeriod | null;
-  category: Category;
+  property_type: PropertyType;
   is_featured: boolean;
   lng: number;
   lat: number;
@@ -204,7 +217,7 @@ export interface CardRow {
   currency: string;
   listing_type: ListingType;
   rent_period: RentPeriod | null;
-  category: Category;
+  property_type: PropertyType;
   bedrooms: number | null;
   bathrooms: number | null;
   area_sqm: string | null;
@@ -222,10 +235,12 @@ export async function searchPoints(
   db: Knex,
   countryCode: string,
   area: SearchArea,
-  filters: SearchFilters,
-  text?: string,
+  rawFilters: SearchFilters,
+  rawText?: string,
 ): Promise<PointsResult> {
-  const bboxQuery = text
+  const { filters, text } = splitTypeWords(rawFilters, rawText);
+  // A text search fits the map to its results, also when the query was only a type word ("شقق").
+  const bboxQuery = rawText
     ? applySearch(db("properties as p"), countryCode, area, filters, text).first(
         db.raw(
           "min(ST_X(p.display_point::geometry)) AS min_lng, min(ST_Y(p.display_point::geometry)) AS min_lat, max(ST_X(p.display_point::geometry)) AS max_lng, max(ST_Y(p.display_point::geometry)) AS max_lat",
@@ -239,7 +254,7 @@ export async function searchPoints(
       "p.currency",
       "p.listing_type",
       "p.rent_period",
-      "p.category",
+      "p.property_type",
       "p.is_featured",
       db.raw("ST_X(p.display_point::geometry) AS lng"),
       db.raw("ST_Y(p.display_point::geometry) AS lat"),
@@ -273,7 +288,7 @@ export async function searchPoints(
         currency: (r.currency as string).trim(),
         listing_type: r.listing_type as ListingType,
         rent_period: (r.rent_period as RentPeriod | null) ?? null,
-        category: r.category as Category,
+        property_type: r.property_type as PropertyType,
         is_featured: Boolean(r.is_featured),
       },
     })),
@@ -299,9 +314,10 @@ export async function searchListings(
   sort: Sort,
   page: number,
   locale: Locale,
-  text?: string,
+  rawText?: string,
 ): Promise<ListingsResult> {
-  const base = applySearch(db("properties as p"), countryCode, area, filters, text);
+  const { filters: typed, text } = splitTypeWords(filters, rawText);
+  const base = applySearch(db("properties as p"), countryCode, area, typed, text);
   const countRow = await base.clone().count({ n: "*" }).first();
   const total = Number(countRow?.n ?? 0);
 
@@ -331,7 +347,7 @@ export function selectCards(db: Knex, q: Knex.QueryBuilder): Knex.QueryBuilder {
       "p.currency",
       "p.listing_type",
       "p.rent_period",
-      "p.category",
+      "p.property_type",
       "p.bedrooms",
       "p.bathrooms",
       "p.area_sqm",
@@ -357,7 +373,7 @@ export function toCard(r: CardRow, locale: Locale): ListingCard {
     currency: r.currency.trim(),
     listingType: r.listing_type,
     rentPeriod: r.rent_period ?? null,
-    category: r.category,
+    propertyType: r.property_type,
     areaName: pick(r.area_name_ar, r.area_name_en),
     bedrooms: r.bedrooms ?? null,
     bathrooms: r.bathrooms ?? null,

@@ -112,10 +112,11 @@ const bo = (cookie: string) => ({
   ret: (id: number, body: object) => request(app).post(`/api/v1/backoffice/listings/${id}/return`).set("Cookie", cookie).send(body),
   contact: (id: number) => request(app).get(`/api/v1/backoffice/listings/${id}/contact`).set("Cookie", cookie),
   reassign: (id: number, body: object) => request(app).post(`/api/v1/backoffice/listings/${id}/assignment`).set("Cookie", cookie).send(body),
+  type: (id: number, body: object) => request(app).post(`/api/v1/backoffice/listings/${id}/type`).set("Cookie", cookie).send(body),
 });
 
 const my = (cookie: string) => ({
-  create: () => request(app).post("/api/v1/my/listings").set("Cookie", cookie).send({ category: "apartment", listingType: "sale", rentPeriod: null }),
+  create: () => request(app).post("/api/v1/my/listings").set("Cookie", cookie).send({ propertyType: "apartment", listingType: "sale", rentPeriod: null }),
   patch: (id: number, step: string, data: object) => request(app).patch(`/api/v1/my/listings/${id}`).set("Cookie", cookie).send({ step, data }),
   upload: async (id: number) => request(app).post(`/api/v1/my/listings/${id}/images`).set("Cookie", cookie).attach("image", await jpeg(), "p.jpg"),
   supervisors: (id: number) => request(app).get(`/api/v1/my/listings/${id}/supervisors`).set("Cookie", cookie),
@@ -432,5 +433,31 @@ describe("notifications", () => {
     expect((await my(cookies.owner1).notifications()).body.unread).toBe(0);
     expect((await my(cookies.owner1).read({ ids: [], all: true })).status).toBe(400);
     expect((await request(app).get("/api/v1/my/notifications")).status).toBe(401);
+  });
+});
+
+describe("property type correction (SPEC §4.1 taxonomy)", () => {
+  it("the assignee or the super_admin corrects a flagged type; fields the new type lacks are cleared; audited", async () => {
+    const id = await submitted();
+    await db("properties").where({ id }).update({ needs_type_review: true, bedrooms: 3 });
+    const review = await bo(cookies.amman).review(id);
+    expect(review.body.review).toMatchObject({ needsTypeReview: true, canCorrectType: true });
+    // Out of scope it is not found; the lister has no back-office access at all.
+    expect((await bo(cookies.regions).type(id, { propertyType: "office" })).status).toBe(404);
+    expect((await bo(cookies.owner1).type(id, { propertyType: "office" })).status).toBe(403);
+    expect((await bo(cookies.amman).type(id, { propertyType: "land" })).body).toMatchObject({ error: "invalid_input" });
+    expect((await bo(cookies.amman).type(id, { propertyType: "castle" })).status).toBe(400);
+
+    const ok = await bo(cookies.amman).type(id, { propertyType: "office" });
+    expect(ok.status).toBe(200);
+    const row = await db("properties").where({ id }).first("property_type", "needs_type_review", "bedrooms");
+    expect(row).toEqual({ property_type: "office", needs_type_review: false, bedrooms: null });
+    const [audit] = await auditOf(id, "listing_type_corrected");
+    expect(audit).toMatchObject({ before: { property_type: "apartment", land_zoning: null }, after: { property_type: "office", land_zoning: null } });
+
+    // A type that does not suit the listing type: rooms are rent only.
+    expect((await bo(cookies.admin).type(id, { propertyType: "room" })).status).toBe(409);
+    expect((await bo(cookies.admin).type(id, { propertyType: "land", landZoning: "commercial" })).status).toBe(200);
+    expect(await db("properties").where({ id }).first("property_type", "land_zoning")).toEqual({ property_type: "land", land_zoning: "commercial" });
   });
 });

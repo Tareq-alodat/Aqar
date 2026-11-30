@@ -134,7 +134,7 @@ export default function ListingsQueue() {
                       </span>
                     </div>
                     <p className="text-sm text-muted">
-                      {t(`listing.categories.${item.category}`)} · {t(`listing.types.${item.listingType}`)}
+                      {t(`propertyTypes.${item.propertyType}`)} · {t(`listing.types.${item.listingType}`)}
                       {area ? ` · ${area}` : ""}
                     </p>
                     <p className="text-sm">
@@ -156,6 +156,7 @@ export default function ListingsQueue() {
                       )}
                       {item.needsLocationReview && <Flag icon="location">{t("moderation.queue.locationFlag")}</Flag>}
                       {item.contactDetails && <Flag icon="contact">{t("moderation.queue.contactFlag")}</Flag>}
+                      {item.needsTypeReview && <Flag icon="type">{t("moderation.flags.typeReview")}</Flag>}
                       {item.licenseState && <Flag icon="license">{t(`agents.license.queueFlag.${item.licenseState}`)}</Flag>}
                     </div>
                   </div>

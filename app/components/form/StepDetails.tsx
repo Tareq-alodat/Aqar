@@ -2,23 +2,29 @@ import { useState } from "react";
 import { useT } from "~/i18n/useT";
 import { AMENITY_TAGS, FURNISHED_OPTIONS, type AmenityTag, type Furnished } from "~/shared/constants";
 import { toWesternDigits } from "~/shared/digits";
+import { APARTMENT_STYLES, hasField, LAND_ZONINGS, typeConfig, type ApartmentStyle, type DetailField, type LandZoning } from "~/shared/propertyTypes";
 import { hasAtMostDecimals, type DetailsStep, type DraftView } from "~/shared/schemas/listingForm";
 import type { FieldErrors } from "./api";
 import { card, choice, field } from "./types";
 
-type NumKey = "price" | "areaSqm" | "bedrooms" | "bathrooms" | "floors" | "floorNumber" | "ageYears";
+type NumKey = "price" | "areaSqm" | "landAreaSqm" | "bedrooms" | "bathrooms" | "floors" | "floorNumber" | "ageYears";
+/** Decimal (not whole-number) inputs. */
+const DECIMAL_KEYS: readonly NumKey[] = ["price", "areaSqm", "landAreaSqm"];
 const BOOL_KEYS = ["parking", "garden", "pool", "elevator"] as const;
 
 /** "1,250.5" / "١٢٥٠" → 1250.5; "" → null; anything else → NaN. */
 function parseNumber(raw: string): number | null {
-  const s = toWesternDigits(raw).replace(/[,\s٬]/g, "").replace("٫", ".");
+  const s = toWesternDigits(raw)
+    .replace(/[,\s٬]/g, "")
+    .replace("٫", ".");
   if (!s) return null;
   return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : Number.NaN;
 }
 
 /**
- * Step 3 (SPEC §7): price, features (land hides rooms and floors), amenities,
- * titles and descriptions in Arabic and English (at least one language).
+ * Step 3 (SPEC §7): price, area, the fields the property type has (SPEC §4.1, from the type config:
+ * zoning for land, style for apartments, land area for types on their own plot, rooms and floors
+ * where they apply), amenities, titles and descriptions in Arabic and English (at least one language).
  */
 export function StepDetails({
   draft,
@@ -35,10 +41,12 @@ export function StepDetails({
 }) {
   const t = useT();
   const d = draft.details;
-  const isLand = draft.category === "land";
+  const type = draft.propertyType;
+  const has = (f: DetailField) => hasField(type, f);
   const [nums, setNums] = useState<Record<NumKey, string>>({
     price: d.price?.toString() ?? "",
     areaSqm: d.areaSqm?.toString() ?? "",
+    landAreaSqm: d.landAreaSqm?.toString() ?? "",
     bedrooms: d.bedrooms?.toString() ?? "",
     bathrooms: d.bathrooms?.toString() ?? "",
     floors: d.floors?.toString() ?? "",
@@ -46,14 +54,19 @@ export function StepDetails({
     ageYears: d.ageYears?.toString() ?? "",
   });
   const [lang, setLang] = useState<"ar" | "en">("ar");
-  const [text, setText] = useState({ titleAr: d.titleAr ?? "", titleEn: d.titleEn ?? "", descriptionAr: d.descriptionAr ?? "", descriptionEn: d.descriptionEn ?? "" });
+  const [text, setText] = useState({
+    titleAr: d.titleAr ?? "",
+    titleEn: d.titleEn ?? "",
+    descriptionAr: d.descriptionAr ?? "",
+    descriptionEn: d.descriptionEn ?? "",
+  });
 
   const numError = (key: NumKey): string | null => {
     const v = parseNumber(nums[key]);
     if (v === null) return null;
     if (Number.isNaN(v) || v < (key === "floorNumber" ? -5 : 0)) return t("wizard.location.fieldErrors.invalid");
     if (key === "price" && !hasAtMostDecimals(v, decimals)) return t("wizard.details.priceDecimals", { decimals });
-    if (key !== "price" && key !== "areaSqm" && !Number.isInteger(v)) return t("wizard.location.fieldErrors.invalid");
+    if (!DECIMAL_KEYS.includes(key) && !Number.isInteger(v)) return t("wizard.location.fieldErrors.invalid");
     return null;
   };
 
@@ -63,8 +76,8 @@ export function StepDetails({
     // Only valid values are saved; the error is shown until the value is fixed.
     if (v === null || (!Number.isNaN(v) && v >= (key === "floorNumber" ? -5 : 0))) {
       if (key === "price" && v !== null && !hasAtMostDecimals(v, decimals)) return;
-      if (key !== "price" && key !== "areaSqm" && v !== null && !Number.isInteger(v)) return;
-      if (key === "areaSqm" && v === 0) return;
+      if (!DECIMAL_KEYS.includes(key) && v !== null && !Number.isInteger(v)) return;
+      if ((key === "areaSqm" || key === "landAreaSqm") && v === 0) return;
       onSave({ [key]: v } as DetailsStep);
     }
   };
@@ -87,7 +100,7 @@ export function StepDetails({
         <input
           id={id}
           dir="ltr"
-          inputMode={key === "price" || key === "areaSqm" ? "decimal" : "numeric"}
+          inputMode={DECIMAL_KEYS.includes(key) ? "decimal" : "numeric"}
           value={nums[key]}
           onChange={(e) => setNum(key, e.target.value)}
           aria-invalid={err ? true : undefined}
@@ -123,39 +136,95 @@ export function StepDetails({
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
           {numInput("price", priceLabel, t("wizard.details.priceHint", { currency, decimals }))}
-          {numInput("areaSqm", t("filters.area"))}
+          {numInput("areaSqm", t(type === "land" ? "wizard.details.landArea" : "filters.area"))}
+          {typeConfig(type).ownPlot && numInput("landAreaSqm", t("wizard.details.landArea"), t("wizard.details.landAreaHint"))}
+          {type === "land" && (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="details-landZoning" className="text-sm font-medium">
+                {t("wizard.details.landZoning")}
+              </label>
+              <select
+                id="details-landZoning"
+                required
+                defaultValue={d.landZoning ?? ""}
+                onChange={(e) =>
+                  onSave({
+                    landZoning: (e.target.value || null) as LandZoning | null,
+                  })
+                }
+                className={field}
+              >
+                <option value="">{t("wizard.details.notSet")}</option>
+                {LAND_ZONINGS.map((z) => (
+                  <option key={z} value={z}>
+                    {t(`landZoning.${z}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {type === "apartment" && (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="details-apartmentStyle" className="text-sm font-medium">
+                {t("wizard.details.apartmentStyle")}
+              </label>
+              <select
+                id="details-apartmentStyle"
+                defaultValue={d.apartmentStyle ?? ""}
+                onChange={(e) =>
+                  onSave({
+                    apartmentStyle: (e.target.value || null) as ApartmentStyle | null,
+                  })
+                }
+                className={field}
+              >
+                <option value="">{t("apartmentStyles.standard")}</option>
+                {APARTMENT_STYLES.map((st) => (
+                  <option key={st} value={st}>
+                    {t(`apartmentStyles.${st}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
       </section>
 
-      {!isLand && (
+      {typeConfig(type).fields.length > 0 && (
         <section className={card} aria-labelledby="details-features-heading">
           <h2 id="details-features-heading" className="mb-3 text-lg font-semibold">
             {t("wizard.details.features")}
           </h2>
           <div className="grid gap-4 sm:grid-cols-3">
-            {numInput("bedrooms", t("detail.features.bedrooms"))}
-            {numInput("bathrooms", t("detail.features.bathrooms"))}
-            {numInput("floors", t("detail.features.floors"))}
-            {numInput("floorNumber", t("detail.features.floorNumber"))}
-            {numInput("ageYears", t("detail.features.age"))}
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="details-furnished" className="text-sm font-medium">
-                {t("detail.features.furnished")}
-              </label>
-              <select
-                id="details-furnished"
-                defaultValue={d.furnished ?? ""}
-                onChange={(e) => onSave({ furnished: (e.target.value || null) as Furnished | null })}
-                className={field}
-              >
-                <option value="">{t("wizard.details.notSet")}</option>
-                {FURNISHED_OPTIONS.map((f) => (
-                  <option key={f} value={f}>
-                    {t(`detail.furnished.${f}`)}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {has("bedrooms") && numInput("bedrooms", t("detail.features.bedrooms"))}
+            {has("bathrooms") && numInput("bathrooms", t("detail.features.bathrooms"))}
+            {has("floors") && numInput("floors", t("detail.features.floors"))}
+            {has("floorNumber") && numInput("floorNumber", t("detail.features.floorNumber"))}
+            {has("ageYears") && numInput("ageYears", t("detail.features.age"))}
+            {has("furnished") && (
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="details-furnished" className="text-sm font-medium">
+                  {t("detail.features.furnished")}
+                </label>
+                <select
+                  id="details-furnished"
+                  defaultValue={d.furnished ?? ""}
+                  onChange={(e) =>
+                    onSave({
+                      furnished: (e.target.value || null) as Furnished | null,
+                    })
+                  }
+                  className={field}
+                >
+                  <option value="">{t("wizard.details.notSet")}</option>
+                  {FURNISHED_OPTIONS.map((f) => (
+                    <option key={f} value={f}>
+                      {t(`detail.furnished.${f}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
           <Amenities draft={draft} onSave={onSave} />
         </section>
@@ -178,7 +247,14 @@ export function StepDetails({
             <label htmlFor={`details-${titleKey}`} className="text-sm font-medium">
               {t("wizard.details.title")}
             </label>
-            <input id={`details-${titleKey}`} key={titleKey} value={text[titleKey]} maxLength={120} onChange={(e) => setTextField(titleKey, e.target.value)} className={field} />
+            <input
+              id={`details-${titleKey}`}
+              key={titleKey}
+              value={text[titleKey]}
+              maxLength={120}
+              onChange={(e) => setTextField(titleKey, e.target.value)}
+              className={field}
+            />
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor={`details-${descKey}`} className="text-sm font-medium">
@@ -213,7 +289,7 @@ function Amenities({ draft, onSave }: { draft: DraftView; onSave: (v: DetailsSte
     <fieldset className="mt-5">
       <legend className="mb-2 text-sm font-medium">{t("wizard.details.amenities")}</legend>
       <div className="flex flex-wrap gap-2">
-        {BOOL_KEYS.map((k) => (
+        {BOOL_KEYS.filter((k) => hasField(draft.propertyType, k)).map((k) => (
           <label key={k} className={`${choice(bools[k])} cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-text`}>
             <input
               id={`details-feature-${k}`}
@@ -229,7 +305,7 @@ function Amenities({ draft, onSave }: { draft: DraftView; onSave: (v: DetailsSte
             {t(`filters.amen.${k}`)}
           </label>
         ))}
-        {AMENITY_TAGS.map((tag) => {
+        {(hasField(draft.propertyType, "amenities") ? AMENITY_TAGS : []).map((tag) => {
           const on = tags.includes(tag);
           return (
             <label key={tag} className={`${choice(on)} cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-text`}>

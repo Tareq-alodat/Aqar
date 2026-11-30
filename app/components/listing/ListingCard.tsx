@@ -1,8 +1,32 @@
-import { Bath, BedDouble, Building2, Home, House, LandPlot, Maximize2, Store, type LucideIcon } from "lucide-react";
+import {
+  Bath,
+  BedDouble,
+  BedSingle,
+  Blocks,
+  Briefcase,
+  Building,
+  Building2,
+  Factory,
+  Home,
+  Hotel,
+  House,
+  Landmark,
+  LandPlot,
+  Maximize2,
+  Presentation,
+  Rows3,
+  Stethoscope,
+  Store,
+  Tractor,
+  TreePalm,
+  Warehouse,
+  type LucideIcon,
+} from "lucide-react";
 import { Link } from "react-router";
 import type { ListingCard as Card } from "~/components/map/types";
 import { useLocale, useT } from "~/i18n/useT";
-import type { Category, ListingType, RentPeriod } from "~/shared/constants";
+import type { PropertyType, ListingType, RentPeriod } from "~/shared/constants";
+import { hasField } from "~/shared/propertyTypes";
 import { listingPath } from "~/shared/listingUrl";
 import { formatNumber, formatPrice } from "~/utils/format";
 
@@ -20,12 +44,27 @@ const TYPE_GRADIENT: Record<ListingType, string> = {
   exchange: "bg-linear-to-b from-exchange/80 to-accent-hover text-on-accent",
 };
 
-const CATEGORY_ICON: Record<Category, LucideIcon> = {
+/** One icon per property type (SPEC §4.1). */
+export const TYPE_ICON: Record<PropertyType, LucideIcon> = {
   apartment: Building2,
-  house: House,
   villa: Home,
+  house: House,
+  townhouse: Rows3,
+  residential_building: Building,
+  hotel_apartment: Hotel,
+  room: BedSingle,
+  chalet: TreePalm,
+  farm: Tractor,
+  shop: Store,
+  office: Briefcase,
+  clinic: Stethoscope,
+  showroom: Presentation,
+  warehouse: Warehouse,
+  commercial_building: Landmark,
+  mixed_use_building: Blocks,
+  hotel: Hotel,
+  factory: Factory,
   land: LandPlot,
-  commercial: Store,
 };
 
 export function PriceText({
@@ -48,7 +87,7 @@ export function PriceText({
     <span className={className}>
       {/* Prices read left-to-right even in Arabic text. */}
       <bdi>{formatPrice(price, currency, decimals, locale)}</bdi>
-      {rentPeriod && <span className="text-sm font-normal text-muted">{t(rentPeriod === "monthly" ? "listing.perMonth" : "listing.perYear")}</span>}
+      {rentPeriod && <span className="text-sm font-normal text-muted">{t(`listing.per.${rentPeriod}`)}</span>}
     </span>
   );
 }
@@ -71,8 +110,8 @@ interface ListingCardProps {
 export function ListingCard({ item, currencyDecimals, active, compact, onHover }: ListingCardProps) {
   const t = useT();
   const locale = useLocale();
-  const CategoryIcon = CATEGORY_ICON[item.category];
-  const noRooms = item.category === "land";
+  const CategoryIcon = TYPE_ICON[item.propertyType];
+  const noRooms = !hasField(item.propertyType, "bedrooms");
   const facts: Array<{ icon: LucideIcon; value: string; label: string }> = [];
   if (!noRooms && item.bedrooms !== null) facts.push({ icon: BedDouble, value: formatNumber(item.bedrooms, locale), label: t("listing.beds", { count: item.bedrooms }) });
   if (!noRooms && item.bathrooms !== null) facts.push({ icon: Bath, value: formatNumber(item.bathrooms, locale), label: t("listing.baths", { count: item.bathrooms }) });
@@ -120,7 +159,7 @@ export function ListingCard({ item, currencyDecimals, active, compact, onHover }
           {item.title}
         </Link>
         <p className="truncate text-xs text-muted">
-          {t(`listing.categories.${item.category}`)}
+          {t(`propertyTypes.${item.propertyType}`)}
           {item.areaName ? ` · ${item.areaName}` : ""}
         </p>
         {facts.length > 0 && (

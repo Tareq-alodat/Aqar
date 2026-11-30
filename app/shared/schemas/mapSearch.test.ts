@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decodePolyline, encodePolyline } from "../polyline";
-import { bboxSchema, cleanQuery, countFilters, decodePolygon, encodePolygon, parseMapSearch, polygonSchema, searchScope, toSearchParams } from "./mapSearch";
+import { bboxSchema, cleanQuery, countFilters, decodePolygon, encodePolygon, parseMapSearch, polygonSchema, searchScope, searchTypes, toSearchParams } from "./mapSearch";
 
 const ring: Array<[number, number]> = [
   [35.85, 31.95],
@@ -28,17 +28,17 @@ describe("polyline", () => {
 
 describe("map search URL state", () => {
   it("parses the SPEC example and writes it back in a stable order", () => {
-    const qs = "lat=31.95&lng=35.91&z=12&type=sale&cat=apartment&minPrice=50000&maxPrice=150000&beds=3,2";
+    const qs = "lat=31.95&lng=35.91&z=12&type=sale&g=residential&pt=villa,apartment&minPrice=50000&maxPrice=150000&beds=3,2";
     const { state, invalid } = parseMapSearch(new URLSearchParams(qs));
     expect(invalid).toEqual([]);
     expect(state).toMatchObject({
       view: { lat: 31.95, lng: 35.91, z: 12 },
-      filters: { type: "sale", cat: "apartment", minPrice: 50000, maxPrice: 150000, beds: [2, 3] },
+      filters: { type: "sale", g: "residential", pt: ["apartment", "villa"], minPrice: 50000, maxPrice: 150000, beds: [2, 3] },
       sort: "newest",
       page: 1,
     });
     expect(toSearchParams(state).toString()).toBe(
-      "lat=31.95&lng=35.91&z=12&type=sale&cat=apartment&minPrice=50000&maxPrice=150000&beds=2%2C3",
+      "lat=31.95&lng=35.91&z=12&type=sale&g=residential&pt=apartment%2Cvilla&minPrice=50000&maxPrice=150000&beds=2%2C3",
     );
   });
 
@@ -171,3 +171,34 @@ describe("selected-area filter (area=) round trip", () => {
   });
 });
 
+describe("property group and types (SPEC §4.1)", () => {
+  it("keeps only the types of the chosen group", () => {
+    expect(parseMapSearch(new URLSearchParams("g=commercial&pt=shop,villa,office")).state.filters).toEqual({ g: "commercial", pt: ["office", "shop"] });
+    expect(parseMapSearch(new URLSearchParams("g=land&pt=villa")).state.filters).toEqual({ g: "land" });
+    expect(parseMapSearch(new URLSearchParams("pt=castle")).invalid).toEqual(["pt"]);
+  });
+
+  it("reads the old cat= links and writes them back as g/pt", () => {
+    for (const [cat, filters, qs] of [
+      ["apartment", { pt: ["apartment"] }, "pt=apartment"],
+      ["house", { pt: ["house"] }, "pt=house"],
+      ["villa", { pt: ["villa"] }, "pt=villa"],
+      ["land", { pt: ["land"] }, "pt=land"],
+      ["commercial", { g: "commercial" }, "g=commercial"],
+    ] as const) {
+      const { state, invalid } = parseMapSearch(new URLSearchParams(`cat=${cat}`));
+      expect(invalid, cat).toEqual([]);
+      expect(state.filters, cat).toEqual(filters);
+      expect(toSearchParams(state).toString(), cat).toBe(qs);
+    }
+    expect(parseMapSearch(new URLSearchParams("cat=castle")).invalid).toEqual(["cat"]);
+    // New filters win over an old cat.
+    expect(parseMapSearch(new URLSearchParams("cat=land&pt=villa")).state.filters).toEqual({ pt: ["villa"] });
+  });
+
+  it("searchTypes: the chosen types, else the group's, else all", () => {
+    expect(searchTypes({ pt: ["office"] })).toEqual(["office"]);
+    expect(searchTypes({ g: "leisure" })).toEqual(["chalet", "farm"]);
+    expect(searchTypes({})).toBeUndefined();
+  });
+});

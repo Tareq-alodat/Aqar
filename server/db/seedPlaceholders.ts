@@ -1,8 +1,8 @@
-import type { Category } from "../../app/shared/constants";
+import type { PropertyType } from "../../app/shared/constants";
 
 /**
  * Colourful placeholder "photos" for the development seed (design v2): a soft
- * gradient in the category's colour with a simple flat illustration. Generated
+ * gradient in the look's colour with a simple flat illustration (one of five looks per property type). Generated
  * locally as SVG — nothing is downloaded. Dev data only; these hex values are
  * image content, not UI colours (UI colours come from the theme tokens).
  */
@@ -17,7 +17,31 @@ interface Palette {
   ground: string;
 }
 
-const PALETTES: Record<Category, Palette[]> = {
+/** Five drawings; every property type uses the nearest one. */
+type Look = "apartment" | "house" | "villa" | "land" | "shop";
+const LOOK: Record<PropertyType, Look> = {
+  apartment: "apartment",
+  hotel_apartment: "apartment",
+  room: "apartment",
+  residential_building: "apartment",
+  commercial_building: "apartment",
+  mixed_use_building: "apartment",
+  hotel: "apartment",
+  office: "apartment",
+  clinic: "apartment",
+  house: "house",
+  townhouse: "house",
+  farm: "house",
+  villa: "villa",
+  chalet: "villa",
+  land: "land",
+  shop: "shop",
+  showroom: "shop",
+  warehouse: "shop",
+  factory: "shop",
+};
+
+const PALETTES: Record<Look, Palette[]> = {
   apartment: [
     { sky: ["#bfe0f5", "#e8f3fb"], main: "#1d6a9e", shade: "#154e75", ground: "#cfe3f0" },
     { sky: ["#c9d9f2", "#eef3fb"], main: "#3b5f9e", shade: "#2b4675", ground: "#d6e0f0" },
@@ -34,14 +58,14 @@ const PALETTES: Record<Category, Palette[]> = {
     { sky: ["#fbe3b8", "#fdf3e1"], main: "#c98516", shade: "#9d6810", ground: "#e9d39f" },
     { sky: ["#f7e6c4", "#fcf5e6"], main: "#b8860b", shade: "#8d6608", ground: "#e3d3a3" },
   ],
-  commercial: [
+  shop: [
     { sky: ["#e6d3ef", "#f6eefa"], main: "#a32a44", shade: "#7e1f33", ground: "#ecdcdf" },
     { sky: ["#e1d6f1", "#f4effb"], main: "#6d4a9e", shade: "#523778", ground: "#e2dbee" },
   ],
 };
 
-function illustration(category: Category, p: Palette): string {
-  switch (category) {
+function illustration(look: Look, p: Palette): string {
+  switch (look) {
     case "apartment": {
       const windows: string[] = [];
       for (let row = 0; row < 5; row++) for (let col = 0; col < 4; col++) windows.push(`<rect x="${468 + col * 70}" y="${250 + row * 70}" width="38" height="44" rx="4" fill="#fff" opacity="0.85"/>`);
@@ -71,7 +95,7 @@ ${windows.join("")}
 <path d="M0 620 Q 300 540 640 610 T 1200 600 V 800 H 0 Z" fill="${p.main}"/>
 <polygon points="430,560 800,540 860,660 380,680" fill="none" stroke="${p.shade}" stroke-width="8" stroke-dasharray="22 14" stroke-linejoin="round"/>
 <line x1="600" y1="470" x2="600" y2="560" stroke="${p.shade}" stroke-width="8"/><polygon points="600,470 660,490 600,510" fill="#fff"/>`;
-    case "commercial":
+    case "shop":
       return `<rect x="380" y="300" width="440" height="330" rx="8" fill="${p.main}"/>
 <path d="M370 300 H 830 V 360 Q 807 390 784 360 Q 761 390 738 360 Q 715 390 692 360 Q 669 390 646 360 Q 623 390 600 360 Q 577 390 554 360 Q 531 390 508 360 Q 485 390 462 360 Q 439 390 416 360 Q 393 390 370 360 Z" fill="#fff" opacity="0.9"/>
 <rect x="420" y="420" width="220" height="150" rx="6" fill="#fff" opacity="0.8"/>
@@ -81,8 +105,9 @@ ${windows.join("")}
 }
 
 /** One placeholder photo (1200 × 800 SVG). `n` varies the palette and the sun's position. */
-export function placeholderSvg(category: Category, n: number, label: string): string {
-  const options = PALETTES[category];
+export function placeholderSvg(propertyType: PropertyType, n: number, label: string): string {
+  const look = LOOK[propertyType];
+  const options = PALETTES[look];
   const p = options[n % options.length]!;
   const sunX = 180 + ((n * 173) % 840);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
@@ -91,7 +116,7 @@ export function placeholderSvg(category: Category, n: number, label: string): st
 <circle cx="${sunX}" cy="150" r="60" fill="#fff" opacity="0.7"/>
 <ellipse cx="${(sunX + 420) % 1200}" cy="200" rx="110" ry="34" fill="#fff" opacity="0.6"/>
 <rect y="630" width="1200" height="170" fill="${p.ground}"/>
-${illustration(category, p)}
+${illustration(look, p)}
 <text x="600" y="740" font-family="sans-serif" font-size="34" fill="${p.shade}" opacity="0.75" text-anchor="middle">${label}</text>
 </svg>`;
 }

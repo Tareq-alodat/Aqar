@@ -52,6 +52,32 @@ describe("migrations", () => {
     await truncateForDev(db, ["users"]);
   });
 
+  it("map the five old categories to the taxonomy, flagging guesses for review (SPEC §4.1)", async () => {
+    const taxonomy = await import("./migrations/20261205000100_property_taxonomy");
+    await taxonomy.down(db);
+    const [u] = await db("users").insert({ email: "taxonomy@aqar.test", name: "T", password_hash: "x", role: "owner" }).returning("id");
+    const base = { owner_id: u.id, country_code: "JO", listing_type: "sale", status: "draft" };
+    const ids: Record<string, number> = {};
+    for (const category of ["house", "apartment", "land", "villa", "commercial"]) {
+      const [row] = await db("properties").insert({ ...base, category }).returning("id");
+      ids[category] = row.id;
+    }
+    await taxonomy.up(db);
+    const rows = await db("properties").whereIn("id", Object.values(ids)).orderBy("id").select("property_type", "land_zoning", "needs_type_review");
+    expect(rows).toEqual([
+      { property_type: "house", land_zoning: null, needs_type_review: false },
+      { property_type: "apartment", land_zoning: null, needs_type_review: false },
+      { property_type: "land", land_zoning: "other", needs_type_review: true },
+      { property_type: "villa", land_zoning: null, needs_type_review: false },
+      { property_type: "shop", land_zoning: null, needs_type_review: true },
+    ]);
+    // Zoning only on land, style only on apartments.
+    await expect(db("properties").where({ id: ids.villa }).update({ land_zoning: "other" })).rejects.toThrow(/land_zoning_land/);
+    await expect(db("properties").where({ id: ids.villa }).update({ apartment_style: "roof" })).rejects.toThrow(/apartment_style_apartment/);
+    await db("properties").whereIn("id", Object.values(ids)).delete();
+    await truncateForDev(db, ["users"]);
+  });
+
   it("insert the reference data", async () => {
     expect(await db("countries").orderBy("code").pluck("code")).toEqual(["AE", "JO", "KW", "SA"]);
     expect(await db("countries").where({ is_active: true }).pluck("code")).toEqual(["JO"]);
@@ -64,7 +90,9 @@ describe("migrations", () => {
 describe("CHECK constraints match app/shared/constants.ts", () => {
   it.each([
     ["properties", "status", C.LISTING_STATUSES],
-    ["properties", "category", C.CATEGORIES],
+    ["properties", "property_type", C.PROPERTY_TYPES],
+    ["properties", "land_zoning", C.LAND_ZONINGS],
+    ["properties", "apartment_style", C.APARTMENT_STYLES],
     ["properties", "listing_type", C.LISTING_TYPES],
     ["properties", "rent_period", C.RENT_PERIODS],
     ["properties", "furnished", C.FURNISHED_OPTIONS],
@@ -110,7 +138,7 @@ describe("properties constraints", () => {
   const draft = (extra: Record<string, unknown> = {}) => ({
     owner_id: owner,
     country_code: "JO",
-    category: "land",
+    property_type: "land",
     listing_type: "sale",
     ...extra,
   });
@@ -184,7 +212,7 @@ describe("commission rate (SPEC §19, terms 2026-12-v1)", () => {
 
   it("properties: the rate is stored exactly when terms were accepted", async () => {
     const [u] = await db("users").insert({ email: "rate-check@aqar.test", name: "R", password_hash: "x" }).returning("id");
-    const base = { owner_id: u.id, country_code: "JO", category: "land", listing_type: "exchange", status: "draft" };
+    const base = { owner_id: u.id, country_code: "JO", property_type: "land", listing_type: "exchange", status: "draft" };
     try {
       await expect(db("properties").insert({ ...base, commission_rate: 0.01 })).rejects.toThrow(/properties_commission_rate/);
       await expect(

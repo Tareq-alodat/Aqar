@@ -114,7 +114,7 @@ export function StepPhotos({ draft, onImages }: { draft: DraftView; onImages: (i
     void addFiles(e.dataTransfer.files);
   };
 
-  const required = photosRequired(draft.category);
+  const required = photosRequired(draft.propertyType);
   return (
     <section className={card} aria-labelledby="photos-title" onDragOver={(e) => e.dataTransfer.types.includes("Files") && e.preventDefault()} onDrop={onDropFiles}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

@@ -123,7 +123,7 @@ describe("back-office pages", () => {
       expect(res.status, path).toBe(302);
       expect(res.headers.location).toMatch(/^\/(ar|en)\/account\/password$/);
     }
-    expect((await post("/en/listings/new", cookie, { category: "apartment", listingType: "sale" })).status).toBe(403);
+    expect((await post("/en/listings/new", cookie, { propertyType: "apartment", listingType: "sale" })).status).toBe(403);
     const page = await get("/en/account/password", cookie);
     expect(page.status).toBe(200);
     expect(page.headers["cache-control"]).toBe("private, no-store");

@@ -8,14 +8,21 @@
 export const LISTING_STATUSES = ["draft", "pending", "published", "rejected", "returned", "reserved", "sold", "rented", "archived"] as const;
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
 
-export const CATEGORIES = ["house", "apartment", "land", "villa", "commercial"] as const;
-export type Category = (typeof CATEGORIES)[number];
-
-export const LISTING_TYPES = ["sale", "rent", "exchange"] as const;
-export type ListingType = (typeof LISTING_TYPES)[number];
-
-export const RENT_PERIODS = ["monthly", "yearly"] as const;
-export type RentPeriod = (typeof RENT_PERIODS)[number];
+/** Property groups and types, land zoning, apartment styles, listing types and rent periods (SPEC §4.1): see `propertyTypes.ts`. */
+export {
+  APARTMENT_STYLES,
+  LAND_ZONINGS,
+  LISTING_TYPES,
+  PROPERTY_GROUPS,
+  PROPERTY_TYPES,
+  RENT_PERIODS,
+  type ApartmentStyle,
+  type LandZoning,
+  type ListingType,
+  type PropertyGroup,
+  type PropertyType,
+  type RentPeriod,
+} from "./propertyTypes";
 
 export const FURNISHED_OPTIONS = ["yes", "no", "partial"] as const;
 export type Furnished = (typeof FURNISHED_OPTIONS)[number];

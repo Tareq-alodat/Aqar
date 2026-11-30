@@ -99,7 +99,7 @@ afterAll(async () => {
 });
 
 const api = (cookie: string, target: express.Express = app) => ({
-  create: (body: object = { category: "apartment", listingType: "sale", rentPeriod: null }) => request(target).post("/api/v1/my/listings").set("Cookie", cookie).send(body),
+  create: (body: object = { propertyType: "apartment", listingType: "sale", rentPeriod: null }) => request(target).post("/api/v1/my/listings").set("Cookie", cookie).send(body),
   get: (id: number) => request(target).get(`/api/v1/my/listings/${id}`).set("Cookie", cookie),
   patch: (id: number, step: string, data: object) => request(target).patch(`/api/v1/my/listings/${id}`).set("Cookie", cookie).send({ step, data }),
   upload: (id: number, buf: Buffer, name = "photo.jpg") => request(target).post(`/api/v1/my/listings/${id}/images`).set("Cookie", cookie).attach("image", buf, name),
@@ -108,12 +108,12 @@ const api = (cookie: string, target: express.Express = app) => ({
 });
 
 /** A draft with everything needed to submit (pin, price, title, one photo). */
-async function completeDraft(cookie: string, category = "apartment", target: express.Express = app): Promise<number> {
+async function completeDraft(cookie: string, propertyType = "apartment", target: express.Express = app): Promise<number> {
   const a = api(cookie, target);
-  const id = (await a.create({ category, listingType: "sale", rentPeriod: null })).body.id as number;
+  const id = (await a.create({ propertyType, listingType: "sale", rentPeriod: null })).body.id as number;
   await a.patch(id, "location", { point: ABDOUN });
-  await a.patch(id, "details", { price: 120000, titleAr: "شقة للبيع" });
-  if (category !== "land") expect((await a.upload(id, await jpeg(400, 300))).status).toBe(201);
+  await a.patch(id, "details", { price: 120000, titleAr: "شقة للبيع", ...(propertyType === "land" ? { landZoning: "residential_b" } : {}) });
+  if (propertyType !== "land") expect((await a.upload(id, await jpeg(400, 300))).status).toBe(201);
   return id;
 }
 
@@ -139,8 +139,8 @@ describe("access", () => {
   });
 
   it("refuses bad input", async () => {
-    expect((await api(owner).create({ category: "castle", listingType: "sale", rentPeriod: null })).status).toBe(400);
-    expect((await api(owner).create({ category: "house", listingType: "rent", rentPeriod: null })).status).toBe(400);
+    expect((await api(owner).create({ propertyType: "castle", listingType: "sale", rentPeriod: null })).status).toBe(400);
+    expect((await api(owner).create({ propertyType: "house", listingType: "rent", rentPeriod: null })).status).toBe(400);
     expect((await request(app).get("/api/v1/my/listings/abc").set("Cookie", owner)).status).toBe(400);
   });
 });
@@ -296,7 +296,7 @@ describe("photos", () => {
   it("limits uploads per user (30/min) before processing them", async () => {
     const limited = buildApp({ realLimits: true });
     const cookie = await login(limited, "owner2@aqar.test");
-    const id = (await request(limited).post("/api/v1/my/listings").set("Cookie", cookie).send({ category: "land", listingType: "sale", rentPeriod: null })).body.id;
+    const id = (await request(limited).post("/api/v1/my/listings").set("Cookie", cookie).send({ propertyType: "land", listingType: "sale", rentPeriod: null })).body.id;
     const send = () => request(limited).post(`/api/v1/my/listings/${id}/images`).set("Cookie", cookie).attach("image", Buffer.from("x"), "x.jpg");
     for (let i = 0; i < 30; i++) expect((await send()).status).toBe(415);
     const res = await send();
@@ -390,5 +390,59 @@ describe("submit", () => {
     const row = await db("properties as p").join("users as u", "u.id", "p.owner_id").where("p.id", id).first("p.owner_phone_hash", "u.phone_hash", "p.commission_payer_type");
     expect(row.owner_phone_hash).toBe(row.phone_hash);
     expect(row.commission_payer_type).toBe("owner");
+  });
+});
+
+describe("property types (SPEC §4.1)", () => {
+  // Earlier tests left owner1 and owner2 near the 10-draft limit.
+  beforeAll(async () => {
+    const owners = await db("users").whereIn("email", ["owner1@aqar.test", "owner2@aqar.test"]).pluck("id");
+    await db("properties").whereIn("owner_id", owners).where({ status: "draft" }).delete();
+  });
+
+  it("the type's rules: rooms are rent only, short-term rent only where allowed, old categories refused", async () => {
+    const a = api(owner);
+    expect((await a.create({ propertyType: "room", listingType: "sale", rentPeriod: null })).status).toBe(400);
+    expect((await a.create({ propertyType: "room", listingType: "rent", rentPeriod: "monthly" })).status).toBe(201);
+    expect((await a.create({ propertyType: "villa", listingType: "rent", rentPeriod: "daily" })).status).toBe(400);
+    expect((await a.create({ propertyType: "chalet", listingType: "rent", rentPeriod: "daily" })).status).toBe(201);
+    expect((await a.create({ propertyType: "commercial", listingType: "sale", rentPeriod: null })).status).toBe(400);
+  });
+
+  it("saves only the fields the type has; zoning, style and land area where they apply", async () => {
+    const a = api(owner);
+    const land = (await a.create({ propertyType: "land", listingType: "sale", rentPeriod: null })).body.id as number;
+    const r = await a.patch(land, "details", { bedrooms: 3, landZoning: "agricultural", apartmentStyle: "roof", landAreaSqm: 500 });
+    expect(r.body.fieldErrors).toEqual({ bedrooms: "not_applicable", apartmentStyle: "not_applicable", landAreaSqm: "not_applicable" });
+    expect(r.body.draft.details).toMatchObject({ bedrooms: null, landZoning: "agricultural", apartmentStyle: null, landAreaSqm: null });
+
+    const villa = (await a.create({ propertyType: "villa", listingType: "sale", rentPeriod: null })).body.id as number;
+    const v = await a.patch(villa, "details", { bedrooms: 5, floors: 2, landAreaSqm: 900, floorNumber: 3 });
+    expect(v.body.fieldErrors).toEqual({ floorNumber: "not_applicable" });
+    expect(v.body.draft.details).toMatchObject({ bedrooms: 5, floors: 2, landAreaSqm: 900, floorNumber: null });
+    // Changing the type clears what the new type does not have.
+    const w = await a.patch(villa, "type", { propertyType: "warehouse", listingType: "sale", rentPeriod: null });
+    expect(w.status).toBe(200);
+    expect(w.body.draft.details).toMatchObject({ bedrooms: null, floors: null, landAreaSqm: 900 });
+    const s2 = await a.patch(villa, "type", { propertyType: "apartment", listingType: "sale", rentPeriod: null });
+    expect(s2.body.draft.details).toMatchObject({ landAreaSqm: null });
+  });
+
+  it("submit: land needs its zoning; a daily-rent apartment must be furnished", async () => {
+    const a = api(owner);
+    const land = (await a.create({ propertyType: "land", listingType: "sale", rentPeriod: null })).body.id as number;
+    await a.patch(land, "location", { point: ABDOUN });
+    await a.patch(land, "details", { price: 90000, titleAr: "أرض للبيع" });
+    const res = await a.submit(land);
+    expect(res.status).toBe(400);
+    expect(res.body.missing).toEqual([{ step: "details", field: "landZoning" }]);
+
+    const flat = await completeDraft(other);
+    const o = api(other);
+    expect((await o.patch(flat, "type", { propertyType: "apartment", listingType: "rent", rentPeriod: "daily" })).status).toBe(200);
+    const unfurnished = await o.submit(flat);
+    expect(unfurnished.body.missing).toEqual([{ step: "type", field: "rentPeriod" }]);
+    await o.patch(flat, "details", { furnished: "yes" });
+    expect((await o.submit(flat)).status).toBe(200);
   });
 });

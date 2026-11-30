@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { Category } from "../../../../app/shared/constants";
+import type { PropertyType } from "../../../../app/shared/constants";
 import { Semaphore } from "../../../services/concurrency";
 import { processImage } from "../../../services/imageService";
 import { distanceMeters, type LngLat } from "../../../services/locationService";
@@ -390,13 +390,13 @@ export function createPhotoSource(o: PhotoSourceOptions) {
     return p;
   }
 
-  async function placeholders(propertyId: number, category: Category, count: number): Promise<StoredPhoto[]> {
+  async function placeholders(propertyId: number, propertyType: PropertyType, count: number): Promise<StoredPhoto[]> {
     const dir = path.resolve(o.uploadDir, "seed");
     await mkdir(dir, { recursive: true });
     const out: StoredPhoto[] = [];
     for (let n = 0; n < count; n++) {
       const file = `${propertyId}-${n + 1}.svg`;
-      await writeFile(path.join(dir, file), placeholderSvg(category, propertyId + n, `${category} · ${propertyId} · ${n + 1}`), "utf8");
+      await writeFile(path.join(dir, file), placeholderSvg(propertyType, propertyId + n, `${propertyType} · ${propertyId} · ${n + 1}`), "utf8");
       out.push({ url: `/uploads/seed/${file}`, thumbnailUrl: `/uploads/seed/${file}`, width: 1200, height: 800 });
     }
     stats.placeholders += count;
@@ -413,11 +413,11 @@ export function createPhotoSource(o: PhotoSourceOptions) {
      * placeholders, so the seed never fails.
      */
     async forListings(
-      listings: Array<{ propertyId: number; key: string; kind: string; category: Category; photoSets: string[][]; point: LngLat; count?: number }>,
+      listings: Array<{ propertyId: number; key: string; kind: string; propertyType: PropertyType; photoSets: string[][]; point: LngLat; count?: number }>,
     ): Promise<Map<number, StoredPhoto[]>> {
       const result = new Map<number, StoredPhoto[]>();
       if (o.mode === "placeholder") {
-        for (const l of listings) result.set(l.propertyId, await placeholders(l.propertyId, l.category, l.count ?? 3 + (hash(l.key) % 3)));
+        for (const l of listings) result.set(l.propertyId, await placeholders(l.propertyId, l.propertyType, l.count ?? 3 + (hash(l.key) % 3)));
         stats.listingsWithPlaceholders += listings.length;
         return result;
       }
@@ -482,7 +482,7 @@ export function createPhotoSource(o: PhotoSourceOptions) {
         // Offline (or nothing found at all): placeholders, so the seed never fails.
         if (photos.length < 3) {
           stats.listingsWithPlaceholders++;
-          photos.push(...(await placeholders(l.propertyId, l.category, 3 - photos.length)));
+          photos.push(...(await placeholders(l.propertyId, l.propertyType, 3 - photos.length)));
         }
       }
       return result;

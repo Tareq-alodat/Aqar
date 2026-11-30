@@ -29,8 +29,6 @@
       "many": "{count} عقارًا في هذه المنطقة",
       "other": "{count} عقار في هذه المنطقة"
     },
-    "perMonth": "/شهر",
-    "perYear": "/سنة",
     "loadingMap": "جارٍ تحميل الخريطة…",
     "searchAsMove": "ابحث أثناء تحريك الخريطة",
     "searchThisArea": "ابحث في هذه المنطقة",
@@ -69,7 +67,13 @@
     "areaChip": "النتائج في {area} فقط",
     "removeArea": "إزالة فلتر المنطقة: {area}",
     "tools": "أدوات الخريطة",
-    "pathBack": "العودة إلى {area}"
+    "pathBack": "العودة إلى {area}",
+    "per": {
+      "daily": "/يوم",
+      "weekly": "/أسبوع",
+      "monthly": "/شهر",
+      "yearly": "/سنة"
+    }
   },
   "list": {
     "empty": "لا توجد عقارات مطابقة هنا. جرّب تصغير الخريطة أو إزالة بعض الفلاتر.",
@@ -106,7 +110,6 @@
     "done": "عرض النتائج",
     "any": "الكل",
     "type": "نوع الإعلان",
-    "category": "نوع العقار",
     "price": "السعر",
     "minPrice": "أقل سعر",
     "maxPrice": "أعلى سعر",
@@ -135,7 +138,9 @@
       "other": "حتى {count} سنة"
     },
     "onlyIn": "فقط في",
-    "allTypes": "الكل"
+    "allTypes": "الكل",
+    "group": "فئة العقار",
+    "propertyType": "نوع العقار"
   },
   "listing": {
     "types": {
@@ -143,15 +148,6 @@
       "rent": "للإيجار",
       "exchange": "للبدل"
     },
-    "categories": {
-      "house": "بيت",
-      "apartment": "شقة",
-      "land": "أرض",
-      "villa": "فيلا",
-      "commercial": "تجاري"
-    },
-    "perMonth": "/شهريًا",
-    "perYear": "/سنويًا",
     "featured": "مميّز",
     "beds": {
       "zero": "بدون غرف نوم",
@@ -182,6 +178,12 @@
       "view": "إطلالة",
       "laundry_room": "غرفة غسيل",
       "fireplace": "مدفأة"
+    },
+    "per": {
+      "daily": "/يوميًا",
+      "weekly": "/أسبوعيًا",
+      "monthly": "/شهريًا",
+      "yearly": "/سنويًا"
     }
   },
   "nav": {
@@ -387,14 +389,18 @@
     },
     "type": {
       "heading": "ماذا تعرض؟",
-      "category": "نوع العقار",
       "listingType": "نوع الإعلان",
       "rentPeriod": "مدة الإيجار",
       "rentPeriods": {
         "monthly": "شهري",
-        "yearly": "سنوي"
+        "yearly": "سنوي",
+        "daily": "يومي",
+        "weekly": "أسبوعي"
       },
-      "start": "متابعة"
+      "start": "متابعة",
+      "group": "فئة العقار",
+      "propertyType": "نوع العقار",
+      "shortTermFurnished": "الإيجار اليومي والأسبوعي للشقق المفروشة فقط."
     },
     "location": {
       "heading": "أين يقع العقار؟",
@@ -422,7 +428,8 @@
         "invalid": "تحقّق من هذه القيمة.",
         "required": "مطلوب.",
         "not_allowed": "لا يُستخدم لهذا النوع من العقارات.",
-        "unknown": "لا يُستخدم في هذه الدولة."
+        "unknown": "لا يُستخدم في هذه الدولة.",
+        "not_applicable": "لا ينطبق على نوع العقار هذا."
       }
     },
     "details": {
@@ -430,7 +437,9 @@
       "price": "السعر",
       "rentPrice": {
         "monthly": "الإيجار الشهري",
-        "yearly": "الإيجار السنوي"
+        "yearly": "الإيجار السنوي",
+        "daily": "الإيجار اليومي",
+        "weekly": "الإيجار الأسبوعي"
       },
       "priceHint": "بالـ{currency}، حتى {decimals} منازل عشرية.",
       "priceDecimals": "استخدم {decimals} منازل عشرية على الأكثر.",
@@ -445,7 +454,11 @@
         "en": "English"
       },
       "title": "عنوان الإعلان",
-      "description": "الوصف"
+      "description": "الوصف",
+      "landArea": "مساحة الأرض (م²)",
+      "landAreaHint": "مساحة قطعة الأرض المقام عليها العقار (اختياري).",
+      "landZoning": "التنظيم",
+      "apartmentStyle": "نوع الشقة"
     },
     "photos": {
       "heading": "الصور",
@@ -476,7 +489,10 @@
         "point": "ضع الدبوس على الخريطة",
         "title": "عنوان بالعربية أو الإنجليزية",
         "price": "السعر",
-        "images": "صورة واحدة على الأقل"
+        "images": "صورة واحدة على الأقل",
+        "landZoning": "تنظيم الأرض",
+        "listingType": "نوع إعلان يناسب نوع العقار",
+        "rentPeriod": "مدة إيجار تناسب العقار (اليومي والأسبوعي للشقق المفروشة فقط)"
       },
       "fix": "تعديل",
       "summary": "الملخّص",
@@ -734,7 +750,8 @@
       "backup_not_covering": "يجب أن تغطي مناطق البديل كل مناطق هذا المشرف.",
       "leave_overlap": "تتداخل هذه الإجازة مع إجازة مسجّلة.",
       "capacity_invalid": "أدخل عددًا صحيحًا من 1 إلى 100,000.",
-      "confirm_license": "رخصة مكتب الوسيط في فترة السماح أو منتهية: أكّد التجديد أولًا."
+      "confirm_license": "رخصة مكتب الوسيط في فترة السماح أو منتهية: أكّد التجديد أولًا.",
+      "type_conflict": "نوع الإعلان أو مدة الإيجار لا تناسب نوع العقار هذا."
     }
   },
   "availability": {
@@ -957,6 +974,15 @@
         "listing_supervisor_chosen": "اختار المعلِن {to}",
         "listing_supervisor_changed_by_lister": "غيّر المعلِن المشرف: {from} ← {to}"
       }
+    },
+    "flags": {
+      "typeReview": "تحقق من نوع العقار"
+    },
+    "typeReview": {
+      "title": "نوع العقار",
+      "hint": "حُدِّد هذا النوع تلقائيًا عند نقل الإعلانات إلى التصنيف الجديد. صحّحه أو أكّده.",
+      "save": "حفظ النوع",
+      "saved": "تم حفظ نوع العقار."
     }
   },
   "notifications": {
@@ -1265,5 +1291,49 @@
       "reasonToApplicant": "السبب (يظهر لمقدّم الطلب)",
       "reasonHint": "يرى مقدّم الطلب هذا السبب ويمكنه التقديم مجددًا."
     }
+  },
+  "propertyGroups": {
+    "residential": "سكني",
+    "leisure": "ترفيهي وزراعي",
+    "commercial": "تجاري",
+    "industrial": "صناعي",
+    "land": "أراضٍ"
+  },
+  "propertyTypes": {
+    "apartment": "شقة",
+    "villa": "فيلا / قصر",
+    "house": "بيت مستقل",
+    "townhouse": "تاون هاوس",
+    "residential_building": "عمارة سكنية",
+    "hotel_apartment": "شقة فندقية / جناح",
+    "room": "غرفة / سكن طلاب",
+    "chalet": "شاليه",
+    "farm": "مزرعة",
+    "shop": "محل تجاري",
+    "office": "مكتب",
+    "clinic": "عيادة",
+    "showroom": "معرض",
+    "warehouse": "مستودع / مخزن",
+    "commercial_building": "عمارة / مجمع تجاري",
+    "mixed_use_building": "عمارة سكنية تجارية",
+    "hotel": "فندق",
+    "factory": "مصنع / منشأة صناعية",
+    "land": "أرض"
+  },
+  "landZoning": {
+    "residential_a": "سكن أ",
+    "residential_b": "سكن ب",
+    "residential_c": "سكن ج",
+    "residential_d": "سكن د",
+    "commercial": "تجاري",
+    "agricultural": "زراعي",
+    "industrial": "صناعي",
+    "other": "أخرى / غير محدد"
+  },
+  "apartmentStyles": {
+    "standard": "عادية",
+    "studio": "استوديو",
+    "duplex": "دوبلكس",
+    "roof": "روف"
   }
 }

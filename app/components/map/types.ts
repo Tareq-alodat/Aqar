@@ -1,4 +1,4 @@
-import type { Category, ListingType, RentPeriod } from "~/shared/constants";
+import type { PropertyType, ListingType, RentPeriod } from "~/shared/constants";
 import type { BBox } from "~/shared/geo";
 
 /** Client-side mirrors of the /api/v1 map payloads (server/services/searchService.ts, areaService.ts). */
@@ -32,7 +32,7 @@ export interface PointFeature {
     currency: string;
     listing_type: ListingType;
     rent_period: RentPeriod | null;
-    category: Category;
+    property_type: PropertyType;
     is_featured: boolean;
     /** Pin text, added on the client ("85K", "450/mo"). */
     label?: string;
@@ -53,7 +53,7 @@ export interface ListingCard {
   currency: string;
   listingType: ListingType;
   rentPeriod: RentPeriod | null;
-  category: Category;
+  propertyType: PropertyType;
   areaName: string | null;
   bedrooms: number | null;
   bathrooms: number | null;

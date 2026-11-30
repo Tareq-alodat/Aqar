@@ -1,24 +1,44 @@
 import { useState } from "react";
 import { useT } from "~/i18n/useT";
-import { CATEGORIES, LISTING_TYPES, RENT_PERIODS, type Category, type ListingType, type RentPeriod } from "~/shared/constants";
+import { LISTING_TYPES, type ListingType, type PropertyType, type RentPeriod } from "~/shared/constants";
+import { groupOf, possibleRentPeriods, PROPERTY_GROUPS, typeConfig, typesInGroup, type PropertyGroup } from "~/shared/propertyTypes";
 import type { TypeStep } from "~/shared/schemas/listingForm";
 
 /**
- * Step 1 (SPEC §7): category, listing type and rent period. Radio inputs with
- * names, so the "new listing" page works as a plain form; `onChange` lets the
- * wizard autosave instead.
+ * Step 1 (SPEC §7, §4.1): property group → type, listing type and rent period. The listing types
+ * and rent periods offered follow the type (rooms are rent only; daily/weekly rent for chalets,
+ * farms, hotel apartments and furnished apartments). Radio inputs with names, so the "new
+ * listing" page works as a plain form; `onChange` lets the wizard autosave instead.
  */
 export function TypeChoices({ value, onChange }: { value?: Partial<TypeStep>; onChange?: (v: TypeStep) => void }) {
   const t = useT();
-  const [category, setCategory] = useState<Category | undefined>(value?.category);
+  const [group, setGroup] = useState<PropertyGroup | undefined>(value?.propertyType ? groupOf(value.propertyType) : undefined);
+  const [propertyType, setPropertyType] = useState<PropertyType | undefined>(value?.propertyType);
   const [listingType, setListingType] = useState<ListingType | undefined>(value?.listingType);
   const [rentPeriod, setRentPeriod] = useState<RentPeriod>(value?.rentPeriod ?? "monthly");
 
-  const emit = (next: { category?: Category; listingType?: ListingType; rentPeriod?: RentPeriod }) => {
-    const c = next.category ?? category;
-    const l = next.listingType ?? listingType;
-    const r = next.rentPeriod ?? rentPeriod;
-    if (c && l) onChange?.({ category: c, listingType: l, rentPeriod: l === "rent" ? r : null });
+  // Before a type is chosen (and without JavaScript) every listing type is offered; the server checks the type's rules.
+  const listingTypes = propertyType ? typeConfig(propertyType).listingTypes : LISTING_TYPES;
+  const rentPeriods = propertyType ? possibleRentPeriods(propertyType) : [];
+
+  const emit = (next: { propertyType?: PropertyType; listingType?: ListingType; rentPeriod?: RentPeriod }) => {
+    const p = next.propertyType ?? propertyType;
+    let l = next.listingType ?? listingType;
+    let r = next.rentPeriod ?? rentPeriod;
+    if (p) {
+      // Keep the choices valid for the type: e.g. a room is rent only, and short-term rent needs a type that allows it.
+      const types = typeConfig(p).listingTypes;
+      if (l && !types.includes(l)) l = types.length === 1 ? types[0] : undefined;
+      if (!possibleRentPeriods(p).includes(r)) r = "monthly";
+      if (l !== listingType) setListingType(l);
+      if (r !== rentPeriod) setRentPeriod(r);
+    }
+    if (p && l)
+      onChange?.({
+        propertyType: p,
+        listingType: l,
+        rentPeriod: l === "rent" ? r : null,
+      });
   };
 
   const option = (checked: boolean) =>
@@ -29,56 +49,94 @@ export function TypeChoices({ value, onChange }: { value?: Partial<TypeStep>; on
   return (
     <div className="flex flex-col gap-6">
       <fieldset>
-        <legend className="mb-2 font-semibold">{t("wizard.type.category")}</legend>
+        <legend className="mb-2 font-semibold">{t("wizard.type.group")}</legend>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {CATEGORIES.map((c) => (
-            <label key={c} className={option(category === c)}>
+          {PROPERTY_GROUPS.map((g) => (
+            <label key={g} className={option(group === g)}>
               <input
                 type="radio"
-                name="category"
-                value={c}
-                required
-                checked={category === c}
+                name="propertyGroup"
+                value={g}
+                checked={group === g}
                 onChange={() => {
-                  setCategory(c);
-                  emit({ category: c });
+                  setGroup(g);
+                  // Land has one type: pick it at once.
+                  const only = typesInGroup(g);
+                  if (only.length === 1) {
+                    setPropertyType(only[0]);
+                    emit({ propertyType: only[0] });
+                  } else if (propertyType && groupOf(propertyType) !== g) {
+                    setPropertyType(undefined);
+                  }
                 }}
                 className="sr-only"
               />
-              {t(`listing.categories.${c}`)}
+              {t(`propertyGroups.${g}`)}
             </label>
           ))}
         </div>
       </fieldset>
 
       <fieldset>
-        <legend className="mb-2 font-semibold">{t("wizard.type.listingType")}</legend>
-        <div className="grid grid-cols-3 gap-2">
-          {LISTING_TYPES.map((l) => (
-            <label key={l} className={option(listingType === l)}>
-              <input
-                type="radio"
-                name="listingType"
-                value={l}
-                required
-                checked={listingType === l}
-                onChange={() => {
-                  setListingType(l);
-                  emit({ listingType: l });
-                }}
-                className="sr-only"
-              />
-              {t(`listing.types.${l}`)}
-            </label>
-          ))}
-        </div>
+        <legend className="mb-2 font-semibold">{t("wizard.type.propertyType")}</legend>
+        {/* No group chosen (or no JavaScript): every type under its group's heading. */}
+        {(group ? [group] : PROPERTY_GROUPS).map((g) => (
+          <div key={g} className="mb-3 last:mb-0">
+            {!group && <p className="mb-1.5 text-xs font-medium text-muted">{t(`propertyGroups.${g}`)}</p>}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {typesInGroup(g).map((c) => (
+                <label key={c} className={option(propertyType === c)}>
+                  <input
+                    type="radio"
+                    name="propertyType"
+                    value={c}
+                    required
+                    checked={propertyType === c}
+                    onChange={() => {
+                      setPropertyType(c);
+                      setGroup(groupOf(c));
+                      emit({ propertyType: c });
+                    }}
+                    className="sr-only"
+                  />
+                  {t(`propertyTypes.${c}`)}
+                </label>
+              ))}
+            </div>
+          </div>
+        ))}
       </fieldset>
 
-      {listingType === "rent" && (
+      {
+        <fieldset>
+          <legend className="mb-2 font-semibold">{t("wizard.type.listingType")}</legend>
+          <div className="grid grid-cols-3 gap-2">
+            {listingTypes.map((l) => (
+              <label key={l} className={option(listingType === l)}>
+                <input
+                  type="radio"
+                  name="listingType"
+                  value={l}
+                  required
+                  checked={listingType === l}
+                  onChange={() => {
+                    setListingType(l);
+                    emit({ listingType: l });
+                  }}
+                  className="sr-only"
+                />
+                {t(`listing.types.${l}`)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      }
+
+      {propertyType && listingType === "rent" && (
         <fieldset>
           <legend className="mb-2 font-semibold">{t("wizard.type.rentPeriod")}</legend>
-          <div className="grid grid-cols-2 gap-2 sm:max-w-sm">
-            {RENT_PERIODS.map((r) => (
+          <div className="grid grid-cols-2 gap-2 sm:max-w-md sm:grid-cols-4">
+            {rentPeriods.map((r) => (
               <label key={r} className={option(rentPeriod === r)}>
                 <input
                   type="radio"
@@ -95,6 +153,7 @@ export function TypeChoices({ value, onChange }: { value?: Partial<TypeStep>; on
               </label>
             ))}
           </div>
+          {typeConfig(propertyType).shortTermRent === "furnished" && <p className="mt-2 text-xs text-muted">{t("wizard.type.shortTermFurnished")}</p>}
         </fieldset>
       )}
     </div>

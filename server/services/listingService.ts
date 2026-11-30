@@ -4,7 +4,7 @@ import {
   AMENITY_TAGS,
   PUBLIC_DETAIL_STATUSES,
   type AmenityTag,
-  type Category,
+  type PropertyType,
   type Furnished,
   type ListingStatus,
   type ListingType,
@@ -12,6 +12,7 @@ import {
   type RentPeriod,
   type Role,
 } from "../../app/shared/constants";
+import type { ApartmentStyle, LandZoning } from "../../app/shared/propertyTypes";
 import type { BBox } from "../../app/shared/geo";
 import type { Locale } from "../../app/shared/locales";
 import { publicAddress } from "../../app/shared/schemas/address";
@@ -45,7 +46,7 @@ export interface ListingDetail {
   status: ListingStatus;
   title: string;
   description: string | null;
-  category: Category;
+  propertyType: PropertyType;
   listingType: ListingType;
   rentPeriod: RentPeriod | null;
   price: number | null;
@@ -53,6 +54,10 @@ export interface ListingDetail {
   currencyDecimals: number;
   pricePerSqm: number | null;
   areaSqm: number | null;
+  /** The plot's area for types built on their own plot (SPEC §4.1). */
+  landAreaSqm: number | null;
+  landZoning: LandZoning | null;
+  apartmentStyle: ApartmentStyle | null;
   bedrooms: number | null;
   bathrooms: number | null;
   floors: number | null;
@@ -117,13 +122,16 @@ interface DetailRow {
   title_en: string | null;
   description_ar: string | null;
   description_en: string | null;
-  category: Category;
+  property_type: PropertyType;
   listing_type: ListingType;
   rent_period: RentPeriod | null;
   price: string | null;
   currency: string;
   currency_decimals: number;
   area_sqm: string | null;
+  land_area_sqm: string | null;
+  land_zoning: LandZoning | null;
+  apartment_style: ApartmentStyle | null;
   bedrooms: number | null;
   bathrooms: number | null;
   floors: number | null;
@@ -216,13 +224,16 @@ export async function getListingDetail(
       "p.title_en",
       "p.description_ar",
       "p.description_en",
-      "p.category",
+      "p.property_type",
       "p.listing_type",
       "p.rent_period",
       "p.price",
       "p.currency",
       "c.currency_decimals",
       "p.area_sqm",
+      "p.land_area_sqm",
+      "p.land_zoning",
+      "p.apartment_style",
       "p.bedrooms",
       "p.bathrooms",
       "p.floors",
@@ -284,7 +295,7 @@ export async function getListingDetail(
       // Contact details written into listing text are masked in public output, previews included (§8.1).
       title: maskContacts(pick(row.title_ar, row.title_en) ?? ""),
       description: maskContacts(pick(row.description_ar, row.description_en)),
-      category: row.category,
+      propertyType: row.property_type,
       listingType: row.listing_type,
       rentPeriod: row.rent_period,
       price,
@@ -292,6 +303,9 @@ export async function getListingDetail(
       currencyDecimals: row.currency_decimals,
       pricePerSqm: price !== null && areaSqm ? price / areaSqm : null,
       areaSqm,
+      landAreaSqm: num(row.land_area_sqm),
+      landZoning: row.land_zoning,
+      apartmentStyle: row.apartment_style,
       bedrooms: row.bedrooms,
       bathrooms: row.bathrooms,
       floors: row.floors,
@@ -334,16 +348,16 @@ export const SIMILAR_COUNT = 4;
 export const SIMILAR_RADIUS_M = 5000;
 
 /**
- * Similar listings (SPEC §10): same category and type, published only, nearest
+ * Similar listings (SPEC §10): same property type and listing type, published only, nearest
  * SIMILAR_COUNT within 5 km; any remaining places filled from the same city,
  * newest first.
  */
 export async function similarListings(db: Knex, id: number, locale: Locale): Promise<ListingCard[]> {
-  const self = await db("properties").where({ id }).first("id", "category", "listing_type", "country_code", "admin_area_id");
+  const self = await db("properties").where({ id }).first("id", "property_type", "listing_type", "country_code", "admin_area_id");
   if (!self) return [];
   const base = () =>
     db("properties as p")
-      .where({ "p.status": "published", "p.category": self.category, "p.listing_type": self.listing_type, "p.country_code": self.country_code })
+      .where({ "p.status": "published", "p.property_type": self.property_type, "p.listing_type": self.listing_type, "p.country_code": self.country_code })
       .whereNot("p.id", id);
 
   const nearby: CardRow[] = await selectCards(db, base())

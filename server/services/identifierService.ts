@@ -1,6 +1,7 @@
 import type { Knex } from "knex";
 import { z } from "zod";
-import type { Category } from "../../app/shared/constants";
+import type { PropertyType } from "../../app/shared/constants";
+import { typeConfig } from "../../app/shared/propertyTypes";
 import { toWesternDigits } from "../../app/shared/digits";
 
 /**
@@ -47,12 +48,13 @@ export class IdentifierError extends Error {
 
 const SEPARATOR = "/";
 
-/** The apartment part of `jo_land_parcel` applies to apartment listings only. */
-function partApplies(part: IdentifierPart, category: Category | undefined): boolean {
-  return part.key !== "apartment" || category === "apartment";
+/** The apartment/unit part of `jo_land_parcel` applies to units in a building only (apartments, offices, shops…; SPEC §4.1). */
+const isUnit = (type: PropertyType | undefined) => type !== undefined && typeConfig(type).unit;
+function partApplies(part: IdentifierPart, type: PropertyType | undefined): boolean {
+  return part.key !== "apartment" || isUnit(type);
 }
-function partRequired(part: IdentifierPart, category: Category | undefined): boolean {
-  return part.required || (part.key === "apartment" && category === "apartment");
+function partRequired(part: IdentifierPart, type: PropertyType | undefined): boolean {
+  return part.required || (part.key === "apartment" && isUnit(type));
 }
 
 /** Western digits, trimmed, inner whitespace collapsed. */
@@ -81,7 +83,7 @@ function normalizeText(value: string): string {
     .replace(/ـ/g, "");
 }
 
-export function normalizeIdentifier(scheme: IdentifierScheme, input: IdentifierInput, category?: Category): NormalizedIdentifier {
+export function normalizeIdentifier(scheme: IdentifierScheme, input: IdentifierInput, propertyType?: PropertyType): NormalizedIdentifier {
   if (!scheme.parts) {
     if (typeof input !== "string") throw new IdentifierError("invalid");
     const value = clean(input);
@@ -97,12 +99,12 @@ export function normalizeIdentifier(scheme: IdentifierScheme, input: IdentifierI
   const normalized: string[] = [];
   for (const part of scheme.parts) {
     const raw = clean(input[part.key] ?? "");
-    if (!partApplies(part, category)) {
+    if (!partApplies(part, propertyType)) {
       if (raw) throw new IdentifierError("not_allowed", part.key);
       continue;
     }
     if (!raw) {
-      if (partRequired(part, category)) throw new IdentifierError("required", part.key);
+      if (partRequired(part, propertyType)) throw new IdentifierError("required", part.key);
       continue;
     }
     if (raw.includes(SEPARATOR)) throw new IdentifierError("invalid", part.key);

@@ -15,7 +15,7 @@ const draft = (over: Partial<DraftView> = {}): DraftView => ({
   id: 1,
   status: "draft",
   countryCode: "JO",
-  category: "apartment",
+  propertyType: "apartment",
   listingType: "sale",
   rentPeriod: null,
   location: { point: { lng: 35.88, lat: 31.95 }, displayPoint: { lng: 35.881, lat: 31.951 }, areaPath: [], needsReview: false },
@@ -24,6 +24,9 @@ const draft = (over: Partial<DraftView> = {}): DraftView => ({
   details: {
     price: 100000,
     areaSqm: null,
+    landAreaSqm: null,
+    landZoning: null,
+    apartmentStyle: null,
     bedrooms: null,
     bathrooms: null,
     floors: null,
@@ -50,10 +53,24 @@ const none = { requiredAddress: [], requiredIdentifiers: [] };
 
 describe("typeStepSchema", () => {
   it("requires a rent period for rentals only", () => {
-    expect(typeStepSchema.safeParse({ category: "house", listingType: "rent", rentPeriod: "monthly" }).success).toBe(true);
-    expect(typeStepSchema.safeParse({ category: "house", listingType: "rent", rentPeriod: null }).success).toBe(false);
-    expect(typeStepSchema.safeParse({ category: "house", listingType: "sale", rentPeriod: "yearly" }).success).toBe(false);
-    expect(typeStepSchema.safeParse({ category: "castle", listingType: "sale", rentPeriod: null }).success).toBe(false);
+    expect(typeStepSchema.safeParse({ propertyType: "house", listingType: "rent", rentPeriod: "monthly" }).success).toBe(true);
+    expect(typeStepSchema.safeParse({ propertyType: "house", listingType: "rent", rentPeriod: null }).success).toBe(false);
+    expect(typeStepSchema.safeParse({ propertyType: "house", listingType: "sale", rentPeriod: "yearly" }).success).toBe(false);
+    expect(typeStepSchema.safeParse({ propertyType: "castle", listingType: "sale", rentPeriod: null }).success).toBe(false);
+    // The old five categories are gone (SPEC §4.1).
+    expect(typeStepSchema.safeParse({ propertyType: "commercial", listingType: "sale", rentPeriod: null }).success).toBe(false);
+  });
+
+  it("follows the type's rules: rooms are rent only; daily/weekly rent only where the type allows it", () => {
+    expect(typeStepSchema.safeParse({ propertyType: "room", listingType: "rent", rentPeriod: "monthly" }).success).toBe(true);
+    expect(typeStepSchema.safeParse({ propertyType: "room", listingType: "sale", rentPeriod: null }).success).toBe(false);
+    for (const t of ["chalet", "farm", "hotel_apartment", "apartment"] as const) {
+      expect(typeStepSchema.safeParse({ propertyType: t, listingType: "rent", rentPeriod: "daily" }).success, t).toBe(true);
+      expect(typeStepSchema.safeParse({ propertyType: t, listingType: "rent", rentPeriod: "weekly" }).success, t).toBe(true);
+    }
+    for (const t of ["villa", "office", "land", "warehouse"] as const) {
+      expect(typeStepSchema.safeParse({ propertyType: t, listingType: "rent", rentPeriod: "daily" }).success, t).toBe(false);
+    }
   });
 });
 
@@ -98,10 +115,21 @@ describe("missingForSubmit", () => {
   });
 
   it("photos are optional for land only", () => {
-    expect(missingForSubmit(draft({ category: "land", images: [] }), none)).toEqual([]);
-    for (const category of ["house", "apartment", "villa", "commercial"] as const) {
-      expect(missingForSubmit(draft({ category, images: [] }), none)).toEqual([{ step: "photos", field: "images" }]);
+    const land = draft();
+    land.details.landZoning = "residential_a";
+    expect(missingForSubmit({ ...land, propertyType: "land", images: [] }, none)).toEqual([]);
+    for (const propertyType of ["house", "apartment", "villa", "shop", "factory"] as const) {
+      expect(missingForSubmit(draft({ propertyType, images: [] }), none)).toEqual([{ step: "photos", field: "images" }]);
     }
+  });
+
+  it("land needs its zoning; daily rent of an apartment needs it furnished (SPEC §4.1)", () => {
+    const img = [{ id: 1, url: "u", thumbnailUrl: "t", width: 1, height: 1 }];
+    expect(missingForSubmit(draft({ propertyType: "land" }), none)).toEqual([{ step: "details", field: "landZoning" }]);
+    const daily = draft({ listingType: "rent", rentPeriod: "daily", images: img });
+    expect(missingForSubmit(daily, none)).toEqual([{ step: "type", field: "rentPeriod" }]);
+    daily.details.furnished = "partial";
+    expect(missingForSubmit(daily, none)).toEqual([]);
   });
 
   it("exchange listings need no price", () => {

@@ -5,7 +5,8 @@ import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import { hasContactDetails } from "../../../../app/shared/contactDetails";
 import { LocalDiskStorage } from "../../../services/storageService";
-import { generateListing, KIND_CATEGORY, loadFixture, SALE_PER_SQM, tierFor, TIERS, type Kind, type Tier } from "./fixtureListings";
+import { allowedRentPeriods, hasField, typeConfig } from "../../../../app/shared/propertyTypes";
+import { generateListing, KIND_TYPE, loadFixture, SALE_PER_SQM, tierFor, TIERS, type Kind, type Tier } from "./fixtureListings";
 import { choose, createPhotoSource, fits, REUSE_DISTANCE_M, slotQueries, type Candidate } from "./photos";
 
 function rng(seed: number) {
@@ -28,7 +29,7 @@ describe("dev fixture (server/db/seeds/data/jo-listings.json)", () => {
     for (const l of listings) {
       expect(Object.keys(l).sort()).toEqual(l.synthetic ? ["area", "id", "kind", "photos", "place", "synthetic"] : ["area", "id", "kind", "photos", "synthetic"]);
       expect(l.id).toMatch(l.synthetic ? /^s\d{3}$/ : /^a\d{3}$/);
-      expect(Object.keys(KIND_CATEGORY)).toContain(l.kind);
+      expect(Object.keys(KIND_TYPE)).toContain(l.kind);
       for (const set of l.photos) for (const k of set) expect(k).toMatch(/^[a-z]+$/);
       expect(l.area.split(" / ").length).toBeGreaterThanOrEqual(1);
     }
@@ -82,14 +83,24 @@ describe("generated listing fields", () => {
 
   it("has sensible rooms, sizes and type-specific fields, and text without contact details in both languages", () => {
     const random = rng(3);
-    for (const kind of Object.keys(KIND_CATEGORY) as Kind[]) {
+    for (const kind of Object.keys(KIND_TYPE) as Kind[]) {
       for (let i = 0; i < 40; i++) {
         const g = generateListing(kind, "city", { ar: "إربد", en: "Irbid" }, random);
-        expect(g.category).toBe(KIND_CATEGORY[kind]);
+        expect(g.propertyType).toBe(KIND_TYPE[kind]);
+        // Only what the type has (SPEC §4.1): fields, zoning, style, land area, listing and rent types.
+        const cfg = typeConfig(g.propertyType);
+        expect(cfg.listingTypes).toContain(g.listingType);
+        if (g.rentPeriod) expect(allowedRentPeriods(g.propertyType, g.furnished), kind).toContain(g.rentPeriod);
+        if (!hasField(g.propertyType, "bedrooms")) expect(g.bedrooms, kind).toBeNull();
+        if (!hasField(g.propertyType, "floorNumber")) expect(g.floorNumber, kind).toBeNull();
+        if (!hasField(g.propertyType, "furnished")) expect(g.furnished, kind).toBeNull();
+        expect(g.landZoning !== null, kind).toBe(kind === "land");
+        expect(g.landAreaSqm !== null, kind).toBe(cfg.ownPlot);
+        expect(g.apartmentStyle, kind).toBe(kind === "penthouse" ? "roof" : kind === "studio" ? "studio" : null);
         expect(g.price === null).toBe(g.listingType === "exchange");
         expect(g.rentPeriod !== null).toBe(g.listingType === "rent");
         if (kind === "land") expect([g.bedrooms, g.bathrooms, g.floorNumber, g.furnished]).toEqual([null, null, null, null]);
-        if (g.bedrooms) expect(g.areaSqm / g.bedrooms).toBeGreaterThanOrEqual(kind === "studio" ? 30 : 35);
+        if (g.bedrooms) expect(g.areaSqm / g.bedrooms).toBeGreaterThanOrEqual(kind === "studio" || kind === "hotel_apartment" ? 25 : 35);
         for (const text of [g.titleAr, g.titleEn, g.descriptionAr, g.descriptionEn]) {
           expect(text.length).toBeGreaterThan(5);
           expect(hasContactDetails(text)).toBe(false);
@@ -173,7 +184,7 @@ describe("seed photos", () => {
     return { dir, uploadDir, source };
   }
 
-  const listing = { propertyId: 1, key: "a001", kind: "land", category: "land" as const, photoSets: [["land", "plot"], ["field", "land"], ["empty", "lot"]], point: { lng: 35.9, lat: 31.95 } };
+  const listing = { propertyId: 1, key: "a001", kind: "land", propertyType: "land" as const, photoSets: [["land", "plot"], ["field", "land"], ["empty", "lot"]], point: { lng: 35.9, lat: 31.95 } };
 
   it("offline: falls back to placeholders and never throws", async () => {
     const offline = vi.fn().mockRejectedValue(new TypeError("fetch failed"));

@@ -25,8 +25,6 @@
       "one": "1 property in this area",
       "other": "{count} properties in this area"
     },
-    "perMonth": "/mo",
-    "perYear": "/yr",
     "loadingMap": "Loading map…",
     "searchAsMove": "Search as I move the map",
     "searchThisArea": "Search this area",
@@ -61,7 +59,13 @@
     "areaChip": "Showing results only in {area}",
     "removeArea": "Remove the area filter: {area}",
     "tools": "Map tools",
-    "pathBack": "Back to {area}"
+    "pathBack": "Back to {area}",
+    "per": {
+      "daily": "/day",
+      "weekly": "/wk",
+      "monthly": "/mo",
+      "yearly": "/yr"
+    }
   },
   "list": {
     "empty": "No properties match here. Try zooming out or removing filters.",
@@ -95,7 +99,6 @@
     "done": "Show results",
     "any": "Any",
     "type": "Listing type",
-    "category": "Property type",
     "price": "Price",
     "minPrice": "Min price",
     "maxPrice": "Max price",
@@ -120,7 +123,9 @@
       "other": "Up to {count} years"
     },
     "onlyIn": "Only in",
-    "allTypes": "All"
+    "allTypes": "All",
+    "group": "Property group",
+    "propertyType": "Property type"
   },
   "listing": {
     "types": {
@@ -128,15 +133,6 @@
       "rent": "For rent",
       "exchange": "Exchange"
     },
-    "categories": {
-      "house": "House",
-      "apartment": "Apartment",
-      "land": "Land",
-      "villa": "Villa",
-      "commercial": "Commercial"
-    },
-    "perMonth": "/month",
-    "perYear": "/year",
     "featured": "Featured",
     "beds": {
       "one": "1 bedroom",
@@ -159,6 +155,12 @@
       "view": "View",
       "laundry_room": "Laundry room",
       "fireplace": "Fireplace"
+    },
+    "per": {
+      "daily": "/day",
+      "weekly": "/week",
+      "monthly": "/month",
+      "yearly": "/year"
     }
   },
   "nav": {
@@ -353,14 +355,18 @@
     },
     "type": {
       "heading": "What are you listing?",
-      "category": "Property type",
       "listingType": "Listing type",
       "rentPeriod": "Rent period",
       "rentPeriods": {
         "monthly": "Monthly",
-        "yearly": "Yearly"
+        "yearly": "Yearly",
+        "daily": "Daily",
+        "weekly": "Weekly"
       },
-      "start": "Continue"
+      "start": "Continue",
+      "group": "Property group",
+      "propertyType": "Property type",
+      "shortTermFurnished": "Daily and weekly rent is for furnished apartments only."
     },
     "location": {
       "heading": "Where is the property?",
@@ -388,7 +394,8 @@
         "invalid": "Check this value.",
         "required": "Required.",
         "not_allowed": "Not used for this property type.",
-        "unknown": "Not used in this country."
+        "unknown": "Not used in this country.",
+        "not_applicable": "Not used for this property type."
       }
     },
     "details": {
@@ -396,7 +403,9 @@
       "price": "Price",
       "rentPrice": {
         "monthly": "Monthly rent",
-        "yearly": "Yearly rent"
+        "yearly": "Yearly rent",
+        "daily": "Daily rent",
+        "weekly": "Weekly rent"
       },
       "priceHint": "In {currency}, up to {decimals} decimal places.",
       "priceDecimals": "Use at most {decimals} decimal places.",
@@ -411,7 +420,11 @@
         "en": "English"
       },
       "title": "Title",
-      "description": "Description"
+      "description": "Description",
+      "landArea": "Land area (m²)",
+      "landAreaHint": "The plot the property stands on (optional).",
+      "landZoning": "Zoning",
+      "apartmentStyle": "Apartment style"
     },
     "photos": {
       "heading": "Photos",
@@ -442,7 +455,10 @@
         "point": "Place the pin on the map",
         "title": "A title in Arabic or English",
         "price": "The price",
-        "images": "At least one photo"
+        "images": "At least one photo",
+        "landZoning": "The land's zoning",
+        "listingType": "A listing type that suits the property type",
+        "rentPeriod": "A rent period that suits the property (daily and weekly: furnished apartments only)"
       },
       "fix": "Fix",
       "summary": "Summary",
@@ -690,7 +706,8 @@
       "backup_not_covering": "The backup's areas must cover all of this supervisor's areas.",
       "leave_overlap": "This leave overlaps leave already recorded.",
       "capacity_invalid": "Enter a whole number from 1 to 100,000.",
-      "confirm_license": "The agent's office licence is in its grace period or expired: confirm the renewal first."
+      "confirm_license": "The agent's office licence is in its grace period or expired: confirm the renewal first.",
+      "type_conflict": "The listing type or rent period doesn't suit this property type."
     }
   },
   "availability": {
@@ -897,6 +914,15 @@
         "listing_supervisor_chosen": "The lister chose {to}",
         "listing_supervisor_changed_by_lister": "The lister changed supervisor: {from} → {to}"
       }
+    },
+    "flags": {
+      "typeReview": "Check the property type"
+    },
+    "typeReview": {
+      "title": "Property type",
+      "hint": "This type was set automatically when listings moved to the new taxonomy. Correct or confirm it.",
+      "save": "Save type",
+      "saved": "Property type saved."
     }
   },
   "notifications": {
@@ -1197,5 +1223,49 @@
       "reasonToApplicant": "Reason (shown to the applicant)",
       "reasonHint": "The applicant sees this reason and may apply again."
     }
+  },
+  "propertyGroups": {
+    "residential": "Residential",
+    "leisure": "Leisure & farms",
+    "commercial": "Commercial",
+    "industrial": "Industrial",
+    "land": "Land"
+  },
+  "propertyTypes": {
+    "apartment": "Apartment",
+    "villa": "Villa / palace",
+    "house": "House",
+    "townhouse": "Townhouse",
+    "residential_building": "Residential building",
+    "hotel_apartment": "Hotel apartment / suite",
+    "room": "Room / student housing",
+    "chalet": "Chalet",
+    "farm": "Farm",
+    "shop": "Shop",
+    "office": "Office",
+    "clinic": "Clinic",
+    "showroom": "Showroom",
+    "warehouse": "Warehouse / store",
+    "commercial_building": "Commercial building / complex",
+    "mixed_use_building": "Mixed-use building",
+    "hotel": "Hotel",
+    "factory": "Factory / industrial facility",
+    "land": "Land"
+  },
+  "landZoning": {
+    "residential_a": "Residential A",
+    "residential_b": "Residential B",
+    "residential_c": "Residential C",
+    "residential_d": "Residential D",
+    "commercial": "Commercial",
+    "agricultural": "Agricultural",
+    "industrial": "Industrial",
+    "other": "Other / not set"
+  },
+  "apartmentStyles": {
+    "standard": "Standard",
+    "studio": "Studio",
+    "duplex": "Duplex",
+    "roof": "Roof (penthouse)"
   }
 }
