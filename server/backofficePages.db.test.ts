@@ -193,13 +193,13 @@ describe("moderation pages (milestone 7b)", () => {
     const sup = await login("sup.amman@aqar.test");
     const flagged = await db("properties")
       .where({ status: "pending" })
-      .where("description_ar", "like", "%0791234567%")
+      .where("description_ar", "like", "%0790009998%")
       .first("id", db.raw("ST_Y(point::geometry) AS lat"));
     const page = await get(`/ar/backoffice/listings/${flagged.id}`, sup);
     expect(page.status).toBe(200);
     expect(page.headers["cache-control"]).toBe("private, no-store");
     expect(page.text).toContain(Number(flagged.lat).toFixed(6));
-    expect(page.text).toMatch(/<mark[^>]*>[^<]*0791234567/);
+    expect(page.text).toMatch(/<mark[^>]*>[^<]*0790009998/);
     expectNamedControls(page.text, "review ar");
     const en = await get(`/en/backoffice/listings/${flagged.id}`, sup);
     expect(en.text).toContain("Approve and publish");
