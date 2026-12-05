@@ -5,7 +5,7 @@ import compression from "compression";
 import express, { type Express } from "express";
 import type { Knex } from "knex";
 import type { ServerBuild } from "react-router";
-import type { AuthSecrets, Secrets } from "./env";
+import { isLocalBaseUrl, type AuthSecrets, type Secrets } from "./env";
 import { createApiRouter } from "./api";
 import { LocalDiskStorage } from "./services/storageService";
 import { assertSeparateDirs, EncryptedDiskStorage } from "./services/privateStorage";
@@ -62,7 +62,12 @@ const BUILD_PATH = path.resolve("build/server/index.js");
 export async function createServer(o: ServerOptions): Promise<AqarServer> {
   // Second line of defence after server/launchChecks.ts: never in production.
   if (o.isProduction && o.devQuickLogin) throw new Error("Refusing to start: the dev quick login is development only.");
-  const devQuickLogin = !o.isProduction && o.devQuickLogin === true;
+  // Only on a local base URL, whatever NODE_ENV says (SPEC §20.2); otherwise off, with a warning.
+  const localBase = isLocalBaseUrl(o.publicBaseUrl);
+  if (o.devQuickLogin && !localBase) {
+    console.warn("WARNING: dev quick login requested but PUBLIC_BASE_URL is not a localhost or 127.0.0.1 address: it is off and its endpoint is not registered.");
+  }
+  const devQuickLogin = !o.isProduction && o.devQuickLogin === true && localBase;
   const publicOrigin = new URL(o.publicBaseUrl).origin;
   const cookies = createAuthCookies({ secure: publicOrigin.startsWith("https:") });
   const limiters = o.limiters ?? createLimiters();

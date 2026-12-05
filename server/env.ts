@@ -92,12 +92,26 @@ export function requireAuthSecrets(): AuthSecrets {
   };
 }
 
+/** Whether a base URL points at this machine (localhost or 127.0.0.1), whatever the port or scheme. */
+export function isLocalBaseUrl(url: string): boolean {
+  const host = new URL(url).hostname;
+  return host === "localhost" || host === "127.0.0.1";
+}
+
 /**
- * Dev quick login (development only): on only when NODE_ENV is not production AND DEV_QUICK_LOGIN=true.
- * In production it is always off (and server/launchChecks.ts refuses to start if the variable is "true").
+ * Dev quick login (development only): on only when NODE_ENV is not production AND DEV_QUICK_LOGIN=true
+ * AND PUBLIC_BASE_URL is a localhost / 127.0.0.1 address — so a server reachable under a real domain
+ * never has it, whatever NODE_ENV says. In production it is always off (and server/launchChecks.ts
+ * refuses to start if the variable is "true").
  */
 export function devQuickLoginEnabled(e: Env = env): boolean {
-  return e.NODE_ENV !== "production" && e.DEV_QUICK_LOGIN === "true";
+  return e.NODE_ENV !== "production" && e.DEV_QUICK_LOGIN === "true" && isLocalBaseUrl(e.PUBLIC_BASE_URL);
+}
+
+/** Startup warning when DEV_QUICK_LOGIN=true is ignored because PUBLIC_BASE_URL is not local (null otherwise). */
+export function devQuickLoginWarning(e: Env = env): string | null {
+  if (e.NODE_ENV === "production" || e.DEV_QUICK_LOGIN !== "true" || isLocalBaseUrl(e.PUBLIC_BASE_URL)) return null;
+  return "WARNING: DEV_QUICK_LOGIN=true is ignored: PUBLIC_BASE_URL is not a localhost or 127.0.0.1 address. The dev quick login is off and its endpoint is not registered.";
 }
 
 /** The company's legal details that are set (any may be missing outside production). */

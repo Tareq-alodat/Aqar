@@ -28,6 +28,7 @@
     "loadingMap": "Loading map…",
     "searchAsMove": "Search as I move the map",
     "searchThisArea": "Search this area",
+    "staleResults": "Results are for the previous area — search this area",
     "drawArea": "Draw an area",
     "drawHint": "Click to add corners; click the first corner to finish.",
     "cancelDraw": "Cancel",
