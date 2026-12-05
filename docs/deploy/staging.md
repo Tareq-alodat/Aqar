@@ -77,7 +77,7 @@ sudo /opt/aqar/bin/deploy.sh          # first deploy: build, migrate, seed, star
   - A failure before the switch (install, build, migration) leaves the running release untouched.
   - Every step is logged to `/var/log/aqar/deploy.log`. The newest 3 releases are kept.
 - **By hand:** `sudo /opt/aqar/bin/deploy.sh` (only if `main` changed) or `--force` (rebuild the current commit).
-- **Another branch** (e.g. to try a PR before merging): add `BRANCH=<branch>` to `/etc/aqar/site.conf`; remove it to go back to `main`.
+- **Another branch** (e.g. to try a PR before merging): add `BRANCH="<branch>"` to `/etc/aqar/site.conf`. `deploy.sh` follows it only **until it is merged into `main` or deleted**; then it removes the line and follows `main` again on its own (logged). You can also remove the line by hand.
 - **Seeding** happens only on the first install, or with `reseed.sh`.
 
 ## Reseed (reset to the demo data)

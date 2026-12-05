@@ -28,7 +28,19 @@ CURRENT="$APP_DIR/current"
 if [[ ! -d "$REPO/.git" ]]; then
   runuser -u "$APP_USER" -- git clone --quiet --no-checkout "$REPO_URL" "$REPO"
 fi
-runuser -u "$APP_USER" -- git -C "$REPO" fetch --quiet origin "$BRANCH"
+runuser -u "$APP_USER" -- git -C "$REPO" fetch --quiet --prune origin main
+# A temporary branch (BRANCH=<branch> in site.conf, to try a PR) is followed only until it is merged into
+# main or deleted; then the override is removed and staging follows main again, without anyone touching it.
+if [[ "$BRANCH" != "main" ]]; then
+  if ! runuser -u "$APP_USER" -- git -C "$REPO" fetch --quiet origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" 2>/dev/null; then
+    log "deploy: branch $BRANCH no longer exists — following main"
+    BRANCH=main
+  elif runuser -u "$APP_USER" -- git -C "$REPO" merge-base --is-ancestor "origin/$BRANCH" origin/main; then
+    log "deploy: branch $BRANCH is merged into main — following main"
+    BRANCH=main
+  fi
+  if [[ "$BRANCH" == main && -f "$ETC_DIR/site.conf" ]]; then sed -i '/^BRANCH=/d' "$ETC_DIR/site.conf"; fi
+fi
 SHA="$(runuser -u "$APP_USER" -- git -C "$REPO" rev-parse "origin/$BRANCH")"
 DEPLOYED="$(cat "$CURRENT/.deployed-sha" 2>/dev/null || true)"
 if [[ "$SHA" == "$DEPLOYED" && "$FORCE" == false ]]; then exit 0; fi
