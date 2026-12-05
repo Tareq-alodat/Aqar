@@ -182,6 +182,7 @@ export const TESTS: Record<Area, string[]> = {
   kernel: [
     "app/kernel/i18n/translate.test.ts",
     "app/kernel/components/backoffice/parts.test.ts",
+    "app/kernel/notifications/describe.test.ts",
     "app/kernel/shared/geo.test.ts",
     "app/kernel/shared/nextPath.test.ts",
     "app/kernel/shared/phone.test.ts",

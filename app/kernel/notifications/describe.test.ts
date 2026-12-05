@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { getT } from "../i18n";
+import { describeNotification, type NotificationLike } from "./describe";
+
+/**
+ * Every existing notification kind, rendered in Arabic and English (heading, link, reason, fields), recorded as a
+ * snapshot from the page's original logic (M-arch 0b-2). Moving the kinds into the modules' registrations must
+ * leave this snapshot unchanged.
+ */
+const KINDS = [
+  "listing_published",
+  "listing_rejected",
+  "listing_returned",
+  "review_overdue",
+  "review_reassigned",
+  "agent_application_approved",
+  "agent_application_rejected",
+  "agent_application_info_requested",
+  "license_renewal_approved",
+  "license_renewal_rejected",
+  "license_renewal_info_requested",
+  "agent_application_assigned",
+  "agent_application_answered",
+  "license_expiring",
+  "license_grace",
+  "listing_edited_by_staff",
+  "price_proposal",
+  "price_proposal_accepted",
+  "price_proposal_declined",
+];
+
+const variants = (kind: string): Record<string, NotificationLike> => ({
+  full: {
+    kind,
+    entityId: 77,
+    data: {
+      listingId: 12,
+      titleAr: "شقة في عبدون",
+      titleEn: "Apartment in Abdoun",
+      reason: "السعر غير واضح",
+      fields: kind.includes("agent_application") || kind.startsWith("license_") ? ["license_document", "company_name"] : ["price", "photos"],
+      applicationId: 5,
+      companyNameAr: kind.includes("agent") || kind.startsWith("license") ? "مكتب رنا للعقارات" : null,
+      companyNameEn: kind.includes("agent") || kind.startsWith("license") ? "Rana Real Estate Office" : null,
+      expiresOn: "2027-01-31",
+      graceUntil: "2027-02-15",
+    },
+  },
+  minimal: { kind, entityId: null, data: {} },
+  entityOnly: { kind, entityId: 9, data: { titleEn: "Villa", fields: [] } },
+});
+
+describe("notification rendering (all kinds, ar and en)", () => {
+  for (const kind of KINDS) {
+    it(kind, () => {
+      const out: Record<string, unknown> = {};
+      for (const locale of ["ar", "en"] as const) {
+        for (const [name, n] of Object.entries(variants(kind))) out[`${locale}/${name}`] = describeNotification(n, getT(locale), locale);
+      }
+      expect(out).toMatchSnapshot();
+    });
+  }
+});
