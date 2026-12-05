@@ -9,13 +9,19 @@ import { useLocale, useT } from "~/i18n/useT";
 import { RETURN_FIELD_KEYS } from "~/shared/constants";
 import { LAND_ZONINGS, PROPERTY_GROUPS, typesInGroup, type PropertyType } from "~/shared/propertyTypes";
 import { dirFor } from "~/shared/locales";
-import { approveSchema, issueCodes, reassignSchema, rejectSchema, returnSchema, typeCorrectionSchema } from "~/shared/schemas/backoffice";
+import { approveSchema, dlsCheckSchema, issueCodes, priceProposalSchema, reassignSchema, rejectSchema, returnSchema, typeCorrectionSchema } from "~/shared/schemas/backoffice";
+import { IdentifierPanel, identifierWarnings, PriceProposalPanel } from "~/components/backoffice/ListingTools";
 import { formatDay, formatPrice } from "~/utils/format";
 import { auditContext, BACKOFFICE_HEADERS, idParam, requireStaff } from "~/utils/backoffice.server";
 import {
   approveListing,
   AssignmentError,
   correctListingType,
+  DlsError,
+  listingProposals,
+  proposePrice,
+  recordDlsCheck,
+  StaffEditError,
   getReview,
   mapStyles,
   ModerationError,
@@ -44,9 +50,12 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   const staff = await requireStaff(context, request);
   const id = idParam(params.id);
   try {
-    const review = await getReview(context.services.backoffice.db, staff, id);
+    const db = context.services.backoffice.db;
+    const review = await getReview(db, staff, id);
+    // Price proposals (milestone 7d): a published listing's price is changed only by the lister accepting one.
+    const proposals = review.status === "published" && review.canEdit ? await listingProposals(db, id) : null;
     return data(
-      { review, role: staff.role, styles: mapStyles() },
+      { review, proposals, role: staff.role, styles: mapStyles() },
       { headers: BACKOFFICE_HEADERS },
     );
   } catch (error) {
@@ -55,7 +64,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   }
 }
 
-type Intent = "approve" | "reject" | "return" | "reassign" | "type" | "phone";
+type Intent = "approve" | "reject" | "return" | "reassign" | "type" | "dls" | "propose" | "phone";
 type DecisionResult = { intent: Exclude<Intent, "phone">; ok: boolean; error?: string; fields?: Record<string, string> };
 type ActionResult = DecisionResult | { intent: "phone"; ok: true; phone: string | null };
 
@@ -107,6 +116,20 @@ export async function action({ params, request, context }: Route.ActionArgs) {
         await correctListingType(db, staff, id, input.data, ctx);
         return reply({ intent, ok: true });
       }
+      case "dls": {
+        const identifierId = Number(str("identifierId"));
+        const input = dlsCheckSchema.safeParse({ adminPricePerSqm: str("adminPricePerSqm"), dlsAreaSqm: str("dlsAreaSqm"), lng: str("lng"), lat: str("lat"), note: str("note") });
+        if (!input.success || !Number.isInteger(identifierId) || identifierId <= 0) return reply({ intent, ok: false, fields: input.success ? { identifierId: "invalid_input" } : issueCodes(input.error) }, 400);
+        const { lng, lat, ...rest } = input.data;
+        await recordDlsCheck(db, staff, id, identifierId, { ...rest, point: { lng, lat } }, ctx);
+        return reply({ intent, ok: true });
+      }
+      case "propose": {
+        const input = priceProposalSchema.safeParse({ price: str("price"), reason: str("reason") });
+        if (!input.success) return reply({ intent, ok: false, fields: issueCodes(input.error) }, 400);
+        await proposePrice(db, staff, id, input.data, ctx);
+        return reply({ intent, ok: true });
+      }
       case "phone": {
         // Shown in this response only (private, no-store); the view is audited.
         return reply({ intent, ok: true, phone: await viewListerPhone(db, staff, id, phoneSecrets, ctx) });
@@ -115,7 +138,7 @@ export async function action({ params, request, context }: Route.ActionArgs) {
         throw data(null, { status: 400, headers: BACKOFFICE_HEADERS });
     }
   } catch (error) {
-    if (error instanceof ModerationError || error instanceof AssignmentError) {
+    if (error instanceof ModerationError || error instanceof AssignmentError || error instanceof DlsError || error instanceof StaffEditError) {
       if (error.code === "not_found") throw notFound();
       return reply({ intent: intent as Exclude<Intent, "phone">, ok: false, error: error.code }, error.code === "forbidden" || error.code === "own_listing" || error.code === "not_assignee" ? 403 : 409);
     }
@@ -128,7 +151,7 @@ export default function ListingReview() {
   const locale = useLocale();
   const theme = useTheme();
   const mounted = useSyncExternalStore(noSubscribe, () => true, () => false);
-  const { review: r, role, styles } = useLoaderData<typeof loader>();
+  const { review: r, proposals, role, styles } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const busy = navigation.state === "submitting" ? navigation.formData?.get("intent") : null;
@@ -164,7 +187,14 @@ export default function ListingReview() {
             {t("moderation.review.ref", { id: l.id })} · {t(`propertyTypes.${l.propertyType}`)} · {t(`listing.types.${l.listingType}`)}
           </p>
         </div>
-        <StatusBadge status={r.status} />
+        <div className="flex items-center gap-3">
+          {r.canEdit && (
+            <Link to={`/${locale}/backoffice/listings/${l.id}/edit`} className="rounded-lg border border-muted px-3 py-1.5 text-sm font-medium hover:bg-card">
+              {t("staffEdit.open")}
+            </Link>
+          )}
+          <StatusBadge status={r.status} />
+        </div>
       </header>
 
       {decided && <Notice tone="success">{t(`moderation.actions.done.${decided}`)}</Notice>}
@@ -180,6 +210,9 @@ export default function ListingReview() {
       {r.needsTypeReview && <Warning>{t("moderation.typeReview.hint")}</Warning>}
       {res("type")?.ok && <Notice tone="success">{t("moderation.typeReview.saved")}</Notice>}
       {Object.keys(r.contacts).length > 0 && <Warning>{t("moderation.review.contactFlag")}</Warning>}
+      {identifierWarnings(r.identifiers).map((w) => (
+        <Warning key={w}>{t(`dls.warnings.${w}`)}</Warning>
+      ))}
       {licenseFlag(r.submitterLicense) && (
         <Warning>
           {t(`agents.license.listingFlag.${r.submitterLicense!.state}`, {
@@ -286,20 +319,9 @@ export default function ListingReview() {
                 ))}
               </dl>
             )}
-            {r.identifiers.length > 0 && (
-              <div className="mt-4">
-                <h3 className="text-sm font-semibold">{t("moderation.review.identifiers")}</h3>
-                <ul className="mt-1 flex flex-col gap-1 text-sm">
-                  {r.identifiers.map((i) => (
-                    <li key={i.scheme}>
-                      {lang(i.labelAr, i.labelEn)}: <bdi>{i.value}</bdi>
-                      {i.verified && <span className="ms-2 text-xs font-semibold text-success">{t("moderation.review.verified")}</span>}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
           </Card>
+
+          {r.identifiers.length > 0 && <IdentifierPanel items={r.identifiers} canVerify={r.canVerify} busy={busy === "dls"} result={result as never} />}
 
           <Card title={t("moderation.review.history")}>
             {r.history.length === 0 ? (
@@ -357,6 +379,8 @@ export default function ListingReview() {
               error={res("type") && !res("type")!.ok ? (res("type")!.error ?? Object.values(res("type")!.fields ?? {})[0] ?? "invalid_input") : undefined}
             />
           )}
+
+          {proposals && <PriceProposalPanel proposals={proposals} busy={busy === "propose"} result={result as never} />}
 
           {!r.blocked && !decided && <Decisions review={r} busy={busy} result={result} />}
 

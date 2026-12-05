@@ -167,8 +167,11 @@ export async function createSupervisor(db: Knex, actor: Actor, input: Supervisor
         .insert({ email: input.email, name: input.name, password_hash: passwordHash, role: "supervisor", must_change_password: true })
         .returning("id");
       const userId = user.id as number;
+      // The default workload cap of the supervisor's country (country settings, milestone 7d).
+      const country = await trx("countries").where({ code: input.phoneCountry }).first("default_max_open_listings");
       await trx("supervisor_profiles").insert({
         user_id: userId,
+        ...(country ? { max_open_listings: country.default_max_open_listings } : {}),
         work_phone_e164: input.workPhone,
         work_phone_whatsapp: input.whatsapp,
         title_ar: input.titleAr,

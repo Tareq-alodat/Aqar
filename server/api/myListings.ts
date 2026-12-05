@@ -22,6 +22,7 @@ import {
   type Lister,
   type SubmissionDeps,
 } from "../services/submissionService";
+import { decideProposal, getProposalForLister, StaffEditError } from "../services/staffEditService";
 
 /**
  * The lister's own listings (submit wizard, SPEC §7). Owner-only: someone
@@ -73,6 +74,10 @@ function fail(res: Response, next: NextFunction, error: unknown) {
     res.status(STATUS[error.code]).json(error.missing ? { error: error.code, missing: error.missing } : { error: error.code });
     return;
   }
+  if (error instanceof StaffEditError) {
+    res.status(error.code === "not_found" ? 404 : 409).json({ error: error.code });
+    return;
+  }
   if (error instanceof ImageError) {
     res.status(error.code === "too_large" ? 413 : 415).json({ error: `image_${error.code}` });
     return;
@@ -120,6 +125,23 @@ export function myListingsRouter(deps: MyListingsApiDeps): Router {
       res.json({ draft: await getDraft(deps.db, lister(res), id) });
     }),
   );
+
+  // ── Price proposals from staff for the lister's published listings (SPEC §9, milestone 7d) ──
+  router.get(
+    "/my/price-proposals/:id",
+    withId(async (_req, res, id) => {
+      res.json({ proposal: await getProposalForLister(deps.db, res.locals.session!.user.id, id) });
+    }),
+  );
+  for (const decision of ["accept", "decline"] as const) {
+    router.post(
+      `/my/price-proposals/:id/${decision}`,
+      withId(async (_req, res, id) => {
+        await decideProposal(deps.db, res.locals.session!.user.id, id, decision === "accept");
+        res.status(204).end();
+      }),
+    );
+  }
 
   // ── Notifications (in-app; only the signed-in user's own) ───────────────
   router.get("/my/notifications", async (req, res, next) => {

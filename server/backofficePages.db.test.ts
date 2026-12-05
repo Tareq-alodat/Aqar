@@ -274,3 +274,55 @@ describe("availability pages (milestone 7b-2)", () => {
     expect(page.text).toContain("لا يوجد مشرف نشط يغطي كل هذه المناطق");
   });
 });
+
+describe("review tools pages (milestone 7d)", () => {
+  it("settings: the super_admin in both languages, saved through the page; supervisors get 403", async () => {
+    const admin = await login("admin@aqar.test");
+    const ar = await get("/ar/backoffice/settings", admin);
+    expect(ar.status).toBe(200);
+    expect(ar.headers["cache-control"]).toBe("private, no-store");
+    expect(ar.text).toContain("مهلة المراجعة");
+    expectNamedControls(ar.text, "settings");
+    expect((await get("/en/backoffice/settings", admin)).text).toContain("Review deadline (hours)");
+    expect((await get("/ar/backoffice/settings", await login("sup.amman@aqar.test"))).status).toBe(403);
+    const form = { code: "JO", reviewDeadlineHours: "48", licenseGraceDays: "15", defaultMaxOpenListings: "30", dlsAreaTolerancePct: "5", dlsPinDistanceM: "150" };
+    expect((await post("/en/backoffice/settings", admin, { ...form, dlsPinDistanceM: "1" })).status).toBe(400);
+    expect((await post("/en/backoffice/settings", admin, { ...form, dlsPinDistanceM: "175" })).status).toBe(200);
+    expect((await db("countries").where({ code: "JO" }).first("dls_pin_distance_m")).dls_pin_distance_m).toBe(175);
+    await db("countries").where({ code: "JO" }).update({ dls_pin_distance_m: 150 });
+  });
+
+  it("the review page shows the identifier panel and edit link; the edit page reuses the wizard's steps; parcel data stays in the back office", async () => {
+    const admin = await login("admin@aqar.test");
+    const land = await db("property_identifiers").where({ value_normalized: "017900900000088" }).first("property_id");
+    const review = await get(`/en/backoffice/listings/${land.property_id}`, admin);
+    expect(review.status).toBe(200);
+    expect(review.text).toContain("017900900000088");
+    expect(review.text).toContain("New check");
+    expect(review.text).toContain(`/en/backoffice/listings/${land.property_id}/edit`);
+    const edit = await get(`/ar/backoffice/listings/${land.property_id}/edit`, admin);
+    expect(edit.status).toBe(200);
+    expect(edit.text).toContain("حفظ التعديلات");
+    expectNamedControls(edit.text, "staff edit");
+    expect((await get(`/ar/backoffice/listings/${land.property_id}/edit`, await login("owner1@aqar.test"))).status).toBe(403);
+    // The public page of a published listing never carries the parcel key.
+    const pub = await db("properties").where({ id: land.property_id }).first("status", "slug");
+    if (pub.status === "published") expect((await get(`/en/property/${land.property_id}-${pub.slug}`)).text).not.toContain("017900900000088");
+  });
+
+  it("the lister's price-proposal page: only the owner, accept through the page", async () => {
+    const listing = await db("properties as p").join("users as u", "u.id", "p.owner_id").where({ "p.status": "published", "u.email": "owner1@aqar.test" }).whereNotNull("p.price").first("p.id", "p.price");
+    const admin = await db("users").where({ email: "admin@aqar.test" }).first("id");
+    const [proposal] = await db("listing_price_proposals")
+      .insert({ property_id: listing.id, proposed_by: admin.id, old_price: listing.price, proposed_price: 77000, currency: "JOD", reason: "سعر السوق" })
+      .returning("id");
+    const owner = await login("owner1@aqar.test");
+    const page = await get(`/ar/account/price-proposals/${proposal.id}`, owner);
+    expect(page.status).toBe(200);
+    expect(page.text).toContain("سعر السوق");
+    expect((await get(`/en/account/price-proposals/${proposal.id}`, owner)).text).toContain("Accept the price");
+    expect((await get(`/ar/account/price-proposals/${proposal.id}`, await login("owner2@aqar.test"))).status).toBe(404);
+    expect((await post(`/ar/account/price-proposals/${proposal.id}`, owner, { decision: "accept" })).status).toBe(200);
+    expect(Number((await db("properties").where({ id: listing.id }).first("price")).price)).toBe(77000);
+  });
+});

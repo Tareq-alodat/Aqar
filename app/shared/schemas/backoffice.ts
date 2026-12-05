@@ -39,6 +39,15 @@ export const BACKOFFICE_ERROR_CODES = [
   "backup_not_covering",
   "leave_overlap",
   "capacity_invalid",
+  // Milestone 7d: staff edits, price proposals, DLS checks, settings.
+  "not_editable",
+  "edit_conflict",
+  "price_needs_proposal",
+  "price_invalid",
+  "price_unchanged",
+  "proposal_closed",
+  "invalid_order",
+  "needs_dls_numbers",
 ] as const;
 export type BackofficeErrorCode = (typeof BACKOFFICE_ERROR_CODES)[number];
 
@@ -71,6 +80,14 @@ export const BACKOFFICE_ERROR_STATUS: Record<BackofficeErrorCode, number> = {
   backup_not_covering: 400,
   leave_overlap: 409,
   capacity_invalid: 400,
+  not_editable: 409,
+  edit_conflict: 409,
+  price_needs_proposal: 409,
+  price_invalid: 400,
+  price_unchanged: 400,
+  proposal_closed: 409,
+  invalid_order: 400,
+  needs_dls_numbers: 409,
 };
 
 export const PHONE_COUNTRIES = Object.keys(PHONE_RULES) as [PhoneCountry, ...PhoneCountry[]];
@@ -219,3 +236,38 @@ export function issueCodes(error: z.ZodError): Record<string, string> {
   }
   return out;
 }
+
+// ── Milestone 7d: country settings, DLS checks, staff edits, bulk approve, price proposals ──
+
+const int = (min: number, max: number) =>
+  z.coerce.number({ error: "invalid_input" }).int({ error: "invalid_input" }).min(min, { error: "invalid_input" }).max(max, { error: "invalid_input" });
+const decimal = (min: number, max: number) => z.coerce.number({ error: "invalid_input" }).finite({ error: "invalid_input" }).min(min, { error: "invalid_input" }).max(max, { error: "invalid_input" });
+
+/** Country settings (SPEC §9): ranges match the database CHECKs. */
+export const countrySettingsSchema = z.object({
+  reviewDeadlineHours: int(1, 720),
+  licenseGraceDays: int(0, 180),
+  defaultMaxOpenListings: int(1, 1000),
+  dlsAreaTolerancePct: decimal(0, 100).refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, { error: "invalid_input" }),
+  dlsPinDistanceM: int(10, 5000),
+});
+export type CountrySettingsInput = z.infer<typeof countrySettingsSchema>;
+
+/** A DLS check copied by hand from maps.dls.gov.jo (SPEC §2.4): administrative price per m², DLS computed area, parcel point. */
+export const dlsCheckSchema = z.object({
+  adminPricePerSqm: decimal(0, 1_000_000),
+  dlsAreaSqm: decimal(0.01, 100_000_000),
+  lng: decimal(-180, 180),
+  lat: decimal(-90, 90),
+  note: z.preprocess(emptyToNull, z.string().trim().max(MODERATION_REASON_MAX, { error: "invalid_input" }).nullable()).default(null),
+});
+export type DlsCheckFormInput = z.infer<typeof dlsCheckSchema>;
+
+/** Bulk approve: at most 50 listings per request. */
+export const bulkApproveSchema = z.object({ ids: z.array(int(1, 2_147_483_647), { error: "invalid_input" }).min(1, { error: "invalid_input" }).max(50, { error: "invalid_input" }) });
+
+/** A price proposal for a published listing (the lister accepts or declines it). */
+export const priceProposalSchema = z.object({
+  price: z.coerce.number({ error: "price_invalid" }).finite({ error: "price_invalid" }).positive({ error: "price_invalid" }).max(100_000_000_000, { error: "price_invalid" }),
+  reason: decisionReasonSchema,
+});

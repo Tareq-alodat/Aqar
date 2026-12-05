@@ -25,7 +25,8 @@ export function StepLocation({
   errors,
   onSave,
 }: {
-  data: WizardData;
+  /** The wizard's data (staff edits pass the same fields). */
+  data: Pick<WizardData, "address" | "identifiers" | "jumpAreas" | "country" | "styles">;
   draft: DraftView;
   errors: FieldErrors;
   onSave: (v: LocationStep, immediate?: boolean) => void;
@@ -134,6 +135,7 @@ export function StepLocation({
           propertyType={draft.propertyType}
           value={identifiers[s.key]}
           errors={errors}
+          needsDls={draft.identifiersNeedingDls.includes(s.key)}
           onChange={(v) => changeIdentifier(s.key, v)}
         />
       ))}
@@ -224,9 +226,11 @@ function IdentifierInputs({
   propertyType,
   value,
   errors,
+  needsDls,
   onChange,
 }: {
   scheme: WizardIdentifier;
+  needsDls: boolean;
   propertyType: DraftView["propertyType"];
   value: string | Record<string, string> | undefined;
   errors: FieldErrors;
@@ -245,6 +249,8 @@ function IdentifierInputs({
         <Visibility v="admin_only" />
       </h2>
       <p className="mb-3 text-sm text-muted">{t("wizard.location.identifierNote")}</p>
+      {needsDls && <p className="mb-3 rounded-lg border border-primary-text bg-card p-3 text-sm">{t("wizard.location.needsDlsNumbers")}</p>}
+      {parts?.some((p) => p.width) && <p className="mb-3 text-xs text-muted">{t("wizard.location.dlsHint")}</p>}
       {parts ? (
         <div className="grid gap-4 sm:grid-cols-2">
           {parts.map((p) => {
@@ -253,12 +259,16 @@ function IdentifierInputs({
               <div key={p.key} className="flex flex-col gap-1.5">
                 <label htmlFor={id} className="text-sm font-medium">
                   {p.label}
+                  {p.required && <span className="text-xs font-normal text-muted"> · {t("wizard.location.required")}</span>}
+                  {p.group && <span className="text-xs font-normal text-muted"> · {t("wizard.location.nameOrNumber")}</span>}
                 </label>
                 <input
                   id={id}
                   value={values[p.key] ?? ""}
                   inputMode={p.numeric ? "numeric" : undefined}
-                  maxLength={100}
+                  dir={p.numeric ? "ltr" : undefined}
+                  placeholder={p.def ?? (p.width ? "0".repeat(p.width) : undefined)}
+                  maxLength={p.width ?? 100}
                   onChange={(e) => onChange({ ...values, [p.key]: e.target.value })}
                   aria-invalid={partError(p.key) ? true : undefined}
                   className={`${field} ${partError(p.key) ? "border-error-text" : ""}`}

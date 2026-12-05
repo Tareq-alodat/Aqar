@@ -92,11 +92,13 @@ function NotificationItem({ n }: { n: NotificationView }) {
       ? { to: `/${locale}/backoffice/agents/${id}`, label: t("notifications.reviewApplication") }
       : n.kind.startsWith("agent_application_") || n.kind.startsWith("license_")
         ? { to: `/${locale}/account/agent-application`, label: t(n.kind.startsWith("license_") && !n.kind.startsWith("license_renewal") ? "notifications.renewLicense" : "notifications.viewApplication") }
+        : n.kind === "price_proposal" && n.entityId != null
+          ? { to: `/${locale}/account/price-proposals/${n.entityId}`, label: t("notifications.viewProposal") }
         : id == null
       ? null
-      : n.kind === "review_overdue" || n.kind === "review_reassigned"
+      : n.kind === "review_overdue" || n.kind === "review_reassigned" || n.kind === "price_proposal_accepted" || n.kind === "price_proposal_declined"
         ? { to: `/${locale}/backoffice/listings/${id}`, label: t("notifications.reviewListing") }
-        : n.kind === "listing_published"
+        : n.kind === "listing_published" || n.kind === "listing_edited_by_staff"
         ? { to: `/${locale}/property/${id}`, label: t("notifications.viewListing") }
         : n.kind === "listing_returned"
           ? { to: `/${locale}/listings/${id}/edit?step=review`, label: t("notifications.editListing") }
