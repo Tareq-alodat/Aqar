@@ -1,6 +1,6 @@
 # AQAR modules — modular monolith plan (milestone M-arch)
 
-**Status: approved (decisions in §8). Moves in progress, one PR at a time (§7).** SPEC §15 summarises it; §18 schedules M-arch first.
+**Status: approved (decisions in §8). Moves in progress, one PR at a time (§7). Done: 0a (tooling), 0b-1 (server kernel `server/kernel/` with its entry, composition root `server/app/`).** SPEC §15 summarises it; §18 schedules M-arch first.
 
 **Goal:** one server and one database, split into **modules with strict boundaries**, so that a change in one module can't break another and each module is tested on its own. No microservices, no second database, no message broker: the same Express process, the same PostgreSQL, the same deployment (SPEC §0).
 
