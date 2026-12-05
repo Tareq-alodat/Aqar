@@ -1,0 +1,52 @@
+import { expect, test } from "@playwright/test";
+import { e2eDb, quickLogin } from "./helpers";
+
+/**
+ * Journey 6 — back-office queue (SPEC §9, §4.2): the super_admin sees the seeded overdue and flagged listings;
+ * bulk approve skips the flagged ones and says why; the regions supervisor doesn't see Amman's listings (scope).
+ */
+
+test("queue: overdue and flags, bulk approve skips flagged, scope isolation", async ({ page }) => {
+  // The seed's pending listings (scenario listings 40–42): contact details, a duplicate parcel, a pin outside every area.
+  const pending = (await e2eDb()("properties as p")
+    .leftJoin("admin_areas as a", "a.id", "p.admin_area_id")
+    .where("p.status", "pending")
+    // Not journey 3's listing (titles may be null in one language).
+    .whereRaw("coalesce(p.title_ar, '') || coalesce(p.title_en, '') NOT LIKE ?", ["%E2E apartment%"])
+    .orderBy("p.id")
+    .select("p.id", "p.title_en", "p.title_ar", "a.name_en as area")) as Array<{ id: number; title_en: string | null; title_ar: string; area: string | null }>;
+  expect(pending.length).toBe(3);
+
+  await quickLogin(page, "admin@aqar.test");
+  await page.goto("/en/backoffice/listings");
+  await page.getByRole("link", { name: "All pending" }).click();
+  const queue = page.locator("main");
+  await expect(queue).toContainText("Overdue");
+  await expect(queue).toContainText("Contact details in text");
+  await expect(queue).toContainText("Check location");
+
+  // Bulk approve everything: every seeded pending listing needs a confirmation or shows a warning.
+  await page.waitForLoadState("networkidle").catch(() => undefined);
+  const boxes = page.locator('input[type="checkbox"][name="ids"]');
+  const n = await boxes.count();
+  expect(n).toBeGreaterThanOrEqual(3);
+  for (let i = 0; i < n; i++) await boxes.nth(i).check();
+  await page.getByRole("button", { name: "Approve selected" }).click();
+  await expect(queue).toContainText(/0 approved, \d+ skipped/);
+  await expect(queue).toContainText("has contact details");
+  await expect(queue).toContainText("needs the location confirmed");
+  await expect(queue).toContainText("duplicate land parcel");
+  const still = await e2eDb()("properties").whereIn("id", pending.map((p) => p.id)).pluck("status");
+  expect(still).toEqual(["pending", "pending", "pending"]);
+
+  // Scope: the regions supervisor (every governorate but Amman) sees none of Amman's pending listings.
+  const amman = pending.filter((p) => p.area !== null);
+  expect(amman.length).toBeGreaterThan(0);
+  await quickLogin(page, "sup.regions@aqar.test");
+  await page.goto("/en/backoffice/listings");
+  for (const p of amman) {
+    await expect(page.locator("main")).not.toContainText(p.title_en ?? p.title_ar);
+    const res = await page.goto(`/en/backoffice/listings/${p.id}`);
+    expect(res?.status()).toBe(404);
+  }
+});

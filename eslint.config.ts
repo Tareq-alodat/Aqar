@@ -6,9 +6,10 @@ import globals from "globals";
 import { tailwind4 } from "tailwind-csstree";
 import tseslint from "typescript-eslint";
 import noPhysicalDirection from "./eslint-rules/no-physical-direction";
+import tableOwnership from "./eslint-rules/table-ownership";
 import { SERVER_ONLY_IMPORT_REGEX } from "./scripts/serverOnly";
 
-const aqar = { rules: { "no-physical-direction": noPhysicalDirection } };
+const aqar = { rules: { "no-physical-direction": noPhysicalDirection, "table-ownership": tableOwnership } };
 
 /**
  * css/prefer-logical-properties also flags block-axis and size properties and
@@ -43,6 +44,13 @@ export default defineConfig(
     },
   },
   { ...reactHooks.configs.flat.recommended, files: ["app/**/*.{ts,tsx}"] },
+  {
+    // Modules own their tables (docs/architecture/modules.md §3.2): a warning until the last M-arch move,
+    // then an error. `npm run check:architecture` counts them against docs/architecture/violations.json.
+    files: ["server/**/*.ts", "app/**/*.server.{ts,tsx}"],
+    plugins: { aqar },
+    rules: { "aqar/table-ownership": "warn" },
+  },
   {
     // RTL: CLAUDE.md rule 7 — logical utilities only (ps-/pe-/ms-/me-/start-/end-/text-start).
     files: ["app/**/*.{ts,tsx}"],

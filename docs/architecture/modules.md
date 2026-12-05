@@ -1,6 +1,6 @@
 # AQAR modules — modular monolith plan (milestone M-arch)
 
-**Status: plan for approval. No code has moved.** SPEC §15 summarises it; §18 schedules M-arch first.
+**Status: approved (decisions in §8). Moves in progress, one PR at a time (§7).** SPEC §15 summarises it; §18 schedules M-arch first.
 
 **Goal:** one server and one database, split into **modules with strict boundaries**, so that a change in one module can't break another and each module is tested on its own. No microservices, no second database, no message broker: the same Express process, the same PostgreSQL, the same deployment (SPEC §0).
 
@@ -289,17 +289,20 @@ scripts/, e2e/                     # tooling and Playwright journeys
 
 ## 5. Enforcement
 
-- **dependency-cruiser** (MIT, free; a dev dependency) with `.dependency-cruiser.cjs`:
-  - `no-deep-module-import`: from module A, a path into `modules/B/` other than `index.ts` / `shared.ts`;
-  - `kernel-imports-no-module`: `kernel/` → `modules/` or `app/root.tsx`;
-  - `only-composition-imports-everything`: `server/app/` and `app/routes.ts` may import entries of every module; nothing imports `server/app/`;
-  - `no-module-cycles`: no cycle between modules (via entries too);
-  - `server-imports-only-shared-from-app`: `server/` → `app/modules/*/` only `shared.ts`, and `app/kernel/shared/*`.
-  It also outputs the module graph for this document (`depcruise --output-type mermaid`).
-- **ESLint rule `aqar/table-ownership`** (in `eslint-rules/`, like `aqar/no-physical-direction`): the table name in `db("…")` / `trx("…")` and in `knex.raw` SQL (`FROM|JOIN|INTO|UPDATE <name>`) must belong to the file's module, per `tableOwners.ts`. Migrations, seeds and tests are exempt.
+- **`npm run check:architecture`** (`scripts/architecture/check.ts`, built in PR 0a).
+  - **How it works:** imports are resolved by **dependency-cruiser** (MIT): TypeScript paths including `~/`, type-only and dynamic imports. The rules are applied by our own code, from **one module map**, `scripts/architecture/moduleMap.ts` (file → module, entries, tables, tests).
+  - **Why not dependency-cruiser's own rule file:** module-level cycles and per-module counts aren't expressible there.
+  - **The rules:**
+    - `deep-import`: from module A, a file of module B other than B's entries (the composition root counts too);
+    - `kernel-imports-module`: the kernel imports a module;
+    - `module-cycle`: a group of modules that import each other;
+    - `server-imports-app`: `server/` imports an `app/` file other than `app/modules/*/shared.ts` or `app/kernel/shared/*`;
+    - `table-ownership`: below.
+  - **Also:** every test file must be in exactly one module's list (a hard failure). `--graph` prints the module graph as Mermaid, `--details` lists every violation.
+- **ESLint rule `aqar/table-ownership`** (`eslint-rules/table-ownership.ts`): the table names in Knex calls and in SQL (`FROM|JOIN|INTO|UPDATE <name>`) must belong to the file's module, per the module map. Migrations, seeds and tests are exempt. It uses the same scanner as the check (`scripts/architecture/tables.ts`).
 - **CI:**
-  - The first enforcement PR adds both as **warnings**. The CI step prints the report and does not fail.
-  - Each move PR lowers the warning count for its module. A later PR may not raise it: the CI step compares with the number recorded in `docs/architecture/violations.json`.
+  - From PR 0a both are **warnings**: the lint rule is `warn`, and the check fails only when a count goes **above** `docs/architecture/violations.json`. The baseline at 0a: deep-import 471, kernel-imports-module 18, server-imports-app 89, table-ownership 178, module-cycle 1.
+  - Each move PR lowers its module's counts and records them (`npm run check:architecture -- --update`, which refuses to raise a count).
   - After the last move, both become **errors**.
 
 ---
@@ -312,6 +315,8 @@ scripts/, e2e/                     # tooling and Playwright journeys
 - creates its own database `aqar_e2e_test` (the `_test` rule of `testDb.ts`), migrates it and seeds it with `TEST_SEED`;
 - starts the dev server on its own port with `DEV_QUICK_LOGIN=true` and `PUBLIC_BASE_URL=http://localhost:<port>`, so logins are one click (the localhost rule holds);
 - uses Chromium and runs as its own CI job next to the existing one.
+
+**Built in PR 0a:** `npm run test:e2e` (`playwright.config.ts`, `e2e/`). Five spec files run the six journeys in order (journeys 3 and 4 share a file: the approval uses the submitted listing), on port 3299, in about 2 minutes. Locally it needs Docker PostGIS and no running `npm run dev` (Vite's HMR port). `E2E_SERVER_LOG=1` shows the server's log.
 
 | # | Journey | Checks |
 |---|---|---|
@@ -348,12 +353,19 @@ Each PR:
 - fixes the module's items from §2.2;
 - lowers its warning count (§5).
 
+**Before/after snapshot** (each move PR's description), `scripts/architecture/snapshot.ts`:
+- It seeds its own database, runs the app in-process and records 18 responses: API (map points, listings, text search, areas, listing detail, the lister's own listing and notifications, the back-office queue, review and supervisors) and loader data (`.data` for the map, listing, login, back-office queue and notifications pages).
+- Timestamps and waiting times are normalised, then each body is hashed.
+- `--root <checkout>` records another checkout (the PR's base); `--compare` prints the table.
+- Two runs of the same code give identical hashes.
+
 **Two preparatory PRs come before the order you set, because every module depends on them:**
 
 | PR | Content | Size | Risk |
 |---|---|---|---|
 | **0a — tooling** | dependency-cruiser + `aqar/table-ownership` as warnings, `violations.json` baseline, vitest projects (by today's paths), `@playwright/test` + the 6 journeys in CI. No file moves | S–M (config, ~6 specs, CI job) | Low (adds checks only); journeys may need flake hardening |
-| **0b — kernel and composition** | Kernel files → `server/kernel/`, `app/kernel/` (with `index.ts`/`shared.ts`); composition → `server/app/`; the 18 kernel → module breaks (§2.2 A: `RootData`, the `StaffDirectory` port, notification-kind registry, schema moves); the domain-event dispatcher (empty) | L (≈100 files moved, ≈400 import lines rewritten by the codemod) | Medium: wide but mechanical; the journeys and the full suites catch wiring mistakes |
+| **0b-1 — server kernel and composition root** | Server kernel files → `server/kernel/` (with `index.ts`); composition → `server/app/`; the server-side kernel → module breaks (`StaffDirectory` and `UserDirectory` ports, settings schemas, the launch-check argument); `imageService` → kernel; the domain-event dispatcher (empty) | M–L (≈45 files moved, imports rewritten by the codemod) | Medium: wide but mechanical; the journeys and the full suites catch wiring mistakes |
+| **0b-2 — app kernel** | App kernel files → `app/kernel/` (with `index.ts`/`shared.ts`); `RootData`; the UI kit (incl. the map kit and back-office parts); the notification-kind registry; `CompanyLegalDetails` to the kernel | M–L (≈45 files moved) | Medium: UI wiring; the journeys and `check:dev-hydration` catch it |
 
 Then the modules, least coupled first:
 
@@ -369,13 +381,21 @@ Then the modules, least coupled first:
 | 8 | **public content** | 7 files | XS | Low |
 | — | **enforcement → errors** | Both rules become errors; `violations.json` deleted | XS | Low |
 
-**Estimated total:** 11 PRs. Nothing moves until this plan is approved; then 0a first.
+**Estimated total:** 12 PRs (0b split in two). Approved; 0a is the tooling PR.
 
-## 8. Open questions for approval
+## 8. Decisions (approved 2026-12-05)
 
-1. **Supervisor tables:** profiles and leaves go to **moderation & supervisors**, and scopes stay in the **kernel** (scope is kernel, per the brief). Availability and assignment move from the kernel's `scopeService` to moderation, behind a port. Alternative: the whole staff directory (profiles, scopes, leaves) in the kernel — fewer ports, but a bigger kernel.
-2. **Auth split:** sessions, tokens, cookies and guards are **kernel** (per the brief); `users` and the account pages are **identity**. The kernel's auth reads `users` through an identity port (`UserDirectory.load(id)`).
-3. **Read builders** for cross-module joins (§3.2) instead of function calls only — accepted?
-4. **Domain events** in-process and synchronous (§3.4) — accepted as the way to break cycles?
-5. **Two preparatory PRs** (0a, 0b) before your order intelligence → … → identity.
-6. **`saved_searches`** (milestone 8) owned by search, and **`buyer_profiles`** (milestone 9) by enquiries & viewings or identity — decide when the milestones start.
+1. **Supervisor tables:** profiles and leaves belong to **moderation & supervisors**; `supervisor_scopes` stays in the **kernel**. Availability and assignment move from the kernel's `scopeService` to moderation, behind a port.
+2. **Auth split:** sessions, tokens, cookies and guards are **kernel**; `users` and the account pages are **identity**. The kernel reads users through a **`UserDirectory`** port.
+3. **Read builders** for cross-module joins (§3.2): accepted.
+4. **Domain events**, in-process and synchronous in the same transaction (§3.4): accepted.
+5. **Preparatory PRs:** accepted, with 0b split in two so each stays reviewable:
+   - **0b-1:** the server kernel and the composition root;
+   - **0b-2:** the app kernel (`RootData`, the UI kit, the notification-kind registry).
+6. **Owners decided:** `saved_searches` → **search & map**; `buyer_profiles` → **enquiries & viewings**.
+
+**Working rules for the moves:**
+- One PR at a time, in this order: 0a → 0b-1 → 0b-2 → intelligence → agents & licences → geo → moderation & supervisors → listings (+ deals skeleton) → search & map → identity → public content → enforcement as errors.
+- After each PR: open it, check CI, and wait for the merge before the next one.
+- Staging updates after each merge.
+- Each PR description has the before/after snapshot of API responses and loader data (`scripts/architecture/snapshot.ts`).
