@@ -1,0 +1,381 @@
+# AQAR modules — modular monolith plan (milestone M-arch)
+
+**Status: plan for approval. No code has moved.** SPEC §15 summarises it; §18 schedules M-arch first.
+
+**Goal:** one server and one database, split into **modules with strict boundaries**, so that a change in one module can't break another and each module is tested on its own. No microservices, no second database, no message broker: the same Express process, the same PostgreSQL, the same deployment (SPEC §0).
+
+**Numbers in this document** come from the code on `main` at `28fc656` (after #32), measured by a throwaway script. It parses every `import` / `export … from` / `import()` in `app/`, `server/` and `scripts/` (tests excluded) and resolves `~/` and relative paths. For tables, it matches `db("table")` and SQL `FROM / JOIN / INTO / UPDATE table` in services, API routers and `*.server.ts` loaders. The first enforcement PR replaces the script with the dependency-cruiser config in §5, which regenerates this report in CI. PRs #33 (map) and #34 (snapshots) are open; their files are listed where they land.
+
+---
+
+## 1. Module map
+
+Thirteen modules, plus the shared kernel and the composition root.
+
+- **"Today"** lists files on `main`; `(s)` = `server/`, `(a)` = `app/`.
+- **"Tables"** is the proposed owner of each table. Every table has exactly one owner.
+- **"Later"** lists the milestones (SPEC §18) that add to the module.
+
+### 1.0 Composition root (not a module)
+
+The place where modules are wired together. It is the **only** code that may import every module's entry, and nothing imports it except `app/routes.ts`, which React Router reads.
+
+- **Today:** (s) `index.ts`, `createServer.ts`, `loadContext.ts`, `api/index.ts`; (a) `root.tsx`, `routes.ts`, `routes/lang.tsx`, `routes/backoffice.tsx` (back-office layout), `routes/backoffice-home.tsx` (dashboard that shows every module's counts). 9 files.
+- **Why separate:** today 6 kernel files import types from `app/root.tsx` (`typeof rootLoader`), and `server/api/index.ts` / `createServer.ts` import every router and service. Counting those as kernel would make the kernel depend on every module.
+
+### 1.1 Shared kernel
+
+Infrastructure and cross-cutting rules every module needs. **The kernel imports no module.** Kept deliberately small: adding to it needs a reason in the PR.
+
+| Area | Today | Tables |
+|---|---|---|
+| **db** | (s) `db/knex.ts`, `db/devTruncate.ts`, all migrations (they stay in one folder; ownership is recorded below, §1.14), `concurrency.ts` (advisory locks) | — |
+| **auth / sessions** | (s) `authService.ts` (sessions, login and refresh mechanics), `authCookies.ts`, `tokenService.ts`, `passwordService.ts`, `middleware/*` (authenticate, origin check, password gate, rate limit, request log); (a) `utils/auth.server.ts` (`requireUser`, `requireRole`), `hooks/useAuth.ts` | `refresh_tokens` |
+| **i18n** | (a) `i18n/*`, `ar.json`, `en.json` | — |
+| **config / settings** | (s) `env.ts`, `launchChecks.ts`, `countryService.ts`, `settingsService.ts`; (a) `shared/constants.ts`, `countries.ts`, `locales.ts`, `brand.ts`, `companyLegal.ts` | `countries` |
+| **audit / status_history** | (s) `auditService.ts` (`recordAudit`, `recordStatusChange`) | `audit_log`, `status_history` |
+| **scope** | (s) `scopeService.ts` — area scope only after the split (§3.3): `scopeAreaIds(actor)`, `isAreaInScope`, `whereAreaInScope(column)` | `supervisor_scopes` |
+| **feature flags** | — (milestone 7f-flags, SPEC §32) | `feature_flags` |
+| **notification channels** | (s) `notificationService.ts` (`notify`); (a) `routes/account-notifications.tsx`, `utils/notifications.server.ts` | `notifications`, later `notification_channel_consents` |
+| **files and crypto** | (s) `storageService.ts`, `privateStorage.ts`, `cryptoService.ts`, `imageService.ts` (moves here from listings: agents use it too, §3.3), `rateLimitService.ts`, `healthService.ts`, `api/health.ts` | — |
+| **design tokens / UI kit** | (a) `app.css` tokens, `components/ui/*`, `components/layout/*`, `components/backoffice/parts.tsx` (back-office UI kit), `utils/backoffice.server.ts` (`requireStaff`), `hooks/useTheme.ts`, `useMediaQuery.ts`, `utils/format.ts`, `revalidate.ts`, `theme.server.ts`, `routes/theme.ts`, `routes/not-found.tsx`; **map UI kit**: `components/map/mapStyle.ts`, `pins.ts`, `mapSetup.ts` (used by search *and* the listing forms) | — |
+| **pure helpers** | (a) `shared/geo.ts`, `polyline.ts`, `digits.ts`, `normalizeText.ts`, `phone.ts`, `nextPath.ts`, `contactLinks.ts`, `schemas/routeParams.ts`, `schemas/theme.ts` | — |
+
+Today the kernel holds 88 files by this map, including the 24 migrations.
+
+### 1.2 identity
+
+Accounts: registration, login/logout pages, password change, profile and settings, the dev quick login. Email verification, reset, export and deletion come later.
+
+- **Today:** (s) `api/auth.ts`, `api/devQuickLogin.ts`, `devQuickLoginService.ts`; (a) `routes/login.tsx`, `register.tsx`, `logout.ts`, `account-password.tsx`, `components/auth/*`, `components/dev/*`, `shared/schemas/auth.ts`, `shared/devQuickLogin.ts`, `utils/devQuickLogin.server.ts`. 12 files.
+- **Tables:** `users`.
+- **Later:** 8 (profile, settings, time zone), 9 (buyer readiness profile, SPEC §22.1), 15 (email verification, reset, export, account deletion).
+
+### 1.3 geo
+
+Areas, boundaries, address fields, the pin → area lookup; nearby places later.
+
+- **Today:** (s) `areaService.ts`, `locationService.ts`, `db/boundaries/*`; `scripts/import-boundaries.ts`, `fetch-osm-boundaries.ts`. 6 files.
+- **Tables:** `admin_areas`, `address_fields`, `country_address_fields`.
+- **Later:** 7g (boundaries viewer, address-field settings), 12c (`places`, `listing_nearby_places`, coverage), 12d (area polygons for heat maps).
+
+### 1.4 listings
+
+Taxonomy, the submit wizard, the listing page, images, identifiers and the DLS parcel, views, the public contact.
+
+- **Today:** (s) `listingService.ts`, `submissionService.ts`, `identifierService.ts`, `dlsService.ts`, `viewService.ts`, `contactService.ts`, `api/listing.ts`, `api/myListings.ts`; (a) `routes/listing.tsx`, `listing-new.tsx`, `listing-edit.tsx`, `components/form/*`, `components/listing/*`, `shared/propertyTypes.ts`, `contactDetails.ts`, `listingUrl.ts`, `schemas/listingForm.ts`, `schemas/address.ts`, `utils/listing.server.ts`, `utils/submission.server.ts`. 34 files (with `imageService.ts`, which moves to the kernel).
+- **Tables:** `properties`, `property_images`, `property_identifiers`, `property_identifier_dls_checks`, `price_history`, `property_views`, `saved_properties`, `contact_numbers`.
+- **Later:** 7g (contact-number settings), 8 (My Listings, archive, primary language, machine-translated flags, followed listings), 12b (`finishing`, `view`), 14 (image fingerprints).
+
+### 1.5 search & map
+
+The map page, points and cards, text search, the breadcrumb.
+
+- **Today:** (s) `searchService.ts`, `api/search.ts`; (a) `routes/map.tsx`, `components/map/*` (without the map UI kit), `hooks/useMapUrlState.ts`, `store/mapUiStore.ts`, `shared/schemas/mapSearch.ts`, `utils/mapSearch.server.ts`; `components/map/areaPathLoader.ts` (#33). 21 files.
+- **Tables:** none of its own; it reads listings and geo through their query builders (§3.2).
+- **Later:** 8 (`saved_searches` and alerts could live here — proposed owner: search), 12c (nearby filter), 4c (natural-language parser), 12d (heat-map layers).
+
+### 1.6 moderation & supervisors
+
+Review queues and decisions, assignment, supervisor accounts, availability (leave, cap, overdue job), staff edit and price proposals, the settings screen.
+
+- **Today:** (s) `moderationService.ts`, `assignmentService.ts`, `availabilityService.ts`, `supervisorService.ts`, `staffAccess.ts`, `staffEditService.ts`, `api/backoffice.ts`; (a) `routes/backoffice-listing(s).tsx`, `backoffice-listing-edit.tsx`, `backoffice-availability.tsx`, `backoffice-settings.tsx`, `backoffice-supervisor*.tsx`, `account-price-proposal.tsx`, `components/backoffice/moderation.tsx`, `availability.tsx`, `ListingTools.tsx`, `shared/schemas/backoffice.ts`, `utils/backofficeServices.server.ts`, `priceProposals.server.ts`. 22 files.
+- **Tables:** `supervisor_profiles`, `supervisor_leaves`, `listing_price_proposals`.
+- **Later:** 7g (users screen, audit browser — or kernel, since the audit log is kernel), 9 (visit badge and checklist, SPEC §22.4).
+
+### 1.7 agents & licences
+
+Agent and broker registration, review, office licences and reminders, private documents.
+
+- **Today:** (s) `agentService.ts`, `agentReviewService.ts`, `licenseService.ts`, `documentService.ts`, `api/agents.ts`; (a) `routes/account-agent.tsx`, `backoffice-agent(s).tsx`, `components/agents/*`, `shared/license.ts`, `schemas/agents.ts`, `utils/agents.server.ts`, `company.server.ts`. 13 files.
+- **Tables:** `agent_applications`, `agent_application_documents`, `companies`.
+- **Later:** 10b (brokers, declarations), 12a (`partner_offices` link to `companies` — the offices themselves are intelligence's).
+
+### 1.8 risk & compliance
+
+Listing risk flags; the AML/CFT side later.
+
+- **Today:** the checks live in moderation and listings (`needs_location_review`, `needs_type_review`, DLS checks, licence grace).
+- **Tables:** `listing_risk_flags` (7e-risk); later `compliance_flags`, `compliance_cases`, CDD records (11, 11b).
+- **Later:** 7e-risk (the table and the moved checks), 12b (price flags), 14 (image duplicates), 11/11b (CDD, AML flags, cases, compliance officer).
+
+### 1.9 enquiries & viewings
+
+Enquiries, viewings and remote viewings, feedback, introductions, the visit badge's requests.
+
+- **Today:** none.
+- **Tables (9):** `enquiries`, `buyer_profiles` (or identity — decided in 9), `viewing_appointments`, `viewing_feedback`, `introductions`.
+- **Later:** 9, 10 (an offer starts an introduction).
+
+### 1.10 payments
+
+Invoices, the payment provider layer (eFAWATEERcom, mock), reconciliation.
+
+- **Today:** none.
+- **Tables (9b):** `invoices`, `payment_events`.
+- **Later:** 9b, 11 (commission invoices), and the AI advisor after launch.
+
+### 1.11 deals & commission
+
+Offers, deals and stages, commission rules, collections, subscriptions, the terms version.
+
+- **Today:** (s) `commissionService.ts`; (a) `shared/terms.ts`. 2 files.
+- **Tables:** later `offers`, `deals`, `deal_checklist_*`, `commissions`, `commission_payments`, `approval_requests`, `commission_refunds`, `country_commission_rules`, `listing_consents`, `short_term_subscription*`, `supervisor_earnings`.
+- **Later:** 10, 10b, 11.
+
+### 1.12 intelligence
+
+Snapshots, baselines, reference deals, indicators, methodology, heat-map data.
+
+- **Today:** migration `…_listing_indicator_snapshots` (#34; trigger only, no service yet); `docs/intelligence/*.csv`.
+- **Tables:** `listing_indicator_snapshots`; later `area_indicator_snapshots`, `market_baselines`, `market_series`, `market_transactions`, `market_transaction_batches`, `partner_offices`.
+- **Later:** 12a, 12b, 12d.
+
+### 1.13 messaging & social; public content
+
+- **messaging & social** — today none. Tables (13b): `social_channels`, `social_posts`, `social_messages`. Later: 13b; WhatsApp sending after launch (the channel itself is the kernel's notification layer).
+- **public content** — the terms pages, home, the legal components. Today: (a) `routes/terms-commission.tsx`, `home.tsx`, `lang-home.tsx`, `components/legal/*`, `shared/legal/*` (7 files). Tables: none. Later: 12b (methodology page), 13 (area hub pages, calculators, guides).
+
+### 1.14 Table owners (one list, enforced)
+
+Migrations stay in `server/db/migrations/` (one Knex directory keeps the global order; `knex_migrations` stores only names). Ownership is a map in code, `server/kernel/db/tableOwners.ts`, used by the lint rule in §5:
+
+| Owner | Tables |
+|---|---|
+| kernel | `countries`, `audit_log`, `status_history`, `notifications`, `refresh_tokens`, `supervisor_scopes`, `feature_flags` |
+| identity | `users` |
+| geo | `admin_areas`, `address_fields`, `country_address_fields` |
+| listings | `properties`, `property_images`, `property_identifiers`, `property_identifier_dls_checks`, `price_history`, `property_views`, `saved_properties`, `contact_numbers` |
+| moderation & supervisors | `supervisor_profiles`, `supervisor_leaves`, `listing_price_proposals` |
+| agents & licences | `agent_applications`, `agent_application_documents`, `companies` |
+| intelligence | `listing_indicator_snapshots` |
+
+---
+
+## 2. Today's dependency graph
+
+805 internal imports; **508 cross a module line** under the map above. Every one breaks the target rule "import only another module's entry", because no module has an entry yet. The others are listed below because they need more than a path change.
+
+### 2.1 Module graph (imports, files → files)
+
+```mermaid
+flowchart LR
+  moderation -- 27 --> listings
+  listings -- 3 --> moderation
+  moderation -- 7 --> agents
+  agents -- 2 --> moderation
+  listings -- 8 --> search
+  search -- 6 --> listings
+  listings -- 4 --> deals
+  listings -- 2 --> agents
+  agents -- 1 --> listings
+  identity -- 3 --> agents
+  identity -- 2 --> moderation
+  moderation -- 1 --> identity
+  listings -- 2 --> geo
+  search -- 2 --> geo
+  content -- 1 --> listings
+  kernel -. 18 .-> modules[(modules)]
+```
+
+Every module also imports the kernel (listings 94, moderation 74, search 53, agents 47, identity 47, content 10, geo 3); these stay, through the kernel's entry. The composition root imports every module by design.
+
+### 2.2 Breaks that need more than a path change
+
+**A. The kernel imports modules (18 imports, rule "the kernel imports no module"):**
+
+| Kernel file | Imports | Fix |
+|---|---|---|
+| `i18n/useT.ts`, `hooks/useAuth.ts`, `hooks/useTheme.ts`, `components/ui/ThemeToggle.tsx`, `layout/UserMenu.tsx`, `layout/Footer.tsx` | `typeof rootLoader` from `root.tsx` (type only) | A `RootData` type in the kernel; `root.tsx` returns `satisfies RootData` |
+| `layout/Footer.tsx` | `legal/CompanyLegalDetails.tsx` (content) | That component moves to the kernel (it shows env settings, not content) |
+| `hooks/useAuth.ts`, `authService.ts` | `schemas/auth.ts` (identity, type) | The `ClientUser` / login input types move to the kernel's auth area |
+| `constants.ts` | `propertyTypes.ts` (listings, type) | The type moves with the constant that needs it, into listings |
+| `utils/backoffice.server.ts` (`requireStaff`) | `availabilityService.ts`, `components/backoffice/availability.tsx`, `schemas/backoffice.ts` (moderation) | A **port**: the kernel declares `StaffDirectory.isActiveStaff(userId)`; moderation implements it; the composition root injects it |
+| `components/backoffice/parts.tsx` | `schemas/backoffice.ts` | The shared field-error type moves to the kernel UI kit |
+| `account-notifications.tsx` | `components/backoffice/moderation.tsx` | The notification text builders move to the kernel (or each module registers its notification kinds — preferred, so new modules add kinds without editing the kernel) |
+| `launchChecks.ts` | `shared/terms.ts` (deals) | `assertLaunchReady` takes the version as an argument (it already does); `server/index.ts` passes it |
+| `countryService.ts`, `settingsService.ts` | `schemas/address.ts` (listings), `schemas/backoffice.ts` (moderation), types | The settings schemas move to the kernel (settings are kernel) |
+
+**B. Module cycles (two modules importing each other):**
+
+| Cycle | Edges | Fix |
+|---|---|---|
+| moderation ↔ listings | moderation → listings 27 (wizard steps, detail parts, `submission.server`); listings → moderation 3: `api/myListings.ts` → `staffEditService` (the lister's price-proposal routes), `dlsService` → `staffAccess`, `submissionService` → `assignmentService` | Keep moderation → listings. The lister's proposal routes move to moderation's router. `staffAccess` (who may act on a listing) moves to listings' entry. **Submit → assign becomes an in-process domain event** (`listing.submitted`, handled in the same transaction by moderation; §3.4) |
+| moderation ↔ agents | moderation → agents 7 (licence checks, agent review API mounted in the back-office router); agents → moderation 2 (back-office UI parts) | Keep moderation → agents (the licence flag on reviews). Agents mounts its own back-office router in the composition root. The UI parts are kernel UI kit |
+| listings ↔ search | listings → search 8 (`PinMap`/`DetailMap` use `mapStyle`/`pins`; `listingService` → `searchService` for similar listings; map types); search → listings 6 (`ListingCard`, `propertyTypes`, `contactDetails`) | The map UI kit moves to the kernel. Similar listings move into listings (it is a listing-page feature) or search exposes `similarListings` and listings stops importing search. Keep search → listings |
+| listings ↔ agents | listings → agents 2 (`submissionService` → `licenseService` submit block); agents → listings 1 (`documentService` → `imageService`) | `imageService` moves to the kernel. Keep listings → agents |
+| identity ↔ moderation | identity → moderation 2 (`changePasswordSchema` in `schemas/backoffice.ts`); moderation → identity 1 (`supervisorService` → `passwordService`, kernel after the split) | The password schema moves to identity |
+
+**C. Tables read or written outside their owner (60 uses in 18 files):**
+
+| Module | Foreign tables | Files |
+|---|---|---|
+| moderation | `properties`, `property_images`, `price_history` (listings); `users`; `companies`; `admin_areas`; `countries`, `audit_log`, `status_history`, `supervisor_scopes` (kernel) | `moderationService`, `assignmentService`, `availabilityService`, `staffEditService`, `supervisorService` |
+| listings | `users`; `companies`; `supervisor_profiles`; `admin_areas`, `address_fields`; `countries` | `listingService`, `submissionService`, `contactService`, `dlsService`, `identifierService` |
+| agents | `users`; `admin_areas`; `countries`, `audit_log`, `status_history` | `agentService`, `agentReviewService`, `licenseService` |
+| search | `properties`, `property_images`; `admin_areas` | `searchService` |
+| kernel | `properties`, `agent_applications`, `supervisor_profiles`, `supervisor_leaves`, `admin_areas`, `users`; `address_fields`, `country_address_fields` | `scopeService`, `countryService`, `authService` |
+| identity | six tables of four modules | `devQuickLoginService` (descriptions) |
+
+Most of these are **read joins** (a listing with its area path and owner name; a queue with the area). Writes outside the owner are fewer: moderation writes `properties` (status, assignment, staff edits, price) and `price_history`.
+
+---
+
+## 3. Target rules
+
+### 3.1 One public entry per module
+- Each module has **one server entry** `server/modules/<name>/index.ts` and **two app entries**:
+  - `app/modules/<name>/index.ts`: UI (components, hooks), client-safe;
+  - `app/modules/<name>/shared.ts`: isomorphic (types, Zod schemas, config such as the property taxonomy), no React and no server code. The server may import only this one from `app/`.
+- Other modules import **only those entries**. Deep imports (`…/modules/listings/services/x`) are errors.
+- Page route files stay where React Router finds them (`app/modules/<name>/routes/*.tsx`, listed in `app/routes.ts`); they are internal to their module.
+
+### 3.2 Each module owns its tables
+- A module **writes only its own tables**. Another module's data changes only through the owner's functions (e.g. moderation calls `listings.setStatus(trx, …)`, which writes the listing, `status_history` and the snapshot trigger fires).
+- A module **reads only its own tables directly**. Others' data through the owner's functions — **including read-only query builders the owner exports for joins** (e.g. `geo.areaPathJoin(qb, "p.admin_area_id")`, `identity.userNameColumns("u")`, `listings.publicListingsQuery(db)`).
+  - **Why builders, not only functions:** search and the queues need one SQL query with joins and paging. Forcing them through per-row function calls would mean N+1 queries or loading whole tables. A builder keeps one query and keeps the table names inside their owner.
+- Kernel tables are used only through kernel functions: `recordAudit`, `recordStatusChange`, `notify`, `scopeAreaIds`, the country settings readers. Nobody writes `audit_log` or `status_history` with raw SQL.
+- **Transactions cross modules:** every owner function takes the caller's `trx`, so one decision stays one transaction (as today).
+
+### 3.3 The kernel imports no module
+- **Ports and adapters** where the kernel needs a module's knowledge: the kernel declares an interface; a module implements it; the composition root injects it. Examples:
+  - `StaffDirectory.isActiveStaff`, for `requireStaff`;
+  - the supervisor availability used by `findAssignee` / `canBeAssigned`. Assignment moves to moderation (the module that owns profiles and leaves). The kernel's `scopeService` keeps only area scope (`scopeAreaIds`, `isAreaInScope`, `whereAreaInScope(column)`). Module-specific scope helpers live in the module: `listings.whereListingInScope`, `agents.whereApplicationInScope`.
+- **Notification kinds are registered** by each module with the kernel's notification layer (text builders per kind). The kernel never lists another module's kinds.
+
+### 3.4 In-process domain events (where a call would make a cycle)
+- A small kernel dispatcher: `events.emit(trx, "listing.submitted", payload)`. Handlers are registered by the composition root and run **synchronously in the same transaction**, so behaviour and atomicity stay exactly as today. No queue, no broker.
+- **First uses:** `listing.submitted` → moderation assigns; `listing.published` / `listing.closed` → social publishing (13b) and the risk flags. 12b re-checks indicators on these events without listings knowing.
+- Use it only to break a cycle or for fan-out. A direct call to an entry stays the default.
+
+### 3.5 Client and server parts
+- The existing guards stay and apply per module. ESLint `no-restricted-imports` keeps server code out of `app/` except `*.server.ts(x)`, the Vite build guard does the same at build time, and `check:client` checks the built files.
+- `app/modules/<name>/*.server.ts` loaders import their own `server/modules/<name>` entry (or another module's server entry, never its internals).
+- The server imports from `app/` only `app/modules/<name>/shared.ts` and `app/kernel/shared/*`.
+
+---
+
+## 4. Folder layout
+
+```
+app/
+  root.tsx, routes.ts              # composition (client)
+  kernel/                          # i18n, ui, layout, map-kit, hooks, shared helpers, auth guards (*.server.ts)
+    index.ts, shared.ts
+  modules/<name>/
+    index.ts                       # UI entry (components, hooks)
+    shared.ts                      # isomorphic entry (types, schemas, config)
+    routes/*.tsx                   # page routes (listed in app/routes.ts)
+    components/, hooks/, *.server.ts
+server/
+  app/                             # composition: index.ts, createServer.ts, loadContext.ts, api.ts (router mounting), events.ts (handler wiring)
+  kernel/                          # db, auth/sessions, audit, scope, flags, notifications, files, crypto, settings
+    index.ts
+    db/migrations/                 # all migrations (one Knex directory), db/tableOwners.ts
+  modules/<name>/
+    index.ts                       # server entry
+    api.ts                         # its Express router (mounted by server/app/api.ts)
+    services/*.ts, jobs/*.ts
+    *.test.ts, *.db.test.ts        # the module's own tests, next to the code
+scripts/, e2e/                     # tooling and Playwright journeys
+```
+
+**Why this layout and not one folder per module across client and server:**
+- React Router's typegen and route discovery expect route modules under `app/`.
+- The existing server-only guards are path-based (`app/` vs `server/`, `*.server.ts`). Keeping `server/` separate keeps those guards simple and keeps the client bundle check meaningful.
+- The cost is two folders per module. The module's name is the same in both, and the lint rule (§5) checks each module's two sides against the same map.
+
+---
+
+## 5. Enforcement
+
+- **dependency-cruiser** (MIT, free; a dev dependency) with `.dependency-cruiser.cjs`:
+  - `no-deep-module-import`: from module A, a path into `modules/B/` other than `index.ts` / `shared.ts`;
+  - `kernel-imports-no-module`: `kernel/` → `modules/` or `app/root.tsx`;
+  - `only-composition-imports-everything`: `server/app/` and `app/routes.ts` may import entries of every module; nothing imports `server/app/`;
+  - `no-module-cycles`: no cycle between modules (via entries too);
+  - `server-imports-only-shared-from-app`: `server/` → `app/modules/*/` only `shared.ts`, and `app/kernel/shared/*`.
+  It also outputs the module graph for this document (`depcruise --output-type mermaid`).
+- **ESLint rule `aqar/table-ownership`** (in `eslint-rules/`, like `aqar/no-physical-direction`): the table name in `db("…")` / `trx("…")` and in `knex.raw` SQL (`FROM|JOIN|INTO|UPDATE <name>`) must belong to the file's module, per `tableOwners.ts`. Migrations, seeds and tests are exempt.
+- **CI:**
+  - The first enforcement PR adds both as **warnings**. The CI step prints the report and does not fail.
+  - Each move PR lowers the warning count for its module. A later PR may not raise it: the CI step compares with the number recorded in `docs/architecture/violations.json`.
+  - After the last move, both become **errors**.
+
+---
+
+## 6. Tests
+
+### 6.1 Core journeys (Playwright, in CI) — moved from milestone 14 (SPEC §1, §18)
+
+`@playwright/test` (Apache-2.0; `playwright` is already a dev dependency), `e2e/*.spec.ts`. Each run:
+- creates its own database `aqar_e2e_test` (the `_test` rule of `testDb.ts`), migrates it and seeds it with `TEST_SEED`;
+- starts the dev server on its own port with `DEV_QUICK_LOGIN=true` and `PUBLIC_BASE_URL=http://localhost:<port>`, so logins are one click (the localhost rule holds);
+- uses Chromium and runs as its own CI job next to the existing one.
+
+| # | Journey | Checks |
+|---|---|---|
+| 1 | **Map search** | `/ar/jo/map` and `/en/jo/map` load. Pins drawn = list total (`data-map-pins` / `data-map-total`, #33) on load, after a filter, after a pan and a zoom-out with search-as-I-move off (the stale prompt shows), and after "Search this area". The breadcrumb names the area at the centre |
+| 2 | **Listing page** | From a card to `/…/property/<id>-<slug>`. Title, price, gallery, the approximate circle and the supervisor's number are shown. No exact point or lister phone in the HTML |
+| 3 | **Submit wizard to pending** | Quick login as `owner2`. Type → pin (area detected) → details → photo upload → review with the terms checkbox → submit. The listing is `pending` and assigned to the area's supervisor |
+| 4 | **Supervisor approve** | Quick login as `sup.amman`. Open the listing from journey 3 in the queue → approve. It is published, and it appears on the map and in the list |
+| 5 | **Login and dev quick login** | The password form logs in `owner1` (dev password). Logout. The quick-login panel signs in `admin` and the header shows the user |
+| 6 | **Back-office queue** | Quick login as `admin`. The queue shows the overdue and flagged rows from the seed. Bulk approve skips the flagged ones and gives their reasons. `sup.regions` doesn't see Amman listings (scope) |
+
+The journeys are the safety net for the moves: **every move PR must pass them unchanged.**
+
+### 6.2 Each module's tests on their own
+- Tests stay next to the code, so moving a module moves its tests.
+- `vitest.config.ts` and `vitest.db.config.ts` get one **project per module** (plus `kernel` and `composition`), each with its own `include` globs:
+  - `npm test -- --project listings` runs listings' unit tests;
+  - `npm run test:db -- --project listings` runs its database tests (they still seed the whole test database, which imports every module through the seed — tooling, outside the rules).
+- CI runs all projects as today. A PR that touches one module also prints that module's run time, so a slow module is visible.
+
+---
+
+## 7. Move plan
+
+One module per PR, in this order. **No behaviour change in a move:**
+- existing tests pass unchanged (only their imports move);
+- the Playwright journeys pass;
+- `check:client` and `check:dev-hydration` pass;
+- the API responses and loader data are byte-identical (a snapshot of a few responses before/after in the PR description).
+
+Each PR:
+- adds the module's entries;
+- moves its files with `git mv` (history kept);
+- rewrites imports with a codemod (`ts-morph`, MIT) rather than by hand;
+- fixes the module's items from §2.2;
+- lowers its warning count (§5).
+
+**Two preparatory PRs come before the order you set, because every module depends on them:**
+
+| PR | Content | Size | Risk |
+|---|---|---|---|
+| **0a — tooling** | dependency-cruiser + `aqar/table-ownership` as warnings, `violations.json` baseline, vitest projects (by today's paths), `@playwright/test` + the 6 journeys in CI. No file moves | S–M (config, ~6 specs, CI job) | Low (adds checks only); journeys may need flake hardening |
+| **0b — kernel and composition** | Kernel files → `server/kernel/`, `app/kernel/` (with `index.ts`/`shared.ts`); composition → `server/app/`; the 18 kernel → module breaks (§2.2 A: `RootData`, the `StaffDirectory` port, notification-kind registry, schema moves); the domain-event dispatcher (empty) | L (≈100 files moved, ≈400 import lines rewritten by the codemod) | Medium: wide but mechanical; the journeys and the full suites catch wiring mistakes |
+
+Then the modules, least coupled first:
+
+| # | Module | What moves / changes | Size | Risk |
+|---|---|---|---|---|
+| 1 | **intelligence** | Skeleton (`server/modules/intelligence`), the snapshot tests from #34, `tableOwners` entry. No services yet | XS | Very low |
+| 2 | **agents & licences** | 13 files; `imageService` → kernel; agents mounts its own back-office router; `whereApplicationInScope` from `scopeService`; reads of `users` / `admin_areas` through identity / geo builders | M | Low–medium: the licence block is used by listings and moderation (through the entry) |
+| 3 | **geo** | 6 files + scripts; exports `areaPathJoin`, `findAreaForPoint`, address-field readers; `countryService`'s address-field part moves here | S | Low |
+| 4 | **moderation & supervisors** | 22 files; assignment + availability rules from `scopeService`; implements `StaffDirectory`; handles `listing.submitted`; the lister's proposal routes move in; writes to `properties` go through `listings.*` functions (the biggest change: status, assignment, staff edit, price) | L | **High**: the most cross-module writes; the journeys 3, 4, 6 and the moderation/availability DB suites guard it |
+| 5 | **listings** (+ **deals** skeleton: `commissionService`, `terms`) | 34 files; emits `listing.submitted`; exports `staffAccess`, `whereListingInScope`, write functions used by moderation, read builders used by search; similar listings decided (§2.2 B) | L | **High**: the central table; everything reads it |
+| 6 | **search & map** | 21 files (+ #33's loader); uses listings / geo builders only; no own tables | M | Medium: pins/list agreement (journey 1 and `check:dev-hydration` guard it) |
+| 7 | **identity** | 12 files; `users` writes only here; `userNameColumns` builder for others; the password schema moves in | S–M | Medium: auth flows (journey 5) |
+| 8 | **public content** | 7 files | XS | Low |
+| — | **enforcement → errors** | Both rules become errors; `violations.json` deleted | XS | Low |
+
+**Estimated total:** 11 PRs. Nothing moves until this plan is approved; then 0a first.
+
+## 8. Open questions for approval
+
+1. **Supervisor tables:** profiles and leaves go to **moderation & supervisors**, and scopes stay in the **kernel** (scope is kernel, per the brief). Availability and assignment move from the kernel's `scopeService` to moderation, behind a port. Alternative: the whole staff directory (profiles, scopes, leaves) in the kernel — fewer ports, but a bigger kernel.
+2. **Auth split:** sessions, tokens, cookies and guards are **kernel** (per the brief); `users` and the account pages are **identity**. The kernel's auth reads `users` through an identity port (`UserDirectory.load(id)`).
+3. **Read builders** for cross-module joins (§3.2) instead of function calls only — accepted?
+4. **Domain events** in-process and synchronous (§3.4) — accepted as the way to break cycles?
+5. **Two preparatory PRs** (0a, 0b) before your order intelligence → … → identity.
+6. **`saved_searches`** (milestone 8) owned by search, and **`buyer_profiles`** (milestone 9) by enquiries & viewings or identity — decide when the milestones start.
