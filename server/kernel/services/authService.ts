@@ -2,7 +2,6 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { Knex } from "knex";
 import type { Role } from "../../../app/shared/constants";
 import type { Locale } from "../../../app/shared/locales";
-import type { AuthErrorCode, LoginInput, RegisterInput } from "../../../app/shared/schemas/auth";
 import type { Theme } from "../../../app/shared/schemas/theme";
 import type { AuthSecrets, Secrets } from "../env";
 import { recordAudit } from "./auditService";
@@ -56,7 +55,26 @@ export interface RequestMeta {
   userAgent?: string | undefined;
 }
 
-export type AuthFailure = { ok: false; error: AuthErrorCode; retryAfterS?: number };
+/**
+ * The kernel's own input and error types (docs/architecture/modules.md §3.3: the kernel imports no module).
+ * Identity's Zod schemas (app/shared/schemas/auth.ts) produce values of these shapes, and its error-code list
+ * includes these codes; TypeScript checks both where identity calls the service (server/api/auth.ts, the
+ * login/register pages).
+ */
+export type SessionErrorCode = "invalid_credentials" | "account_suspended" | "rate_limited" | "email_taken";
+export interface LoginCredentials {
+  /** Trimmed and lower-cased by the caller's schema. */
+  email: string;
+  password: string;
+}
+export interface NewAccount extends LoginCredentials {
+  name: string;
+  /** As typed; normalized to E.164 here for the registration's country. */
+  phone?: string | undefined;
+  asAgent?: boolean;
+}
+
+export type AuthFailure = { ok: false; error: SessionErrorCode; retryAfterS?: number };
 export type AuthSuccess = { ok: true; session: Session; issued: IssuedTokens };
 
 export interface ResolveResult {
@@ -164,7 +182,7 @@ export function createAuthService(deps: AuthDeps) {
   }
 
   async function register(
-    input: Omit<RegisterInput, "asAgent"> & { asAgent?: boolean },
+    input: NewAccount,
     options: { countryCode: string; locale: Locale; theme: Theme },
     meta: RequestMeta,
   ): Promise<AuthSuccess | AuthFailure> {
@@ -197,7 +215,7 @@ export function createAuthService(deps: AuthDeps) {
     }
   }
 
-  async function login(input: LoginInput, meta: RequestMeta): Promise<AuthSuccess | AuthFailure> {
+  async function login(input: LoginCredentials, meta: RequestMeta): Promise<AuthSuccess | AuthFailure> {
     const ip = await take(limiters.authIp, meta.ip);
     if (!ip.ok) return { ok: false, error: "rate_limited", retryAfterS: ip.retryAfterS };
     const perEmail = await check(limiters.loginEmail, input.email);

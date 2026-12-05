@@ -1,6 +1,6 @@
 import { createServer } from "./app/createServer";
 import { getDb } from "./kernel";
-import { COMMISSION_TERMS_VERSION } from "../app/shared/terms";
+import { COMMISSION_TERMS_VERSION, isDraftTermsVersion } from "../app/shared/terms";
 import { appEnv, companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning, env, isProduction, requireAuthSecrets, requireSecrets, stagingConfig } from "./kernel";
 import { assertLaunchReady, assertStagingReady, productionEnvProblems } from "./kernel";
 import { startAvailabilityScheduler } from "./services/availabilityService";
@@ -12,7 +12,12 @@ const authSecrets = requireAuthSecrets();
 if (appEnv === "production") {
   const wrongBuild = productionEnvProblems(env.NODE_ENV);
   if (wrongBuild.length) throw new Error(`Refusing to start in production:\n- ${wrongBuild.join("\n- ")}`);
-  assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, company: companyLegalFromEnv(), devQuickLogin: env.DEV_QUICK_LOGIN === "true" });
+  assertLaunchReady({
+    termsVersion: COMMISSION_TERMS_VERSION,
+    termsIsDraft: isDraftTermsVersion(COMMISSION_TERMS_VERSION),
+    company: companyLegalFromEnv(),
+    devQuickLogin: env.DEV_QUICK_LOGIN === "true",
+  });
 }
 // Staging (docs/deploy/staging.md): behind Cloudflare Access on its own host, no outgoing email or WhatsApp.
 if (appEnv === "staging") {

@@ -1,5 +1,4 @@
 import type { Knex } from "knex";
-import type { CountrySettingsInput } from "../../../app/shared/schemas/backoffice";
 import { recordAudit } from "./auditService";
 import type { Actor } from "./scopeService";
 
@@ -20,6 +19,19 @@ export interface CountrySettings {
   nameAr: string;
   nameEn: string;
   isActive: boolean;
+  reviewDeadlineHours: number;
+  licenseGraceDays: number;
+  defaultMaxOpenListings: number;
+  dlsAreaTolerancePct: number;
+  dlsPinDistanceM: number;
+}
+
+/**
+ * The country settings this service edits (the kernel's own type: it imports no module). The back office's
+ * form schema (moderation, app/shared/schemas/backoffice.ts `CountrySettingsInput`) must have exactly these
+ * keys: checked at compile time in server/api/backoffice.ts.
+ */
+export interface CountrySettingsInput {
   reviewDeadlineHours: number;
   licenseGraceDays: number;
   defaultMaxOpenListings: number;

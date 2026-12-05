@@ -1,5 +1,21 @@
 import type { Knex } from "knex";
-import type { CountryAddressField } from "../../../app/shared/schemas/address";
+import type { AddressFieldKind, AddressVisibility } from "../../../app/shared/constants";
+
+/**
+ * One active row of a country's address settings with its catalog entry. Same shape as the listings module's
+ * `CountryAddressField` (app/shared/schemas/address.ts), which TypeScript checks where listings passes these
+ * rows to its schema builder; the kernel declares its own so it imports no module.
+ */
+export interface CountryAddressField {
+  field_key: string;
+  kind: AddressFieldKind;
+  label_ar: string;
+  label_en: string;
+  pattern: string | null;
+  position: number;
+  is_required: boolean;
+  visibility: AddressVisibility;
+}
 
 /** What the map page needs about a country (SPEC §2.1): currency for prices, default view. */
 export interface CountryInfo {

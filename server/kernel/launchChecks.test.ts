@@ -16,28 +16,28 @@ const company: CompanyLegal = {
 
 describe("production launch guard (SPEC §20)", () => {
   it("passes with reviewed terms and every legal detail (sales tax may be 'not registered')", () => {
-    expect(launchProblems({ termsVersion: COMMISSION_TERMS_VERSION, company })).toEqual([]);
-    expect(() => assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, company })).not.toThrow();
+    expect(launchProblems({ termsVersion: COMMISSION_TERMS_VERSION, termsIsDraft: false, company })).toEqual([]);
+    expect(() => assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, termsIsDraft: false, company })).not.toThrow();
   });
 
   it("refuses draft terms and names each missing setting, never a value", () => {
-    const problems = launchProblems({ termsVersion: "2026-11-draft", company: { nameAr: company.nameAr, taxNumber: company.taxNumber } });
+    const problems = launchProblems({ termsVersion: "2026-11-draft", termsIsDraft: true, company: { nameAr: company.nameAr, taxNumber: company.taxNumber } });
     expect(problems[0]).toMatch(/draft/);
     for (const name of ["COMPANY_LEGAL_NAME_EN", "COMPANY_CR_NUMBER", "COMPANY_SALES_TAX_REGISTERED", "COMPANY_DLS_LICENSE_NUMBER"]) {
       expect(problems.join("\n")).toContain(name);
     }
     expect(problems.join("\n")).not.toContain(company.taxNumber);
     expect(problems).toHaveLength(5);
-    expect(() => assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, company: {} })).toThrow(/Refusing to start in production/);
+    expect(() => assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, termsIsDraft: false, company: {} })).toThrow(/Refusing to start in production/);
     expect(Object.keys(COMPANY_LEGAL_ENV).sort()).toEqual(Object.keys(company).sort());
   });
 
   it("refuses to start in production with the dev quick login switched on (SPEC §20)", () => {
-    expect(launchProblems({ termsVersion: COMMISSION_TERMS_VERSION, company, devQuickLogin: false })).toEqual([]);
-    const problems = launchProblems({ termsVersion: COMMISSION_TERMS_VERSION, company, devQuickLogin: true });
+    expect(launchProblems({ termsVersion: COMMISSION_TERMS_VERSION, termsIsDraft: false, company, devQuickLogin: false })).toEqual([]);
+    const problems = launchProblems({ termsVersion: COMMISSION_TERMS_VERSION, termsIsDraft: false, company, devQuickLogin: true });
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain("DEV_QUICK_LOGIN");
-    expect(() => assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, company, devQuickLogin: true })).toThrow(/Refusing to start in production/);
+    expect(() => assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, termsIsDraft: false, company, devQuickLogin: true })).toThrow(/Refusing to start in production/);
   });
 
   it("enables the dev quick login only outside production AND with DEV_QUICK_LOGIN=true", () => {

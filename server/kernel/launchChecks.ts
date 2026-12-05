@@ -1,5 +1,4 @@
 import type { CompanyLegal, PartialCompanyLegal } from "../../app/shared/companyLegal";
-import { isDraftTermsVersion } from "../../app/shared/terms";
 
 /**
  * Production launch guard (SPEC §20): the server refuses to start in
@@ -19,6 +18,11 @@ export const COMPANY_LEGAL_ENV: Record<keyof CompanyLegal, string> = {
 
 export interface LaunchInput {
   termsVersion: string;
+  /**
+   * The active terms version is a draft. Decided by the deals module's rule (app/shared/terms.ts
+   * `isDraftTermsVersion`) in the composition root: the kernel imports no module (docs/architecture/modules.md §3.3).
+   */
+  termsIsDraft: boolean;
   company: PartialCompanyLegal;
   /** DEV_QUICK_LOGIN=true in the environment: development only, never in production. */
   devQuickLogin?: boolean;
@@ -27,7 +31,7 @@ export interface LaunchInput {
 export function launchProblems(input: LaunchInput): string[] {
   const problems: string[] = [];
   if (input.devQuickLogin) problems.push("DEV_QUICK_LOGIN is true; the dev quick login is development only. Set it to false (or remove it).");
-  if (isDraftTermsVersion(input.termsVersion)) {
+  if (input.termsIsDraft) {
     problems.push(`The active commission terms version (${input.termsVersion}) is a draft; publish the reviewed terms first.`);
   }
   for (const [key, name] of Object.entries(COMPANY_LEGAL_ENV) as Array<[keyof CompanyLegal, string]>) {
