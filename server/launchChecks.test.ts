@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CompanyLegal } from "../app/shared/companyLegal";
 import { COMMISSION_TERMS_VERSION } from "../app/shared/terms";
-import { companyLegalFromEnv, devQuickLoginEnabled, type Env } from "./env";
+import { companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning, type Env } from "./env";
 import { assertLaunchReady, COMPANY_LEGAL_ENV, launchProblems } from "./launchChecks";
 import { CommissionRateError, listingCommissionRate, validateCommissionRate } from "./services/commissionService";
 
@@ -41,12 +41,27 @@ describe("production launch guard (SPEC §20)", () => {
   });
 
   it("enables the dev quick login only outside production AND with DEV_QUICK_LOGIN=true", () => {
-    const base = { NODE_ENV: "development" } as Env;
+    const base = { NODE_ENV: "development", PUBLIC_BASE_URL: "http://localhost:3000" } as Env;
     expect(devQuickLoginEnabled({ ...base, DEV_QUICK_LOGIN: "true" })).toBe(true);
     expect(devQuickLoginEnabled({ ...base, DEV_QUICK_LOGIN: "false" })).toBe(false);
     expect(devQuickLoginEnabled({ ...base, DEV_QUICK_LOGIN: undefined })).toBe(false);
     expect(devQuickLoginEnabled({ ...base, NODE_ENV: "test", DEV_QUICK_LOGIN: "true" })).toBe(true);
     expect(devQuickLoginEnabled({ ...base, NODE_ENV: "production", DEV_QUICK_LOGIN: "true" })).toBe(false);
+  });
+
+  it("keeps the dev quick login off, with a startup warning, when PUBLIC_BASE_URL is not local, whatever NODE_ENV says", () => {
+    const on = { NODE_ENV: "development", DEV_QUICK_LOGIN: "true" } as Env;
+    for (const url of ["http://localhost:3000", "http://127.0.0.1:5173", "https://localhost"]) {
+      expect(devQuickLoginEnabled({ ...on, PUBLIC_BASE_URL: url })).toBe(true);
+      expect(devQuickLoginWarning({ ...on, PUBLIC_BASE_URL: url })).toBeNull();
+    }
+    for (const url of ["https://aqar.example", "http://192.168.1.10:3000", "http://localhost.aqar.example", "http://127.0.0.2:3000"]) {
+      for (const NODE_ENV of ["development", "test"] as const) {
+        expect(devQuickLoginEnabled({ ...on, NODE_ENV, PUBLIC_BASE_URL: url })).toBe(false);
+        expect(devQuickLoginWarning({ ...on, NODE_ENV, PUBLIC_BASE_URL: url })).toMatch(/DEV_QUICK_LOGIN=true is ignored/);
+      }
+    }
+    expect(devQuickLoginWarning({ ...on, DEV_QUICK_LOGIN: "false", PUBLIC_BASE_URL: "https://aqar.example" })).toBeNull();
   });
 
   it("reads the details from env; the sales-tax status is explicit true/false", () => {

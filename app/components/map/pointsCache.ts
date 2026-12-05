@@ -45,3 +45,29 @@ export function pinsDisagree(entry: PointsCacheEntry | null, filtersKey: string,
   if (!entry || entry.truncated || entry.filtersKey !== filtersKey) return false;
   return (view ? countInView(entry.features, view) : entry.features.length) !== listTotal;
 }
+
+/** Coordinates rounded to 5 decimals (~1 m): the precision the API requests use, so pins and list count the same box. */
+export function roundBBox(b: BBox): BBox {
+  const r = (n: number) => Math.round(n * 1e5) / 1e5;
+  return [r(b[0]), r(b[1]), r(b[2]), r(b[3])];
+}
+
+/**
+ * The pins to draw: in the view scope only those inside the last executed search's box — the box the
+ * list counts — whether "search as I move" is on or off. The padded cache is for fetching only, so a
+ * pan or a zoom-out without a new search never shows pins the list does not count.
+ */
+export function pinsToDraw(entry: PointsCacheEntry | null, scope: string, searchBBox: BBox | null): PointFeature[] {
+  if (!entry) return [];
+  if (scope !== "view") return entry.features;
+  if (!searchBBox) return [];
+  return entry.features.filter((f) => pointInBBox(f.geometry.coordinates[0], f.geometry.coordinates[1], searchBBox));
+}
+
+/**
+ * The search box after the map stops moving: the (rounded) view while "search as I move" is on;
+ * otherwise the last executed search keeps its box until "Search this area".
+ */
+export function searchBBoxAfterMove(current: BBox | null, view: BBox, searchAsMove: boolean): BBox | null {
+  return searchAsMove ? roundBBox(view) : current;
+}

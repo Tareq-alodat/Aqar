@@ -4,7 +4,7 @@ import { bboxAround, bboxContains, pointInRing, type BBox } from "~/shared/geo";
 import { formatPrice, shortNumber, shortPrice } from "~/utils/format";
 import { controlPosition, nameExpression, transformStyle } from "./mapStyle";
 import { PIN_STRETCH_X, PIN_TIP_OFFSET_PX } from "./pins";
-import { canReuse, countInView, padBBox, pinsDisagree, type PointsCacheEntry } from "./pointsCache";
+import { canReuse, countInView, padBBox, pinsDisagree, pinsToDraw, roundBBox, searchBBoxAfterMove, type PointsCacheEntry } from "./pointsCache";
 import type { PointFeature } from "./types";
 
 const t = (key: string) => ({ "map.per.monthly": "/mo", "map.per.yearly": "/yr", "listing.types.exchange": "Exchange" })[key] ?? key;
@@ -181,5 +181,57 @@ describe("pins vs list reconciliation", () => {
     expect(pinsDisagree(entry, "other", view, 0)).toBe(false);
     expect(pinsDisagree({ ...entry, truncated: true }, "k", view, 0)).toBe(false);
     expect(pinsDisagree(null, "k", view, 0)).toBe(false);
+  });
+});
+
+describe("pins drawn = the box the list counts (SPEC §5.2)", () => {
+  const f = (id: number, lng: number, lat: number) =>
+    ({ type: "Feature", id, geometry: { type: "Point", coordinates: [lng, lat] }, properties: { id } }) as unknown as PointFeature;
+  // The last executed search's box, the padded cache around it, and pins inside, in the padding and outside.
+  const searchBBox: BBox = [35.8, 31.9, 36.0, 32.0];
+  const entry: PointsCacheEntry = {
+    filtersKey: "k",
+    bbox: padBBox(searchBBox),
+    truncated: false,
+    features: [f(1, 35.9, 31.95), f(2, 35.81, 31.91), f(3, 36.04, 31.95), f(4, 35.77, 32.02)],
+  };
+  /** What the list counts for a box (the server's `display_point && envelope`, inclusive). */
+  const listTotal = (box: BBox) => countInView(entry.features, box);
+
+  it("draws only the pins inside the search box, not the padding", () => {
+    expect(pinsToDraw(entry, "view", searchBBox).map((p) => p.id)).toEqual([1, 2]);
+    expect(pinsToDraw(entry, "view", searchBBox)).toHaveLength(listTotal(searchBBox));
+  });
+
+  it("with search-as-I-move off, a pan and a zoom-out keep pins = list total until the user searches", () => {
+    const panned: BBox = [35.85, 31.92, 36.05, 32.02];
+    const zoomedOut: BBox = [35.6, 31.8, 36.2, 32.1];
+    let box: BBox | null = searchBBox;
+    for (const moved of [panned, zoomedOut]) {
+      // The view moves; with search-as-I-move off the executed search (and so the list) keeps its box.
+      box = searchBBoxAfterMove(box, moved, false);
+      expect(box).toEqual(searchBBox);
+      const drawn = pinsToDraw(entry, "view", box);
+      expect(drawn).toHaveLength(listTotal(box!));
+      // Pins in the new view but outside the searched box (3 after the pan, 3 and 4 after the zoom-out) stay hidden.
+      expect(drawn.map((p) => p.id)).toEqual([1, 2]);
+    }
+    // "Search this area" on the zoomed-out view: the new box, and pins = the new list total.
+    const searched = roundBBox(zoomedOut);
+    expect(pinsToDraw(entry, "view", searched)).toHaveLength(listTotal(searched));
+    expect(listTotal(searched)).toBe(4);
+    // With search-as-I-move on, every move is a search of the (rounded) view.
+    expect(searchBBoxAfterMove(searchBBox, panned, true)).toEqual(roundBBox(panned));
+  });
+
+  it("draws every pin for polygon, near-me and country searches, and none without a search box", () => {
+    expect(pinsToDraw(entry, "polygon", null)).toHaveLength(4);
+    expect(pinsToDraw(entry, "country", null)).toHaveLength(4);
+    expect(pinsToDraw(entry, "view", null)).toEqual([]);
+    expect(pinsToDraw(null, "view", searchBBox)).toEqual([]);
+  });
+
+  it("rounds the search box like the API request (5 decimals)", () => {
+    expect(roundBBox([35.123456, 31.987654, 36.000004, 32.000006])).toEqual([35.12346, 31.98765, 36, 32.00001]);
   });
 });

@@ -266,9 +266,10 @@ export function MapToolbar({
       </div>
       )}
       {prompts && drawing && <p className={`${panel} max-w-72 px-3 py-2 text-xs text-muted`}>{t("map.drawHint")}</p>}
+      {/* "Search as I move" off and the map moved: the pins and list still show the previous area until the user searches. */}
       {prompts && pendingMove && !hasPolygon && (
-        <button type="button" onClick={onSearchThisArea} className={`${button} bg-primary text-on-primary shadow-lg hover:bg-primary-hover`}>
-          {t("map.searchThisArea")}
+        <button type="button" onClick={onSearchThisArea} data-stale-results className={`${button} max-w-72 bg-primary text-start text-on-primary shadow-lg hover:bg-primary-hover`}>
+          {t("map.staleResults")}
         </button>
       )}
     </div>

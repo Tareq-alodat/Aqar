@@ -291,7 +291,13 @@ export default function MapPage() {
         {/* Results on the start side (right in Arabic, left in English). */}
         <aside className="hidden min-h-0 flex-col border-e border-border bg-background lg:flex">{list}</aside>
 
-        <div className="relative min-h-0 overflow-hidden bg-card">
+        {/* Pins drawn and the results total, for the dev hydration check (both are public counts). */}
+        <div
+          className="relative min-h-0 overflow-hidden bg-card"
+          data-map-pins={search.points.features.length}
+          data-map-total={search.listingsLoading || search.listingsError ? undefined : search.total}
+          data-map-truncated={search.truncated || undefined}
+        >
           {mounted ? (
             <Suspense fallback={<MapLoading label={t("map.loadingMap")} />}>
               <MapView

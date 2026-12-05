@@ -210,6 +210,33 @@ describe("login page and production", () => {
     expect(page.status).toBe(302);
   });
 
+  it("stays off (endpoint not registered, warning logged) when PUBLIC_BASE_URL is not local", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const remote = await createServer({
+      isProduction: false,
+      publicBaseUrl: "https://aqar.example",
+      port: 3996,
+      uploadDir: "./uploads",
+      db,
+      authSecrets: secrets,
+      phoneSecrets: () => requireSecrets(),
+      hmr: false,
+      logRequests: false,
+      devQuickLogin: true,
+    });
+    try {
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/not a localhost or 127\.0\.0\.1 address/));
+      const id = await userId("admin@aqar.test");
+      expect((await request(remote.app).post("/api/v1/dev/quick-login").set("Origin", "https://aqar.example").send({ userId: id })).status).toBe(404);
+      const page = await request(remote.app).get("/en/login");
+      expect(page.status).toBe(200);
+      expect(page.text).not.toContain("data-dev-quick-login");
+    } finally {
+      warn.mockRestore();
+      await remote.close();
+    }
+  });
+
   it("refuses to create a production server with the dev quick login on", async () => {
     await expect(
       createServer({

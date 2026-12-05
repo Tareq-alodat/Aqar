@@ -1,7 +1,7 @@
 import { createServer } from "./createServer";
 import { getDb } from "./db/knex";
 import { COMMISSION_TERMS_VERSION } from "../app/shared/terms";
-import { companyLegalFromEnv, devQuickLoginEnabled, env, isProduction, requireAuthSecrets, requireSecrets } from "./env";
+import { companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning, env, isProduction, requireAuthSecrets, requireSecrets } from "./env";
 import { assertLaunchReady } from "./launchChecks";
 import { startAvailabilityScheduler } from "./services/availabilityService";
 
@@ -12,6 +12,9 @@ const authSecrets = requireAuthSecrets();
 if (isProduction) assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, company: companyLegalFromEnv(), devQuickLogin: env.DEV_QUICK_LOGIN === "true" });
 
 if (!isProduction) console.log("Starting development server");
+// The dev quick login stays off on a server reachable under a real domain (SPEC §20.2).
+const quickLoginWarning = devQuickLoginWarning();
+if (quickLoginWarning) console.warn(quickLoginWarning);
 const { app } = await createServer({
   isProduction,
   port: env.PORT,
