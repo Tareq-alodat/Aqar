@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CompanyLegal } from "../app/shared/companyLegal";
 import { COMMISSION_TERMS_VERSION } from "../app/shared/terms";
-import { companyLegalFromEnv, type Env } from "./env";
+import { companyLegalFromEnv, devQuickLoginEnabled, type Env } from "./env";
 import { assertLaunchReady, COMPANY_LEGAL_ENV, launchProblems } from "./launchChecks";
 import { CommissionRateError, listingCommissionRate, validateCommissionRate } from "./services/commissionService";
 
@@ -30,6 +30,23 @@ describe("production launch guard (SPEC §20)", () => {
     expect(problems).toHaveLength(5);
     expect(() => assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, company: {} })).toThrow(/Refusing to start in production/);
     expect(Object.keys(COMPANY_LEGAL_ENV).sort()).toEqual(Object.keys(company).sort());
+  });
+
+  it("refuses to start in production with the dev quick login switched on (SPEC §20)", () => {
+    expect(launchProblems({ termsVersion: COMMISSION_TERMS_VERSION, company, devQuickLogin: false })).toEqual([]);
+    const problems = launchProblems({ termsVersion: COMMISSION_TERMS_VERSION, company, devQuickLogin: true });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("DEV_QUICK_LOGIN");
+    expect(() => assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, company, devQuickLogin: true })).toThrow(/Refusing to start in production/);
+  });
+
+  it("enables the dev quick login only outside production AND with DEV_QUICK_LOGIN=true", () => {
+    const base = { NODE_ENV: "development" } as Env;
+    expect(devQuickLoginEnabled({ ...base, DEV_QUICK_LOGIN: "true" })).toBe(true);
+    expect(devQuickLoginEnabled({ ...base, DEV_QUICK_LOGIN: "false" })).toBe(false);
+    expect(devQuickLoginEnabled({ ...base, DEV_QUICK_LOGIN: undefined })).toBe(false);
+    expect(devQuickLoginEnabled({ ...base, NODE_ENV: "test", DEV_QUICK_LOGIN: "true" })).toBe(true);
+    expect(devQuickLoginEnabled({ ...base, NODE_ENV: "production", DEV_QUICK_LOGIN: "true" })).toBe(false);
   });
 
   it("reads the details from env; the sales-tax status is explicit true/false", () => {

@@ -81,6 +81,8 @@ export interface AuthDeps {
   phoneSecrets: () => Secrets;
   passwords?: PasswordFns;
   now?: () => Date;
+  /** Development only (DEV_QUICK_LOGIN): allows `startDevSession`. Never true in production (server/createServer.ts). */
+  devQuickLogin?: boolean;
 }
 
 export type AuthService = ReturnType<typeof createAuthService>;
@@ -410,6 +412,21 @@ export function createAuthService(deps: AuthDeps) {
       if (result.kind === "rotated") return { session: result.session, issued: result.issued, clearCookies: false };
       if (result.kind === "grace") return { session: result.session, clearCookies: false };
       return { session: null, clearCookies: true };
+    },
+    /**
+     * Dev quick login (development only, SPEC §20): a normal session (same cookies and session
+     * policy) for an active user, without a password. Refuses unless the service was created with
+     * `devQuickLogin: true`; callers check the account (server/services/devQuickLoginService.ts).
+     */
+    async startDevSession(userId: number, meta: RequestMeta): Promise<AuthSuccess | null> {
+      if (deps.devQuickLogin !== true) throw new Error("dev quick login is disabled");
+      const row = (await db("users as u").where("u.id", userId).first(...USER_COLUMNS)) as UserRow | undefined;
+      if (!row || row.status !== "active") return null;
+      const now = clock();
+      return db.transaction(async (trx) => {
+        await trx("users").where({ id: row.id }).update({ last_login_at: now });
+        return startSession(trx, toSessionUser(row), meta, now);
+      });
     },
     /** Computes the dummy hash ahead of the first login (startup). */
     warmUp: () => getDummyHash().then(() => undefined),

@@ -38,6 +38,9 @@ const envSchema = z.object({
   COMPANY_TAX_NUMBER: optional(z.string().trim().regex(/^[0-9]{5,20}$/, "digits only")),
   COMPANY_SALES_TAX_REGISTERED: optional(z.enum(["true", "false"])),
   COMPANY_DLS_LICENSE_NUMBER: optional(z.string().trim().regex(/^[0-9A-Za-z/-]{1,40}$/, "letters, digits, / or - only")),
+  // Development only: the "Dev quick login" panel on /:lang/login (one click per seeded @aqar.test user).
+  // Never a feature flag. Ignored outside development; the server refuses to start in production when "true".
+  DEV_QUICK_LOGIN: optional(z.enum(["true", "false"])),
   // Development seed photos (npm run db:seed): Pixabay key (optional; else Openverse, else placeholders),
   // and SEED_PHOTOS=placeholder to skip the network entirely.
   PIXABAY_API_KEY: optional(z.string().trim().min(10).max(100)),
@@ -87,6 +90,14 @@ export function requireAuthSecrets(): AuthSecrets {
     jwtSecret: Buffer.from(env.JWT_SECRET, "base64"),
     refreshTokenSecret: Buffer.from(env.REFRESH_TOKEN_SECRET, "base64"),
   };
+}
+
+/**
+ * Dev quick login (development only): on only when NODE_ENV is not production AND DEV_QUICK_LOGIN=true.
+ * In production it is always off (and server/launchChecks.ts refuses to start if the variable is "true").
+ */
+export function devQuickLoginEnabled(e: Env = env): boolean {
+  return e.NODE_ENV !== "production" && e.DEV_QUICK_LOGIN === "true";
 }
 
 /** The company's legal details that are set (any may be missing outside production). */

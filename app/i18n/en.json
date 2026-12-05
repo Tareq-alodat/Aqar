@@ -1407,5 +1407,22 @@
       "dlsAreaTolerancePct": "The reviewer is warned above it. 0–100.",
       "dlsPinDistanceM": "The reviewer is warned above it. 10–5000."
     }
+  },
+  "dev": {
+    "quickLogin": {
+      "badge": "DEVELOPMENT ONLY",
+      "title": "Dev quick login",
+      "note": "Seeded demo accounts. One click signs in with a normal session, without a password. Development environment only; never available in production.",
+      "failed": "Quick login failed. Is the database seeded?",
+      "facts": {
+        "allAreas": "All countries and areas",
+        "scope": "Scope: {areas}",
+        "onLeave": "On leave until {until} (backup: {backup})",
+        "listings": "Listings: {published} published, {pending} pending, {returned} returned, {rejected} rejected",
+        "agentApplication": "Agent registration: {status}",
+        "registeredAsAgent": "Registered as an agent (can't list until approved)",
+        "mustChangePassword": "Must change password"
+      }
+    }
   }
 }

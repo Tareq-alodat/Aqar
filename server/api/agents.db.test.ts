@@ -418,6 +418,8 @@ describe("office licence: grace period, block, renewal, reminders (SPEC §3, §2
     const companyId = await setExpiry(7);
     const agents = (await db("users").where({ company_id: companyId, role: "agent" }).pluck("id")) as number[];
     expect(agents.length).toBe(2);
+    // Other offices (the seeded office in its grace period, agent.grace@) were already reminded today.
+    await db("companies").whereNot({ id: companyId }).update({ license_reminded_on: today() });
     const reminders = () => db("notifications").whereIn("kind", ["license_expiring", "license_grace"]).count({ n: "*" }).first();
     const [a, b] = await Promise.all([runAvailabilityJob(db), runAvailabilityJob(db)]);
     expect(a.licenseReminders + b.licenseReminders).toBe(1);

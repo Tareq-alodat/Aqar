@@ -38,6 +38,8 @@ export interface ServerOptions {
   hmr?: boolean;
   /** Request log lines (off in tests). */
   logRequests?: boolean;
+  /** Dev quick login (SPEC §20): development only; refused in production. Default off. */
+  devQuickLogin?: boolean;
 }
 
 export interface AqarServer {
@@ -58,10 +60,13 @@ const BUILD_PATH = path.resolve("build/server/index.js");
  * Express app loaded through Vite.
  */
 export async function createServer(o: ServerOptions): Promise<AqarServer> {
+  // Second line of defence after server/launchChecks.ts: never in production.
+  if (o.isProduction && o.devQuickLogin) throw new Error("Refusing to start: the dev quick login is development only.");
+  const devQuickLogin = !o.isProduction && o.devQuickLogin === true;
   const publicOrigin = new URL(o.publicBaseUrl).origin;
   const cookies = createAuthCookies({ secure: publicOrigin.startsWith("https:") });
   const limiters = o.limiters ?? createLimiters();
-  const auth = createAuthService({ db: o.db, secrets: o.authSecrets, limiters, phoneSecrets: o.phoneSecrets });
+  const auth = createAuthService({ db: o.db, secrets: o.authSecrets, limiters, phoneSecrets: o.phoneSecrets, devQuickLogin });
   const views = { secret: o.authSecrets.refreshTokenSecret, secure: publicOrigin.startsWith("https:") };
   // Listing photos on the VPS disk under UPLOAD_DIR, served at /uploads (SPEC §0).
   const submission = {
@@ -82,7 +87,7 @@ export async function createServer(o: ServerOptions): Promise<AqarServer> {
   };
   // Back office: audit entries carry an IP hash keyed like the refresh-token IP hashes.
   const backoffice = { db: o.db, ipHashSecret: o.authSecrets.refreshTokenSecret, phoneSecrets: o.phoneSecrets, agents };
-  const services = { auth, cookies, db: o.db, views, publicOrigin, submission, backoffice, agents };
+  const services = { auth, cookies, db: o.db, views, publicOrigin, submission, backoffice, agents, devQuickLogin };
   // Compute the dummy password hash now rather than on the first failed login.
   auth.warmUp().catch(() => console.error("[auth] could not prepare the dummy password hash"));
 
@@ -102,7 +107,18 @@ export async function createServer(o: ServerOptions): Promise<AqarServer> {
 
   app.use(
     "/api/v1",
-    createApiRouter({ isProduction: o.isProduction, checkDatabase, auth: { service: auth, cookies }, limiters, db: o.db, views, submission, backoffice, agents }),
+    createApiRouter({
+      isProduction: o.isProduction,
+      checkDatabase,
+      auth: { service: auth, cookies },
+      limiters,
+      db: o.db,
+      views,
+      submission,
+      backoffice,
+      agents,
+      ...(devQuickLogin ? { devQuickLogin: { db: o.db, auth, cookies, ipHashSecret: o.authSecrets.refreshTokenSecret, limiter: limiters.devQuickLogin } } : {}),
+    }),
   );
 
   // Local image storage is development-only here; Caddy serves /uploads in production (SPEC §0).

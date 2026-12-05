@@ -1,14 +1,15 @@
 import { createServer } from "./createServer";
 import { getDb } from "./db/knex";
 import { COMMISSION_TERMS_VERSION } from "../app/shared/terms";
-import { companyLegalFromEnv, env, isProduction, requireAuthSecrets, requireSecrets } from "./env";
+import { companyLegalFromEnv, devQuickLoginEnabled, env, isProduction, requireAuthSecrets, requireSecrets } from "./env";
 import { assertLaunchReady } from "./launchChecks";
 import { startAvailabilityScheduler } from "./services/availabilityService";
 
 // Auth keys are required: refuse to start without them (SPEC §13).
 const authSecrets = requireAuthSecrets();
 // Production launch guard (SPEC §20): reviewed terms and the company's legal details.
-if (isProduction) assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, company: companyLegalFromEnv() });
+// Also refuses DEV_QUICK_LOGIN=true in production.
+if (isProduction) assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, company: companyLegalFromEnv(), devQuickLogin: env.DEV_QUICK_LOGIN === "true" });
 
 if (!isProduction) console.log("Starting development server");
 const { app } = await createServer({
@@ -21,6 +22,7 @@ const { app } = await createServer({
   authSecrets,
   phoneSecrets: requireSecrets,
   submissionsPerDay: env.SUBMISSIONS_PER_DAY,
+  devQuickLogin: devQuickLoginEnabled(),
 });
 
 app.listen(env.PORT, () => {

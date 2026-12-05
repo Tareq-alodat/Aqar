@@ -52,6 +52,8 @@ export const AUDIT_ACTIONS = [
   "agent_document_removed",
   "company_created",
   "company_license_renewed",
+  // Development only (DEV_QUICK_LOGIN, SPEC §20): never written in production.
+  "dev_quick_login",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

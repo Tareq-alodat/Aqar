@@ -10,6 +10,7 @@ import type { AgentDeps } from "../services/agentService";
 import { agentsRouter } from "./agents";
 import { authRouter, type AuthApiDeps } from "./auth";
 import { backofficeRouter, type BackofficeDeps } from "./backoffice";
+import { devQuickLoginRouter, type DevQuickLoginDeps } from "./devQuickLogin";
 import { healthRouter, type HealthDeps } from "./health";
 import { listingRouter } from "./listing";
 import { myListingsRouter } from "./myListings";
@@ -29,6 +30,8 @@ export interface ApiDeps extends HealthDeps {
   backoffice?: BackofficeDeps;
   /** Agent registration and licence renewal (applicant side); needs `backoffice` for the audit IP key. */
   agents?: AgentDeps;
+  /** Dev quick login (development only, SPEC §20). Without it the route is not registered at all (404). */
+  devQuickLogin?: DevQuickLoginDeps;
 }
 
 /**
@@ -48,6 +51,7 @@ export function createApiRouter(deps: ApiDeps): Router {
 
   api.use("/health", healthRouter(deps));
   if (deps.auth) api.use("/auth", authRouter(deps.auth));
+  if (deps.devQuickLogin) api.use(devQuickLoginRouter(deps.devQuickLogin));
   if (deps.db) api.use(searchRouter({ db: deps.db, limiters: deps.limiters }));
   if (deps.db && deps.views) api.use(listingRouter({ db: deps.db, views: deps.views, limiters: deps.limiters }));
   if (deps.submission) api.use(myListingsRouter({ ...deps.submission, limiters: deps.limiters }));

@@ -248,6 +248,28 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     ...governorates.filter((g) => g.id !== ammanGovernorateId).map((g) => ({ supervisor_id: supervisorRegions, admin_area_id: g.id, created_by: admin })),
   ]);
 
+  // A supervisor on leave today (SPEC §4.2 B1), scoped to Zarqa city, with the regions supervisor as backup
+  // (their scope covers Zarqa governorate). On leave, so automatic assignment below skips them.
+  const supervisorOnLeave = await user("sup.leave@aqar.test", "نادر الشريف", "supervisor");
+  await knex("supervisor_profiles").insert({
+    user_id: supervisorOnLeave,
+    work_phone_e164: "+962790000103",
+    work_phone_whatsapp: true,
+    title_ar: "مشرف الزرقاء",
+    title_en: "Zarqa supervisor",
+    max_open_listings: 30,
+  });
+  await knex("supervisor_scopes").insert({ supervisor_id: supervisorOnLeave, admin_area_id: otherCities[1]!.id, created_by: admin });
+  const leaveToday = todayIn();
+  await knex("supervisor_leaves").insert({
+    supervisor_id: supervisorOnLeave,
+    starts_on: leaveToday,
+    ends_on: addDays(leaveToday, 6),
+    backup_supervisor_id: supervisorRegions,
+    created_by: admin,
+    listings_moved_at: knex.fn.now(),
+  });
+
   // ── Listing plan: 40 published, 3 pending, 2 sold ───────────────────────
   const plan: ListingPlan[] = [];
   const categories: CoreType[] = ["apartment", "apartment", "apartment", "villa", "house", "land", "shop"];
@@ -533,7 +555,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   await knex("saved_properties").insert(ids.slice(12, 16).map((property_id) => ({ user_id: owners[0], property_id })));
 
   // ── Agent registrations and the office licence (SPEC §3, milestone 7c) ───
-  const newAgent = await seedAgentRegistrations(knex, {
+  await seedAgentRegistrations(knex, {
     secrets,
     companyId: company.id,
     admin,
@@ -545,10 +567,31 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     licenseExpiresInDays: options.fixtureListings ? 5 : 120,
   });
 
+  // An agent whose office licence expired 5 days ago: in the grace period (SPEC §3, default 15 days).
+  const graceToday = todayIn();
+  const [graceCompany] = await knex("companies")
+    .insert({
+      name_ar: "مكتب النخبة العقاري",
+      name_en: "Al-Nukhba Real Estate Office",
+      slug: "al-nukhba",
+      license_number: "DEV-0002",
+      is_verified: true,
+      verified_at: knex.fn.now(),
+      kind: "company",
+      commercial_registration_number: "DEV-CR-0002",
+      license_expires_on: addDays(graceToday, -5),
+      office_admin_area_id: otherCities[1]!.id,
+      license_verified_by: admin,
+      license_verified_at: knex.fn.now(),
+    })
+    .returning("id");
+  await user("agent.grace@aqar.test", "يوسف القاسم", "agent", graceCompany.id);
+
+  const userCount = Number((await knex("users").count<{ count: string }[]>("id as count"))[0]!.count);
   await photos.writeCredits();
   const st = photos.stats;
   console.log(
-    `Seeded ${ids.length} listings, ${owners.length + agents.length + 3 + (newAgent ? 1 : 0)} users in ${((performance.now() - started) / 1000).toFixed(1)} s. ` +
+    `Seeded ${ids.length} listings, ${userCount} users in ${((performance.now() - started) / 1000).toFixed(1)} s. ` +
       `Photos: ${options.photos === "placeholder" ? "placeholders" : `${st.provider} (${st.searches} searches, ${st.searchesFromCache} cached; ${st.downloads} downloads, ${st.downloadsFromCache} cached; ${st.processed} processed)`}` +
       `; listings with placeholders: ${st.listingsWithPlaceholders}; needing broader searches: ${st.broadSearchesUsed}. Dev password for all accounts: ${DEV_PASSWORD}`,
   );
