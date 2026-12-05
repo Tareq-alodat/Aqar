@@ -1,11 +1,11 @@
 import { ImageOff } from "lucide-react";
 import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
 import { Flag, Waiting } from "~/components/backoffice/moderation";
-import { Notice, SelectField } from "~/kernel/components/backoffice/parts";
-import { useLocale, useT } from "~/kernel/i18n/useT";
+import { Notice, SelectField } from "~/kernel";
+import { useLocale, useT } from "~/kernel";
 import { bulkApproveSchema, queueQuerySchema } from "~/shared/schemas/backoffice";
-import { formatPrice } from "~/kernel/utils/format";
-import { auditContext, BACKOFFICE_HEADERS, requireStaff } from "~/kernel/utils/backoffice.server";
+import { formatPrice } from "~/kernel";
+import { auditContext, BACKOFFICE_HEADERS, requireStaff } from "~/kernel/index.server";
 import { bulkApprove, listQueue, queueCounts } from "~/utils/backofficeServices.server";
 import type { Queue } from "~/utils/backofficeServices.server";
 import type { Route } from "./+types/backoffice-listings";

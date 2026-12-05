@@ -152,8 +152,8 @@ export const AREAS: Array<[Area, ModuleDef]> = [
     "kernel",
     {
       paths: [re("^(app|server)/")],
-      // The server kernel's entry (M-arch 0b-1); the app kernel's entries come with 0b-2.
-      entries: ["server/kernel/index.ts"],
+      // Entries: server (0b-1); app UI, isomorphic, loader helpers and the map kit (0b-2).
+      entries: ["server/kernel/index.ts", "app/kernel/index.ts", "app/kernel/shared.ts", "app/kernel/index.server.ts", "app/kernel/map.ts"],
       tables: ["countries", "audit_log", "status_history", "notifications", "refresh_tokens", "supervisor_scopes", "feature_flags", "knex_migrations", "knex_migrations_lock"],
     },
   ],

@@ -1,7 +1,7 @@
 import { redirect } from "react-router";
-import { safeNextPath } from "~/kernel/shared/nextPath";
-import { isLocale, DEFAULT_LOCALE } from "~/kernel/shared/locales";
-import { cookieHeaders, homePath } from "~/kernel/utils/auth.server";
+import { safeNextPath } from "~/kernel/shared";
+import { isLocale, DEFAULT_LOCALE } from "~/kernel/shared";
+import { cookieHeaders, homePath } from "~/kernel/index.server";
 import type { Route } from "./+types/logout";
 
 /** POST /logout: ends the session and clears the auth cookies (form in the header). */

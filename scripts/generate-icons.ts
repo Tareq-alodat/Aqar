@@ -10,7 +10,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
-import { BRAND, BRAND_ICONS } from "../app/kernel/shared/brand";
+import { BRAND, BRAND_ICONS } from "../app/kernel/shared";
 
 const PUBLIC = path.resolve(import.meta.dirname, "..", "public");
 const SOURCE = path.join(PUBLIC, "brand", "aqar-favicon.svg");

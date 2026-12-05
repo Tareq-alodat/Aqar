@@ -1,5 +1,5 @@
 import type { AreaSummary } from "~/components/map/types";
-import type { ReturnField } from "~/kernel/shared/constants";
+import type { ReturnField } from "~/kernel/shared";
 import type { DraftView, LngLat, SubmitRequirements, WizardStep } from "~/shared/schemas/listingForm";
 
 /** A typed address field as the wizard shows it (label in the page language). */

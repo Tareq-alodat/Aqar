@@ -1,5 +1,5 @@
 import type { Knex } from "knex";
-import { OPEN_LISTING_STATUSES } from "../../app/kernel/shared/constants";
+import { OPEN_LISTING_STATUSES } from "../../app/kernel/shared";
 import { AUTO_REASONS, LISTING_COLUMNS, setAssignee, type ListingRow } from "./assignmentService";
 import { recordAudit } from "../kernel";
 import { runLicenseReminders } from "./licenseService";

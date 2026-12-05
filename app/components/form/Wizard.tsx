@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRevalidator, useSearchParams } from "react-router";
-import { useLocale, useT } from "~/kernel/i18n/useT";
+import { useLocale, useT } from "~/kernel";
 import { listingPath } from "~/shared/listingUrl";
-import { EDITABLE_LISTING_STATUSES, RETURN_FIELDS } from "~/kernel/shared/constants";
+import { EDITABLE_LISTING_STATUSES, RETURN_FIELDS } from "~/kernel/shared";
 import { missingForSubmit, WIZARD_STEPS, wizardStepSchema, type DraftView, type WizardStep } from "~/shared/schemas/listingForm";
 import { deleteDraft } from "./api";
 import { StepDetails } from "./StepDetails";

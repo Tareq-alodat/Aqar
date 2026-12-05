@@ -1,11 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { data, useLoaderData } from "react-router";
-import { MobileNav } from "~/kernel/components/layout/MobileNav";
+import { MobileNav } from "~/kernel";
 import { ListingCard } from "~/components/listing/ListingCard";
 import { BottomSheet, SHEET_PEEK_PX } from "~/components/map/BottomSheet";
 import { SlidersHorizontal } from "lucide-react";
 import { chip, FilterPanel } from "~/components/map/FilterPanel";
-import { LISTING_TYPES } from "~/kernel/shared/constants";
+import { LISTING_TYPES } from "~/kernel/shared";
 import { AreaChip, AreaPath, JumpTo, MapToolbar, MapToolsMenu, Notice } from "~/components/map/MapChrome";
 import { ResultsList } from "~/components/map/ResultsList";
 import { NearMe, SearchBox } from "~/components/map/SearchBar";
@@ -13,18 +13,18 @@ import type { AreaSuggestion, AreaSummary, ListingCard as Card, ViewChange } fro
 import { useMapSearch } from "~/components/map/useMapSearch";
 import { useSelectedArea } from "~/components/map/useSelectedArea";
 import { useMapUrlState } from "~/hooks/useMapUrlState";
-import { useMediaQuery } from "~/kernel/hooks/useMediaQuery";
-import { useTheme } from "~/kernel/hooks/useTheme";
-import { getT } from "~/kernel/i18n";
-import { useLocale, useT } from "~/kernel/i18n/useT";
-import { circleRing, type BBox } from "~/kernel/shared/geo";
-import { dirFor } from "~/kernel/shared/locales";
-import type { LngLatPair } from "~/kernel/shared/polyline";
+import { useMediaQuery } from "~/kernel";
+import { useTheme } from "~/kernel";
+import { getT } from "~/kernel";
+import { useLocale, useT } from "~/kernel";
+import { circleRing, type BBox } from "~/kernel/shared";
+import { dirFor } from "~/kernel/shared";
+import type { LngLatPair } from "~/kernel/shared";
 import { countFilters, DEFAULT_SORT, type LngLat, type RadiusKm, type SearchFilters, type Sort } from "~/shared/schemas/mapSearch";
-import { mapParamsSchema } from "~/kernel/shared/schemas/routeParams";
+import { mapParamsSchema } from "~/kernel/shared";
 import { useMapUi } from "~/store/mapUiStore";
 import { loadMapPage } from "~/utils/mapSearch.server";
-import { skipSearchOnlyRevalidation } from "~/kernel/utils/revalidate";
+import { skipSearchOnlyRevalidation } from "~/kernel";
 import type { Route } from "./+types/map";
 
 // MapLibre needs the browser: load it only on the client.

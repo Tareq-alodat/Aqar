@@ -1,4 +1,4 @@
-import { normalizeSearchText, normalizeWithMap } from "../kernel/shared/normalizeText";
+import { normalizeSearchText, normalizeWithMap } from "../kernel/shared";
 
 /**
  * Contact details written into listing text (SPEC §8.1). All contact goes

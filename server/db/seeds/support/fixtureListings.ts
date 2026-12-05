@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Knex } from "knex";
-import { AMENITY_TAGS, type PropertyType, type ListingType, type RentPeriod } from "../../../../app/kernel/shared/constants";
+import { AMENITY_TAGS, type PropertyType, type ListingType, type RentPeriod } from "../../../../app/kernel/shared";
 import { hasField, typeConfig, type ApartmentStyle, type LandZoning } from "../../../../app/shared/propertyTypes";
 import { COMMISSION_TERMS_VERSION } from "../../../../app/shared/terms";
 import type { Secrets } from "../../../kernel";

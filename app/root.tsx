@@ -10,18 +10,18 @@ import {
   useRouteLoaderData,
 } from "react-router";
 import type { Route } from "./+types/root";
-import { useLocale, useT } from "./kernel/i18n/useT";
-import { BRAND, BRAND_ICONS } from "./kernel/shared/brand";
-import { DEFAULT_COUNTRY } from "./kernel/shared/countries";
-import { DEFAULT_LOCALE, dirFor, localeFromPathname } from "./kernel/shared/locales";
+import { useLocale, useT } from "./kernel";
+import { BRAND, BRAND_ICONS } from "./kernel/shared";
+import { DEFAULT_COUNTRY } from "./kernel/shared";
+import { DEFAULT_LOCALE, dirFor, localeFromPathname } from "./kernel/shared";
 import type { ClientUser } from "./shared/schemas/auth";
-import { DEFAULT_THEME, themeSchema } from "./kernel/shared/schemas/theme";
-import { skipSearchOnlyRevalidation } from "./kernel/utils/revalidate";
+import { DEFAULT_THEME, themeSchema } from "./kernel/shared";
+import { skipSearchOnlyRevalidation } from "./kernel";
 import { loadCompanyLegal } from "./utils/company.server";
-import { getTheme } from "./kernel/utils/theme.server";
-import { unreadCount } from "./kernel/utils/notifications.server";
-import { StagingBanner } from "./kernel/components/layout/StagingBanner";
-import { setDemoPhonesOnly } from "./kernel/shared/phone";
+import { getTheme } from "./kernel/index.server";
+import { unreadCount } from "./kernel/index.server";
+import { StagingBanner } from "./kernel";
+import { setDemoPhonesOnly } from "./kernel/shared";
 import "./app.css";
 
 export const shouldRevalidate = skipSearchOnlyRevalidation;

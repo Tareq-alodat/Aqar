@@ -1,8 +1,8 @@
 import { Plus } from "lucide-react";
 import { data, Link, useLoaderData } from "react-router";
 import { AvailabilityBadge } from "~/components/backoffice/availability";
-import { useLocale, useT } from "~/kernel/i18n/useT";
-import { BACKOFFICE_HEADERS, requireStaff } from "~/kernel/utils/backoffice.server";
+import { useLocale, useT } from "~/kernel";
+import { BACKOFFICE_HEADERS, requireStaff } from "~/kernel/index.server";
 import { listSupervisors } from "~/utils/backofficeServices.server";
 import type { Route } from "./+types/backoffice-supervisors";
 

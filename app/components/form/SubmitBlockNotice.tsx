@@ -1,6 +1,6 @@
 import { Link } from "react-router";
-import { useLocale, useT } from "~/kernel/i18n/useT";
-import { formatDay } from "~/kernel/utils/format";
+import { useLocale, useT } from "~/kernel";
+import { formatDay } from "~/kernel";
 import type { ListerLimits } from "./types";
 
 /**

@@ -11,12 +11,12 @@ import {
 } from "~/components/listing/DetailParts";
 import { Gallery } from "~/components/listing/Gallery";
 import { ListingCard, PriceText, TYPE_BADGE } from "~/components/listing/ListingCard";
-import { useTheme } from "~/kernel/hooks/useTheme";
-import { getT } from "~/kernel/i18n";
-import { useLocale, useT } from "~/kernel/i18n/useT";
-import { DEFAULT_COUNTRY } from "~/kernel/shared/countries";
-import { langParamsSchema } from "~/kernel/shared/schemas/routeParams";
-import { formatNumber, formatPrice } from "~/kernel/utils/format";
+import { useTheme } from "~/kernel";
+import { getT } from "~/kernel";
+import { useLocale, useT } from "~/kernel";
+import { DEFAULT_COUNTRY } from "~/kernel/shared";
+import { langParamsSchema } from "~/kernel/shared";
+import { formatNumber, formatPrice } from "~/kernel";
 import { loadListingPage } from "~/utils/listing.server";
 import type { Route } from "./+types/listing";
 

@@ -19,9 +19,9 @@ import {
   type RentPeriod,
   type ReturnField,
   type Role,
-} from "../../app/kernel/shared/constants";
+} from "../../app/kernel/shared";
 import { detectContacts } from "../../app/shared/contactDetails";
-import { maskPhone, normalizePhone } from "../../app/kernel/shared/phone";
+import { maskPhone, normalizePhone } from "../../app/kernel/shared";
 import { buildAddressSchema, type CountryAddressField } from "../../app/shared/schemas/address";
 import {
   type DETAIL_FIELD_OF,

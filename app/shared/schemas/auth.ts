@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { Role } from "../../kernel/shared/constants";
-import { normalizePhone } from "../../kernel/shared/phone";
+import type { Role } from "../../kernel/shared";
+import { normalizePhone } from "../../kernel/shared";
 
 /**
  * Auth input (SPEC §13). Error messages are codes; the UI translates them

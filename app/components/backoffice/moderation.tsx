@@ -1,7 +1,7 @@
 import { BadgeAlert, AlertTriangle, Clock, MapPinOff, MessageSquareWarning, RotateCcw, Shapes, Fingerprint } from "lucide-react";
 import type { ReactNode } from "react";
-import { useT } from "~/kernel/i18n/useT";
-import type { ListingStatus } from "~/kernel/shared/constants";
+import { useT } from "~/kernel";
+import type { ListingStatus } from "~/kernel/shared";
 
 /** Shared bits of the moderation screens (SPEC §9). */
 

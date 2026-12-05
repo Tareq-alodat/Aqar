@@ -1,8 +1,8 @@
 import type { Knex } from "knex";
 import { z } from "zod";
-import type { PropertyType } from "../../app/kernel/shared/constants";
+import type { PropertyType } from "../../app/kernel/shared";
 import { typeConfig } from "../../app/shared/propertyTypes";
-import { toWesternDigits } from "../../app/kernel/shared/digits";
+import { toWesternDigits } from "../../app/kernel/shared";
 
 /**
  * Property/unit identifiers (SPEC §2.4). Never public: callers must only

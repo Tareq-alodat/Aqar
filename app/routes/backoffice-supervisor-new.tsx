@@ -1,8 +1,8 @@
 import { data, Form, Link, useActionData, useNavigation } from "react-router";
-import { backofficeErrorText, Card, Notice, OneTimePassword, PrimaryButton, SupervisorProfileFields, type ProfileValues } from "~/kernel/components/backoffice/parts";
-import { useLocale, useT } from "~/kernel/i18n/useT";
+import { backofficeErrorText, Card, Notice, OneTimePassword, PrimaryButton, SupervisorProfileFields, type ProfileValues } from "~/kernel";
+import { useLocale, useT } from "~/kernel";
 import { issueCodes, supervisorCreateSchema } from "~/shared/schemas/backoffice";
-import { auditContext, BACKOFFICE_HEADERS, requireStaff } from "~/kernel/utils/backoffice.server";
+import { auditContext, BACKOFFICE_HEADERS, requireStaff } from "~/kernel/index.server";
 import { createSupervisor, SupervisorError } from "~/utils/backofficeServices.server";
 import type { Route } from "./+types/backoffice-supervisor-new";
 

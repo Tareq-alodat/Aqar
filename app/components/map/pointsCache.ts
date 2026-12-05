@@ -1,4 +1,4 @@
-import { bboxContains, pointInBBox, type BBox } from "~/kernel/shared/geo";
+import { bboxContains, pointInBBox, type BBox } from "~/kernel/shared";
 import type { PointFeature } from "./types";
 
 /**

@@ -1,18 +1,18 @@
 import { lazy, Suspense, useMemo, useState, useSyncExternalStore } from "react";
 import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
 import { HighlightedText, joinList, StatusBadge, Warning } from "~/components/backoffice/moderation";
-import { backofficeErrorText, Card, Notice, PrimaryButton, SelectField, TextAreaField } from "~/kernel/components/backoffice/parts";
+import { backofficeErrorText, Card, Notice, PrimaryButton, SelectField, TextAreaField } from "~/kernel";
 import { FeatureGrid } from "~/components/listing/DetailParts";
 import { Gallery } from "~/components/listing/Gallery";
-import { useTheme } from "~/kernel/hooks/useTheme";
-import { useLocale, useT } from "~/kernel/i18n/useT";
-import { RETURN_FIELD_KEYS } from "~/kernel/shared/constants";
+import { useTheme } from "~/kernel";
+import { useLocale, useT } from "~/kernel";
+import { RETURN_FIELD_KEYS } from "~/kernel/shared";
 import { LAND_ZONINGS, PROPERTY_GROUPS, typesInGroup, type PropertyType } from "~/shared/propertyTypes";
-import { dirFor } from "~/kernel/shared/locales";
+import { dirFor } from "~/kernel/shared";
 import { approveSchema, dlsCheckSchema, issueCodes, priceProposalSchema, reassignSchema, rejectSchema, returnSchema, typeCorrectionSchema } from "~/shared/schemas/backoffice";
 import { IdentifierPanel, identifierWarnings, PriceProposalPanel } from "~/components/backoffice/ListingTools";
-import { formatDay, formatPrice } from "~/kernel/utils/format";
-import { auditContext, BACKOFFICE_HEADERS, idParam, requireStaff } from "~/kernel/utils/backoffice.server";
+import { formatDay, formatPrice } from "~/kernel";
+import { auditContext, BACKOFFICE_HEADERS, idParam, requireStaff } from "~/kernel/index.server";
 import {
   approveListing,
   AssignmentError,

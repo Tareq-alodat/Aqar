@@ -1,9 +1,9 @@
 import { Outlet, data, redirect, useMatches } from "react-router";
-import { Footer } from "~/kernel/components/layout/Footer";
-import { Header } from "~/kernel/components/layout/Header";
-import { langParamsSchema } from "~/kernel/shared/schemas/routeParams";
-import { changePasswordPath } from "~/kernel/utils/auth.server";
-import { skipSearchOnlyRevalidation } from "~/kernel/utils/revalidate";
+import { Footer } from "~/kernel";
+import { Header } from "~/kernel";
+import { langParamsSchema } from "~/kernel/shared";
+import { changePasswordPath } from "~/kernel/index.server";
+import { skipSearchOnlyRevalidation } from "~/kernel";
 import type { Route } from "./+types/lang";
 
 export const shouldRevalidate = skipSearchOnlyRevalidation;

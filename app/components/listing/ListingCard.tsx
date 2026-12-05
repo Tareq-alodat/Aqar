@@ -24,11 +24,11 @@ import {
 } from "lucide-react";
 import { Link } from "react-router";
 import type { ListingCard as Card } from "~/components/map/types";
-import { useLocale, useT } from "~/kernel/i18n/useT";
-import type { PropertyType, ListingType, RentPeriod } from "~/kernel/shared/constants";
+import { useLocale, useT } from "~/kernel";
+import type { PropertyType, ListingType, RentPeriod } from "~/kernel/shared";
 import { hasField } from "~/shared/propertyTypes";
 import { listingPath } from "~/shared/listingUrl";
-import { formatNumber, formatPrice } from "~/kernel/utils/format";
+import { formatNumber, formatPrice } from "~/kernel";
 
 /** Solid badge per listing type (SPEC §14 colours): white on sale and rent, dark ink on the amber exchange. */
 export const TYPE_BADGE: Record<ListingType, string> = {

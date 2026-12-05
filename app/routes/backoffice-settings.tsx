@@ -1,9 +1,9 @@
 import { useId } from "react";
 import { data, Form, useActionData, useLoaderData, useNavigation } from "react-router";
-import { backofficeErrorText, Card, Notice, PrimaryButton } from "~/kernel/components/backoffice/parts";
-import { useLocale, useT } from "~/kernel/i18n/useT";
+import { backofficeErrorText, Card, Notice, PrimaryButton } from "~/kernel";
+import { useLocale, useT } from "~/kernel";
 import { countrySettingsSchema, issueCodes } from "~/shared/schemas/backoffice";
-import { auditContext, BACKOFFICE_HEADERS, requireStaff } from "~/kernel/utils/backoffice.server";
+import { auditContext, BACKOFFICE_HEADERS, requireStaff } from "~/kernel/index.server";
 import { listCountrySettings, SettingsError, updateCountrySettings } from "~/utils/backofficeServices.server";
 import type { Route } from "./+types/backoffice-settings";
 

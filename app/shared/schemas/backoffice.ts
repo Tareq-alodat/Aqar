@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { MODERATION_REASON_MAX, PROPERTY_TYPES, RETURN_FIELD_KEYS } from "../../kernel/shared/constants";
+import { MODERATION_REASON_MAX, PROPERTY_TYPES, RETURN_FIELD_KEYS } from "../../kernel/shared";
 import { LAND_ZONINGS } from "../propertyTypes";
-import { normalizePhone, PHONE_RULES, type PhoneCountry } from "../../kernel/shared/phone";
+import { normalizePhone, PHONE_RULES, type PhoneCountry } from "../../kernel/shared";
 import { emailSchema, PASSWORD_MAX, PASSWORD_MIN } from "./auth";
 
 /**

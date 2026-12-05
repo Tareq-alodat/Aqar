@@ -36,7 +36,8 @@ export interface Analysis {
 }
 
 const MODULE_SHARED_ENTRY = /^app\/modules\/[^/]+\/shared\.ts$/;
-const KERNEL_SHARED = /^app\/kernel\/shared\//;
+/** The app kernel's isomorphic entry and its folder. */
+const KERNEL_SHARED = /^app\/kernel\/shared(\.ts$|\/)/;
 
 /** Strongly connected groups of size > 1 in the module graph (Tarjan). */
 function cycles(graph: Map<string, number>): string[][] {

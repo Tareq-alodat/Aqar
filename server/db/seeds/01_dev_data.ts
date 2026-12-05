@@ -1,7 +1,7 @@
 import { currentAppEnv } from "../../kernel";
 import path from "node:path";
 import type { Knex } from "knex";
-import { AMENITY_TAGS, type PropertyType, type ListingStatus, type ListingType, type ReturnField } from "../../../app/kernel/shared/constants";
+import { AMENITY_TAGS, type PropertyType, type ListingStatus, type ListingType, type ReturnField } from "../../../app/kernel/shared";
 import { COMMISSION_TERMS_VERSION } from "../../../app/shared/terms";
 import { env, requireSecrets } from "../../kernel";
 import { protectPhone } from "../../kernel";

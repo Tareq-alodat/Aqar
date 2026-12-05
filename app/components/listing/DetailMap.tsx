@@ -1,10 +1,10 @@
 import { AttributionControl, Map as MapLibreMap, NavigationControl } from "maplibre-gl";
-import "~/kernel/components/map/mapSetup";
+import "~/kernel/map"; // the map kit: MapLibre worker and CSS
 import { useEffect, useRef } from "react";
-import { ATTRIBUTION, controlPosition, isTouchOnly, transformStyle } from "~/kernel/components/map/mapStyle";
-import { themeColor } from "~/kernel/components/map/pins";
-import { circleRing } from "~/kernel/shared/geo";
-import type { Locale } from "~/kernel/shared/locales";
+import { ATTRIBUTION, controlPosition, isTouchOnly, transformStyle } from "~/kernel/map";
+import { themeColor } from "~/kernel/map";
+import { circleRing } from "~/kernel/shared";
+import type { Locale } from "~/kernel/shared";
 
 /** Radius of the approximate-location circle (SPEC §4.3: the display point is 150–300 m from the true pin). */
 export const APPROXIMATE_CIRCLE_M = 300;

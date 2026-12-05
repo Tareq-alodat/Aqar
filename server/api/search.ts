@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import type { Knex } from "knex";
 import { z } from "zod";
-import { DEFAULT_LOCALE } from "../../app/kernel/shared/locales";
+import { DEFAULT_LOCALE } from "../../app/kernel/shared";
 import {
   bboxSchema,
   cleanQuery,
@@ -10,7 +10,7 @@ import {
   polygonSchema,
   Q_MAX_LENGTH,
 } from "../../app/shared/schemas/mapSearch";
-import { localeSchema } from "../../app/kernel/shared/schemas/routeParams";
+import { localeSchema } from "../../app/kernel/shared";
 import { rateLimit } from "../kernel";
 import { getAreaTree, getAreaWithPath, getOutlines, getPathAt, suggestAreas } from "../services/areaService";
 import type { Limiters } from "../kernel";

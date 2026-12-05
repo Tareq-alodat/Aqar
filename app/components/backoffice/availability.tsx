@@ -1,6 +1,6 @@
 import { Form } from "react-router";
-import { useLocale, useT } from "~/kernel/i18n/useT";
-import { backofficeErrorText, Card, Notice, PrimaryButton, SelectField } from "../../kernel/components/backoffice/parts";
+import { useLocale, useT } from "~/kernel";
+import { backofficeErrorText, Card, Notice, PrimaryButton, SelectField } from "../../kernel";
 
 /** Supervisor availability (SPEC §4.2 B): status badge, leave list and the record-leave form. */
 

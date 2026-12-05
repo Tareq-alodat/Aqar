@@ -1,8 +1,8 @@
 import { useState } from "react";
-import type { TFunction } from "~/kernel/i18n";
-import { useLocale, useT } from "~/kernel/i18n/useT";
+import type { TFunction } from "~/kernel";
+import { useLocale, useT } from "~/kernel";
 import { DEV_QUICK_LOGIN_PATH, type QuickLoginFact, type QuickLoginUser } from "~/shared/devQuickLogin";
-import type { Locale } from "~/kernel/shared/locales";
+import type { Locale } from "~/kernel/shared";
 
 /**
  * "Dev quick login" panel on /:lang/login — DEVELOPMENT ONLY (SPEC §20). Rendered only under
