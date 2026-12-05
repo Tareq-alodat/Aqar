@@ -1,6 +1,7 @@
 /**
  * `npm run check:client` (after `npm run build`): fails if the built browser files contain
- * server-only code, server table/env names, or any `.env` value. Prints variable names only,
+ * server-only code, server table/env names, the dev quick login (development only, SPEC §20),
+ * or any `.env` value. Prints variable names only,
  * never values. Runs in CI; see scripts/serverOnly.ts for the other guards.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -20,6 +21,8 @@ const MARKERS: Record<string, RegExp[]> = {
   "server tables/columns": [/owner_phone_encrypted/, /phone_encrypted/, /password_hash/, /refresh_tokens/, /pg_try_advisory/, /aqar_strip_contacts/],
   "env names": [/DATABASE_URL/, /JWT_SECRET/, /REFRESH_TOKEN_SECRET/, /ENCRYPTION_KEY/, /PHONE_HASH_KEY/, /PIXABAY_API_KEY/, /process\.env\.[A-Z]/],
   "node builtins": [/["']node:(fs|crypto|path|child_process|net|os)["']/],
+  // The panel (app/components/dev/DevQuickLoginPanel.tsx) and its endpoint exist only in development builds.
+  "dev quick login": [/data-dev-quick-login/, /dev\/quick-login/, /DEV_QUICK_LOGIN/, /DevQuickLogin/],
 };
 
 /** Env values that the site sends to every browser on purpose (map styles), so not secrets. */

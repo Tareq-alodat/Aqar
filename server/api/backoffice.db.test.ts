@@ -397,7 +397,7 @@ describe("supervisor management API (super_admin)", () => {
     const list = await request(app).get(base).set("Cookie", admin);
     expect(list.status).toBe(200);
     expect(list.headers["cache-control"]).toBe("private, no-store");
-    expect(list.body.supervisors.map((s: { email: string }) => s.email).sort()).toEqual(["sup.amman@aqar.test", "sup.regions@aqar.test"]);
+    expect(list.body.supervisors.map((s: { email: string }) => s.email).sort()).toEqual(["sup.amman@aqar.test", "sup.leave@aqar.test", "sup.regions@aqar.test"]);
     expect(Object.keys(list.body.supervisors[0]).sort()).toEqual(
       ["accountActive", "availability", "createdAt", "email", "id", "isActive", "mustChangePassword", "name", "openListings", "scopes", "titleAr", "titleEn", "whatsapp", "workPhone"].sort(),
     );

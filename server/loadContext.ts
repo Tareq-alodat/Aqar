@@ -25,6 +25,8 @@ export interface AppServices {
   agents: AgentDeps;
   /** Origin of PUBLIC_BASE_URL (e.g. https://aqar.example), for absolute URLs such as canonical links. */
   publicOrigin: string;
+  /** Dev quick login enabled (development only, DEV_QUICK_LOGIN=true; always false in production). */
+  devQuickLogin: boolean;
 }
 
 declare module "react-router" {

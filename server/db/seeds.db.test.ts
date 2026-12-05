@@ -30,9 +30,9 @@ describe("dev seed (SPEC §17)", () => {
     }
   });
 
-  it("creates 1 super_admin, 2 supervisors, 2 agents in a verified company, 3 owners and 1 owner who registered as an agent", async () => {
-    expect(await db("users").orderBy("role").pluck("role")).toEqual(["agent", "agent", "owner", "owner", "owner", "owner", "super_admin", "supervisor", "supervisor"]);
-    expect(await count(db("users").where({ role: "agent" }).whereNotNull("company_id"))).toBe(2);
+  it("creates 1 super_admin, 3 supervisors (one on leave), 2 agents in a verified company, 1 agent of an office in its grace period, 3 owners and 1 owner who registered as an agent", async () => {
+    expect(await db("users").orderBy("role").pluck("role")).toEqual(["agent", "agent", "agent", "owner", "owner", "owner", "owner", "super_admin", "supervisor", "supervisor", "supervisor"]);
+    expect(await count(db("users").where({ role: "agent" }).whereNotNull("company_id"))).toBe(3);
     expect((await db("companies").first()).is_verified).toBe(true);
     const admin = await db("users").where({ role: "super_admin" }).first();
     expect(await verifyPassword(DEV_PASSWORD, admin.password_hash)).toBe(true);
@@ -40,9 +40,13 @@ describe("dev seed (SPEC §17)", () => {
     expect(await db("users").whereNotNull("agent_signup_at").pluck("email")).toEqual(["new.agent@aqar.test"]);
   });
 
-  it("gives the supervisors work mobiles and scopes: Amman city, and the other governorates", async () => {
-    const sups = await db("supervisor_profiles as sp").join("users as u", "u.id", "sp.user_id").orderBy("u.email").select("u.id", "u.email", "sp.work_phone_e164", "sp.is_active");
-    expect(sups.map((s) => s.email)).toEqual(["sup.amman@aqar.test", "sup.regions@aqar.test"]);
+  it("gives the supervisors work mobiles and scopes: Amman city, the other governorates, and Zarqa city (on leave)", async () => {
+    const all = await db("supervisor_profiles as sp").join("users as u", "u.id", "sp.user_id").orderBy("u.email").select("u.id", "u.email", "sp.work_phone_e164", "sp.is_active");
+    expect(all.map((s) => s.email)).toEqual(["sup.amman@aqar.test", "sup.leave@aqar.test", "sup.regions@aqar.test"]);
+    const onLeave = all[1]!;
+    const leave = await db("supervisor_leaves").where({ supervisor_id: onLeave.id }).first("backup_supervisor_id", db.raw("starts_on <= (now() AT TIME ZONE 'Asia/Amman')::date AND ends_on >= (now() AT TIME ZONE 'Asia/Amman')::date AS current"));
+    expect(leave).toEqual({ backup_supervisor_id: all[2]!.id, current: true });
+    const sups = [all[0]!, all[2]!];
     for (const s of sups) {
       expect(s.work_phone_e164).toMatch(/^\+9627\d{8}$/);
       expect(s.is_active).toBe(true);

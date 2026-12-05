@@ -19,6 +19,8 @@ export const LIMITS = {
   authIp: { points: 5, duration: 60 },
   /** Failed logins per email, against guessing spread over many IPs. */
   loginEmail: { points: 10, duration: 15 * 60 },
+  /** POST /api/v1/dev/quick-login (development only), per IP. */
+  devQuickLogin: { points: 20, duration: 60 },
 } as const;
 
 export type LimiterName = keyof typeof LIMITS;
@@ -33,6 +35,7 @@ export function createLimiters(): Limiters {
     uploads: new RateLimiterMemory({ keyPrefix: "uploads", ...LIMITS.uploads }),
     authIp: new RateLimiterMemory({ keyPrefix: "auth_ip", ...LIMITS.authIp }),
     loginEmail: new RateLimiterMemory({ keyPrefix: "login_email", ...LIMITS.loginEmail }),
+    devQuickLogin: new RateLimiterMemory({ keyPrefix: "dev_quick_login", ...LIMITS.devQuickLogin }),
   };
 }
 

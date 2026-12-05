@@ -1,5 +1,6 @@
 import { data, Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { AuthCard, authErrorText, SubmitButton } from "~/components/auth/AuthCard";
+import { DevQuickLoginPanel } from "~/components/dev/DevQuickLoginPanel";
 import { TextField } from "~/components/ui/TextField";
 import { getT } from "~/i18n";
 import { useLocale, useT } from "~/i18n/useT";
@@ -7,6 +8,7 @@ import { safeNextPath } from "~/shared/nextPath";
 import { AUTH_ERROR_STATUS, fieldErrors, loginSchema, type AuthErrorCode } from "~/shared/schemas/auth";
 import { langParamsSchema } from "~/shared/schemas/routeParams";
 import { cookieHeaders, homePath } from "~/utils/auth.server";
+import { quickLoginUsers } from "~/utils/devQuickLogin.server";
 import type { Route } from "./+types/login";
 
 export function meta({ params }: Route.MetaArgs) {
@@ -21,12 +23,13 @@ export function headers({ actionHeaders }: Route.HeadersArgs) {
   return actionHeaders;
 }
 
-export function loader({ params, request, context }: Route.LoaderArgs) {
+export async function loader({ params, request, context }: Route.LoaderArgs) {
   const parsed = langParamsSchema.safeParse(params);
   if (!parsed.success) throw data(null, { status: 404 });
   const next = safeNextPath(new URL(request.url).searchParams.get("next"), homePath(parsed.data.lang));
   if (context.session) throw redirect(next);
-  return { next };
+  // Dev quick login (development only, SPEC §20): null unless DEV_QUICK_LOGIN=true outside production.
+  return { next, quickLogin: await quickLoginUsers(context) };
 }
 
 interface ActionResult {
@@ -57,47 +60,51 @@ export async function action({ params, request, context }: Route.ActionArgs) {
 export default function LoginPage() {
   const t = useT();
   const locale = useLocale();
-  const { next } = useLoaderData<typeof loader>();
+  const { next, quickLogin } = useLoaderData<typeof loader>();
   const result = useActionData<ActionResult>();
   const busy = useNavigation().state === "submitting";
   const registerHref = `/${locale}/register?next=${encodeURIComponent(next)}`;
 
   return (
-    <AuthCard
-      heading={t("auth.login.heading")}
-      error={authErrorText(t, result?.error)}
-      footer={
-        <>
-          {t("auth.login.noAccount")}{" "}
-          <Link to={registerHref} className="font-semibold text-primary-text hover:underline">
-            {t("auth.login.registerLink")}
-          </Link>
-        </>
-      }
-    >
-      <Form method="post" className="flex flex-col gap-4" noValidate>
-        <input type="hidden" name="next" value={next} />
-        <TextField
-          label={t("auth.fields.email")}
-          name="email"
-          type="email"
-          dir="ltr"
-          autoComplete="email"
-          required
-          defaultValue={result?.email}
-          error={authErrorText(t, result?.fields?.email)}
-        />
-        <TextField
-          label={t("auth.fields.password")}
-          name="password"
-          type="password"
-          dir="ltr"
-          autoComplete="current-password"
-          required
-          error={authErrorText(t, result?.fields?.password)}
-        />
-        <SubmitButton label={t("auth.login.submit")} busy={busy} />
-      </Form>
-    </AuthCard>
+    <div className="flex flex-1 flex-col">
+      <AuthCard
+        heading={t("auth.login.heading")}
+        error={authErrorText(t, result?.error)}
+        footer={
+          <>
+            {t("auth.login.noAccount")}{" "}
+            <Link to={registerHref} className="font-semibold text-primary-text hover:underline">
+              {t("auth.login.registerLink")}
+            </Link>
+          </>
+        }
+      >
+        <Form method="post" className="flex flex-col gap-4" noValidate>
+          <input type="hidden" name="next" value={next} />
+          <TextField
+            label={t("auth.fields.email")}
+            name="email"
+            type="email"
+            dir="ltr"
+            autoComplete="email"
+            required
+            defaultValue={result?.email}
+            error={authErrorText(t, result?.fields?.email)}
+          />
+          <TextField
+            label={t("auth.fields.password")}
+            name="password"
+            type="password"
+            dir="ltr"
+            autoComplete="current-password"
+            required
+            error={authErrorText(t, result?.fields?.password)}
+          />
+          <SubmitButton label={t("auth.login.submit")} busy={busy} />
+        </Form>
+      </AuthCard>
+      {/* `import.meta.env.DEV` is false in production builds, which drop the panel (checked by check:client). */}
+      {import.meta.env.DEV && quickLogin ? <DevQuickLoginPanel users={quickLogin} next={next} /> : null}
+    </div>
   );
 }
