@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { z } from "zod";
 import type { PartialCompanyLegal } from "../app/shared/companyLegal";
+import { APP_ENVS, resolveAppEnv, type AppEnv } from "./appEnv";
 
 /** A base64 string that decodes to exactly 32 bytes (AES-256 key / HMAC key). */
 const key32 = z
@@ -41,6 +42,23 @@ const envSchema = z.object({
   // Development only: the "Dev quick login" panel on /:lang/login (one click per seeded @aqar.test user).
   // Never a feature flag. Ignored outside development; the server refuses to start in production when "true".
   DEV_QUICK_LOGIN: optional(z.enum(["true", "false"])),
+  // What the deployment is (SPEC §0, server/appEnv.ts): development | staging | production. Unset: production
+  // when NODE_ENV=production, else development. Staging runs the production build (NODE_ENV=production).
+  APP_ENV: optional(z.enum(APP_ENVS)),
+  // Staging (SPEC §0, docs/deploy/staging.md): the public host (e.g. staging.aqarest.com), the Cloudflare Access
+  // team domain and application AUD tag (every request must carry a valid Access JWT), the emails that may use
+  // the super_admin demo account in the quick login (comma-separated, case-insensitive), and an upload quota.
+  STAGING_HOST: optional(z.string().trim().toLowerCase().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, "a host name")),
+  STAGING_ADMIN_EMAILS: optional(z.string()).transform((v) =>
+    (v ?? "")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
+  ),
+  CF_ACCESS_TEAM_DOMAIN: optional(z.string().trim().toLowerCase().regex(/^[a-z0-9-]+\.cloudflareaccess\.com$/, "<team>.cloudflareaccess.com")),
+  CF_ACCESS_AUD: optional(z.string().trim().regex(/^[0-9a-f]{64}$/, "the Access application AUD tag")),
+  /** Total size limit for UPLOAD_DIR + PRIVATE_UPLOAD_DIR in MB (staging); a warning is logged at 80 %. */
+  UPLOAD_QUOTA_MB: optional(z.coerce.number().int().positive()),
   // Development seed photos (npm run db:seed): Pixabay key (optional; else Openverse, else placeholders),
   // and SEED_PHOTOS=placeholder to skip the network entirely.
   PIXABAY_API_KEY: optional(z.string().trim().min(10).max(100)),
@@ -53,7 +71,10 @@ const envSchema = z.object({
 export type Env = z.infer<typeof envSchema>;
 
 export const env: Env = envSchema.parse(process.env);
+/** Production *build and runtime* (NODE_ENV): static files, the built server, trust proxy. Staging is this too. */
 export const isProduction = env.NODE_ENV === "production";
+/** What the deployment is (APP_ENV, server/appEnv.ts): the production guards key on this. */
+export const appEnv: AppEnv = resolveAppEnv(env.NODE_ENV, env.APP_ENV);
 
 export interface Secrets {
   encryptionKey: Buffer;
@@ -105,12 +126,34 @@ export function isLocalBaseUrl(url: string): boolean {
  * refuses to start if the variable is "true").
  */
 export function devQuickLoginEnabled(e: Env = env): boolean {
-  return e.NODE_ENV !== "production" && e.DEV_QUICK_LOGIN === "true" && isLocalBaseUrl(e.PUBLIC_BASE_URL);
+  return resolveAppEnv(e.NODE_ENV, e.APP_ENV) === "development" && e.NODE_ENV !== "production" && e.DEV_QUICK_LOGIN === "true" && isLocalBaseUrl(e.PUBLIC_BASE_URL);
+}
+
+/** Staging settings, when APP_ENV=staging (null otherwise). Startup refuses an incomplete staging (launchChecks.ts). */
+export interface StagingConfig {
+  host: string;
+  adminEmails: string[];
+  access: { teamDomain: string; aud: string };
+  /** The quick login is on (DEV_QUICK_LOGIN=true); each request still needs the staging host and a valid Access JWT. */
+  quickLogin: boolean;
+  uploadQuotaBytes: number | null;
+}
+
+export function stagingConfig(e: Env = env): StagingConfig | null {
+  if (resolveAppEnv(e.NODE_ENV, e.APP_ENV) !== "staging" || !e.STAGING_HOST || !e.CF_ACCESS_TEAM_DOMAIN || !e.CF_ACCESS_AUD) return null;
+  return {
+    host: e.STAGING_HOST,
+    adminEmails: e.STAGING_ADMIN_EMAILS,
+    access: { teamDomain: e.CF_ACCESS_TEAM_DOMAIN, aud: e.CF_ACCESS_AUD },
+    quickLogin: e.DEV_QUICK_LOGIN === "true",
+    uploadQuotaBytes: e.UPLOAD_QUOTA_MB ? e.UPLOAD_QUOTA_MB * 1024 * 1024 : null,
+  };
 }
 
 /** Startup warning when DEV_QUICK_LOGIN=true is ignored because PUBLIC_BASE_URL is not local (null otherwise). */
 export function devQuickLoginWarning(e: Env = env): string | null {
-  if (e.NODE_ENV === "production" || e.DEV_QUICK_LOGIN !== "true" || isLocalBaseUrl(e.PUBLIC_BASE_URL)) return null;
+  if (resolveAppEnv(e.NODE_ENV, e.APP_ENV) !== "development" || e.NODE_ENV === "production") return null;
+  if (e.DEV_QUICK_LOGIN !== "true" || isLocalBaseUrl(e.PUBLIC_BASE_URL)) return null;
   return "WARNING: DEV_QUICK_LOGIN=true is ignored: PUBLIC_BASE_URL is not a localhost or 127.0.0.1 address. The dev quick login is off and its endpoint is not registered.";
 }
 

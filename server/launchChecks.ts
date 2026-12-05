@@ -41,3 +41,42 @@ export function assertLaunchReady(input: LaunchInput): void {
   const problems = launchProblems(input);
   if (problems.length) throw new Error(`Refusing to start in production:\n- ${problems.join("\n- ")}`);
 }
+
+/**
+ * Staging guard (SPEC §0, docs/deploy/staging.md): the server refuses to start as staging unless the
+ * whole site can be put behind Cloudflare Access on its own host, and refuses any outgoing email or
+ * WhatsApp settings (staging notifications are in-app only). `raw` is process.env (provider keys
+ * are not in the env schema yet). Messages name settings, never values.
+ */
+export function stagingProblems(input: {
+  nodeEnv: string;
+  publicBaseUrl: string;
+  host: string | undefined;
+  accessTeamDomain: string | undefined;
+  accessAud: string | undefined;
+  raw: Record<string, string | undefined>;
+}): string[] {
+  const problems: string[] = [];
+  if (input.nodeEnv !== "production") problems.push("APP_ENV=staging runs the staging build: set NODE_ENV=production (npm run build:staging).");
+  if (!input.host) problems.push("STAGING_HOST is not set (e.g. staging.example.com).");
+  if (!input.accessTeamDomain) problems.push("CF_ACCESS_TEAM_DOMAIN is not set: every staging request must carry a valid Cloudflare Access JWT.");
+  if (!input.accessAud) problems.push("CF_ACCESS_AUD is not set (the Access application's AUD tag).");
+  if (input.host && new URL(input.publicBaseUrl).hostname !== input.host) problems.push("PUBLIC_BASE_URL must be https://<STAGING_HOST>.");
+  for (const name of OUTGOING_MESSAGE_ENV) {
+    if (input.raw[name]) problems.push(`${name} is set: staging sends no email or WhatsApp (notifications are in-app only).`);
+  }
+  return problems;
+}
+
+/** Outgoing-message providers (SPEC §16): never configured on staging. */
+export const OUTGOING_MESSAGE_ENV = ["EMAIL_PROVIDER_API_KEY", "EMAIL_FROM", "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET"] as const;
+
+export function assertStagingReady(input: Parameters<typeof stagingProblems>[0]): void {
+  const problems = stagingProblems(input);
+  if (problems.length) throw new Error(`Refusing to start as staging:\n- ${problems.join("\n- ")}`);
+}
+
+/** APP_ENV=production must run the production build. */
+export function productionEnvProblems(nodeEnv: string): string[] {
+  return nodeEnv === "production" ? [] : ["APP_ENV=production needs NODE_ENV=production (the production build)."];
+}

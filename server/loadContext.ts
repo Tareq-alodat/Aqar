@@ -3,6 +3,9 @@ import type { Knex } from "knex";
 import type { AppLoadContext } from "react-router";
 import { requestMeta } from "./middleware/authenticate";
 import type { BackofficeDeps } from "./api/backoffice";
+import type { AppEnv } from "./appEnv";
+import type { AccessIdentity } from "./services/accessService";
+import type { QuickLoginStaging } from "./services/devQuickLoginService";
 import type { AuthCookies } from "./services/authCookies";
 import type { AuthService, RequestMeta, Session } from "./services/authService";
 import type { AgentDeps } from "./services/agentService";
@@ -27,6 +30,10 @@ export interface AppServices {
   publicOrigin: string;
   /** Dev quick login enabled (development only, DEV_QUICK_LOGIN=true; always false in production). */
   devQuickLogin: boolean;
+  /** What the deployment is (server/appEnv.ts): staging shows the demo banner and disables calls. */
+  appEnv: AppEnv;
+  /** Staging quick login (host and super_admin emails), or null. */
+  quickLoginStaging: QuickLoginStaging | null;
 }
 
 declare module "react-router" {
@@ -35,6 +42,10 @@ declare module "react-router" {
     session: Session | null;
     services: AppServices;
     meta: RequestMeta;
+    /** Staging: the verified Cloudflare Access identity (accessService.ts); null elsewhere. */
+    access: AccessIdentity | null;
+    /** The request's host name (staging quick login checks it is STAGING_HOST). */
+    hostname: string;
   }
 }
 
@@ -48,5 +59,7 @@ export function createGetLoadContext(services: AppServices) {
     session: res.locals.session ?? null,
     services,
     meta: requestMeta(req),
+    access: res.locals.access ?? null,
+    hostname: req.hostname,
   });
 }

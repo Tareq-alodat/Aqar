@@ -347,20 +347,20 @@ describe("public contact (SPEC §8): supervisor's work mobile, then AQAR numbers
     try {
       await step("+962790000101"); // the assigned supervisor (Amman)
       await db("supervisor_profiles").where({ user_id: supAmman }).update({ is_active: false });
-      await step("+96265000005"); // inactive profile → the listing's own AQAR number
+      await step("+962790009005"); // inactive profile → the listing's own AQAR number
       await db("contact_numbers").where({ scope: "property" }).update({ is_active: false });
-      await step("+96265000003"); // → Amman city (listing is not in Abdoun)
+      await step("+962790009003"); // → Amman city (listing is not in Abdoun)
       await db("contact_numbers").where({ scope: "admin_area" }).update({ is_active: false });
-      await step("+96265000002"); // → country
+      await step("+962790009002"); // → country
       await db("contact_numbers").where({ scope: "country" }).update({ is_active: false });
-      await step("+96265000001"); // → global
+      await step("+962790009001"); // → global
       await db("contact_numbers").where({ scope: "global" }).update({ is_active: false });
       await step(null); // nothing → no number at all (never the lister's)
       // A suspended supervisor account falls back too.
       await db("supervisor_profiles").where({ user_id: supAmman }).update({ is_active: true });
       await db("contact_numbers").update({ is_active: true });
       await db("users").where({ id: supAmman }).update({ status: "suspended" });
-      await step("+96265000005");
+      await step("+962790009005");
     } finally {
       await db("users").where({ id: supAmman }).update({ status: "active" });
       await db("supervisor_profiles").where({ user_id: supAmman }).update({ is_active: true });

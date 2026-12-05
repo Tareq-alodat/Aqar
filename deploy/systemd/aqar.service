@@ -1,0 +1,30 @@
+# AQAR app (deploy/setup-server.sh installs this with the paths filled in).
+[Unit]
+Description=AQAR web app
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=simple
+User=@APP_USER@
+Group=@APP_USER@
+WorkingDirectory=@APP_DIR@/current
+# Root-only file; systemd reads it before dropping privileges.
+EnvironmentFile=@ETC_DIR@/aqar.env
+ExecStart=/usr/local/bin/node --import tsx server/index.ts
+Restart=on-failure
+RestartSec=5
+# Hardening: read-only system, writable data folder only.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=@DATA_DIR@
+
+[Install]
+WantedBy=multi-user.target

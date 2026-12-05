@@ -20,6 +20,8 @@ import { skipSearchOnlyRevalidation } from "./utils/revalidate";
 import { loadCompanyLegal } from "./utils/company.server";
 import { getTheme } from "./utils/theme.server";
 import { unreadCount } from "./utils/notifications.server";
+import { StagingBanner } from "./components/layout/StagingBanner";
+import { setDemoPhonesOnly } from "./shared/phone";
 import "./app.css";
 
 export const shouldRevalidate = skipSearchOnlyRevalidation;
@@ -43,7 +45,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   // The header bell: a count only (the notifications themselves load on their own page).
   const unreadNotifications = session ? await unreadCount(context.services.db, session.user.id) : 0;
   // Public by nature (shown in the footer and on invoices).
-  return { locale, theme, user, unreadNotifications, company: loadCompanyLegal() };
+  // Staging (APP_ENV=staging): the demo banner, noindex, demo phones only and no calls (docs/deploy/staging.md).
+  const staging = context.services.appEnv === "staging";
+  return { locale, theme, user, unreadNotifications, company: loadCompanyLegal(), staging };
 }
 
 /** Theme being submitted by the toggle, so the page switches before the round-trip ends. */
@@ -57,6 +61,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const data = useRouteLoaderData<typeof loader>("root");
   const locale = data?.locale ?? DEFAULT_LOCALE;
   const theme = usePendingTheme() ?? data?.theme ?? DEFAULT_THEME;
+  const staging = data?.staging ?? false;
+  // The browser validates phones like the server: demo numbers only on staging (app/shared/phone.ts).
+  setDemoPhonesOnly(staging);
 
   return (
     <html lang={locale} dir={dirFor(locale)} className={theme}>
@@ -64,6 +71,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content={BRAND.themeColor[theme]} />
+        {staging && <meta name="robots" content="noindex, nofollow" />}
         <Meta />
         <Links />
       </head>
@@ -72,6 +80,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           locale === "ar" ? "font-arabic" : "font-latin"
         }`}
       >
+        {staging && <StagingBanner />}
         {children}
         <ScrollRestoration />
         <Scripts />

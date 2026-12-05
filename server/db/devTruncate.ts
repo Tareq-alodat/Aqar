@@ -1,4 +1,5 @@
 import type { Knex } from "knex";
+import { currentAppEnv } from "../appEnv";
 
 /**
  * Empties tables for the dev seed and the database tests only.
@@ -13,7 +14,8 @@ import type { Knex } from "knex";
  * anyway.
  */
 export async function truncateForDev(knex: Knex, tables: string[]): Promise<void> {
-  if (process.env.NODE_ENV === "production") throw new Error("Refusing to truncate tables: NODE_ENV=production.");
+  // Keyed on APP_ENV (server/appEnv.ts): staging runs NODE_ENV=production but may reseed its demo data.
+  if (currentAppEnv() === "production") throw new Error("Refusing to truncate tables: APP_ENV is production.");
   for (const t of tables) if (!/^[a-z_]+$/.test(t)) throw new Error(`Unexpected table name "${t}"`);
   await knex.transaction(async (trx) => {
     await trx.raw("SET LOCAL session_replication_role = replica");

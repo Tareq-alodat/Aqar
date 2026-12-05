@@ -6,7 +6,7 @@ import { requestMeta, setSessionCookies } from "../middleware/authenticate";
 import { rateLimit } from "../middleware/rateLimit";
 import type { AuthCookies } from "../services/authCookies";
 import type { AuthService } from "../services/authService";
-import { quickLogin } from "../services/devQuickLoginService";
+import { quickLogin, stagingCaller, type QuickLoginStaging } from "../services/devQuickLoginService";
 import type { RateLimiterMemory } from "rate-limiter-flexible";
 
 /**
@@ -20,6 +20,8 @@ export interface DevQuickLoginDeps {
   cookies: AuthCookies;
   ipHashSecret: Buffer;
   limiter: RateLimiterMemory;
+  /** Staging: the host it must be called on, and the emails that may use the super_admin (with the Access email). */
+  staging?: QuickLoginStaging;
 }
 
 const bodySchema = z.object({ userId: z.number().int().positive() });
@@ -33,7 +35,13 @@ export function devQuickLoginRouter(deps: DevQuickLoginDeps): Router {
         res.status(400).json({ error: "invalid_input" });
         return;
       }
-      const result = await quickLogin(deps, input.data.userId, requestMeta(req));
+      // Staging: only on the staging host, with a verified Access identity (the gate in front sets it).
+      const caller = deps.staging ? stagingCaller(deps.staging, req.hostname, res.locals.access) : undefined;
+      if (deps.staging && !caller) {
+        res.status(404).json({ error: "not_found" });
+        return;
+      }
+      const result = await quickLogin(deps, input.data.userId, requestMeta(req), caller ?? undefined);
       if (!result.ok) {
         res.status(404).json({ error: "not_found" });
         return;

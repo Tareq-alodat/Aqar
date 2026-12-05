@@ -1,0 +1,134 @@
+# Staging server
+
+A permanent copy of AQAR for testing, at the staging host (e.g. `https://staging.<domain>`). It updates itself after every merge to `main`. Anyone the Cloudflare Access policy lets in can test from any device, using the dev quick login. **Every visitor is treated as untrusted**: demo data only, no real phone numbers, no outgoing messages.
+
+The scripts in `deploy/` are written for reuse: milestone 16 runs them for production with `deploy/config/production.env` (`APP_ENV=production`, `npm run build`, `ALLOW_SEED=false`, no quick login).
+
+## What runs where
+
+| Piece | Where | Notes |
+|---|---|---|
+| VM | Oracle Cloud Always Free, Ubuntu 24.04 ARM64 (2 OCPU, 12 GB, 96 GB) | Security updates daily (`unattended-upgrades`); never a release upgrade |
+| Inbound | **SSH only** (key-only, `fail2ban`) | Oracle's iptables rules (`netfilter-persistent`); `setup-server.sh` checks them and stops if 80/443/3000 are open |
+| Web traffic | **Cloudflare tunnel** `cloudflared` (systemd service, token in `/etc/cloudflared/token`, root only) → `http://localhost:3000` | The public host has "Protect with Access" on. No port is opened on the VM |
+| App | `aqar.service` → `node --import tsx server/index.ts` in `/opt/aqar/current` (a symlink to `/opt/aqar/releases/<time>-<sha>`) | User `aqar`; `NODE_ENV=production`, `APP_ENV=staging`; the **staging build** (`npm run build:staging`) |
+| Settings | `/etc/aqar/aqar.env` (secrets, **root 600**, generated on the server) and `/etc/aqar/site.conf` (host, Access team and AUD, admin emails; root 600) | Never in the repo; the committed `deploy/config/staging.env` has no secrets and no personal data |
+| Data | `/var/lib/aqar/uploads`, `/var/lib/aqar/private-uploads` (700), `/var/lib/aqar/seed-cache` | Outside the app folder |
+| Database | PostgreSQL 16 + PostGIS + `pg_trgm` on localhost | Roles: `aqar_owner` (owns the schema, runs migrations and the seed) and `aqar_app` (the app: no `UPDATE`/`DELETE`/`TRUNCATE` on the append-only tables, nothing on knex's tables) |
+| Timers | `aqar-deploy.timer` (2 min), `aqar-backup.timer` (03:30 UTC), `aqar-reseed.timer` (04:00 UTC, **off** unless `NIGHTLY_RESEED=true`) | |
+| Logs | `/var/log/aqar/deploy.log` (deploys, reseeds, backups), `journalctl -u aqar` (the app), `journalctl -u cloudflared` | |
+| Backups | `/var/backups/aqar` (root 700): `db-<time>.dump`, `files-<time>.tar.gz`, 7 days | Off-server copies: milestone 16 |
+
+**PostgreSQL memory:** `shared_buffers = 3GB` (about 25 % of RAM) with `effective_cache_size = 8GB`, `work_mem = 16MB`, `maintenance_work_mem = 512MB`, `max_connections = 50`. Oracle reclaims Always Free VMs that stay idle (CPU, network and memory all under 20 % for 7 days). Shared buffers count as used once PostgreSQL has touched them, so a warm database keeps memory use above that line. The CPU of a quiet test server stays low, so don't rely on CPU.
+
+## How staging is protected
+
+1. **Cloudflare Access** in front of the whole host (policy "Testers": anyone who verifies an email; login by one-time PIN).
+2. **The app checks it again.** Every request needs a valid `Cf-Access-Jwt-Assertion`: signed by the team's keys (`https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`), with the application's AUD, the team as issuer, and not expired. Otherwise it gets **403**. Only `GET /api/v1/health` from the VM itself (not through the tunnel) is exempt, for the deploy's health check.
+3. **Quick login on staging** works only when all of these hold:
+   - `APP_ENV=staging`;
+   - `DEV_QUICK_LOGIN=true`;
+   - the request's host is `STAGING_HOST`;
+   - the Access JWT is valid.
+
+   Each login is audited (`dev_quick_login`) with the tester's Access email. **The super_admin demo account** is listed and usable only for the emails in `STAGING_ADMIN_EMAILS` (case-insensitive); everyone else gets the other demo accounts.
+4. **Never production:**
+   - With `APP_ENV=production` the server refuses `DEV_QUICK_LOGIN=true`.
+   - A staging build (`build/build-mode.json` = `staging`) refuses to start as production, and the reverse.
+   - The production build has no panel code (`npm run check:client`).
+5. **Testers are untrusted:**
+   - a fixed banner "نسخة تجريبية — بيانات وهمية / Test version — demo data";
+   - `X-Robots-Tag: noindex, nofollow` on every response, `robots.txt` disallows everything;
+   - **demo phone numbers only** (`079 000 XXXX`, the seeded range): any other number is refused wherever a phone is entered, and call/WhatsApp buttons are disabled with a note. Jordan publishes no fictitious range, so this block is a convention; the disabled buttons make sure nobody is called;
+   - no email or WhatsApp provider may be configured (the server refuses to start), so notifications are in-app only;
+   - uploads keep the normal image rules plus a total quota (`UPLOAD_QUOTA_MB`, 5,000 MB), with a warning in the app log at 80 % and `507 storage_quota_exceeded` past it.
+
+## First setup (once; already done for the current VM)
+
+Copy the `deploy/` folder to the VM (or clone the repo), then:
+
+```bash
+sudo deploy/setup-server.sh deploy/config/staging.env \
+  --host staging.<domain> --access-team <team>.cloudflareaccess.com \
+  --access-aud <Access application AUD> --admin-emails "<your email>"
+sudo /opt/aqar/bin/deploy.sh          # first deploy: build, migrate, seed, start
+```
+
+**What `setup-server.sh` does** (idempotent: it adds what is missing and never replaces existing secrets):
+- updates within 24.04 and turns on daily security updates;
+- SSH key-only, fail2ban, and a check of the firewall;
+- Node 24 from nodejs.org, checked against its SHA-256;
+- PostgreSQL 16 + PostGIS with the tuning above, the two roles and the database;
+- the `aqar` user and folders;
+- `/etc/aqar/aqar.env` with **new** secrets;
+- the systemd units and timers.
+
+**cloudflared** is installed separately: `cloudflared service install` with the tunnel token, stored in `/etc/cloudflared/token` (root 600) and passed with `--token-file`. Never put the token in the repo, a script or a log. The setup only checks that the service is running.
+
+## Deploys
+
+- **Automatic:** `aqar-deploy.timer` runs `deploy.sh` every 2 minutes. It fetches `origin/main` over HTTPS (public repo; no secret in GitHub). On a new commit:
+  1. it exports the commit into a new release folder;
+  2. `npm ci` (with dev dependencies), `npm run build:staging`;
+  3. migrations as `aqar_owner`, then the runtime role's privileges;
+  4. it switches `/opt/aqar/current` and restarts `aqar`;
+  5. it checks `/api/v1/health` (90 s).
+  - If the health check fails, **the previous release is put back** and restarted. Migrations are forward-only and stay applied.
+  - A failure before the switch (install, build, migration) leaves the running release untouched.
+  - Every step is logged to `/var/log/aqar/deploy.log`. The newest 3 releases are kept.
+- **By hand:** `sudo /opt/aqar/bin/deploy.sh` (only if `main` changed) or `--force` (rebuild the current commit).
+- **Another branch** (e.g. to try a PR before merging): add `BRANCH=<branch>` to `/etc/aqar/site.conf`; remove it to go back to `main`.
+- **Seeding** happens only on the first install, or with `reseed.sh`.
+
+## Reseed (reset to the demo data)
+
+```bash
+sudo /opt/aqar/bin/reseed.sh --yes
+```
+
+It stops the app, drops and recreates the database (extensions, migrations), empties the two upload folders, runs the seed (photos from Openverse or placeholders; no Pixabay key on staging) and starts the app. It takes ~5–10 minutes, and testers' data is gone.
+
+**Nightly reseed:** set `NIGHTLY_RESEED=true` in `deploy/config/staging.env` (or `/opt/aqar/bin/config.env`) and run `setup-server.sh` again, which enables `aqar-reseed.timer` at 04:00 UTC. Set it to `false` to turn it off.
+
+The owner role may set `session_replication_role` on staging only (`GRANT SET ON PARAMETER`): the seed empties the append-only tables with it. Production never gets this grant.
+
+## Logs and status
+
+```bash
+sudo tail -n 50 /var/log/aqar/deploy.log      # deploys, reseeds, backups
+sudo journalctl -u aqar -n 100 --no-pager      # the app (startup checks, errors, quota warning)
+systemctl list-timers 'aqar-*'                 # next deploy check, backup, reseed
+systemctl status aqar cloudflared
+curl -s http://127.0.0.1:3000/api/v1/health    # on the VM only
+```
+
+## Restore a backup
+
+```bash
+sudo systemctl stop aqar-deploy.timer aqar
+sudo -u postgres psql -c "DROP DATABASE aqar WITH (FORCE);" -c "CREATE DATABASE aqar OWNER aqar_owner;"
+sudo -u postgres pg_restore --no-owner --role=aqar_owner -d aqar /var/backups/aqar/db-<time>.dump
+sudo tar -xzf /var/backups/aqar/files-<time>.tar.gz -C /var/lib/aqar      # uploads and private-uploads
+sudo /opt/aqar/bin/deploy.sh --force                                        # re-applies migrations and privileges, restarts
+sudo systemctl start aqar-deploy.timer
+```
+
+The private files are encrypted with `ENCRYPTION_KEY` from `/etc/aqar/aqar.env`. A backup restored on another server needs that key too, so keep the env file's secrets safe and never copy them into the repo.
+
+## Testers (Cloudflare Access)
+
+Zero Trust dashboard → **Access → Applications → "AQAR Staging" → Policies**:
+- **Everyone with an email** (current policy "Testers - everyone"): the selector "Emails ending in" / "Everyone" with the one-time PIN. Anyone with the link can test.
+- **Only invited testers:** change the policy's Include rule to **Emails**, list the addresses (or an Access group), and save. To remove someone, delete their email.
+- **Revoke an active session:** Access → Applications → "AQAR Staging" → **Revoke existing tokens**, or **My Team → Users** → the user → Revoke.
+- **Super_admin demo account:** only the emails in `STAGING_ADMIN_EMAILS`. Change them with `sudo deploy/setup-server.sh … --admin-emails "<emails>"` (or edit `/etc/aqar/site.conf` and run the setup again), then `sudo systemctl restart aqar`.
+
+## Before production (milestone 16)
+
+Reuse `setup-server.sh` and `deploy.sh` with `deploy/config/production.env`:
+- `APP_ENV=production`, `BUILD_SCRIPT=build`, `ALLOW_SEED=false`, `DEV_QUICK_LOGIN=false`;
+- the company legal settings in the env file;
+- no `session_replication_role` grant;
+- off-server backup copies.
+
+Then confirm the pre-launch checklist (SPEC §20.1): `NODE_ENV=production`, and the dev quick login removed or disabled.

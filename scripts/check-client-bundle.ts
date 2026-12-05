@@ -39,6 +39,13 @@ if (!existsSync(clientDir)) {
   console.error("build/client not found: run `npm run build` first.");
   process.exit(1);
 }
+// Only the production build is checked: a staging build contains the quick-login panel on purpose.
+const modeFile = path.join(root, "build", "build-mode.json");
+const buildMode = existsSync(modeFile) ? (JSON.parse(readFileSync(modeFile, "utf8")) as { mode?: string }).mode : undefined;
+if (buildMode !== "production") {
+  console.error(`check:client checks the production build, but build/build-mode.json says ${JSON.stringify(buildMode ?? null)}: run npm run build first.`);
+  process.exit(1);
+}
 const files = listFiles(clientDir).map((f) => ({ name: path.relative(root, f).replace(/\\/g, "/"), text: readFileSync(f, "utf8") }));
 const problems: string[] = [];
 

@@ -11,6 +11,7 @@ import { agentsRouter } from "./agents";
 import { authRouter, type AuthApiDeps } from "./auth";
 import { backofficeRouter, type BackofficeDeps } from "./backoffice";
 import { devQuickLoginRouter, type DevQuickLoginDeps } from "./devQuickLogin";
+import { StorageQuotaError } from "../services/uploadQuota";
 import { healthRouter, type HealthDeps } from "./health";
 import { listingRouter } from "./listing";
 import { myListingsRouter } from "./myListings";
@@ -66,6 +67,11 @@ export function createApiRouter(deps: ApiDeps): Router {
     // Malformed JSON bodies are client errors.
     if ((err as { type?: string } | null)?.type === "entity.parse.failed") {
       res.status(400).json({ error: "invalid_json" });
+      return;
+    }
+    // Staging upload quota (UPLOAD_QUOTA_MB): the upload is refused, nothing was written.
+    if (err instanceof StorageQuotaError) {
+      res.status(507).json({ error: "storage_quota_exceeded" });
       return;
     }
     // Never echo error details (they could contain request data) to clients.

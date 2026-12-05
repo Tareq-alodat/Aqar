@@ -1,17 +1,32 @@
 import { createServer } from "./createServer";
 import { getDb } from "./db/knex";
 import { COMMISSION_TERMS_VERSION } from "../app/shared/terms";
-import { companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning, env, isProduction, requireAuthSecrets, requireSecrets } from "./env";
-import { assertLaunchReady } from "./launchChecks";
+import { appEnv, companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning, env, isProduction, requireAuthSecrets, requireSecrets, stagingConfig } from "./env";
+import { assertLaunchReady, assertStagingReady, productionEnvProblems } from "./launchChecks";
 import { startAvailabilityScheduler } from "./services/availabilityService";
 
 // Auth keys are required: refuse to start without them (SPEC §13).
 const authSecrets = requireAuthSecrets();
 // Production launch guard (SPEC §20): reviewed terms and the company's legal details.
-// Also refuses DEV_QUICK_LOGIN=true in production.
-if (isProduction) assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, company: companyLegalFromEnv(), devQuickLogin: env.DEV_QUICK_LOGIN === "true" });
+// The production guards key on APP_ENV (server/appEnv.ts): also refuses DEV_QUICK_LOGIN=true in production.
+if (appEnv === "production") {
+  const wrongBuild = productionEnvProblems(env.NODE_ENV);
+  if (wrongBuild.length) throw new Error(`Refusing to start in production:\n- ${wrongBuild.join("\n- ")}`);
+  assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, company: companyLegalFromEnv(), devQuickLogin: env.DEV_QUICK_LOGIN === "true" });
+}
+// Staging (docs/deploy/staging.md): behind Cloudflare Access on its own host, no outgoing email or WhatsApp.
+if (appEnv === "staging") {
+  assertStagingReady({
+    nodeEnv: env.NODE_ENV,
+    publicBaseUrl: env.PUBLIC_BASE_URL,
+    host: env.STAGING_HOST,
+    accessTeamDomain: env.CF_ACCESS_TEAM_DOMAIN,
+    accessAud: env.CF_ACCESS_AUD,
+    raw: process.env,
+  });
+}
 
-if (!isProduction) console.log("Starting development server");
+console.log(isProduction ? `Starting (${appEnv})` : "Starting development server");
 // The dev quick login stays off on a server reachable under a real domain (SPEC §20.2).
 const quickLoginWarning = devQuickLoginWarning();
 if (quickLoginWarning) console.warn(quickLoginWarning);
@@ -26,6 +41,8 @@ const { app } = await createServer({
   phoneSecrets: requireSecrets,
   submissionsPerDay: env.SUBMISSIONS_PER_DAY,
   devQuickLogin: devQuickLoginEnabled(),
+  appEnv,
+  staging: stagingConfig() ?? undefined,
 });
 
 app.listen(env.PORT, () => {

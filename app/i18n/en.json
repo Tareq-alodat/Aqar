@@ -1425,5 +1425,10 @@
         "mustChangePassword": "Must change password"
       }
     }
+  },
+  "staging": {
+    "banner": "Test version — demo data",
+    "phones": "use demo phone numbers only: 079 000 XXXX",
+    "callsDisabled": "Calls and WhatsApp are off in the test version."
   }
 }

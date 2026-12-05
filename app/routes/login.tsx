@@ -103,8 +103,8 @@ export default function LoginPage() {
           <SubmitButton label={t("auth.login.submit")} busy={busy} />
         </Form>
       </AuthCard>
-      {/* `import.meta.env.DEV` is false in production builds, which drop the panel (checked by check:client). */}
-      {import.meta.env.DEV && quickLogin ? <DevQuickLoginPanel users={quickLogin} next={next} /> : null}
+      {/* `__QUICK_LOGIN_PANEL__` is false in the production build, which drops the panel (checked by check:client). */}
+      {__QUICK_LOGIN_PANEL__ && quickLogin ? <DevQuickLoginPanel users={quickLogin} next={next} /> : null}
     </div>
   );
 }
