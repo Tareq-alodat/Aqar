@@ -23,6 +23,7 @@ import { getTheme } from "./kernel/index.server";
 import { unreadCount } from "./kernel/index.server";
 import { StagingBanner } from "./kernel";
 import { setDemoPhonesOnly } from "./kernel/shared";
+import "./notificationKinds"; // every module's notification kinds (app/kernel/notifications/registry.ts)
 import "./app.css";
 
 export const shouldRevalidate = skipSearchOnlyRevalidation;

@@ -9,36 +9,16 @@ import type { Knex } from "knex";
 
 type Db = Knex | Knex.Transaction;
 
-export const NOTIFICATION_KINDS = [
-  "listing_published",
-  "listing_rejected",
-  "listing_returned",
-  // Staff (milestone 7b-2): a review past its deadline; a listing reassigned to them because it was overdue.
-  "review_overdue",
-  "review_reassigned",
-  // Agent registration and office licences (milestone 7c). Applicant: the decision on their
-  // registration or renewal. Staff: an application assigned to them, or the applicant's answer.
-  // Agents: the office licence expires soon or is in its grace period (every 2 days).
-  "agent_application_approved",
-  "agent_application_rejected",
-  "agent_application_info_requested",
-  "license_renewal_approved",
-  "license_renewal_rejected",
-  "license_renewal_info_requested",
-  "agent_application_assigned",
-  "agent_application_answered",
-  "license_expiring",
-  "license_grace",
-  // Milestone 7d. Lister: staff edited their listing; staff propose a new price for a published listing.
-  // Staff: the lister accepted or declined the proposal.
-  "listing_edited_by_staff",
-  "price_proposal",
-  "price_proposal_accepted",
-  "price_proposal_declined",
-] as const;
-export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+/**
+ * A notification kind (`^[a-z_]+$`, the database's CHECK). Each module owns its kinds: it sends them with
+ * `notify` and registers how they render (app/kernel/notifications/registry.ts, app/notificationKinds.ts), so a
+ * new module never edits the kernel.
+ */
+export type NotificationKind = string;
 
+/** Display values only (never personal data). The fields below are the ones in use; modules may add their own. */
 export interface NotificationData {
+  [key: string]: unknown;
   listingId?: number;
   titleAr?: string | null;
   titleEn?: string | null;

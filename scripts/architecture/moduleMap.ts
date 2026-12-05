@@ -48,7 +48,7 @@ export const AREAS: Array<[Area, ModuleDef]> = [
     "composition",
     {
       // server/index.ts stays the process entry (deploy units, npm scripts and dev tools start it); the rest is in server/app/.
-      paths: [re("^server/index\\.ts$"), re("^server/app/"), re("^app/(root\\.tsx|routes\\.ts)$"), re("^app/routes/(lang|backoffice|backoffice-home)\\.tsx$")],
+      paths: [re("^server/index\\.ts$"), re("^server/app/"), re("^app/(root\\.tsx|routes\\.ts|notificationKinds\\.ts)$"), re("^app/routes/(lang|backoffice|backoffice-home)\\.tsx$")],
       entries: [],
       tables: [],
     },
@@ -102,6 +102,7 @@ export const AREAS: Array<[Area, ModuleDef]> = [
         re("^server/api/backoffice\\.ts$"),
         re("^app/routes/(backoffice-(listing|listings|listing-edit|availability|settings|supervisor|supervisors|supervisor-new)|account-price-proposal)\\.tsx$"),
         re("^app/components/backoffice/(moderation|availability|ListingTools)\\.tsx$"),
+        re("^app/components/backoffice/notificationKinds\\.ts$"),
         re("^app/utils/(backofficeServices|priceProposals|availability)\\.server\\.ts$"),
         re("^app/shared/schemas/backoffice\\.ts$"),
       ],

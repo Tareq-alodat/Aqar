@@ -24,3 +24,4 @@ export * from "./utils/format";
 export * from "./utils/revalidate";
 export * from "./rootData";
 export * from "./notifications/describe";
+export * from "./notifications/registry";

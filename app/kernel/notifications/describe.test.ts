@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { getT } from "../i18n";
+import "~/notificationKinds"; // the modules' registrations, as app/root.tsx loads them
 import { describeNotification, type NotificationLike } from "./describe";
+import { registeredNotificationKinds } from "./registry";
 
 /**
  * Every existing notification kind, rendered in Arabic and English (heading, link, reason, fields), recorded as a
@@ -51,6 +53,10 @@ const variants = (kind: string): Record<string, NotificationLike> => ({
 });
 
 describe("notification rendering (all kinds, ar and en)", () => {
+  it("every existing kind is registered by its module", () => {
+    expect(registeredNotificationKinds()).toEqual([...KINDS].sort());
+  });
+
   for (const kind of KINDS) {
     it(kind, () => {
       const out: Record<string, unknown> = {};
