@@ -5,6 +5,7 @@ import { useLocale, useT } from "~/i18n/useT";
 import type { AmenityTag, PropertyType, Furnished } from "~/shared/constants";
 import { hasField, typeConfig, type ApartmentStyle, type DetailField, type LandZoning } from "~/shared/propertyTypes";
 import { formatPhone, telHref, whatsappChatHref, whatsappShareHref } from "~/shared/contactLinks";
+import { useStaging } from "~/hooks/useStaging";
 import { DEFAULT_COUNTRY } from "~/shared/countries";
 import type { BBox } from "~/shared/geo";
 import { dirFor } from "~/shared/locales";
@@ -118,8 +119,26 @@ export function FeatureGrid({ v }: { v: FeatureValues }) {
 /** Proxy number with Call and WhatsApp (SPEC §8). `sticky`: the mobile bar at the bottom. */
 export function ContactBox({ phone, whatsapp, message, sticky }: { phone: string; whatsapp: boolean; message: string; sticky?: boolean }) {
   const t = useT();
+  const staging = useStaging();
   const button = "flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold";
-  const actions = (
+  // Staging: demo numbers only, and no call or WhatsApp at all (docs/deploy/staging.md).
+  const actions = staging ? (
+    <div className="flex flex-col gap-1">
+      <div className="flex gap-2">
+        <span aria-disabled="true" className={`${button} cursor-not-allowed bg-muted/20 text-muted`}>
+          <PhoneIcon />
+          {t("detail.contact.call")}
+        </span>
+        {whatsapp && (
+          <span aria-disabled="true" className={`${button} cursor-not-allowed bg-muted/20 text-muted`}>
+            <ChatIcon />
+            {t("detail.contact.whatsapp")}
+          </span>
+        )}
+      </div>
+      <p className="text-center text-xs text-muted">{t("staging.callsDisabled")}</p>
+    </div>
+  ) : (
     <div className="flex gap-2">
       <a href={telHref(phone)} className={`${button} bg-primary text-on-primary hover:bg-primary-hover`}>
         <PhoneIcon />

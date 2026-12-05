@@ -73,10 +73,25 @@ async function factsFor(db: Knex, u: UserRow, today: string): Promise<QuickLogin
   return facts;
 }
 
-/** Every active seeded account, by role (the order of ROLES), then email. */
-export async function listQuickLoginUsers(db: Knex): Promise<QuickLoginUser[]> {
+/**
+ * Who is signing in through the quick login. Development: anyone on localhost (all accounts). Staging: the
+ * Cloudflare Access email; the super_admin account only for STAGING_ADMIN_EMAILS (docs/deploy/staging.md).
+ */
+export interface QuickLoginCaller {
+  allowSuperAdmin: boolean;
+  /** The verified Cloudflare Access email (staging), recorded in the audit entry. */
+  accessEmail?: string | null;
+}
+
+export const DEVELOPMENT_CALLER: QuickLoginCaller = { allowSuperAdmin: true };
+
+/** Every active seeded account the caller may use, by role (the order of ROLES), then email. */
+export async function listQuickLoginUsers(db: Knex, caller: QuickLoginCaller = DEVELOPMENT_CALLER): Promise<QuickLoginUser[]> {
   const rows = (await db("users")
     .where({ status: "active" })
+    .modify((q) => {
+      if (!caller.allowSuperAdmin) q.whereNot({ role: "super_admin" });
+    })
     .whereRaw("lower(email) LIKE ?", [`%${DEV_ACCOUNT_DOMAIN}`])
     .orderBy("email")
     .select("id", "name", "email", "role", "company_id", "must_change_password", "agent_signup_at")) as UserRow[];
@@ -88,14 +103,19 @@ export async function listQuickLoginUsers(db: Knex): Promise<QuickLoginUser[]> {
 
 export type QuickLoginResult = { ok: true; issued: AuthSuccess["issued"]; session: AuthSuccess["session"] } | { ok: false; error: "not_found" };
 
-/** Signs in as a seeded account. Anything else (another domain, suspended, unknown) is `not_found`. Audited. */
+/**
+ * Signs in as a seeded account. Anything else (another domain, suspended, unknown, or the super_admin for a
+ * caller not allowed to use it) is `not_found`. Audited, with the Access email on staging.
+ */
 export async function quickLogin(
   deps: { db: Knex; auth: AuthService; ipHashSecret: Buffer },
   userId: number,
   meta: RequestMeta,
+  caller: QuickLoginCaller = DEVELOPMENT_CALLER,
 ): Promise<QuickLoginResult> {
-  const row = await deps.db("users").where({ id: userId }).first("email", "status");
+  const row = await deps.db("users").where({ id: userId }).first("email", "status", "role");
   if (!row || row.status !== "active" || !isDevAccount(row.email)) return { ok: false, error: "not_found" };
+  if (row.role === "super_admin" && !caller.allowSuperAdmin) return { ok: false, error: "not_found" };
   const result = await deps.auth.startDevSession(userId, meta);
   if (!result) return { ok: false, error: "not_found" };
   await recordAudit(deps.db, {
@@ -104,6 +124,24 @@ export async function quickLogin(
     entityType: "user",
     entityId: userId,
     ipHash: hashIp(meta.ip, deps.ipHashSecret),
+    // Staging only: who used the demo account (the verified Cloudflare Access email; a tester, not a buyer or lister).
+    reason: caller.accessEmail ? `Cloudflare Access: ${caller.accessEmail}` : null,
   });
   return { ok: true, issued: result.issued, session: result.session };
+}
+
+/** Staging quick-login settings (server/env.ts stagingConfig). */
+export interface QuickLoginStaging {
+  host: string;
+  adminEmails: readonly string[];
+}
+
+/**
+ * The caller on staging, or null when the quick login must not work for this request: another host, or no
+ * verified Cloudflare Access identity. The super_admin only for STAGING_ADMIN_EMAILS (case-insensitive).
+ */
+export function stagingCaller(staging: QuickLoginStaging, hostname: string, access: { email: string } | undefined | null): QuickLoginCaller | null {
+  if (hostname.toLowerCase() !== staging.host || !access?.email) return null;
+  const email = access.email.toLowerCase();
+  return { allowSuperAdmin: staging.adminEmails.includes(email), accessEmail: email };
 }

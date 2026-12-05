@@ -270,28 +270,28 @@ describe("resolveContactNumber fallback chain (SPEC §8 order, no supervisor)", 
     const listing = await db("properties").where({ id: propertyNumber.property_id }).first("id", "admin_area_id", "country_code");
     const resolve = (id: number, adminAreaId: number | null) => resolveContactNumber(db, { id, adminAreaId, countryCode: "JO", assignedSupervisorId: null });
 
-    expect((await resolve(listing.id, listing.admin_area_id))?.phone).toBe("+96265000005");
-    expect((await resolve(-1, abdoun))?.phone).toBe("+96265000004");
+    expect((await resolve(listing.id, listing.admin_area_id))?.phone).toBe("+962790009005");
+    expect((await resolve(-1, abdoun))?.phone).toBe("+962790009004");
     // Another Amman neighbourhood: Abdoun's number does not apply, the city's does.
     const other = await db("admin_areas as a")
       .join("admin_areas as c", "c.id", "a.parent_id")
       .where({ "a.level": "area", "c.name_ar": "عمان" })
       .whereNot("a.id", abdoun)
       .first("a.id");
-    expect((await resolve(-1, other.id))?.phone).toBe("+96265000003");
+    expect((await resolve(-1, other.id))?.phone).toBe("+962790009003");
     // A governorate other than Amman's: no area number on its chain → the country's.
     const ammanGov = (await db("admin_areas").where({ country_code: "JO", level: "city", name_ar: "عمان" }).first("parent_id")).parent_id;
     const otherGov = await db("admin_areas").where({ country_code: "JO", level: "governorate" }).whereNot({ id: ammanGov }).first("id");
-    expect((await resolve(-1, otherGov.id))?.phone).toBe("+96265000002");
-    expect((await resolve(-1, null))?.phone).toBe("+96265000002");
+    expect((await resolve(-1, otherGov.id))?.phone).toBe("+962790009002");
+    expect((await resolve(-1, null))?.phone).toBe("+962790009002");
 
     try {
       await db("contact_numbers").where({ scope: "property" }).update({ is_active: false });
       await db("contact_numbers").where({ scope: "country" }).update({ is_active: false });
-      expect((await resolve(listing.id, abdoun))?.phone).toBe("+96265000004");
-      expect((await resolve(-1, null))?.phone).toBe("+96265000001");
+      expect((await resolve(listing.id, abdoun))?.phone).toBe("+962790009004");
+      expect((await resolve(-1, null))?.phone).toBe("+962790009001");
       // A number on another country never applies.
-      expect((await resolveContactNumber(db, { id: -1, adminAreaId: null, countryCode: "KW", assignedSupervisorId: null }))?.phone).toBe("+96265000001");
+      expect((await resolveContactNumber(db, { id: -1, adminAreaId: null, countryCode: "KW", assignedSupervisorId: null }))?.phone).toBe("+962790009001");
     } finally {
       await db("contact_numbers").update({ is_active: true });
     }
@@ -306,7 +306,7 @@ describe("resolveContactNumber fallback chain (SPEC §8 order, no supervisor)", 
     try {
       await db("properties").where({ id: propertyNumber.property_id }).update({ assigned_supervisor_id: null, assigned_at: null });
       const queued = await request(app).get(`/api/v1/listings/${propertyNumber.property_id}`);
-      expect(queued.body.listing.contact).toEqual({ phone: "+96265000005", whatsapp: true });
+      expect(queued.body.listing.contact).toEqual({ phone: "+962790009005", whatsapp: true });
     } finally {
       await db("properties").where({ id: propertyNumber.property_id }).update({ assigned_supervisor_id: listing.assigned_supervisor_id, assigned_at: db.fn.now() });
     }

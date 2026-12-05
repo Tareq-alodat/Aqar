@@ -1,0 +1,6 @@
+[Unit]
+Description=AQAR nightly backup (database and files)
+
+[Service]
+Type=oneshot
+ExecStart=@APP_DIR@/bin/backup.sh

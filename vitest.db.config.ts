@@ -6,6 +6,8 @@ import { defineConfig } from "vitest/config";
 // `npm test` excludes these; run them with `npm run test:db`.
 export default defineConfig({
   resolve: { tsconfigPaths: true },
+  // Compile-time flags (app/buildFlags.d.ts), as in development.
+  define: { __QUICK_LOGIN_PANEL__: "true" },
   test: {
     include: ["**/*.db.test.ts"],
     exclude: ["node_modules", "build", ".claude/**"],

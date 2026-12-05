@@ -1,3 +1,4 @@
+import { currentAppEnv } from "../../appEnv";
 import path from "node:path";
 import type { Knex } from "knex";
 import { AMENITY_TAGS, type PropertyType, type ListingStatus, type ListingType, type ReturnField } from "../../../app/shared/constants";
@@ -112,8 +113,9 @@ function defaultOptions(): SeedOptions {
 const SEED_CACHE_DIR = path.resolve(".seed-cache");
 
 export async function seed(knex: Knex, options: SeedOptions = defaultOptions()): Promise<void> {
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("Refusing to seed: NODE_ENV=production. Seed data and credentials are development-only.");
+  // Keyed on APP_ENV (server/appEnv.ts): staging (NODE_ENV=production, APP_ENV=staging) uses the demo seed.
+  if (currentAppEnv() === "production") {
+    throw new Error("Refusing to seed: APP_ENV is production. Seed data and credentials are development and staging only.");
   }
   const secrets = requireSecrets();
   const started = performance.now();
@@ -185,8 +187,9 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
 
   const passwordHash = await hashPassword(DEV_PASSWORD);
   let phoneSeq = 0;
-  // Local Jordanian format (07XXXXXXXX), normalized to +9627XXXXXXXX on save.
-  const phone = () => `07${String(90_000_000 + ++phoneSeq * 7_919).slice(0, 8)}`;
+  // Demo range only (app/shared/phone.ts, DEMO_PHONE): 079 000 1001, 079 000 1002, … — never a real person's number.
+  // Fixed blocks elsewhere: supervisors 079 000 01XX, applicants 079 000 03XX, contact numbers 079 000 90XX.
+  const phone = () => `079000${1000 + ++phoneSeq}`;
   const user = async (email: string, name: string, role: "super_admin" | "supervisor" | "agent" | "owner", companyId: number | null = null) => {
     const p = protectPhone(phone(), "JO", secrets);
     const [row] = await knex("users")
@@ -329,7 +332,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
         title_en: i % 7 === 6 ? null : `${catEn} ${typeEn} in ${placeEn}`,
         // Listing 1 has contact details written into its description, to show public masking (SPEC §8.1);
         // pending listing 40 too, flagged in the moderation queue.
-        description_ar: `${catAr} ${typeAr} في ${placeAr}. بيانات تجريبية للتطوير.${i === 1 ? " للتواصل ٠٧٩١٢٣٤٥٦٧ أو واتساب" : i === 40 ? " اتصل على 0791234567" : ""}`,
+        description_ar: `${catAr} ${typeAr} في ${placeAr}. بيانات تجريبية للتطوير.${i === 1 ? " للتواصل ٠٧٩٠٠٠٩٩٩٩ أو واتساب" : i === 40 ? " اتصل على 0790009998" : ""}`,
         status_reason: SEED_REASONS[p.status] ?? null,
         returned_fields: p.status === "returned" ? SEED_RETURNED_FIELDS : null,
         description_en: i % 7 === 6 ? null : `${catEn} ${typeEn} in ${placeEn}. Development sample data.`,
@@ -545,11 +548,11 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
 
   // ── Contact numbers (SPEC §8) ────────────────────────────────────────────
   await knex("contact_numbers").insert([
-    { phone_number: "+96265000001", whatsapp: true, label: "Global default", scope: "global", created_by: admin },
-    { phone_number: "+96265000002", whatsapp: true, label: "Jordan", scope: "country", country_code: "JO", created_by: admin },
-    { phone_number: "+96265000003", whatsapp: false, label: "Amman", scope: "admin_area", admin_area_id: amman.id, created_by: admin },
-    { phone_number: "+96265000004", whatsapp: true, label: "Abdoun", scope: "admin_area", admin_area_id: abdoun.id, created_by: admin },
-    { phone_number: "+96265000005", whatsapp: true, label: `Listing ${ids[5]}`, scope: "property", property_id: ids[5], created_by: admin },
+    { phone_number: "+962790009001", whatsapp: true, label: "Global default", scope: "global", created_by: admin },
+    { phone_number: "+962790009002", whatsapp: true, label: "Jordan", scope: "country", country_code: "JO", created_by: admin },
+    { phone_number: "+962790009003", whatsapp: false, label: "Amman", scope: "admin_area", admin_area_id: amman.id, created_by: admin },
+    { phone_number: "+962790009004", whatsapp: true, label: "Abdoun", scope: "admin_area", admin_area_id: abdoun.id, created_by: admin },
+    { phone_number: "+962790009005", whatsapp: true, label: `Listing ${ids[5]}`, scope: "property", property_id: ids[5], created_by: admin },
   ]);
 
   // ── Favorites ────────────────────────────────────────────────────────────

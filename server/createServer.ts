@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createRequestHandler } from "@react-router/express";
@@ -5,7 +6,11 @@ import compression from "compression";
 import express, { type Express } from "express";
 import type { Knex } from "knex";
 import type { ServerBuild } from "react-router";
-import { isLocalBaseUrl, type AuthSecrets, type Secrets } from "./env";
+import { setDemoPhonesOnly } from "../app/shared/phone";
+import type { AppEnv } from "./appEnv";
+import { isLocalBaseUrl, type AuthSecrets, type Secrets, type StagingConfig } from "./env";
+import { accessGate, createAccessVerifier, type AccessVerifier } from "./services/accessService";
+import { UploadQuota, withQuota } from "./services/uploadQuota";
 import { createApiRouter } from "./api";
 import { LocalDiskStorage } from "./services/storageService";
 import { assertSeparateDirs, EncryptedDiskStorage } from "./services/privateStorage";
@@ -40,6 +45,15 @@ export interface ServerOptions {
   logRequests?: boolean;
   /** Dev quick login (SPEC §20): development only; refused in production. Default off. */
   devQuickLogin?: boolean;
+  /** What the deployment is (server/appEnv.ts). Default: production with a production build, else development. */
+  appEnv?: AppEnv;
+  /**
+   * Staging (docs/deploy/staging.md): every request behind Cloudflare Access, noindex, demo phones only,
+   * the upload quota, and the quick login on the staging host for Access-verified testers.
+   */
+  staging?: StagingConfig;
+  /** Access JWT verifier (tests pass one with local keys); default: the team's public keys. */
+  accessVerifier?: AccessVerifier;
 }
 
 export interface AqarServer {
@@ -48,6 +62,19 @@ export interface AqarServer {
 }
 
 const BUILD_PATH = path.resolve("build/server/index.js");
+const BUILD_MODE_PATH = path.resolve("build/build-mode.json");
+
+/** The build the server loads must match the deployment: `npm run build` for production, `npm run build:staging` for staging. */
+function assertBuildMode(appEnv: AppEnv) {
+  if (appEnv === "development") return;
+  let mode: unknown;
+  try {
+    mode = (JSON.parse(readFileSync(BUILD_MODE_PATH, "utf8")) as { mode?: unknown }).mode;
+  } catch {
+    throw new Error("Refusing to start: build/build-mode.json is missing (run npm run build or npm run build:staging).");
+  }
+  if (mode !== appEnv) throw new Error(`Refusing to start: this is a ${String(mode)} build but APP_ENV is ${appEnv}.`);
+}
 
 /**
  * The Express app: origin check, /api/v1, /uploads (dev), static files
@@ -60,39 +87,51 @@ const BUILD_PATH = path.resolve("build/server/index.js");
  * Express app loaded through Vite.
  */
 export async function createServer(o: ServerOptions): Promise<AqarServer> {
+  const appEnv: AppEnv = o.appEnv ?? (o.isProduction ? "production" : "development");
+  if (o.staging && appEnv !== "staging") throw new Error("Staging settings need APP_ENV=staging.");
+  if (appEnv === "staging" && !o.staging) throw new Error("APP_ENV=staging needs its settings (STAGING_HOST, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD).");
   // Second line of defence after server/launchChecks.ts: never in production.
   if (o.isProduction && o.devQuickLogin) throw new Error("Refusing to start: the dev quick login is development only.");
+  if (appEnv === "production" && o.staging?.quickLogin) throw new Error("Refusing to start: the dev quick login is not allowed in production.");
+  // Staging: only demo phone numbers anywhere (app/shared/phone.ts), in this process.
+  setDemoPhonesOnly(appEnv === "staging");
   // Only on a local base URL, whatever NODE_ENV says (SPEC §20.2); otherwise off, with a warning.
   const localBase = isLocalBaseUrl(o.publicBaseUrl);
   if (o.devQuickLogin && !localBase) {
     console.warn("WARNING: dev quick login requested but PUBLIC_BASE_URL is not a localhost or 127.0.0.1 address: it is off and its endpoint is not registered.");
   }
-  const devQuickLogin = !o.isProduction && o.devQuickLogin === true && localBase;
+  const devQuickLogin = appEnv === "development" && !o.isProduction && o.devQuickLogin === true && localBase;
+  // Staging quick login: per request it still needs the staging host and a verified Access email (devQuickLogin.ts).
+  const stagingQuickLogin = appEnv === "staging" && o.staging?.quickLogin === true;
   const publicOrigin = new URL(o.publicBaseUrl).origin;
   const cookies = createAuthCookies({ secure: publicOrigin.startsWith("https:") });
   const limiters = o.limiters ?? createLimiters();
-  const auth = createAuthService({ db: o.db, secrets: o.authSecrets, limiters, phoneSecrets: o.phoneSecrets, devQuickLogin });
+  const auth = createAuthService({ db: o.db, secrets: o.authSecrets, limiters, phoneSecrets: o.phoneSecrets, devQuickLogin: devQuickLogin || stagingQuickLogin });
+  // Staging upload quota: UPLOAD_DIR + PRIVATE_UPLOAD_DIR together (uploadQuota.ts).
+  const privateDir = o.privateUploadDir ?? "./private-uploads";
+  const quota = o.staging?.uploadQuotaBytes ? new UploadQuota([o.uploadDir, privateDir], o.staging.uploadQuotaBytes) : null;
+  const guard = <T extends { put(key: string, data: Buffer, ...rest: never[]): Promise<unknown> }>(storage: T): T => (quota ? withQuota(storage, quota) : storage);
   const views = { secret: o.authSecrets.refreshTokenSecret, secure: publicOrigin.startsWith("https:") };
   // Listing photos on the VPS disk under UPLOAD_DIR, served at /uploads (SPEC §0).
   const submission = {
     db: o.db,
-    storage: new LocalDiskStorage(o.uploadDir),
+    storage: guard(new LocalDiskStorage(o.uploadDir)),
     phoneSecrets: o.phoneSecrets,
     submissionsPerDay: o.submissionsPerDay ?? DEFAULT_SUBMISSIONS_PER_DAY,
   };
   // Agent registration (SPEC §3): documents in private storage, encrypted with ENCRYPTION_KEY and never
   // served by a URL; the logo goes to public storage only once approved.
-  const privateDir = o.privateUploadDir ?? "./private-uploads";
   assertSeparateDirs(o.uploadDir, privateDir);
   const agents = {
     db: o.db,
-    files: new EncryptedDiskStorage(privateDir, () => o.phoneSecrets().encryptionKey),
+    files: guard(new EncryptedDiskStorage(privateDir, () => o.phoneSecrets().encryptionKey)),
     publicStorage: submission.storage,
     phoneSecrets: o.phoneSecrets,
   };
   // Back office: audit entries carry an IP hash keyed like the refresh-token IP hashes.
   const backoffice = { db: o.db, ipHashSecret: o.authSecrets.refreshTokenSecret, phoneSecrets: o.phoneSecrets, agents };
-  const services = { auth, cookies, db: o.db, views, publicOrigin, submission, backoffice, agents, devQuickLogin };
+  const quickLoginStaging = stagingQuickLogin ? { host: o.staging!.host, adminEmails: o.staging!.adminEmails } : null;
+  const services = { auth, cookies, db: o.db, views, publicOrigin, submission, backoffice, agents, devQuickLogin, appEnv, quickLoginStaging };
   // Compute the dummy password hash now rather than on the first failed login.
   auth.warmUp().catch(() => console.error("[auth] could not prepare the dummy password hash"));
 
@@ -102,8 +141,20 @@ export async function createServer(o: ServerOptions): Promise<AqarServer> {
 
   const app = express();
   app.disable("x-powered-by");
-  // Caddy runs on the same host in production: trust it for the client IP (rate limits).
+  // Caddy (production) or cloudflared (staging) runs on the same host: trust it for the client IP (rate limits).
   if (o.isProduction) app.set("trust proxy", "loopback");
+  if (o.staging) {
+    // Every request needs a valid Cloudflare Access JWT (only the local health check is exempt).
+    app.use(accessGate(o.accessVerifier ?? createAccessVerifier(o.staging.access)));
+    // Never indexed: a header on every response, and robots.txt disallows everything.
+    app.use((_req, res, next) => {
+      res.set("X-Robots-Tag", "noindex, nofollow");
+      next();
+    });
+    app.get("/robots.txt", (_req, res) => {
+      res.type("text/plain").send("User-agent: *\nDisallow: /\n");
+    });
+  }
   app.use(compression());
   // Request log lines never contain the visitor's location ("near me", map centre).
   if (o.logRequests ?? true) app.use(requestLogger(o.isProduction));
@@ -122,12 +173,23 @@ export async function createServer(o: ServerOptions): Promise<AqarServer> {
       submission,
       backoffice,
       agents,
-      ...(devQuickLogin ? { devQuickLogin: { db: o.db, auth, cookies, ipHashSecret: o.authSecrets.refreshTokenSecret, limiter: limiters.devQuickLogin } } : {}),
+      ...(devQuickLogin || quickLoginStaging
+        ? {
+            devQuickLogin: {
+              db: o.db,
+              auth,
+              cookies,
+              ipHashSecret: o.authSecrets.refreshTokenSecret,
+              limiter: limiters.devQuickLogin,
+              ...(quickLoginStaging ? { staging: quickLoginStaging } : {}),
+            },
+          }
+        : {}),
     }),
   );
 
-  // Local image storage is development-only here; Caddy serves /uploads in production (SPEC §0).
-  if (!o.isProduction) app.use("/uploads", express.static(path.resolve(o.uploadDir)));
+  // Caddy serves /uploads in production (SPEC §0); in development and on staging (tunnel straight to the app) the app does.
+  if (!o.isProduction || o.staging) app.use("/uploads", express.static(path.resolve(o.uploadDir), { maxAge: "1h" }));
 
   const getLoadContext = createGetLoadContext(services);
   // Pages: resolve the session after static files, so assets cost no database query.
@@ -136,13 +198,18 @@ export async function createServer(o: ServerOptions): Promise<AqarServer> {
   if (o.isProduction) {
     app.use("/assets", express.static("build/client/assets", { immutable: true, maxAge: "1y" }));
     app.use(express.static("build/client", { maxAge: "1h" }));
+    // A staging build never runs as production, nor a production build as staging (build/build-mode.json, vite.config.ts).
+    assertBuildMode(appEnv);
     const build = (await import(pathToFileURL(BUILD_PATH).href)) as ServerBuild;
     app.use(pageAuth, pageActionGate, createRequestHandler({ build, getLoadContext }));
     return { app, close: async () => {} };
   }
 
   const vite = await import("vite");
-  const viteDevServer = await vite.createServer({ server: { middlewareMode: true, hmr: o.hmr ?? true } });
+  // A staging config on the dev build (tests, local checks): Vite must accept the staging host.
+  const viteDevServer = await vite.createServer({
+    server: { middlewareMode: true, hmr: o.hmr ?? true, ...(o.staging ? { allowedHosts: [o.staging.host] } : {}) },
+  });
   app.use(viteDevServer.middlewares);
   const handler = createRequestHandler({
     build: () => viteDevServer.ssrLoadModule("virtual:react-router/server-build") as Promise<ServerBuild>,

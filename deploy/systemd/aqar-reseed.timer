@@ -1,0 +1,10 @@
+# Enabled only when NIGHTLY_RESEED=true in the deploy config (setup-server.sh).
+[Unit]
+Description=AQAR nightly staging reseed
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+Persistent=false
+
+[Install]
+WantedBy=timers.target

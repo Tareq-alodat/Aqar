@@ -1,0 +1,6 @@
+[Unit]
+Description=AQAR staging reset to the demo seed
+
+[Service]
+Type=oneshot
+ExecStart=@APP_DIR@/bin/reseed.sh --yes

@@ -34,6 +34,23 @@ export const PHONE_RULES = {
 
 export type PhoneCountry = keyof typeof PHONE_RULES;
 
+/**
+ * Demo phone range (staging and the seed): +962 79 000 0000 – +962 79 000 9999, written 079 000 XXXX.
+ * Every seeded phone (supervisors, contact numbers, listers, applicants) is in it. Jordan publishes no
+ * fictitious-number range, so this block is a convention, not a guarantee: staging also disables the
+ * call and WhatsApp buttons (docs/deploy/staging.md).
+ */
+export const DEMO_PHONE_PREFIX = "+96279000";
+export const DEMO_PHONE = /^\+96279000\d{4}$/;
+export const isDemoPhone = (e164: string): boolean => DEMO_PHONE.test(e164);
+
+/** Staging: only demo numbers are accepted anywhere (set once at startup on the server, from the root loader in the browser). */
+let demoPhonesOnly = false;
+export function setDemoPhonesOnly(on: boolean): void {
+  demoPhonesOnly = on;
+}
+export const demoPhonesOnlyActive = (): boolean => demoPhonesOnly;
+
 /** Canonical stored/hashed form: `+` and 8–15 digits, no leading zero. */
 export const E164 = /^\+[1-9]\d{7,14}$/;
 
@@ -77,6 +94,8 @@ export function normalizePhone(input: string, countryCode: string): string {
     const national = phone.slice(rule.prefix.length);
     if (!rule.national.some((p) => p.test(national))) throw new Error("Invalid phone number");
   }
+  // Staging: no real number is ever stored or shown (docs/deploy/staging.md).
+  if (demoPhonesOnly && !isDemoPhone(phone)) throw new Error("Invalid phone number");
   return phone;
 }
 

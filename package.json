@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "tsx watch --clear-screen=false server/index.ts",
     "build": "react-router build",
+    "build:staging": "react-router build --mode staging",
     "check:client": "tsx scripts/check-client-bundle.ts",
     "check:dev-hydration": "tsx scripts/check-dev-hydration.ts",
     "start": "cross-env NODE_ENV=production tsx server/index.ts",

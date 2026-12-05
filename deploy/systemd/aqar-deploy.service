@@ -1,0 +1,8 @@
+[Unit]
+Description=AQAR pull-based deploy (origin/main)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=@APP_DIR@/bin/deploy.sh

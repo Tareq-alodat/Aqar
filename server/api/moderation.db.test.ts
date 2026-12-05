@@ -179,7 +179,7 @@ describe("queues (SPEC §9)", () => {
 
 describe("review view", () => {
   it("shows the true pin, all address fields and the contact-detail spans to staff in scope; out of scope is a 404", async () => {
-    const flagged = await db("properties").where({ status: "pending" }).where("description_ar", "like", "%0791234567%").first("id", "assigned_supervisor_id");
+    const flagged = await db("properties").where({ status: "pending" }).where("description_ar", "like", "%0790009998%").first("id", "assigned_supervisor_id");
     const res = await bo(cookies.amman).review(flagged.id);
     expect(res.status).toBe(200);
     expect(res.headers["cache-control"]).toBe("private, no-store");
@@ -221,7 +221,7 @@ describe("decisions", () => {
     expect((await bo(cookies.amman).approve(id)).status).toBe(409);
 
     // Contact details in the text: refused without the confirmation, audited when confirmed.
-    const flagged = await db("properties").where({ status: "pending" }).where("description_ar", "like", "%0791234567%").first("id", "assigned_supervisor_id");
+    const flagged = await db("properties").where({ status: "pending" }).where("description_ar", "like", "%0790009998%").first("id", "assigned_supervisor_id");
     const reviewer = flagged.assigned_supervisor_id === ids.amman ? cookies.amman : cookies.admin;
     expect((await bo(reviewer).approve(flagged.id)).body.error).toBe("confirm_contact_details");
     expect((await db("properties").where({ id: flagged.id }).first("status")).status).toBe("pending");
