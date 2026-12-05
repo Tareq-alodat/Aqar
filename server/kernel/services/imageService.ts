@@ -1,5 +1,5 @@
 import sharp, { type Metadata } from "sharp";
-import { MAX_UPLOAD_BYTES, PHOTO_MAX_EDGE, THUMB_MAX_EDGE, UPLOAD_FORMATS } from "../../../app/shared/constants";
+import { MAX_UPLOAD_BYTES, PHOTO_MAX_EDGE, THUMB_MAX_EDGE, UPLOAD_FORMATS } from "../../../app/kernel/shared/constants";
 import { Semaphore } from "./concurrency";
 
 /**

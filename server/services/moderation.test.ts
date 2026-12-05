@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RETURN_FIELD_KEYS, RETURN_FIELDS } from "../../app/shared/constants";
+import { RETURN_FIELD_KEYS, RETURN_FIELDS } from "../../app/kernel/shared/constants";
 import { approveSchema, rejectSchema, returnSchema } from "../../app/shared/schemas/backoffice";
 import { WIZARD_STEPS, type DraftView } from "../../app/shared/schemas/listingForm";
 import { contactFindings, fieldFingerprints } from "./submissionService";

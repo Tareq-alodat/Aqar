@@ -1,7 +1,7 @@
 import { data, redirect, type AppLoadContext } from "react-router";
-import { LISTER_ROLES } from "~/shared/constants";
-import { DEFAULT_COUNTRY, toCountryCode } from "~/shared/countries";
-import type { Locale } from "~/shared/locales";
+import { LISTER_ROLES } from "~/kernel/shared/constants";
+import { DEFAULT_COUNTRY, toCountryCode } from "~/kernel/shared/countries";
+import type { Locale } from "~/kernel/shared/locales";
 import { typeStepSchema, wizardStepSchema, type WizardStep } from "~/shared/schemas/listingForm";
 import { COMMISSION_TERMS_VERSION, isDraftTermsVersion } from "~/shared/terms";
 import { env } from "../../server/kernel";
@@ -21,7 +21,7 @@ import {
   type Lister,
 } from "../../server/services/submissionService";
 import type { WizardField, WizardIdentifier } from "~/components/form/types";
-import { requireUser } from "./auth.server";
+import { requireUser } from "../kernel/utils/auth.server";
 
 /**
  * Submit wizard pages (SPEC §7). Loaders stay thin over submissionService.

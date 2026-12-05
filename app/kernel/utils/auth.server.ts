@@ -1,9 +1,9 @@
 import { data, redirect, type AppLoadContext } from "react-router";
-import type { Role } from "~/shared/constants";
-import { DEFAULT_COUNTRY } from "~/shared/countries";
-import type { Locale } from "~/shared/locales";
-import { localeFromPathname } from "~/shared/locales";
-import type { SessionUser } from "../../server/kernel/services/authService";
+import type { Role } from "~/kernel/shared/constants";
+import { DEFAULT_COUNTRY } from "~/kernel/shared/countries";
+import type { Locale } from "~/kernel/shared/locales";
+import { localeFromPathname } from "~/kernel/shared/locales";
+import type { SessionUser } from "../../../server/kernel/services/authService";
 
 /** Where people land after login/logout by default. */
 export function homePath(locale: Locale): string {

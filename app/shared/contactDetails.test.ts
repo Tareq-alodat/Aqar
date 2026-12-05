@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CONTACT_MASK, detectContacts, hasContactDetails, maskContacts, stripContactsForIndex } from "./contactDetails";
 import { CLEAN_TEXTS, CONTACT_FIXTURES } from "./contactDetails.fixtures";
-import { normalizeSearchText, normalizeWithMap } from "./normalizeText";
+import { normalizeSearchText, normalizeWithMap } from "../kernel/shared/normalizeText";
 
 describe("normalizeSearchText", () => {
   it("removes marks and unifies letters and digits", () => {

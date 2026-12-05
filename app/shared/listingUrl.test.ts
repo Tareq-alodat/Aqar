@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { formatPhone, telHref, whatsappChatHref, whatsappShareHref } from "./contactLinks";
-import { circleRing } from "./geo";
+import { formatPhone, telHref, whatsappChatHref, whatsappShareHref } from "../kernel/shared/contactLinks";
+import { circleRing } from "../kernel/shared/geo";
 import { listingPath, parseListingParam } from "./listingUrl";
 
 describe("listingPath / parseListingParam", () => {

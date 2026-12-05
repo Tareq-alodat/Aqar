@@ -1,8 +1,8 @@
 import { useFetcher, useRouteLoaderData } from "react-router";
-import { headerControl } from "~/components/layout/headerStyles";
-import { useT } from "~/i18n/useT";
+import { headerControl } from "~/kernel/components/layout/headerStyles";
+import { useT } from "~/kernel/i18n/useT";
 import type { loader as rootLoader } from "~/root";
-import { DEFAULT_THEME, themeSchema } from "~/shared/schemas/theme";
+import { DEFAULT_THEME, themeSchema } from "~/kernel/shared/schemas/theme";
 
 export function ThemeToggle() {
   const t = useT();

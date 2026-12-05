@@ -1,8 +1,8 @@
 import { Link, useRouteLoaderData } from "react-router";
-import { CompanyLegalDetails } from "~/components/legal/CompanyLegalDetails";
+import { CompanyLegalDetails } from "~/kernel/components/legal/CompanyLegalDetails";
 import type { loader as rootLoader } from "~/root";
-import { useLocale, useT } from "~/i18n/useT";
-import { DEFAULT_COUNTRY } from "~/shared/countries";
+import { useLocale, useT } from "~/kernel/i18n/useT";
+import { DEFAULT_COUNTRY } from "~/kernel/shared/countries";
 
 /**
  * Site footer (design v2): names the operating company, "شركة الذكاء العقاري –

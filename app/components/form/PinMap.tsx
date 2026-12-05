@@ -1,11 +1,11 @@
 import { AttributionControl, Map as MapLibreMap, Marker, NavigationControl, type GeoJSONSource } from "maplibre-gl";
-import "~/components/map/mapSetup";
+import "~/kernel/components/map/mapSetup";
 import { useEffect, useRef } from "react";
 import { APPROXIMATE_CIRCLE_M } from "~/components/listing/DetailMap";
-import { ATTRIBUTION, controlPosition, isTouchOnly, transformStyle } from "~/components/map/mapStyle";
-import { themeColor } from "~/components/map/pins";
-import { circleRing, type BBox } from "~/shared/geo";
-import type { Locale } from "~/shared/locales";
+import { ATTRIBUTION, controlPosition, isTouchOnly, transformStyle } from "~/kernel/components/map/mapStyle";
+import { themeColor } from "~/kernel/components/map/pins";
+import { circleRing, type BBox } from "~/kernel/shared/geo";
+import type { Locale } from "~/kernel/shared/locales";
 import type { LngLat } from "~/shared/schemas/listingForm";
 
 export interface PinMapProps {

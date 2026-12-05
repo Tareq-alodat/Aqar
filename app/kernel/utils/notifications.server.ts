@@ -4,4 +4,4 @@
  * modules like this one, so it never enters the client bundle (lint rule + build guard,
  * `scripts/serverOnly.ts`).
  */
-export { listNotifications, markRead, unreadCount, type NotificationView } from "../../server/kernel/services/notificationService";
+export { listNotifications, markRead, unreadCount, type NotificationView } from "../../../server/kernel/services/notificationService";

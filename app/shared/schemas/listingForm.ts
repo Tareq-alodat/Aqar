@@ -13,7 +13,7 @@ import {
   type ListingType,
   type OffersVisibility,
   type RentPeriod,
-} from "../constants";
+} from "../../kernel/shared/constants";
 import {
   APARTMENT_STYLES,
   allowedRentPeriods,

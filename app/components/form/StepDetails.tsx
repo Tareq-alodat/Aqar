@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useT } from "~/i18n/useT";
-import { AMENITY_TAGS, FURNISHED_OPTIONS, type AmenityTag, type Furnished } from "~/shared/constants";
-import { toWesternDigits } from "~/shared/digits";
+import { useT } from "~/kernel/i18n/useT";
+import { AMENITY_TAGS, FURNISHED_OPTIONS, type AmenityTag, type Furnished } from "~/kernel/shared/constants";
+import { toWesternDigits } from "~/kernel/shared/digits";
 import { APARTMENT_STYLES, hasField, LAND_ZONINGS, typeConfig, type ApartmentStyle, type DetailField, type LandZoning } from "~/shared/propertyTypes";
 import { hasAtMostDecimals, type DetailsStep, type DraftView } from "~/shared/schemas/listingForm";
 import type { FieldErrors } from "./api";

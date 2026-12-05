@@ -22,7 +22,7 @@ export {
   type PropertyGroup,
   type PropertyType,
   type RentPeriod,
-} from "./propertyTypes";
+} from "../../shared/propertyTypes";
 
 export const FURNISHED_OPTIONS = ["yes", "no", "partial"] as const;
 export type Furnished = (typeof FURNISHED_OPTIONS)[number];

@@ -1,4 +1,4 @@
-import type { ListingStatus } from "../../app/shared/constants";
+import type { ListingStatus } from "../../app/kernel/shared/constants";
 import { isOwnListing, type Actor } from "../kernel";
 
 /**

@@ -1,9 +1,9 @@
 import type { Knex } from "knex";
-import type { PropertyType, ListingType, RentPeriod } from "../../app/shared/constants";
-import type { BBox } from "../../app/shared/geo";
-import type { Locale } from "../../app/shared/locales";
+import type { PropertyType, ListingType, RentPeriod } from "../../app/kernel/shared/constants";
+import type { BBox } from "../../app/kernel/shared/geo";
+import type { Locale } from "../../app/kernel/shared/locales";
 import { maskContacts } from "../../app/shared/contactDetails";
-import type { LngLatPair } from "../../app/shared/polyline";
+import type { LngLatPair } from "../../app/kernel/shared/polyline";
 import { extractTypeWords } from "../../app/shared/propertyTypes";
 import { BEDS_OR_MORE, PAGE_SIZE, POINTS_CAP, searchTypes, type LngLat, type SearchFilters, type Sort } from "../../app/shared/schemas/mapSearch";
 

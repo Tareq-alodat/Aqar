@@ -180,11 +180,11 @@ export const TABLE_OWNERS: ReadonlyMap<string, ModuleName> = new Map(
  */
 export const TESTS: Record<Area, string[]> = {
   kernel: [
-    "app/i18n/translate.test.ts",
-    "app/shared/geo.test.ts",
-    "app/shared/nextPath.test.ts",
-    "app/shared/phone.test.ts",
-    "app/shared/routing.test.ts",
+    "app/kernel/i18n/translate.test.ts",
+    "app/kernel/shared/geo.test.ts",
+    "app/kernel/shared/nextPath.test.ts",
+    "app/kernel/shared/phone.test.ts",
+    "app/kernel/shared/routing.test.ts",
     "app/theme.contrast.test.ts",
     "server/kernel/api/health.test.ts",
     "server/kernel/launchChecks.test.ts",

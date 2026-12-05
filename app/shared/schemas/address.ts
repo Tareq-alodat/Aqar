@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { AddressFieldKind, AddressVisibility } from "../constants";
-import { toWesternDigits } from "../digits";
+import type { AddressFieldKind, AddressVisibility } from "../../kernel/shared/constants";
+import { toWesternDigits } from "../../kernel/shared/digits";
 
 /**
  * Typed address fields (SPEC §2.3). `properties.address` stores

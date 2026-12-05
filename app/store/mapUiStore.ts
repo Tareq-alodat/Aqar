@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { BBox } from "~/shared/geo";
+import type { BBox } from "~/kernel/shared/geo";
 
 /**
  * Client-only UI state of the map page (SPEC §1: Zustand). Search state

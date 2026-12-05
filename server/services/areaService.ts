@@ -1,5 +1,5 @@
 import type { Knex } from "knex";
-import type { BBox } from "../../app/shared/geo";
+import type { BBox } from "../../app/kernel/shared/geo";
 
 /**
  * Admin areas for the map (SPEC §2.2, §5.2): which levels exist and from

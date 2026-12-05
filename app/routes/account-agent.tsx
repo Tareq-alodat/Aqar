@@ -1,11 +1,11 @@
 import { data, redirect, useActionData, useLoaderData, useNavigation, useSearchParams } from "react-router";
 import { ApplicationSteps, DocumentList, LicenseBadge, LicenseDates, RegistrationForm, RenewalForm, Section, type FormResult } from "~/components/agents/AgentForms";
-import { Notice } from "~/components/backoffice/parts";
-import { getT } from "~/i18n";
-import { useLocale, useT } from "~/i18n/useT";
-import { isStaffRole } from "~/shared/constants";
+import { Notice } from "~/kernel/components/backoffice/parts";
+import { getT } from "~/kernel/i18n";
+import { useLocale, useT } from "~/kernel/i18n/useT";
+import { isStaffRole } from "~/kernel/shared/constants";
 import { agentAnswerSchema, agentApplicationSchema, agentIssueCodes, licenseRenewalSchema, renewalAnswerSchema } from "~/shared/schemas/agents";
-import { langParamsSchema } from "~/shared/schemas/routeParams";
+import { langParamsSchema } from "~/kernel/shared/schemas/routeParams";
 import {
   AGENT_HEADERS,
   AgentError,
@@ -16,9 +16,9 @@ import {
   submitRegistration,
   submitRenewal,
 } from "~/utils/agents.server";
-import { requireUser } from "~/utils/auth.server";
-import { auditContext } from "~/utils/backoffice.server";
-import { formatDay } from "~/utils/format";
+import { requireUser } from "~/kernel/utils/auth.server";
+import { auditContext } from "~/kernel/utils/backoffice.server";
+import { formatDay } from "~/kernel/utils/format";
 import type { Route } from "./+types/account-agent";
 
 /**

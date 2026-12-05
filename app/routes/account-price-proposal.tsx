@@ -1,9 +1,9 @@
 import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
 import { card, primaryButton, secondaryButton } from "~/components/form/types";
-import { useLocale, useT } from "~/i18n/useT";
+import { useLocale, useT } from "~/kernel/i18n/useT";
 import { listingPath } from "~/shared/listingUrl";
-import { formatPrice } from "~/utils/format";
-import { requireUser } from "~/utils/auth.server";
+import { formatPrice } from "~/kernel/utils/format";
+import { requireUser } from "~/kernel/utils/auth.server";
 import { decideProposal, getProposalForLister, StaffEditError } from "~/utils/priceProposals.server";
 import type { Route } from "./+types/account-price-proposal";
 

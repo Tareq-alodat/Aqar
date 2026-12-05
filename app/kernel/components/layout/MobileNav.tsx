@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router";
-import { useAuth } from "~/hooks/useAuth";
-import { useLocale, useT } from "~/i18n/useT";
-import { DEFAULT_COUNTRY } from "~/shared/countries";
+import { useAuth } from "~/kernel/hooks/useAuth";
+import { useLocale, useT } from "~/kernel/i18n/useT";
+import { DEFAULT_COUNTRY } from "~/kernel/shared/countries";
 
 /**
  * Mobile bottom navigation (SPEC §5.1). Phase 1 so far: Map, Add (milestone 6)

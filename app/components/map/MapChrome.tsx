@@ -1,8 +1,8 @@
 import { ArrowLeft, Layers, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { useLocale, useT } from "~/i18n/useT";
-import type { ActiveCountry } from "~/shared/countries";
-import type { BBox } from "~/shared/geo";
+import { useLocale, useT } from "~/kernel/i18n/useT";
+import type { ActiveCountry } from "~/kernel/shared/countries";
+import type { BBox } from "~/kernel/shared/geo";
 import { useMapUi } from "~/store/mapUiStore";
 import type { AreaSummary } from "./types";
 

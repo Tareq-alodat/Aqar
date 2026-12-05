@@ -1,4 +1,4 @@
-import { useT } from "~/i18n/useT";
+import { useT } from "~/kernel/i18n/useT";
 
 /**
  * Fixed notice on every staging page (docs/deploy/staging.md): this is a test version with demo data, and

@@ -1,8 +1,8 @@
 import { Bell, BriefcaseBusiness } from "lucide-react";
 import { Form, Link, useLocation, useRouteLoaderData } from "react-router";
-import { useAuth } from "~/hooks/useAuth";
+import { useAuth } from "~/kernel/hooks/useAuth";
 import type { loader as rootLoader } from "~/root";
-import { useLocale, useT } from "~/i18n/useT";
+import { useLocale, useT } from "~/kernel/i18n/useT";
 import { headerControl } from "./headerStyles";
 
 /**

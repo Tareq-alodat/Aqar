@@ -7,15 +7,15 @@ import {
   type GeoJSONSource,
   type MapLayerMouseEvent,
 } from "maplibre-gl";
-import "./mapSetup";
+import "../../kernel/components/map/mapSetup";
 import { useEffect, useRef } from "react";
 import { TerraDraw, TerraDrawPolygonMode } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
-import type { BBox } from "~/shared/geo";
-import type { Locale } from "~/shared/locales";
-import type { LngLatPair } from "~/shared/polyline";
-import { ATTRIBUTION, controlPosition, isTouchOnly, OWN, transformStyle, type BasemapTint } from "./mapStyle";
-import { makePinImage, PIN_IMAGE_EXPRESSION, PIN_TIP_OFFSET_PX, pinTextColor, themeColor } from "./pins";
+import type { BBox } from "~/kernel/shared/geo";
+import type { Locale } from "~/kernel/shared/locales";
+import type { LngLatPair } from "~/kernel/shared/polyline";
+import { ATTRIBUTION, controlPosition, isTouchOnly, OWN, transformStyle, type BasemapTint } from "../../kernel/components/map/mapStyle";
+import { makePinImage, PIN_IMAGE_EXPRESSION, PIN_TIP_OFFSET_PX, pinTextColor, themeColor } from "../../kernel/components/map/pins";
 import type { AreaLevelInfo, MapPoints, ViewChange } from "./types";
 
 export interface MapViewProps {

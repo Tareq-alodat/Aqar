@@ -1,15 +1,15 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation } from "react-router";
-import { useAuth } from "~/hooks/useAuth";
-import { useLocale, useT } from "~/i18n/useT";
-import type { AmenityTag, PropertyType, Furnished } from "~/shared/constants";
+import { useAuth } from "~/kernel/hooks/useAuth";
+import { useLocale, useT } from "~/kernel/i18n/useT";
+import type { AmenityTag, PropertyType, Furnished } from "~/kernel/shared/constants";
 import { hasField, typeConfig, type ApartmentStyle, type DetailField, type LandZoning } from "~/shared/propertyTypes";
-import { formatPhone, telHref, whatsappChatHref, whatsappShareHref } from "~/shared/contactLinks";
-import { useStaging } from "~/hooks/useStaging";
-import { DEFAULT_COUNTRY } from "~/shared/countries";
-import type { BBox } from "~/shared/geo";
-import { dirFor } from "~/shared/locales";
-import { formatNumber } from "~/utils/format";
+import { formatPhone, telHref, whatsappChatHref, whatsappShareHref } from "~/kernel/shared/contactLinks";
+import { useStaging } from "~/kernel/hooks/useStaging";
+import { DEFAULT_COUNTRY } from "~/kernel/shared/countries";
+import type { BBox } from "~/kernel/shared/geo";
+import { dirFor } from "~/kernel/shared/locales";
+import { formatNumber } from "~/kernel/utils/format";
 
 const DetailMap = lazy(() => import("./DetailMap"));
 const noSubscribe = () => () => {};

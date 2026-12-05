@@ -1,5 +1,5 @@
 import type { ControlPosition, ExpressionSpecification, StyleSpecification } from "maplibre-gl";
-import type { Locale } from "~/shared/locales";
+import type { Locale } from "~/kernel/shared/locales";
 
 /**
  * Basemap (SPEC §1, §5): OpenFreeMap styles (no API key). Labels are rewritten

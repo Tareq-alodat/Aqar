@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodePolyline, encodePolyline } from "../polyline";
+import { decodePolyline, encodePolyline } from "../../kernel/shared/polyline";
 import { bboxSchema, cleanQuery, countFilters, decodePolygon, encodePolygon, parseMapSearch, polygonSchema, searchScope, searchTypes, toSearchParams } from "./mapSearch";
 
 const ring: Array<[number, number]> = [

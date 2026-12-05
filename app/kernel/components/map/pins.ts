@@ -1,5 +1,5 @@
 import type { ExpressionSpecification } from "maplibre-gl";
-import type { ListingType } from "~/shared/constants";
+import type { ListingType } from "~/kernel/shared/constants";
 
 /**
  * Price pin images (SPEC §5.2): a rounded pill per listing type, stretched by

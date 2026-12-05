@@ -1,13 +1,13 @@
 import { data, Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { AuthCard, authErrorText, SubmitButton } from "~/components/auth/AuthCard";
 import { DevQuickLoginPanel } from "~/components/dev/DevQuickLoginPanel";
-import { TextField } from "~/components/ui/TextField";
-import { getT } from "~/i18n";
-import { useLocale, useT } from "~/i18n/useT";
-import { safeNextPath } from "~/shared/nextPath";
+import { TextField } from "~/kernel/components/ui/TextField";
+import { getT } from "~/kernel/i18n";
+import { useLocale, useT } from "~/kernel/i18n/useT";
+import { safeNextPath } from "~/kernel/shared/nextPath";
 import { AUTH_ERROR_STATUS, fieldErrors, loginSchema, type AuthErrorCode } from "~/shared/schemas/auth";
-import { langParamsSchema } from "~/shared/schemas/routeParams";
-import { cookieHeaders, homePath } from "~/utils/auth.server";
+import { langParamsSchema } from "~/kernel/shared/schemas/routeParams";
+import { cookieHeaders, homePath } from "~/kernel/utils/auth.server";
 import { quickLoginUsers } from "~/utils/devQuickLogin.server";
 import type { Route } from "./+types/login";
 

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { TFunction } from "~/i18n";
-import { circleRing, type BBox } from "~/shared/geo";
-import type { Locale } from "~/shared/locales";
+import type { TFunction } from "~/kernel/i18n";
+import { circleRing, type BBox } from "~/kernel/shared/geo";
+import type { Locale } from "~/kernel/shared/locales";
 import { encodePolygon, searchScope, toSearchParams, type MapSearchState } from "~/shared/schemas/mapSearch";
 import { useMapUi } from "~/store/mapUiStore";
-import { shortPrice } from "~/utils/format";
+import { shortPrice } from "~/kernel/utils/format";
 import { fetchListings, fetchPathAt, fetchPoints, HttpError, RateLimitedError, type PointsResponse, type RequestArea } from "./api";
 import { createPathLoader } from "./areaPathLoader";
 import { canReuse, countInView, padBBox, pinsDisagree, pinsToDraw, roundBBox, searchBBoxAfterMove, type PointsCacheEntry } from "./pointsCache";

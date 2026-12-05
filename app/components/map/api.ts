@@ -1,6 +1,6 @@
-import type { BBox } from "~/shared/geo";
-import type { Locale } from "~/shared/locales";
-import type { LngLatPair } from "~/shared/polyline";
+import type { BBox } from "~/kernel/shared/geo";
+import type { Locale } from "~/kernel/shared/locales";
+import type { LngLatPair } from "~/kernel/shared/polyline";
 import { toSearchParams, type LngLat, type RadiusKm, type SearchFilters, type Sort } from "~/shared/schemas/mapSearch";
 import type { AreaSuggestion, AreaSummary, ListingsPage, MapPoints } from "./types";
 

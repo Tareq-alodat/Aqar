@@ -1,8 +1,8 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import multer from "multer";
 import { z } from "zod";
-import { MAX_UPLOAD_BYTES } from "../../app/shared/constants";
-import { DEFAULT_COUNTRY, toCountryCode } from "../../app/shared/countries";
+import { MAX_UPLOAD_BYTES } from "../../app/kernel/shared/constants";
+import { DEFAULT_COUNTRY, toCountryCode } from "../../app/kernel/shared/countries";
 import { reorderSchema, saveStepSchema, submitSchema, typeStepSchema } from "../../app/shared/schemas/listingForm";
 import { requireAuth } from "../kernel";
 import { ImageError } from "../kernel";

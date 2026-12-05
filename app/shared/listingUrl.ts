@@ -1,4 +1,4 @@
-import type { Locale } from "./locales";
+import type { Locale } from "../kernel/shared/locales";
 
 /** Listing detail URLs (SPEC §6): `/ar/property/{id}-{slug}`. */
 

@@ -1,6 +1,6 @@
 import { useEffect, useId } from "react";
 import { ListingCard } from "~/components/listing/ListingCard";
-import { useT } from "~/i18n/useT";
+import { useT } from "~/kernel/i18n/useT";
 import { SORTS, type Sort } from "~/shared/schemas/mapSearch";
 import { useMapUi } from "~/store/mapUiStore";
 import type { ListingsPage } from "./types";

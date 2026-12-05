@@ -9,11 +9,11 @@ import {
   SupervisorProfileFields,
   TextAreaField,
   type ProfileValues,
-} from "~/components/backoffice/parts";
+} from "~/kernel/components/backoffice/parts";
 import { AvailabilityBadge, LeavePanel, todayInJordan, WorkloadText, type LeaveResult } from "~/components/backoffice/availability";
-import { useLocale, useT } from "~/i18n/useT";
+import { useLocale, useT } from "~/kernel/i18n/useT";
 import { capacitySchema, issueCodes, scopesSchema, supervisorActiveSchema, supervisorUpdateSchema } from "~/shared/schemas/backoffice";
-import { auditContext, BACKOFFICE_HEADERS, idParam, leaveAction, requireStaff } from "~/utils/backoffice.server";
+import { auditContext, BACKOFFICE_HEADERS, idParam, leaveAction, requireStaff } from "~/kernel/utils/backoffice.server";
 import {
   AvailabilityError,
   backupCandidates,

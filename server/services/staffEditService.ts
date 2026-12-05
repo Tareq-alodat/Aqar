@@ -1,5 +1,5 @@
 import type { Knex } from "knex";
-import type { ListingStatus, ReturnField } from "../../app/shared/constants";
+import type { ListingStatus, ReturnField } from "../../app/kernel/shared/constants";
 import { hasAtMostDecimals, type DraftView, type SaveStep } from "../../app/shared/schemas/listingForm";
 import { recordAudit, type AuditValue } from "../kernel";
 import { getCountrySubmissionInfo } from "../kernel";

@@ -8,7 +8,7 @@ import { RateLimiterMemory } from "rate-limiter-flexible";
 import sharp from "sharp";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { DRAFT_LIMIT } from "../../app/shared/constants";
+import { DRAFT_LIMIT } from "../../app/kernel/shared/constants";
 import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
 import { DEV_PASSWORD, seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";

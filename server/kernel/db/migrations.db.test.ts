@@ -1,7 +1,7 @@
 import type { Knex } from "knex";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import * as C from "../../../app/shared/constants";
-import { PHONE_RULES } from "../../../app/shared/phone";
+import * as C from "../../../app/kernel/shared/constants";
+import { PHONE_RULES } from "../../../app/kernel/shared/phone";
 import { createTestDb } from "../../db/test/testDb";
 import { truncateForDev } from "./devTruncate";
 
@@ -87,7 +87,7 @@ describe("migrations", () => {
   });
 });
 
-describe("CHECK constraints match app/shared/constants.ts", () => {
+describe("CHECK constraints match app/kernel/shared/constants.ts", () => {
   it.each([
     ["properties", "status", C.LISTING_STATUSES],
     ["properties", "property_type", C.PROPERTY_TYPES],

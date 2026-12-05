@@ -11,10 +11,10 @@ import {
   type LocationPrecision,
   type RentPeriod,
   type Role,
-} from "../../app/shared/constants";
+} from "../../app/kernel/shared/constants";
 import type { ApartmentStyle, LandZoning } from "../../app/shared/propertyTypes";
-import type { BBox } from "../../app/shared/geo";
-import type { Locale } from "../../app/shared/locales";
+import type { BBox } from "../../app/kernel/shared/geo";
+import type { Locale } from "../../app/kernel/shared/locales";
 import { publicAddress } from "../../app/shared/schemas/address";
 import { getCountryAddressFields } from "../kernel";
 import { resolveContactNumber, type ContactNumber } from "./contactService";

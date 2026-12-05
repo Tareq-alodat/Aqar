@@ -1,5 +1,5 @@
-import { useLocale, useT } from "~/i18n/useT";
-import type { PartialCompanyLegal } from "~/shared/companyLegal";
+import { useLocale, useT } from "~/kernel/i18n/useT";
+import type { PartialCompanyLegal } from "~/kernel/shared/companyLegal";
 
 /**
  * The operating company's legal details (SPEC §20): legal name, commercial

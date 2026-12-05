@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { MAX_UPLOAD_BYTES, type AgentDocumentKind, type AgentDocumentType } from "../../app/shared/constants";
+import { MAX_UPLOAD_BYTES, type AgentDocumentKind, type AgentDocumentType } from "../../app/kernel/shared/constants";
 import { ImageError, processDocumentImage } from "../kernel";
 
 /**

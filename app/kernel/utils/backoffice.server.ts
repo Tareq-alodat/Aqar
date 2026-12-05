@@ -1,11 +1,11 @@
 import { data, redirect, type AppLoadContext } from "react-router";
-import type { StaffRole } from "~/shared/constants";
-import { localeFromPathname } from "~/shared/locales";
+import type { StaffRole } from "~/kernel/shared/constants";
+import { localeFromPathname } from "~/kernel/shared/locales";
 import type { LeaveResult } from "~/components/backoffice/availability";
 import { idParamSchema, issueCodes, leaveSchema } from "~/shared/schemas/backoffice";
-import { AvailabilityError, cancelLeave, recordLeave } from "../../server/services/availabilityService";
-import { getStaffAccess, type Actor } from "../../server/kernel/services/scopeService";
-import { hashIp } from "../../server/kernel/services/tokenService";
+import { AvailabilityError, cancelLeave, recordLeave } from "../../../server/services/availabilityService";
+import { getStaffAccess, type Actor } from "../../../server/kernel/services/scopeService";
+import { hashIp } from "../../../server/kernel/services/tokenService";
 import { changePasswordPath, requireUser } from "./auth.server";
 
 /**

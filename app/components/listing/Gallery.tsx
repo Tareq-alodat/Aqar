@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { useLocale, useT } from "~/i18n/useT";
-import { dirFor } from "~/shared/locales";
+import { useLocale, useT } from "~/kernel/i18n/useT";
+import { dirFor } from "~/kernel/shared/locales";
 
 export interface GalleryImage {
   url: string;

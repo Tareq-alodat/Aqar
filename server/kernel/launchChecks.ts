@@ -1,4 +1,4 @@
-import type { CompanyLegal, PartialCompanyLegal } from "../../app/shared/companyLegal";
+import type { CompanyLegal, PartialCompanyLegal } from "../../app/kernel/shared/companyLegal";
 
 /**
  * Production launch guard (SPEC §20): the server refuses to start in

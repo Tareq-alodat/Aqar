@@ -1,4 +1,4 @@
-import { PHOTO_MAX_EDGE } from "~/shared/constants";
+import { PHOTO_MAX_EDGE } from "~/kernel/shared/constants";
 import type { DraftView, MissingField, SaveStep, SubmitInput } from "~/shared/schemas/listingForm";
 
 /** Client for /api/v1/my/listings (submit wizard). Errors carry the API's error code. */

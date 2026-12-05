@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { AGENT_REQUEST_FIELDS, APPLICANT_TYPES, MODERATION_REASON_MAX } from "../constants";
-import { toWesternDigits } from "../digits";
-import { normalizePhone } from "../phone";
+import { AGENT_REQUEST_FIELDS, APPLICANT_TYPES, MODERATION_REASON_MAX } from "../../kernel/shared/constants";
+import { toWesternDigits } from "../../kernel/shared/digits";
+import { normalizePhone } from "../../kernel/shared/phone";
 
 /**
  * Agent registration and office licence renewal (SPEC §3, milestone 7c), shared by

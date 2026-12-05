@@ -1,5 +1,5 @@
-import type { RentPeriod } from "~/shared/constants";
-import type { Locale } from "~/shared/locales";
+import type { RentPeriod } from "~/kernel/shared/constants";
+import type { Locale } from "~/kernel/shared/locales";
 
 /**
  * Price formatting (SPEC §5.2, CLAUDE.md rule 5): the country's currency and

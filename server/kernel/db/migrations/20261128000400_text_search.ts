@@ -5,7 +5,7 @@ import type { Knex } from "knex";
  * full-text search.
  *
  * - `aqar_normalize_ar(text)`: the normalization used when indexing and on the
- *   query (twin of `normalizeSearchText` in app/shared/normalizeText.ts).
+ *   query (twin of `normalizeSearchText` in app/kernel/shared/normalizeText.ts).
  * - `aqar_strip_contacts(text)`: removes contact details (SPEC §8.1) from
  *   normalized text, so they are never indexed. Uses a snapshot of the TypeScript detector's
  *   patterns; when those change, add a migration that re-creates this function

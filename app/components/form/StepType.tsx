@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useT } from "~/i18n/useT";
-import { LISTING_TYPES, type ListingType, type PropertyType, type RentPeriod } from "~/shared/constants";
+import { useT } from "~/kernel/i18n/useT";
+import { LISTING_TYPES, type ListingType, type PropertyType, type RentPeriod } from "~/kernel/shared/constants";
 import { groupOf, possibleRentPeriods, PROPERTY_GROUPS, typeConfig, typesInGroup, type PropertyGroup } from "~/shared/propertyTypes";
 import type { TypeStep } from "~/shared/schemas/listingForm";
 

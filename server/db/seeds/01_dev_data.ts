@@ -1,7 +1,7 @@
 import { currentAppEnv } from "../../kernel";
 import path from "node:path";
 import type { Knex } from "knex";
-import { AMENITY_TAGS, type PropertyType, type ListingStatus, type ListingType, type ReturnField } from "../../../app/shared/constants";
+import { AMENITY_TAGS, type PropertyType, type ListingStatus, type ListingType, type ReturnField } from "../../../app/kernel/shared/constants";
 import { COMMISSION_TERMS_VERSION } from "../../../app/shared/terms";
 import { env, requireSecrets } from "../../kernel";
 import { protectPhone } from "../../kernel";
@@ -187,7 +187,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
 
   const passwordHash = await hashPassword(DEV_PASSWORD);
   let phoneSeq = 0;
-  // Demo range only (app/shared/phone.ts, DEMO_PHONE): 079 000 1001, 079 000 1002, … — never a real person's number.
+  // Demo range only (app/kernel/shared/phone.ts, DEMO_PHONE): 079 000 1001, 079 000 1002, … — never a real person's number.
   // Fixed blocks elsewhere: supervisors 079 000 01XX, applicants 079 000 03XX, contact numbers 079 000 90XX.
   const phone = () => `079000${1000 + ++phoneSeq}`;
   const user = async (email: string, name: string, role: "super_admin" | "supervisor" | "agent" | "owner", companyId: number | null = null) => {

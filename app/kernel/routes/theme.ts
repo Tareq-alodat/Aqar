@@ -1,6 +1,6 @@
 import { data } from "react-router";
-import { themeFormSchema } from "~/shared/schemas/theme";
-import { themeCookie } from "~/utils/theme.server";
+import { themeFormSchema } from "~/kernel/shared/schemas/theme";
+import { themeCookie } from "~/kernel/utils/theme.server";
 import type { Route } from "./+types/theme";
 
 export async function action({ request }: Route.ActionArgs) {

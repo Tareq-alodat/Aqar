@@ -1,10 +1,10 @@
 import { typeConfig } from "~/shared/propertyTypes";
 import { lazy, Suspense, useMemo, useState, useSyncExternalStore } from "react";
 import type { AreaSummary } from "~/components/map/types";
-import { useTheme } from "~/hooks/useTheme";
-import { useLocale, useT } from "~/i18n/useT";
-import type { BBox } from "~/shared/geo";
-import { dirFor } from "~/shared/locales";
+import { useTheme } from "~/kernel/hooks/useTheme";
+import { useLocale, useT } from "~/kernel/i18n/useT";
+import type { BBox } from "~/kernel/shared/geo";
+import { dirFor } from "~/kernel/shared/locales";
 import type { DraftView, LngLat, LocationStep } from "~/shared/schemas/listingForm";
 import type { FieldErrors } from "./api";
 import { card, field, type WizardData, type WizardField, type WizardIdentifier } from "./types";

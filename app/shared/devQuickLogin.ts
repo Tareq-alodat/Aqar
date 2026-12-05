@@ -1,4 +1,4 @@
-import { ROLES, type Role } from "./constants";
+import { ROLES, type Role } from "../kernel/shared/constants";
 import type { LicenseStatus } from "./license";
 
 /**

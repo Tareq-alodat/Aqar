@@ -1,5 +1,5 @@
-import type { PropertyType, ListingType, RentPeriod } from "~/shared/constants";
-import type { BBox } from "~/shared/geo";
+import type { PropertyType, ListingType, RentPeriod } from "~/kernel/shared/constants";
+import type { BBox } from "~/kernel/shared/geo";
 
 /** Client-side mirrors of the /api/v1 map payloads (server/services/searchService.ts, areaService.ts). */
 

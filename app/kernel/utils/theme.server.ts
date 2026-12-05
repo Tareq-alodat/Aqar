@@ -1,5 +1,5 @@
 import { createCookie } from "react-router";
-import { DEFAULT_THEME, themeSchema, type Theme } from "~/shared/schemas/theme";
+import { DEFAULT_THEME, themeSchema, type Theme } from "~/kernel/shared/schemas/theme";
 
 export const themeCookie = createCookie("theme", {
   path: "/",

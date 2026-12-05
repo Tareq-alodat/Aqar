@@ -1,4 +1,4 @@
-import type { Locale } from "~/shared/locales";
+import type { Locale } from "~/kernel/shared/locales";
 import ar from "./ar.json";
 import en from "./en.json";
 import { createT, type Dictionary, type TFunction } from "./translate";

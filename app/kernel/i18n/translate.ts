@@ -1,4 +1,4 @@
-import type { Locale } from "~/shared/locales";
+import type { Locale } from "~/kernel/shared/locales";
 
 export type Dictionary = { [key: string]: string | Dictionary };
 export type TranslateParams = Record<string, string | number>;

@@ -1,8 +1,8 @@
 import { KeyRound } from "lucide-react";
 import { useId, useMemo, useState, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
-import { TextField } from "~/components/ui/TextField";
-import type { TFunction } from "~/i18n";
-import { useLocale, useT } from "~/i18n/useT";
+import { TextField } from "~/kernel/components/ui/TextField";
+import type { TFunction } from "~/kernel/i18n";
+import { useLocale, useT } from "~/kernel/i18n/useT";
 import { BACKOFFICE_ERROR_CODES, PHONE_COUNTRIES } from "~/shared/schemas/backoffice";
 
 /** Translated text for a back-office error code (unknown codes → the generic form error). */

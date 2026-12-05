@@ -1,7 +1,7 @@
 import { data, useLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
 import { Wizard } from "~/components/form/Wizard";
-import { getT } from "~/i18n";
-import { langParamsSchema } from "~/shared/schemas/routeParams";
+import { getT } from "~/kernel/i18n";
+import { langParamsSchema } from "~/kernel/shared/schemas/routeParams";
 import { loadEditListing, PRIVATE_HEADERS } from "~/utils/submission.server";
 import type { Route } from "./+types/listing-edit";
 

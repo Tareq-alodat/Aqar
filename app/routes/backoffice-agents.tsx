@@ -2,10 +2,10 @@ import { BadgeCheck, Building2, User } from "lucide-react";
 import { data, Link, useLoaderData } from "react-router";
 import { LicenseBadge, LicenseDates } from "~/components/agents/AgentForms";
 import { Flag, Waiting } from "~/components/backoffice/moderation";
-import { useLocale, useT } from "~/i18n/useT";
+import { useLocale, useT } from "~/kernel/i18n/useT";
 import { agentQueueQuerySchema } from "~/shared/schemas/agents";
 import { agentQueueCounts, listAgentQueue, listCompanyLicenses, type AgentQueue } from "~/utils/agents.server";
-import { BACKOFFICE_HEADERS, requireStaff } from "~/utils/backoffice.server";
+import { BACKOFFICE_HEADERS, requireStaff } from "~/kernel/utils/backoffice.server";
 import type { Route } from "./+types/backoffice-agents";
 
 /**

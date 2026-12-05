@@ -1,8 +1,8 @@
 import { data, useLoaderData } from "react-router";
-import { useT } from "~/i18n/useT";
-import { OPEN_LISTING_STATUSES } from "~/shared/constants";
+import { useT } from "~/kernel/i18n/useT";
+import { OPEN_LISTING_STATUSES } from "~/kernel/shared/constants";
 import { agentQueueCounts } from "~/utils/agents.server";
-import { BACKOFFICE_HEADERS, requireStaff } from "~/utils/backoffice.server";
+import { BACKOFFICE_HEADERS, requireStaff } from "~/kernel/utils/backoffice.server";
 import type { Route } from "./+types/backoffice-home";
 
 export function headers() {

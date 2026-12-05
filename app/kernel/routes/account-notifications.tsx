@@ -2,13 +2,13 @@ import { Bell } from "lucide-react";
 import { useEffect } from "react";
 import { data, Link, useFetcher, useLoaderData } from "react-router";
 import { joinList } from "~/components/backoffice/moderation";
-import { getT } from "~/i18n";
-import { useLocale, useT } from "~/i18n/useT";
-import { langParamsSchema } from "~/shared/schemas/routeParams";
-import { requireUser } from "~/utils/auth.server";
-import { formatDay } from "~/utils/format";
-import { listNotifications, markRead, unreadCount } from "~/utils/notifications.server";
-import type { NotificationView } from "~/utils/notifications.server";
+import { getT } from "~/kernel/i18n";
+import { useLocale, useT } from "~/kernel/i18n/useT";
+import { langParamsSchema } from "~/kernel/shared/schemas/routeParams";
+import { requireUser } from "~/kernel/utils/auth.server";
+import { formatDay } from "~/kernel/utils/format";
+import { listNotifications, markRead, unreadCount } from "~/kernel/utils/notifications.server";
+import type { NotificationView } from "~/kernel/utils/notifications.server";
 import type { Route } from "./+types/account-notifications";
 
 /**

@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { PROPERTY_TYPES, LISTING_TYPES, type PropertyType, type ListingType } from "../constants";
+import { PROPERTY_TYPES, LISTING_TYPES, type PropertyType, type ListingType } from "../../kernel/shared/constants";
 import { groupOf, PROPERTY_GROUPS, type PropertyGroup } from "../propertyTypes";
-import { ACTIVE_COUNTRIES, toCountryCode } from "../countries";
-import type { BBox } from "../geo";
-import { decodePolyline, encodePolyline, type LngLatPair } from "../polyline";
+import { ACTIVE_COUNTRIES, toCountryCode } from "../../kernel/shared/countries";
+import type { BBox } from "../../kernel/shared/geo";
+import { decodePolyline, encodePolyline, type LngLatPair } from "../../kernel/shared/polyline";
 
 /**
  * Map search state (SPEC §5.2–5.4). One definition for the URL (`useMapUrlState`),

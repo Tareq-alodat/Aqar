@@ -1,6 +1,6 @@
 import { useFetchers, useRouteLoaderData } from "react-router";
 import type { loader as rootLoader } from "~/root";
-import { DEFAULT_THEME, themeSchema, type Theme } from "~/shared/schemas/theme";
+import { DEFAULT_THEME, themeSchema, type Theme } from "~/kernel/shared/schemas/theme";
 
 /** Current theme, including one being submitted by the toggle (so the map switches with the page). */
 export function useTheme(): Theme {

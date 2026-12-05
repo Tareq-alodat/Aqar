@@ -1,14 +1,14 @@
 import { BadgeCheck, CircleAlert, Clock, FileText, Image as ImageIcon } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Form } from "react-router";
-import { Notice, PrimaryButton, SelectField } from "~/components/backoffice/parts";
-import { TextField } from "~/components/ui/TextField";
-import type { TFunction } from "~/i18n";
-import { useLocale, useT } from "~/i18n/useT";
-import { AGENT_DOCUMENT_LIMITS, type AgentDocumentKind, type AgentRequestField, type ApplicantType } from "~/shared/constants";
+import { Notice, PrimaryButton, SelectField } from "~/kernel/components/backoffice/parts";
+import { TextField } from "~/kernel/components/ui/TextField";
+import type { TFunction } from "~/kernel/i18n";
+import { useLocale, useT } from "~/kernel/i18n/useT";
+import { AGENT_DOCUMENT_LIMITS, type AgentDocumentKind, type AgentRequestField, type ApplicantType } from "~/kernel/shared/constants";
 import type { LicenseStatus } from "~/shared/license";
 import { AGENT_ERROR_CODES } from "~/shared/schemas/agents";
-import { formatDay } from "~/utils/format";
+import { formatDay } from "~/kernel/utils/format";
 
 /** Translated text for an agent error code (unknown codes → the generic form error). */
 export function agentErrorText(t: TFunction, code: string | undefined): string | undefined {

@@ -1,11 +1,11 @@
 import { Router, type Response } from "express";
 import { z } from "zod";
-import { DEFAULT_COUNTRY, toCountryCode } from "../../app/shared/countries";
-import { DEFAULT_LOCALE } from "../../app/shared/locales";
+import { DEFAULT_COUNTRY, toCountryCode } from "../../app/kernel/shared/countries";
+import { DEFAULT_LOCALE } from "../../app/kernel/shared/locales";
 import { AUTH_ERROR_STATUS, fieldErrors, loginSchema, registerSchema } from "../../app/shared/schemas/auth";
 import { changePasswordSchema, issueCodes } from "../../app/shared/schemas/backoffice";
-import { activeCountrySchema, localeSchema } from "../../app/shared/schemas/routeParams";
-import { DEFAULT_THEME, themeSchema } from "../../app/shared/schemas/theme";
+import { activeCountrySchema, localeSchema } from "../../app/kernel/shared/schemas/routeParams";
+import { DEFAULT_THEME, themeSchema } from "../../app/kernel/shared/schemas/theme";
 import { appendCookies, requestMeta, setSessionCookies } from "../kernel";
 import { requireAuth } from "../kernel";
 import type { AuthCookies } from "../kernel";

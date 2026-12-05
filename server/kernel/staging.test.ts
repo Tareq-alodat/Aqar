@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { demoPhonesOnlyActive, isDemoPhone, normalizePhone, setDemoPhonesOnly } from "../../app/shared/phone";
+import { demoPhonesOnlyActive, isDemoPhone, normalizePhone, setDemoPhonesOnly } from "../../app/kernel/shared/phone";
 import { resolveAppEnv } from "./appEnv";
 import { devQuickLoginEnabled, stagingConfig, type Env } from "./env";
 import { stagingProblems } from "./launchChecks";

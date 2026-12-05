@@ -10,18 +10,18 @@ import {
   useRouteLoaderData,
 } from "react-router";
 import type { Route } from "./+types/root";
-import { useLocale, useT } from "./i18n/useT";
-import { BRAND, BRAND_ICONS } from "./shared/brand";
-import { DEFAULT_COUNTRY } from "./shared/countries";
-import { DEFAULT_LOCALE, dirFor, localeFromPathname } from "./shared/locales";
+import { useLocale, useT } from "./kernel/i18n/useT";
+import { BRAND, BRAND_ICONS } from "./kernel/shared/brand";
+import { DEFAULT_COUNTRY } from "./kernel/shared/countries";
+import { DEFAULT_LOCALE, dirFor, localeFromPathname } from "./kernel/shared/locales";
 import type { ClientUser } from "./shared/schemas/auth";
-import { DEFAULT_THEME, themeSchema } from "./shared/schemas/theme";
-import { skipSearchOnlyRevalidation } from "./utils/revalidate";
+import { DEFAULT_THEME, themeSchema } from "./kernel/shared/schemas/theme";
+import { skipSearchOnlyRevalidation } from "./kernel/utils/revalidate";
 import { loadCompanyLegal } from "./utils/company.server";
-import { getTheme } from "./utils/theme.server";
-import { unreadCount } from "./utils/notifications.server";
-import { StagingBanner } from "./components/layout/StagingBanner";
-import { setDemoPhonesOnly } from "./shared/phone";
+import { getTheme } from "./kernel/utils/theme.server";
+import { unreadCount } from "./kernel/utils/notifications.server";
+import { StagingBanner } from "./kernel/components/layout/StagingBanner";
+import { setDemoPhonesOnly } from "./kernel/shared/phone";
 import "./app.css";
 
 export const shouldRevalidate = skipSearchOnlyRevalidation;
@@ -62,7 +62,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const locale = data?.locale ?? DEFAULT_LOCALE;
   const theme = usePendingTheme() ?? data?.theme ?? DEFAULT_THEME;
   const staging = data?.staging ?? false;
-  // The browser validates phones like the server: demo numbers only on staging (app/shared/phone.ts).
+  // The browser validates phones like the server: demo numbers only on staging (app/kernel/shared/phone.ts).
   setDemoPhonesOnly(staging);
 
   return (

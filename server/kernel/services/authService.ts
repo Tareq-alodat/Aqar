@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Knex } from "knex";
-import type { Role } from "../../../app/shared/constants";
-import type { Locale } from "../../../app/shared/locales";
-import type { Theme } from "../../../app/shared/schemas/theme";
+import type { Role } from "../../../app/kernel/shared/constants";
+import type { Locale } from "../../../app/kernel/shared/locales";
+import type { Theme } from "../../../app/kernel/shared/schemas/theme";
 import type { AuthSecrets, Secrets } from "../env";
 import { recordAudit } from "./auditService";
 import { protectPhone } from "./cryptoService";
