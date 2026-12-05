@@ -549,35 +549,46 @@ Offers moved into phase 1 (§21). Larger later-phase items are in §27 (and fina
 - Loading skeletons, empty states, toasts.
 ---
 
-## 15. Folder structure
+## 15. Folder structure and modules (milestone M-arch)
 
-```
-/app                      # React Router v7 app
-  /routes                 # file routes: $lang.$country.map, $lang.property.$id, $lang.backoffice.*, ...
-  /components
-    /map                  # MapView, PricePin, ClusterLayer, DrawControl, BottomSheet
-    /listing              # ListingCard, Gallery, FeaturesGrid, ContactBox
-    /form                 # SubmitWizard steps
-    /ui                   # buttons, inputs, toasts, skeletons
-  /hooks                  # useMapUrlState, useAuth, useFavorites
-  /store                  # zustand stores
-  /i18n                   # ar.json, en.json, i18n setup
-  /shared/schemas         # zod schemas shared client/server
-  /utils                  # formatPrice, formatArea, shortPrice
-/server
-  /api                    # express routers under /api/v1
-  /services               # listingService, mapService, contactService, cryptoService, storageService
-  /db
-    /migrations
-    /seeds
-  /middleware             # auth, rbac, rateLimit, validate, csrf
-  index.ts                # express + react-router handler (+ socket.io in P2)
-/scripts                  # import-boundaries.ts, generate-sitemap.ts
-/data/boundaries/JO       # GeoJSON boundary files + manifest.json + SOURCES.md
-/docs                     # SPEC.md, decisions
-docker-compose.yml        # postgis/postgis
-.env.example
-```
+**Modular monolith:** one server and one database, split into modules with strict boundaries. The full plan, with today's dependency graph, the violations and the move order, is in **`docs/architecture/modules.md`** (M-arch, approval pending; no code has moved yet).
+
+- **Modules:**
+  - identity;
+  - geo (areas, boundaries, nearby places);
+  - listings (taxonomy, wizard, images, identifiers/DLS);
+  - search & map;
+  - moderation & supervisors;
+  - agents & licences;
+  - risk & compliance;
+  - enquiries & viewings;
+  - payments;
+  - deals & commission;
+  - intelligence;
+  - messaging & social;
+  - public content (area pages, calculators, guides, terms).
+- **Shared kernel:** db, auth/sessions, i18n, config/settings, audit/status_history, area scope, feature flags, notification channels, files and crypto, design tokens/UI kit (including the map kit). The kernel imports no module.
+- **Composition root:** server startup, API mounting, load context, domain-event wiring, `app/root.tsx`, `app/routes.ts`. It is the only code that imports every module.
+- **Rules:**
+  - Each module has one public entry: `server/modules/<name>/index.ts`; `app/modules/<name>/index.ts` (UI) and `shared.ts` (isomorphic; the only part the server may import from `app/`).
+  - Other modules import only those entries.
+  - A module reads and writes only its own tables (owner map `server/kernel/db/tableOwners.ts`). Other data goes through the owner's functions or read-only query builders. Writes always go through the owner.
+  - Cycles are broken with ports (injected by the composition root) or in-process, same-transaction domain events.
+  - The existing client/server guards apply per module.
+- **Layout:**
+  ```
+  app/      root.tsx, routes.ts, kernel/, modules/<name>/{index.ts, shared.ts, routes/, components/, *.server.ts}
+  server/   app/ (composition), kernel/ (incl. db/migrations — one Knex folder), modules/<name>/{index.ts, api.ts, services/, jobs/, tests}
+  scripts/  e2e/ (Playwright core journeys)  data/  docs/
+  ```
+- **Enforcement:**
+  - dependency-cruiser rules and the ESLint rule `aqar/table-ownership` in CI;
+  - warnings until the last move, then errors;
+  - the warning count may only go down.
+- **Tests:**
+  - 5–6 Playwright core journeys in CI (map search with pins/list agreement, listing page, submit wizard to pending, supervisor approve, login and the dev quick login, back-office queue);
+  - each module's unit and DB tests runnable alone (`npm test -- --project <module>`, `npm run test:db -- --project <module>`).
+- **Moves:** one module per PR, after the tooling PR and the kernel/composition PR: intelligence → agents & licences → geo → moderation & supervisors → listings → search & map → identity → public content. No behaviour change in a move; all existing tests and the journeys pass unchanged.
 
 ---
 
