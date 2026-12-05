@@ -149,6 +149,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   await truncateForDev(knex, [
     "audit_log",
     "status_history",
+    "listing_indicator_snapshots",
     "notifications",
     "agent_application_documents",
     "agent_applications",

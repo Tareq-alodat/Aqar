@@ -118,6 +118,9 @@ describe("append-only audit log and status history", () => {
     expect(triggers.rows).toEqual([
       { tgname: "audit_log_no_change", tgenabled: "O" },
       { tgname: "audit_log_no_truncate", tgenabled: "O" },
+      // Asking-price snapshots (SPEC §28.7): the same append-only triggers.
+      { tgname: "listing_indicator_snapshots_no_change", tgenabled: "O" },
+      { tgname: "listing_indicator_snapshots_no_truncate", tgenabled: "O" },
       { tgname: "status_history_no_change", tgenabled: "O" },
       { tgname: "status_history_no_truncate", tgenabled: "O" },
     ]);
