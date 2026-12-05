@@ -19,20 +19,22 @@ Map-based real estate website for Jordan and the Gulf, Arabic-first (RTL) with E
 | Markets | Multi-country. Phase 1 launches **Jordan**; Saudi Arabia, Kuwait, UAE exist in the schema with `is_active = false` |
 | Currency | One currency per country (JOD, SAR, KWD, AED). Not selectable per listing. All searches are scoped to one country. |
 | Roles | `super_admin`, `supervisor` (AQAR employees with a geographic scope), `agent` (brokers and companies; registration needs approval), `owner`, `financier` [P2]; visitors browse without an account (§3). |
-| Supervisors | Every listing is **assigned to the supervisor whose scope contains its area**; all communication with interested users goes through that supervisor. Listers never receive buyers' contact details (§3, §8). |
+| Supervisors | Every listing is **assigned to the supervisor whose scope contains its area**; all communication with interested users goes through that supervisor. Listers never receive buyers' contact details (§3, §8); the one exception is the introduction notice (buyer's first name and family initial with the reference number, §22.3). |
 | Offers | **Phase 1**, through the supervisor; minimum offer per country (default 80 % of the listed price). The public sees only the number of approved offers and the highest approved amount — never names. Replaces the owner-chosen `offers_visibility` (§21). |
 | Location privacy | **Every listing is shown publicly as an approximate area** (~300 m), for all property types (no owner choice). The owner places the exact pin; the supervisor shares the exact location and map link with the client when a viewing is confirmed (§22). |
 | Dev environment | VS Code + Claude Code, PostgreSQL/PostGIS via Docker, `.env` for secrets |
-| Software & services | **All software is free / open source; only hosting is paid.** No paid third-party services or APIs. |
+| Software & services | **All software is free / open source; only hosting is paid.** No paid third-party services or APIs, with three approved exceptions, each behind a feature flag (§32) and off until its contract or approval: the payment provider's fees (eFAWATEERcom, §34), WhatsApp Business messages (Meta's per-message pricing, §33) and, after launch, an optional LLM with a monthly cost cap that switches it off (§37). |
+| Feature flags | Own table, read from memory, no external service (§32). New features are off in production and on in development until enabled. Flags never control security settings. |
+| Notifications | One channel layer for every notification: in-app now, email from milestone 15, WhatsApp prepared in milestone 8 and off until Meta approves the templates (§33). |
 | Hosting | **One Linux VPS** (provider TBD, e.g. GoDaddy VPS) running **Node 24 LTS** (app), **PostgreSQL 16 + PostGIS** (database) and **Caddy** (reverse proxy, automatic HTTPS). Port read from `process.env.PORT`. `engines.node` is `>=24 <25` (Node 24 LTS). |
 | Production database | PostgreSQL 16 + PostGIS **on the same VPS**, connected via `DATABASE_URL` (listening on localhost only), with the **`postgresql-contrib`** package installed (the `pg_trgm` extension used by text search, §5.6). Docker PostGIS (`docker-compose.yml`) is for local development. |
 | Image storage | Always behind the storage interface. **`LocalDiskStorage` in development and production** — on the VPS, files live on its disk under `UPLOAD_DIR` and are served at `/uploads`. |
 | Backups | **Nightly** `pg_dump` of the database and a copy of `UPLOAD_DIR` and `PRIVATE_UPLOAD_DIR` (private files, encrypted at rest: useless without `ENCRYPTION_KEY`, which is kept separately), kept off the VPS (destination TBD with the provider). |
-| Revenue model | **Commission on deals, paid by the lister only** (never the client), per lister type (§19.2): direct owners/developers 1 % of a sale, 3 % of the first year of an annual lease, 1 % of the first year of an investment lease (تضمين); real-estate companies and brokers 25 % of their declared commission, at least 0.5 % of the final price. No commission on renewals after the first year or on exchanges. **Short-term rentals** (daily/weekly/monthly, under a year): no commission, an **annual subscription per account** by number of listings (JOD 5–50, §19.3). All rates, minimums and tiers are per-country settings, stored per listing/deal when they apply; sales tax (16 %) added when registered. The lister gives **explicit consent** to the terms and the stated commission before submitting (§19.4). Supervisors earn a share of AQAR's collected commission (employee 0.5 %, collaborator 5 %, §19.5). Collected manually in phase 1 (bank transfer / CliQ, proof required, confirmed by super_admin); online payment [P2]. Waivers, downward price corrections, refunds and cancellations need super_admin approval. Terms `2026-12-v2` (`docs/legal/commission-terms-2026-12-v2.md`) go live with milestone 10b. Brokerage licensing and the terms need legal review per country before charging (§29.6). |
+| Revenue model | **Commission on deals, paid by the lister only** (the client never pays a commission), per lister type (§19.2): direct owners/developers 1 % of a sale, 3 % of the first year of an annual lease, 1 % of the first year of an investment lease (تضمين); real-estate companies and brokers 25 % of their declared commission, at least 0.5 % of the final price. No commission on renewals after the first year or on exchanges. **Short-term rentals** (daily/weekly/monthly, under a year): no commission, an **annual subscription per account** by number of listings (JOD 5–50, §19.3). All rates, minimums and tiers are per-country settings, stored per listing/deal when they apply; sales tax (16 %) added when registered. The lister gives **explicit consent** to the terms and the stated commission before submitting (§19.4). Supervisors earn a share of AQAR's collected commission (employee 0.5 %, collaborator 5 %, §19.5). **Separate service fee:** a remote viewing costs the buyer a service fee (JOD 5 including tax, per-country setting; free until online payment is live, §22.2); it is not a commission. **Online payment** through eFAWATEERcom (AQAR as a biller) in milestone 9b, live before launch (§34); the manual path (bank transfer / CliQ with proof, confirmed by the super_admin, §19.6) stays as a fallback. Waivers, downward price corrections, refunds and cancellations need super_admin approval. Terms `2026-12-v2` (`docs/legal/commission-terms-2026-12-v2.md`) go live with milestone 10b. Brokerage licensing and the terms need legal review per country before charging (§29.6). |
 | Social publishing | Approved listings are posted to the company's Facebook Page and Instagram business account per country; comments and DMs about them become enquiries for the supervisor (§30, milestone 13b). Meta Graph API (free); Meta business verification and app review first. Other networks [P2]. |
 | Currency | Listings stay in their country's currency. Other currencies are a **display conversion only**, marked "≈", no margin (§24). |
 | Financing | Phase 1: an estimate calculator on the listing page. Licensed banks and financial brokers as financing providers are **[P2]**; AQAR takes no fee from them (§25). |
-| Market intelligence | **Aqar Intelligence** (§28): phase 1 has reference baselines (seeded from public sources, replaced by platform data at 30+ approved listings) and per-listing indicators labelled "reference estimate, not an official valuation" (milestone 12b). Paid indicators, the Partner API and the public index are [P2]. Aggregated and anonymised only. |
+| Market intelligence | **Aqar Intelligence** (§28): phase 1 has reference baselines (seeded from public sources, replaced by platform data at 30+ approved listings), reference deals collected from real-estate offices (milestone 12a, §28.9), the **asking-price index** and per-listing indicators with honest confidence labels and a published methodology, labelled "reference estimate, not an official valuation" (milestone 12b, §28.2, §28.8), indicator history (§28.7), nearby places (12c, §35), heat maps (12d, §28.10) and public area pages (13, §6.1). Paid indicators, the Partner API and the public index are [P2]. Aggregated and anonymised only. |
 | AML/CFT | AQAR is a reporting entity under Law No. 20 of 2021 (§29): customer due diligence and risk flags at the deal stage (milestone 11), a `compliance_officer` with confidential cases (11b), no tipping off. Required at launch; legal points in §29.6. |
 | Workflows | **Fixed, predefined in code** (no configurable workflow/SLA/permission engine in phase 1). Every status change is stored with actor, time and reason, so an engine can be added later (§26). |
 | Text search | **PostgreSQL only**: full-text search (`arabic` / `english` configs) + `pg_trgm` + an Arabic normalization function (§5.6). No Elasticsearch or paid search service. |
@@ -56,9 +58,9 @@ Map-based real estate website for Jordan and the Gulf, Arabic-first (RTL) with E
 - **i18n:** URL-prefixed locales `/ar/...` (default) and `/en/...`. Translation files `app/i18n/ar.json`, `app/i18n/en.json`. `<html lang dir>` set server-side from the locale.
 - **Images:** `sharp` on upload → WebP, max 2000 px long edge + 400 px thumbnail. Storage behind an interface: `LocalDiskStorage` (VPS disk under `UPLOAD_DIR`) in development and production. Code outside the storage service must not assume files live on local disk, so another backend can be added later without touching callers.
 - **Map:** `maplibre-gl` 6, built-in GeoJSON clustering, `terra-draw` (MapLibre adapter) for draw-to-search. Arabic labels: MapLibre 6 shapes Arabic and orders RTL text itself, so the (now deprecated) RTL text plugin is not loaded. Basemap labels are rewritten to the page language (`name:ar` / `name:en`, falling back to `name`). The map worker is served as a bundled asset (`setWorkerUrl`); pin images come from `setMissingStyleImageResolver`.
-- **Tiles:** **OpenFreeMap** (free, no API key); dark/light style URLs from `MAP_STYLE_URL_DARK` / `MAP_STYLE_URL_LIGHT`. Show the OpenFreeMap / OpenMapTiles / © OpenStreetMap attribution. Do **not** use `tile.openstreetmap.org` (usage policy) or paid tile providers.
-- **Scheduled jobs:** run inside the app process (one VPS process): overdue reminders every 15 minutes (§26), exchange rates daily (§24). No external scheduler or queue in phase 1.
-- **Testing:** Vitest (unit/service), Playwright (a few critical flows) — added from milestone 2 on.
+- **Tiles:** **OpenFreeMap** (free, no API key); dark/light style URLs from `MAP_STYLE_URL_DARK` / `MAP_STYLE_URL_LIGHT`. Show the OpenFreeMap / OpenMapTiles / © OpenStreetMap attribution. Do **not** use `tile.openstreetmap.org` (usage policy) or paid tile providers. The production tile source is confirmed before launch, with a **fallback style URL in the settings** so the map can switch without a deployment (§20.1).
+- **Scheduled jobs:** run inside the app process (one VPS process), each under a PostgreSQL advisory lock and idempotent: overdue and stalled-deal reminders every 15 minutes (§26), exchange rates daily (§24), payment reconciliation daily (§34), alert digests daily/weekly (§33), and the monthly jobs (indicator snapshots §28.7, nearby places §35). No external scheduler or queue in phase 1.
+- **Testing:** Vitest (unit/service, each module's tests runnable alone from M-arch) and Playwright: 5–6 core journeys in CI from M-arch (§18); more flows and the performance check in milestone 14.
 
 ---
 
@@ -161,8 +163,8 @@ Visitors (not logged in) can browse the map, view listings, call the listing's s
     - **During grace** the agent can still submit listings. The supervisor sees "licence expired – in grace period until <date>" on the agent's listings (queue flag and review screen). Approving them needs a "**renewal checked**" confirmation (audited).
     - **After the grace period** the agent **can't submit or resubmit** listings until a renewed licence is approved. Drafts are saved; existing listings stay and are flagged for the supervisor.
   - **Renewal:** any agent of the office submits the renewed licence: number, a **later** expiry date and a copy. It goes through the same queue, routing and decisions. Approval updates the office's licence and verification, which ends the reminders and the block.
-- **Lister types** (§19.1, milestone 10b): **direct owner** (incl. developers), **real-estate company** (as above) and **broker** — an unlicensed person listing others' properties, who registers **without licence documents**; staff verify identity and reputation by hand and record who, when and what (`identity_checked_by/at`, `identity_check_notes`). Brokers are enabled per country in the settings (`countries.brokers_enabled`). Brokers and companies declare, at registration and on each listing, that they **have the owner's consent** and that **their declared commission is their actual one**.
-- **Suspend / reactivate** (any user) — super_admin only, with a reason.
+- **Lister types** (§19.1, milestone 10b): **direct owner** (incl. developers), **real-estate company** (as above) and **broker** — an unlicensed person listing others' properties, who registers **without licence documents**; staff verify identity and reputation by hand and record who, when and what (`identity_checked_by/at`, `identity_check_notes`). Brokers are enabled per country by the `brokers` feature flag at country level (§32; it replaces the planned `countries.brokers_enabled` column, which was never built). Brokers and companies declare, at registration and on each listing, that they **have the owner's consent** and that **their declared commission is their actual one**.
+- **Suspend / reactivate** (any user) — super_admin only, with a reason (screen in milestone 7g).
 - **Status history** for every registration and account status change: actor, time, reason (§26).
 - `agent_applications (id, kind ENUM[registration, renewal], user_id FK, company_id FK nullable (renewal: the office; registration: set on approval), applicant_type ENUM[company, individual], company_name_ar, company_name_en, license_number, license_expires_on, commercial_registration_number, contact_phone_encrypted, contact_phone_hash, office_admin_area_id FK, status ENUM[submitted, under_review, info_requested, approved, rejected], status_reason, requested_fields text[], requested_snapshot jsonb (hashes), assigned_supervisor_id FK nullable, assigned_at, review_started_at, submitted_at, answered_at, decided_by FK, decided_at, created_at, updated_at)` and `agent_application_documents (id, application_id FK, kind ENUM[license, commercial_registration, other, logo], storage_key, content_type ENUM[image/webp, application/pdf], byte_size, sha256, uploaded_by, uploaded_at, removed_at, removed_by)`. `companies` gains `kind`, `commercial_registration_number`, `license_expires_on`, `license_verified_by`, `license_verified_at`, `license_reminded_on` and `office_admin_area_id` (licence number unique, case-insensitive).
 
@@ -171,7 +173,7 @@ Visitors (not logged in) can browse the map, view listings, call the listing's s
 ## 4. Listings
 
 ### 4.1 Fields
-**Basic:** `title_ar`, `title_en`, `description_ar`, `description_en` (at least one language required; the missing one falls back to the other on display), `property_type` (the taxonomy below; replaces `category`), `listing_type ENUM[sale, rent, exchange]`, `rent_period ENUM[daily, weekly, monthly, yearly]` (rent only; `daily`/`weekly` are short-term rentals, see below), `price numeric(14,3)` (null allowed only for `exchange`), `currency` (copied from country, not user input).
+**Basic:** `title_ar`, `title_en`, `description_ar`, `description_en` (**one language required, the other optional**: a title in Arabic or English is required today; from milestone 8 the lister picks the listing's primary language, its title is required and the other language is optional; the missing one falls back to the other on display). From milestone 8, `title_ar_machine_translated`, `title_en_machine_translated`, `description_ar_machine_translated`, `description_en_machine_translated` (bool, default false): set when the listing assistant (§37.3) translated the field, shown publicly as "مترجم آلياً / machine translated" until the lister edits that field, which clears the flag. `property_type` (the taxonomy below; replaces `category`), `listing_type ENUM[sale, rent, exchange]`, `rent_period ENUM[daily, weekly, monthly, yearly]` (rent only; `daily`/`weekly` are short-term rentals, see below), `price numeric(14,3)` (null allowed only for `exchange`), `currency` (copied from country, not user input).
 
 **Property taxonomy** (built before milestone 7d; config in `app/shared/propertyTypes.ts`, one source for the database value lists, the wizard, filters, search and cards). Two levels, group → type; the group is derived from the type, not stored:
 
@@ -190,7 +192,7 @@ Visitors (not logged in) can browse the map, view listings, call the listing's s
 - **Not a property listing:** selling a business (goodwill / key money, e.g. "salon for sale") is not accepted for now.
 - **Migration of existing rows:** house, apartment and villa keep their type; land gets zoning `other`; commercial becomes `shop`. Both are flagged (`needs_type_review`) for the reviewer, who corrects or confirms them on the review screen ("property type" card; assignee or super_admin; audited `listing_type_corrected`).
 
-**Features:** `area_sqm`, `bedrooms`, `bathrooms`, `floors`, `floor_number`, `age_years`, `parking`, `garden`, `pool`, `elevator`, `furnished ENUM[yes, no, partial]`, `amenities text[]` (from a fixed tag list in i18n), and from milestone 12b the optional `finishing` and `view` (fixed lists in i18n; they feed the value-range factors, §28.2). Which of them a listing has depends on its type (above).
+**Features:** `area_sqm`, `bedrooms`, `bathrooms`, `floors`, `floor_number`, `age_years`, `parking`, `garden`, `pool`, `elevator`, `furnished ENUM[yes, no, partial]`, `amenities text[]` (from a fixed tag list in i18n), and from milestone 12b the optional `finishing ENUM[super_deluxe, deluxe, standard, unfinished]` (exactly the values of the reference deals, §28.9, so the two data sets match) and `view` (a fixed list in i18n); both feed the value-range factors (§28.2). Which of them a listing has depends on its type (above).
 
 **Location:** `point geography(Point,4326)` (true pin), `display_point geography(Point,4326)`, `location_precision` (no longer a user setting: always `approximate`, enforced by a CHECK; the column stays for compatibility), `admin_area_id FK`, `address jsonb` (typed address fields per §2.3; replaces `street_ar/en`), `country_code FK`. Unit identifiers live in `property_identifiers` (§2.4).
 
@@ -204,7 +206,11 @@ Visitors (not logged in) can browse the map, view listings, call the listing's s
 
 **Purpose and consent (milestone 10b, §19.4):** `listing_purpose ENUM[sale, annual_lease, investment_lease, short_term_rent, exchange]` (sets `listing_type`; short-term = daily, weekly or monthly under a year), for companies and brokers `declared_commission_kind ENUM[percent, amount]` + `declared_commission_value`, the consent record in `listing_consents` (terms version, rule and expected amount shown, time, user), and `hidden_reason` (e.g. `subscription_expired`, §19.3). For terms `2026-12-v2` these replace the single `commission_rate`, which v1 listings keep.
 
-**Prices:** the asking price is `price`; the accepted offer amount and the final price live on the deal (§23) and are never written back over the asking price.
+**Prices:** the asking price is `price`; the accepted offer amount and the final price live on the deal (§23) and are never written back over the asking price. Every asking-price event (publish, price change, close) is also written to `listing_indicator_snapshots` (§28.7).
+
+**Visit and media (milestone 9, §22):** `visited_at` and `visit_id` (the "زارها مندوب عقار" badge, §22.4; cleared when it expires), `tour_video_url` (an unlisted YouTube link added by the supervisor with the lister's consent, §22.2).
+
+**Risk flags (milestone 7e-risk):** staff-only checks on a listing live in `listing_risk_flags` (§31); `needs_location_review` and `needs_type_review` move there (§31.2).
 
 **System:** `status`, `status_reason` (rejection or return reason; replaces `rejection_reason`), `is_featured`, `featured_requested_at`, `view_count`, `slug`, `published_at`, `created_at`, `updated_at`, `needs_location_review bool`, `close_reason ENUM[via_aqar, elsewhere, unavailable] nullable` and `closed_at` (why and when a published/reserved listing was taken off the market, §4.2).
 
@@ -224,7 +230,7 @@ Visitors (not logged in) can browse the map, view listings, call the listing's s
   - **Sold/rented elsewhere** (`elsewhere`) / **No longer available** (`unavailable`) → `archived`, no deal.
   - Archived listings that had enquiries are listed for the supervisor's follow-up (§19).
 - Overdue reviews (pending > 48 h) trigger reminders (§26).
-- **Review decisions** (milestone 7b): only the assigned supervisor or the super_admin decides; another supervisor whose scope contains the listing can open it read-only. Staff never decide on their own listing (the super_admin included). Each decision updates the listing, writes `status_history` and `audit_log` and notifies the lister (in-app; email from milestone 15) in one transaction. Reject and return need a reason (shown to the lister); return also names the fields to change (type, title, description, price, features, amenities, pin, address, identifiers, photos, phone), and the reviewer may add a note for the next reviewer (staff only). Approving a listing flagged for location review needs an explicit "location checked"; approving one with contact details in its text needs an explicit "publish anyway" (they stay masked publicly, §8.1) — otherwise the reviewer returns it.
+- **Review decisions** (milestone 7b): only the assigned supervisor or the super_admin decides; another supervisor whose scope contains the listing can open it read-only. Staff never decide on their own listing (the super_admin included). Each decision updates the listing, writes `status_history` and `audit_log` and notifies the lister (in-app; email from milestone 15) in one transaction. Reject and return need a reason (shown to the lister); return also names the fields to change (type, title, description, price, features, amenities, pin, address, identifiers, photos, phone), and the reviewer may add a note for the next reviewer (staff only). Approving a listing flagged for location review needs an explicit "location checked"; approving one with contact details in its text needs an explicit "publish anyway" (they stay masked publicly, §8.1) — otherwise the reviewer returns it. From milestone 7e-risk, approving a listing with an open **danger** risk flag needs an explicit confirmation with a note (§31.3).
 
 **A. The lister chooses the supervisor (milestone 7b)**
 - On submission the lister **may choose** from the available supervisors whose scope covers the listing's area (shown with name and title only — no personal data). Without a choice, automatic assignment applies. The server validates the choice with `canBeAssigned` (active profile and account, area in scope, not the listing's owner, and available per B).
@@ -275,7 +281,7 @@ Up to 20 per listing; **at least 1 photo is required to submit, except for land*
 - Result count always visible ("124 عقار في هذه المنطقة").
 
 ### 5.3 Filters
-Listing type, **property group** (chips) and **property types** within the group (multi-select), price range, area range, bedrooms (multi), bathrooms (min), amenities (pool, parking, garden, elevator, furnished), max property age, governorate/city. Sort (list only): newest, price ↑, price ↓, most viewed, price per m² ↑.
+Listing type, **property group** (chips) and **property types** within the group (multi-select), price range, area range, bedrooms (multi), bathrooms (min), amenities (pool, parking, garden, elevator, furnished), max property age, governorate/city. Added later, each in the shared search schema and behind its feature flag (§32): **"visited"** (listings with a current visit badge, milestone 9, §22.4), **nearby places** (a school, mosque, hospital or supermarket within a chosen distance, milestone 12c, §35; hidden or with a warning where coverage is weak) and the **removable chips** that natural-language search extracts (milestone 4c, §36). Sort (list only): newest, price ↑, price ↓, most viewed, price per m² ↑.
 
 ### 5.4 API
 - `GET /api/v1/map/points?country=JO&bbox=minLng,minLat,maxLng,maxLat&<filters>` → GeoJSON `FeatureCollection` of `display_point`s with minimal properties `{id, price, currency, listing_type, rent_period, property_type, is_featured}` (`rent_period` for the "450/mo" label). Cap 3,000 features; if exceeded return `truncated: true` and the client shows "zoom in to see all". **Rate limit: 60/min per IP, separate from (not counted in) the general 100/min.**
@@ -316,15 +322,36 @@ Google cannot read a map, so the site also generates server-rendered landing pag
 - `hreflang` alternates for ar/en on every page; `sitemap.xml` generated from published listings and area pages; `robots.txt`.
 - Only render area pages that have ≥1 published listing (avoid thin pages).
 
+### 6.1 Market hub: area pages, calculators and guides (milestone 13)
+
+The `{type}-for-{sale|rent}` landing pages above stay as they are. Each area also gets **one hub page**, linked from its landing pages and from the map's address path.
+
+- **Area page** `/:lang/:country/areas/<slug>` (the area's slug path, e.g. `amman/abdoun`), server-rendered:
+  - the **asking-price index** per property type, with its confidence level, basis line and date (§28.2);
+  - the **12-month trend** (from `area_indicator_snapshots`, §28.7), the **supply count** and the **time on market**;
+  - a **nearby places** summary for the area (§35), the **latest listings**, a **"follow this area"** button (a saved search on the area, §33) and a link to the methodology (§28.8).
+  - **Minimums:** a public number needs **at least 5 listings for that area and type**; below that the figure is not shown ("insufficient data"). An area page with no figures and no listings is rendered with `noindex` and is left out of the sitemap.
+- **Calculators:**
+  - **mortgage** (the §25 calculator);
+  - **rental yield**, with editable assumptions (rent, vacancy, costs);
+  - **ownership cost** (registration fees, taxes) — **only after the official figures are verified**; the values are per-country settings with their source and date.
+  - All in the browser, labelled as estimates, nothing stored.
+- **Buying guides** (local buyer, buyer living abroad, Gulf or foreign investor): drafted from official sources, **published only after the lawyer's review** (§29.6), each showing its review date. No guide is published without a review date.
+- The public monthly **"Aqar Index"** report (§28.6) stays [P2].
+
 ---
 
 ## 7. Listing submission (multi-step form)
 
 1. **Type:** property group, then type (§4.1), listing type (and rent period); the listing types and rent periods offered follow the type.
 2. **Location:** pick governorate/city to fly the map, then **drop/drag a pin**. Show the detected area path live (server lookup). Fill the country's typed address fields and property identifiers (§2.3–2.4; required ones as configured by the super_admin), with a note on which are never shown publicly. The lister sees their exact pin and a preview of what the public will see: the approximate area (~300 m circle) around the stored public point. There is no exact/approximate choice (§4.3).
-3. **Details:** price, area, the type's fields (§4.1: zoning for land, apartment style, land area for types on their own plot), amenities, titles/descriptions (ar/en tabs).
+3. **Details:** price, area, the type's fields (§4.1: zoning for land, apartment style, land area for types on their own plot), amenities, titles/descriptions (ar/en tabs; from milestone 8 the lister picks the primary language, whose title is required, and the other language is optional, §4.1).
 4. **Photos:** upload, reorder, choose cover.
 5. **Contact & review:** confirm phone (shown with note "لن يظهر رقمك للعامة"), summary, from milestone 10b the **commission box** (the platform's rate and the expected AQAR commission; for companies and brokers their declared commission, 25 % of it and the 0.5 % minimum; for short-term rentals the subscription tier and status; link to the terms) and the **consent checkbox**, unticked by default, without which submit stays disabled and the server refuses (`terms_consent_required`, §19.4), **accept the listing terms** (required checkbox, link to the terms page in Arabic and English: commission §19, and data sharing with financiers §25), submit → `pending` and assigned to the area's supervisor (§4.2). (The offers-visibility setting is removed, §21.) The listing stores `commission_payer_type`, `commission_terms_version` and `commission_terms_accepted_at`.
+
+**From milestone 8 (prepared for the listing assistant, §37.3):** the review step marks the fields the assistant filled or translated, and the `*_machine_translated` flags are kept (§4.1). The assistant itself comes after launch.
+
+**From milestone 12b:** the details step shows the lister the listing's indicators (§28.2), with the friendly notice above +25 %.
 
 **From milestone 10b (§19.4):** step 1 asks the **purpose** (sale / annual lease / investment lease / short-term rental / exchange), which sets the listing type, and companies and brokers enter **their commission** (percentage or amount).
 
@@ -344,6 +371,7 @@ Drafts autosave (`status = draft`; at most 10 drafts per user). No limit on acti
 - **Who may see the lister's real phone:** the super_admin (any listing) and the **supervisor for listings in their scope**, only through `GET /api/v1/backoffice/listings/:id/contact`; every view is written to the audit trail. Financiers never see it [P2].
 - **It must never appear in:** any public API response, **any React Router loader return value** outside that back-office view (loader data is serialized into the HTML), client state, localStorage, logs, or error messages. Public serializers use an explicit allow-list of fields — never spread DB rows into responses.
 - **Buyers' contact details** (enquiries, viewings, offers) are visible to the supervisor in scope and the super_admin only — encrypted at rest like phones, never shown to listers.
+- **The one exception — the introduction notice** (§22.3): when an introduction is recorded, the lister is told the **reference number, the date and the buyer's first name plus the initial of the family name** (e.g. "محمد ع."). Nothing else: never the phone, the full name, an email or any other detail. The buyer's readiness profile, enquiry quality band and viewing feedback names are never shown to the lister either (§22.1, §22.2).
 - `contact_numbers (id, phone_number, whatsapp bool, label, scope ENUM[global, country, admin_area, property], country_code, admin_area_id FK, property_id FK, is_active, created_by FK, created_at)` — fallback numbers, managed by the super_admin.
 
 ### 8.1 Contact details in listing text
@@ -363,21 +391,24 @@ All contact goes through the supervisor, so **listers must not put their own con
 One back office for both roles; **supervisors see only their scope**, the super_admin sees everything (§3). Every list shows items **overdue** per §26.
 
 - **Supervisors (super_admin):** create supervisor accounts (never self-registered), set work mobile, scopes (area tree, several countries allowed), activate/deactivate; a supervisor's open work is reassigned when deactivated.
-- **Agent registrations** (§3): queue per scope; approve / reject (reason) / request more information; documents viewer (private). Built in 7c: `/:lang/backoffice/agents` (queues and the offices' licences) and `/:lang/backoffice/agents/:id` (review, decisions, reassign, "show phone", documents through the audited API), with registrations and licence renewals in one queue. Suspend/reactivate users — super_admin only (7d).
+- **Agent registrations** (§3): queue per scope; approve / reject (reason) / request more information; documents viewer (private). Built in 7c: `/:lang/backoffice/agents` (queues and the offices' licences) and `/:lang/backoffice/agents/:id` (review, decisions, reassign, "show phone", documents through the audited API), with registrations and licence renewals in one queue. **Users screen** (milestone 7g): find users, suspend/reactivate with a reason — super_admin only.
 - **Moderation queue:** pending listings assigned to me (super_admin: all, plus the unassigned queue); thumbnail, title, price, submitter, area, submitted at, waiting time, location-review flag, **contact-details flag** (detected text highlighted, §8.1); detail view with the **true pin** and identifiers (duplicate / same-building warnings, verify action, §2.4); **approve, reject (reason), return for changes (reason)**, edit any field; bulk approve. Reassign (super_admin). Built in 7b: the queues, the detail view, the decisions and reassignment. **Built in 7d:**
   - **Edit any field** (`/:lang/backoffice/listings/:id/edit`, `PATCH /api/v1/backoffice/listings/:id`): the assigned supervisor or the super_admin, never on their own listing, on a **pending or published** listing, with the wizard's steps; one save = one transaction, one audit entry (`listing_edited_by_staff`, changed fields; text, location, address and identifiers as "[changed]") and one notification to the lister; the status does not change; photos can be removed or reordered, not added; a stale version is refused (409 `edit_conflict`).
   - **Price:** staff change the price of a **pending** listing directly (price history written). A **published** listing's price is the commission base (§19), so staff **cannot change it**: they send a **price proposal** (`listing_price_proposals`, one open per listing, a newer one supersedes it) and the lister **accepts or declines in-app** (`/:lang/account/price-proposals/:id`); price history is written only when accepted; all audited.
-  - **Bulk approve** (queue checkboxes, at most 50): each listing through the normal approval; listings that need a confirmation (location, contact details, licence) or show a warning (type review, duplicate identifier, DLS check, missing DLS numbers) are skipped with the reason.
+  - **Bulk approve** (queue checkboxes, at most 50): each listing through the normal approval; listings that need a confirmation (location, contact details, licence) or show a warning (type review, duplicate identifier, DLS check, missing DLS numbers) are skipped with the reason. From milestone 7e-risk these warnings are risk flags (§31): bulk approve skips any listing with an open `warning` or `danger` flag, behind the `bulk_approve` feature flag (§32).
   - **Identifier warnings and the verify action** (§2.4).
+- **Risk flags** (milestone 7e-risk, §31): open flags on the queue and the review screen, with resolve (reason) / dismiss; staff only.
 - **Lister contact:** "show phone" on a listing in scope (audited, §8).
-- **Enquiries & viewings** (§22), **offers** (§21), **deals** (§23): queues and detail screens per scope.
-- **Commissions & collections** (§19): due / overdue / partially paid / paid / waived; record payments with proof (supervisor); confirm payments, approve waivers, downward corrections, refunds and cancellations (super_admin); printable invoice; supervisor earnings.
+- **Enquiries & viewings** (§22), **offers** (§21), **deals** (§23): queues and detail screens per scope; introduction records (§22.3), viewing feedback (§22.2), visit requests and the visit checklist (§22.4), deal stages with checklists and stalled-deal reminders (§23.1).
+- **Reference deals** (milestone 12a, §28.9): partner offices, the printable form, batch entry, scan and Excel upload, two-step approval.
+- **Nearby places** (milestone 12c, §35): coverage report per area; supervisors add a missing place (marked manual).
+- **Commissions & collections** (§19): due / overdue / partially paid / paid / waived; record payments with proof (supervisor); confirm payments, approve waivers, downward corrections, refunds and cancellations (super_admin); printable invoice; supervisor earnings. Invoices and online payments (milestone 9b, §34): the unified invoice list, payment notifications and the daily reconciliation report.
 - **Follow-up list:** archived listings that had enquiries (archive reason, enquiry count, last status), so the supervisor can check whether a deal went through AQAR and open one (§23).
-- **Settings (super_admin):** per country — address fields (§2.3), contact numbers (§8), commission rules per lister class and purpose with the minimum and the share of the lister's commission (§19.2), short-term subscription tiers (§19.3), brokers enabled (§19.1), supervisor share rates for employees and collaborators (§19.5), minimum offer %, cancellation fee %, payment due period, display currencies (§24); social channels (§30). All audited.
-- **Boundaries viewer:** map of `admin_areas` per country/level, read-only in phase 1; highlights `source = generated` boundaries and English names with `name_en_reviewed = false`.
-- **Country settings built in 7d** (`/:lang/backoffice/settings`, super_admin, audited `country_settings_changed`): review deadline (hours), licence grace period (days), default workload cap for new supervisors, DLS area tolerance (%) and pin distance (m). Address fields and contact numbers come with 7e; money settings with 10b.
-- **Analytics (basic in phase 1):** counts by status; per-supervisor workload and overdue items; top viewed listings; verified final prices only for price figures (§23). Charts **[P2]**.
-- **Audit trail:** every back-office action is written to an **append-only** `audit_log`: approve, reject, return, reassign, edit (before/after values of the changed fields), registration decisions, suspend/reactivate, scope and role changes, contact-number changes, **viewing a real phone or a buyer's contact details**, sharing an exact location (§22), offer, deal and payment actions, approvals (§19) — and, from listers, closing a listing. Failed logins are recorded there too (email as a keyed hash, IP hash). Personal data (phones, names, emails) is never copied into `before`/`after`; the entry records that the field changed. Append-only is enforced in the database (a trigger rejects `UPDATE` and `DELETE`). Screen to browse and filter it (super_admin; supervisors see entries for their scope) — milestone 7d; until then each listing's review screen shows its own history.
+- **Settings (super_admin):** per country — address fields (§2.3), contact numbers (§8), commission rules per lister class and purpose with the minimum and the share of the lister's commission (§19.2), short-term subscription tiers (§19.3), supervisor share rates for employees and collaborators (§19.5), minimum offer %, cancellation fee %, payment due period, display currencies (§24); social channels (§30); deal-stage checklists and stalled-deal delays (§23.1); alert limits (§33); WhatsApp message templates (§33.3); remote-viewing fee (§22.2); visit cap and badge validity (§22.4); intelligence thresholds (§28.2); ownership-cost figures (§6.1). Feature flags have their own screen (§32), and brokers are switched by the `brokers` flag (§19.1). All audited.
+- **Boundaries viewer** (milestone 7g): map of `admin_areas` per country/level, read-only in phase 1; highlights `source = generated` boundaries and English names with `name_en_reviewed = false`.
+- **Country settings built in 7d** (`/:lang/backoffice/settings`, super_admin, audited `country_settings_changed`): review deadline (hours), licence grace period (days), default workload cap for new supervisors, DLS area tolerance (%) and pin distance (m). Address fields and contact numbers come with 7g; money settings with 10b.
+- **Analytics (basic in phase 1, milestone 7g):** counts by status; per-supervisor workload and overdue items; top viewed listings; verified final prices only for price figures (§23). Charts **[P2]**.
+- **Audit trail:** every back-office action is written to an **append-only** `audit_log`: approve, reject, return, reassign, edit (before/after values of the changed fields), registration decisions, suspend/reactivate, scope and role changes, contact-number changes, **viewing a real phone or a buyer's contact details**, sharing an exact location (§22), offer, deal and payment actions, approvals (§19) — and, from listers, closing a listing. Failed logins are recorded there too (email as a keyed hash, IP hash). Personal data (phones, names, emails) is never copied into `before`/`after`; the entry records that the field changed. Append-only is enforced in the database (a trigger rejects `UPDATE` and `DELETE`). Screen to browse and filter it (super_admin; supervisors see entries for their scope) — milestone 7g; until then each listing's review screen shows its own history.
   `audit_log (id bigserial, actor_user_id FK nullable, action, entity_type, entity_id, before jsonb, after jsonb, reason, ip_hash, created_at)`
 
 ---
@@ -391,6 +422,13 @@ Added by the business model v2:
 - **Offers** (sale and rent listings, logged-in users): make an offer; the public summary shows only the **number of approved offers and the highest approved amount**, never names (§21).
 - **Financing calculator** (estimate only), later the entry point for financing requests (§25).
 
+Added by the later milestones (each behind its feature flag, §32):
+- **Request a remote viewing** (milestone 9, §22.2) and the optional **tour video** (an unlisted YouTube link).
+- The **"زارها مندوب عقار" badge** with the visit date and its wording (milestone 9, §22.4).
+- **Indicators** (milestone 12b, §28.2): the estimated value range with its confidence badge (linking to the methodology), the basis line and, at high or medium confidence, the neutral classification "ضمن النطاق / أقل من النطاق / أعلى من النطاق".
+- **Nearby places** (milestone 12c, §35): rounded straight-line distances per category, with no map markers.
+- **Follow this listing** (milestone 8, §33).
+
 View counting: at most once per visitor per listing per 24 h (cookie/IP hash).
 
 ---
@@ -400,14 +438,18 @@ View counting: at most once per visitor per listing per 24 h (cookie/IP hash).
 Tabs:
 - **My Listings** (listers): status badges with the reason for `rejected`/`returned`; edit and resubmit `returned` listings; edit published listings (price/pin/photos → re-review); archive with a reason (§4.2); offers received on my listings, as forwarded by the supervisor, with accept / reject / counter (§21); enquiry and viewing **counts** (never buyers' details).
 - **My enquiries, viewings and offers** (buyers): status of each; confirmed viewings show the exact location once the supervisor shares it (§22); my own offers and counter-offers.
-- **Saved** (favorites).
+- **Saved** (favorites; from milestone 8 these are the **followed listings**, up to 50, with price-drop alerts) and **saved searches** (up to 10) with their alert frequency (milestone 8, §33).
+- **Notifications and channels** (milestone 8, §33): in-app list; per-channel opt-in (email from 15, WhatsApp when enabled) with the time and source recorded; opt-out.
+- **Readiness profile** (buyers, optional, milestone 9, §22.1).
+- **Introductions** (milestone 9, §22.3): the buyer sees the reference numbers of their introductions; the lister sees the introduction notices on their listings (reference, date, buyer's first name and family initial).
 - **My commissions** (listers): amount, status, due date, payments, invoices (§19).
 - **My subscription** (short-term rentals, §19.3): tier, listings posted this year, expiry, renewal and upgrade, invoices (milestone 11).
 - **Registration status** (agents): the approval steps and any request for more information (§3).
-- **Settings:** name, email, phone, password, language, theme, display currency (§24); data export and account deletion from milestone 15 (§20).
+- **Settings:** name, email, phone, password, language, theme, display currency (§24), time zone (for viewing times and reminders, §22.2); data export and account deletion from milestone 15 (§20).
 
 - **Agent dashboard:** portfolio summary; status pipeline (pending / returned / published / reserved / sold / rented counts); views over time per listing (from `property_views`, per day); enquiry, viewing and offer counts per listing.
 - **Owner statistics:** views, enquiry and offer counts per listing over time.
+- **Both (listers):** the aggregated number of saved searches that match each listing (milestone 8, §33), and from milestone 9 the **aggregated viewing-feedback report** per listing (counts per answer; no names and no free text, §22.2).
 - Agents: company profile page with logo, listings map, verified badge.
 
 `saved_properties (id, user_id FK, property_id FK, saved_at, UNIQUE(user_id, property_id))`
@@ -421,20 +463,18 @@ Offers moved into phase 1 (§21). Larger later-phase items are in §27 (and fina
 - **Compare:** up to 3 listings (4 under consideration — decide later), floating compare tray, side-by-side table, best price per m² highlighted with a recommendation line.
 - **Comments:** threaded, likes (`comment_likes` table), delete own; supervisors (in scope) and the super_admin delete any.
 - **Interest:** "أبدي اهتمامك" once per user per listing (`property_interests` table); owner sees count.
-- **Notifications:** bell with unread badge, last 20 dropdown, full history; socket.io room `user:{id}`. Triggers: listing approved/rejected/returned, offer forwarded/decided/countered, viewing proposed/confirmed, new comment/reply, price drop on saved listing, new listing matching a saved search. (Phase 1 has back-office overdue reminders and email for key events, §26.)
-- **Saved searches:** store filters **+ map area** (bbox or polygon) — "notify me about new listings in this area".
+- **Real-time notifications:** live updates over socket.io (room `user:{id}`) and new comment/reply triggers. Phase 1 already has the in-app bell and history (milestone 7b), the channel layer, saved searches and alerts (milestone 8, §33) and email (milestone 15).
 - **Price history** (`price_history` table, written from phase 1 on so history exists).
-- **Analytics charts**, boundary editor (super_admin), nearby places layer (schools, mosques, hospitals), featured-listing billing, Gulf country activation.
-- **Price insights** on the listing page: price and price per m² compared with similar listings in the same area (median, range) and with recently sold/rented ones.
+- **Analytics charts**, boundary editor (super_admin), featured-listing billing, Gulf country activation. (Nearby places are phase 1, milestone 12c, §35, with no place markers on the map; price insights are the §28.2 indicators, milestone 12b; heat maps are milestone 12d, §28.10.)
 - **Home / discovery page:** featured carousel, category shortcuts, recently viewed and nearby listings, all linking into the map.
 - **Bulk upload for agents:** CSV import with a validation report; listings are created as `pending`.
 - **Follow agents/companies:** followers are notified of new listings.
 - **Broadcasts** by the super_admin, targeted by role, country/city and category.
 - **Interest notifications** to listers, aggregated per day.
-- **Email notifications** (and push later) in addition to in-app ones.
+- **Push notifications** (email is milestone 15, WhatsApp is prepared in milestone 8, §33).
 - **Ownership documents:** the lister uploads a title deed or contract (private: the listing's supervisor and the super_admin only) to support identifier verification (§2.4).
 - **"Get directions"** button (opens the user's maps app; to the approximate area, since the exact address is shared at viewing time).
-- **Online commission payment** (§19); collecting commission in another currency (§24).
+- **Card gateway** next to eFAWATEERcom (§34); collecting commission in another currency (§24). (Online payment itself is milestone 9b.)
 - **Installable web app (PWA)** with push notifications; native iOS/Android apps are [P3] (§27).
 - **SMS OTP** (verification/login codes) as a later option; SMS is always paid.
 - **Contact details in photos:** OCR of listing photos for phone numbers and handles, flagged like text (§8.1).
@@ -456,6 +496,9 @@ Offers moved into phase 1 (§21). Larger later-phase items are in §27 (and fina
 - **Private files (milestone 7c):** stored under `PRIVATE_UPLOAD_DIR` (outside `UPLOAD_DIR`, checked at startup), **encrypted at rest** with AES-256-GCM (`ENCRYPTION_KEY`), with server-generated keys (never the uploaded name). They are never served by a URL: an authorized, audited endpoint reads them (`private, no-store`, `nosniff`, a sandboxing CSP; PDFs as downloads only).
 - Back-office actions, real-phone and contact views, exact-location shares and failed logins go to the append-only `audit_log` (§9).
 - Seed credentials are **development only**; seed script refuses to run when `NODE_ENV=production`.
+- **Feature flags never control security** (§32): `DEV_QUICK_LOGIN` and any similar switch stay environment-only, with their startup guards.
+- **Incoming provider callbacks** (payments §34, WhatsApp §33.3, Meta §30.2) are accepted only with a verified signature, are idempotent (unique provider event id) and are outside `/api/v1`, its CSRF check and its rate limits; each has its own limit.
+- **Fair-use limits** (in the database where they must survive restarts): natural-language search 30 a day per visitor on queries that reach the LLM layer (§36), the listing assistant per lister per day (§37.3), the AI advisor per subscription (§37.2), alerts and WhatsApp messages per user (§33).
 - **One-time passwords (milestone 7a):** supervisor accounts are created (and their passwords reset) by the super_admin with a server-generated one-time password, shown once in that response and never stored in plain text, logged or audited (the audit entry is `password_issued`). It sets `users.must_change_password`: until the user picks their own password, pages redirect to `/:lang/account/password`, other page form submissions and every API route except `/auth/password`, `/auth/me`, `/auth/refresh`, `/auth/logout` and `/health` return 403 `password_change_required`. A reset revokes the user's sessions.
 - **Session revocation (milestone 7a):** any change to a user's role or status, or to a supervisor profile's `is_active`, revokes all of that user's refresh-token families in the same transaction (database triggers, so every code path is covered).
 - **Append-only tables:** `audit_log` and `status_history` triggers reject UPDATE, DELETE and TRUNCATE; there is no bypass in the schema. The dev seed and database tests clean them with `session_replication_role = replica` (superuser only, `server/db/devTruncate.ts`); the **production application role must not be a superuser** (milestone 16).
@@ -565,7 +608,19 @@ COMPANY_CR_NUMBER=
 COMPANY_TAX_NUMBER=
 COMPANY_SALES_TAX_REGISTERED=   # true / false
 COMPANY_DLS_LICENSE_NUMBER=
+# Milestone 9b (§34): eFAWATEERcom biller credentials; names follow the provider's contract. Empty = mock provider (dev/tests).
+PAYMENT_PROVIDER=mock    # mock | efawateercom
+EFAWATEERCOM_BILLER_CODE=
+EFAWATEERCOM_API_KEY=
+EFAWATEERCOM_WEBHOOK_SECRET=
+# Milestone 8 (§33.3): WhatsApp Business (Meta Cloud API); empty = mock provider. Off until the `whatsapp` flag is on.
+WHATSAPP_PHONE_NUMBER_ID=
+WHATSAPP_ACCESS_TOKEN=
+WHATSAPP_APP_SECRET=
+# After launch (§37): optional LLM provider; empty = LLM features off whatever the flags say.
+LLM_API_KEY=
 ```
+The variables above for milestones 8, 9b and after launch are added to `.env.example` by the milestone that uses them.
 
 ---
 
@@ -584,7 +639,9 @@ COMPANY_DLS_LICENSE_NUMBER=
 
 ## 18. Phase 1 build order (one milestone per Claude Code session)
 
-Done: 1–6, 4b, 7a (supervisor model), 7b (moderation), 7b-2 (supervisor availability), 7c (agent registration and office licences), the property taxonomy (§4.1) and 7d (review tools and the DLS parcel); 7e–7f follow, see `docs/CHANGELOG.md`. The order from milestone 7 on follows the business model v2: the supervisor model, assignment and contact come with the back office (7); offers, enquiries/viewings, deals, commission and collections are phase 1 milestones (9–11).
+Done: 1–6, 4b, 7a (supervisor model), 7b (moderation), 7b-2 (supervisor availability), 7c (agent registration and office licences), the property taxonomy (§4.1) and 7d (review tools and the DLS parcel); see `docs/CHANGELOG.md` and `docs/changelog/unreleased/`. Next: the **asking-price snapshots** (a small code change: `listing_indicator_snapshots` with what exists today, §28.7), then the build order below. The order from milestone 7 on follows the business model v2: the supervisor model, assignment and contact come with the back office (7); offers, enquiries/viewings, deals, commission and collections are phase 1 milestones (9–11).
+
+**Build order from here:** M-arch → 7f-flags → 7e-risk → 12a → 7g → 8 → 9 → 9b → 10b → 10 → 11 → 11b → 12 → 12b → 12c → 4c → 12d → 13 → 13b → 14 → 15 → 16. The numbers are names, not the order. A feature a milestone depends on but that comes later in the order is added by that later milestone (e.g. offers start an introduction in 10, §22.3).
 
 1. **Scaffold:** RR v7 + Express + TS + Tailwind, Docker PostGIS, Knex, `.env.example`, ar/en routing with RTL/LTR, theme toggle, layout shell.
 2. **Database:** all phase 1 migrations (+ P2 tables that phase 1 writes to, e.g. `price_history`), address field catalog and country settings, property identifiers, boundary import script, seeds.
@@ -595,28 +652,47 @@ Done: 1–6, 4b, 7a (supervisor model), 7b (moderation), 7b-2 (supervisor availa
 
 **4b. Text search** (scheduled right after milestone 6): search bar with bilingual free-text search, Arabic normalization, typo tolerance, location autocomplete, "near me" (§5.6). PostgreSQL only.
 
-7. **Back office & supervisor model:** roles `super_admin` (replaces `admin`), `supervisor` (and the reserved `financier` value); supervisor accounts, work mobiles and scopes; scope filtering; **agent registration approval** with status history; **listing assignment** on submission (deepest scope match, super_admin queue fallback, reassignment); moderation (approve / reject / **return for changes**); **public contact = supervisor's work mobile** with the `contact_numbers` fallback; lister-phone view (audited); **contact details in listing text** flagged in the moderation queue on submit and every edit, with the detection audited (§8.1); `status_history` and `audit_log`; overdue reminders (§26); address settings, contact numbers, users, boundary viewer, basic counts (§3, §4.2, §8, §9). **Split:** 7a supervisor model, 7b moderation, 7b-2 availability, 7c agent registration and office licences, **7d review tools and the DLS parcel** (edit any field with price proposals, bulk approve, identifier warnings and DLS checks, country settings), **7e administration** (users with suspend/reactivate, contact numbers, address-field settings, the audit-log browser), **7f** boundary viewer and basic counts.
-8. **Profile:** My Listings (returned/rejected reasons, edit and resubmit, re-review on price/pin/photo edits, archive with reason), Saved, Settings (incl. display currency), registration status; agent company page; agent dashboard; owner statistics (§11).
-9. **Enquiries & viewings:** enquiry form and supervisor-logged calls, enquiry pipeline, viewing appointments (request, propose, confirm, reschedule, cancel, outcome), exact-location sharing on confirmation (audited) (§22).
-10. **Offers:** submission with the per-country minimum, supervisor review, forwarding, accept / reject / counter, reservation, public summary (§21).
-**10b. Lister types & commission at listing** (before 11, §19.1, §19.4): the broker lister type (registration without licence documents, manual identity/reputation verification recorded, enabled per country), the owner-consent and true-commission declarations, listing purpose and declared commission in the wizard, the commission box and the consent checkbox with the server check (`terms_consent_required`, consent reset on changed inputs, fresh consent on resubmission or a new terms version), `listing_consents` (audited), terms `2026-12-v2` live with `COMMISSION_TERMS_VERSION = 2026-12-v2`, per-country commission rules and subscription tiers in the settings, `supervisor_profiles.supervisor_type`.
-11. **Deals, commission & collections:** deal recording with evidence and confirmations, completion → commission due with the listing's stored rule (owner rates, 25 % of the declared commission with the 0.5 % minimum, no commission on renewals or exchanges, §19.2); the **short-term subscription** (tiers, advance payment with tax and invoice, upgrades, reminders, grace, hiding, §19.3); payments with proof and super_admin confirmation; supervisor share (employee / collaborator, §19.5); approvals (waivers, downward corrections, refunds, cancellations) and refunds with the administrative fee; invoices; My commissions; follow-up list (§19, §23). **AML/CFT at the deal stage:** customer due diligence for buyer and seller (encrypted; compliance officer and super_admin only), the rule-based risk flags including sanctions screening, and the completion hold (§29.2–29.3).
+7. **Back office & supervisor model:** roles `super_admin` (replaces `admin`), `supervisor` (and the reserved `financier` value); supervisor accounts, work mobiles and scopes; scope filtering; **agent registration approval** with status history; **listing assignment** on submission (deepest scope match, super_admin queue fallback, reassignment); moderation (approve / reject / **return for changes**); **public contact = supervisor's work mobile** with the `contact_numbers` fallback; lister-phone view (audited); **contact details in listing text** flagged in the moderation queue on submit and every edit, with the detection audited (§8.1); `status_history` and `audit_log`; overdue reminders (§26); address settings, contact numbers, users, boundary viewer, basic counts (§3, §4.2, §8, §9). **Split:** 7a supervisor model, 7b moderation, 7b-2 availability, 7c agent registration and office licences, **7d review tools and the DLS parcel** (edit any field with price proposals, bulk approve, identifier warnings and DLS checks, country settings), **7e-risk** and **7f-flags** (below), **7g administration** (below).
+
+**M-arch. Modular monolith** (first, before any new feature, §15, `docs/architecture/modules.md`): one server and one database split into modules with strict boundaries — the module map, today's dependency graph, the target rules (one public entry per module, each module reads and writes only its own tables, a shared kernel that imports no module), enforcement in CI (a warning first, an error after the last move), **5–6 Playwright core journeys in CI** (map search with pins/list agreement, listing page, submit wizard to pending, supervisor approve, login and the dev quick login, back-office queue) and each module's tests runnable alone. The plan is a docs PR; then one module per PR, least coupled first, with no behaviour change.
+
+**7f-flags. Feature flags** (§32): `feature_flags` with global / country / environment / user group / user levels and a kill switch, super_admin changes with a reason (audited), read from memory and refreshed every minute; the first flags (§32.4), including `brokers` and `bulk_approve`; a test per flag that the platform works with it off.
+
+**7e-risk. Listing risk flags** (§31): `listing_risk_flags`; the existing checks moved into it (area, pin distance, duplicate identifier, licence, location review, type review); the new **danger** flag "price below the DLS administrative value" with the supervisor's confirmation and note before approval; bulk approve skips open warning and danger flags; staff only.
+
+**12a. Reference deals from real-estate offices** (§28.9): `market_transactions` and partner offices; the printable Word form generated from the platform's config; batch entry, the signed scan (private, encrypted) and the Excel upload with per-row validation, area matching, duplicate check and outlier flags; two-step approval (supervisor submits, super_admin approves / approves some / returns; no self-approval), batch rollback, reminders; staff only. Only approved deals feed indicators (from 12b).
+
+**7g. Administration** (§9): the users screen (find, suspend/reactivate with a reason), the audit-log browser, the contact-numbers and address-field settings screens, the boundaries viewer and the basic counts.
+
+8. **Profile, saved searches and alerts:** My Listings (returned/rejected reasons, edit and resubmit, re-review on price/pin/photo edits, archive with reason), Saved, Settings (incl. display currency and time zone), registration status; agent company page; agent dashboard; owner statistics (§11). **Saved searches and followed listings** with alerts (new match, price drop ≥ 2 %; instant / daily / weekly), the **notification channel layer** (in-app now; email in 15; WhatsApp prepared, mock provider, off), the aggregated saved-search count on the lister's dashboard (§33). **Prepares the listing assistant:** primary language with the other optional, the `*_machine_translated` flags and the "assistant filled" marks on the review step (§4.1, §7).
+9. **Enquiries & viewings:** enquiry form and supervisor-logged calls, enquiry pipeline, viewing appointments (request, propose, confirm, reschedule, cancel, outcome), exact-location sharing on confirmation (audited) (§22). Also: the **introduction record** (§22.3), **viewing feedback** (§22.2), **remote viewings** (fee off until 9b) and the user's time zone (§22.2), the **buyer readiness profile** and the **enquiry quality band** (§22.1), and the **visited badge** with the visit checklist (§22.4).
+**9b. Payments** (§34): the provider-agnostic payment layer with eFAWATEERcom first, the unified `invoices` table, unlocking on payment, signed and idempotent payment notifications, daily reconciliation, JoFotara preparation, a mock provider; the real channel stays off (`payments_live`) until the contract is signed; the manual path stays as a fallback.
+**10b. Lister types & commission at listing** (§19.1, §19.4): the broker lister type (registration without licence documents, manual identity/reputation verification recorded, enabled per country by the `brokers` flag), the owner-consent and true-commission declarations, listing purpose and declared commission in the wizard, the commission box and the consent checkbox with the server check (`terms_consent_required`, consent reset on changed inputs, fresh consent on resubmission or a new terms version), `listing_consents` (audited), terms `2026-12-v2` live with `COMMISSION_TERMS_VERSION = 2026-12-v2`, per-country commission rules and subscription tiers in the settings, `supervisor_profiles.supervisor_type`.
+10. **Offers:** submission with the per-country minimum, supervisor review, forwarding, accept / reject / counter, reservation, public summary (§21); passing an offer on to the lister starts an introduction (§22.3).
+11. **Deals, commission & collections:** deal recording with evidence and confirmations, completion → commission due with the listing's stored rule (owner rates, 25 % of the declared commission with the 0.5 % minimum, no commission on renewals or exchanges, §19.2); the **short-term subscription** (tiers, advance payment with tax and invoice, upgrades, reminders, grace, hiding, §19.3); payments through the invoices of 9b or with proof and super_admin confirmation; supervisor share (employee / collaborator, §19.5); approvals (waivers, downward corrections, refunds, cancellations) and refunds with the administrative fee; My commissions; follow-up list (§19, §23). **Deal tracker:** the stages with per-country checklists (empty until verified), stalled-deal reminders and the fixed lost reasons, the deal linked to its introduction record (§23.1–23.2). **AML/CFT at the deal stage:** customer due diligence for buyer and seller (encrypted; compliance officer and super_admin only), the rule-based risk flags including sanctions screening, and the completion hold (§29.2–29.3); open listing risk flags are copied to the deal file (§31.4).
 
 **11b. Compliance officer:** the `compliance_officer` role (appointed by the super_admin); screens for CDD records, flags and confidential cases (decision, date reported to AMLU, reference) with no tipping off; record retention setting; staff training acknowledgement (§29.1, §29.4–29.5).
 
 12. **Listing page extras:** display currency conversion with stored rates (§24) and the financing calculator (§25).
 
-**12b. Aqar Intelligence baseline & phase-1 indicators** (after milestone 12): `market_baselines` and its versioned CSV import (area matching, governorate aliases, the parent mapping in §28.1, report of rows still unmatched), super_admin editing (audited); optional **`finishing`** and **`view`** fields on the listing form (wizard step and edit, both languages; used by the value-range factors); `market_series` seeded from its CSV and updated monthly; per-listing indicators (price vs area, estimated value range v0, confidence, estimated monthly mortgage payment) on the listing page and in the submit wizard, with the "reference estimate" label and the friendly notice above +25 % (§28.1–28.3).
-13. **SEO:** area pages, meta/JSON-LD, hreflang, sitemap, robots.
+**12b. Aqar Intelligence baseline & phase-1 indicators** (after 12 and 12a): `market_baselines` and its versioned CSV import (area matching, governorate aliases, the parent mapping in §28.1, report of rows still unmatched), super_admin editing (audited); optional **`finishing`** (the four values of §4.1) and **`view`** fields on the listing form (wizard step and edit, both languages; used by the value-range factors); `market_series` seeded from its CSV and updated monthly; per-listing indicators (the asking-price index, estimated value range v0, confidence levels with the basis line, the neutral classification, estimated monthly mortgage payment) on the listing page, result cards and in the submit wizard, with the "reference estimate" label and the friendly notice above +25 %; the rules version stored with each indicator; the approved reference deals as final prices (§28.1–28.3, §28.9); the full **indicator history** (the remaining snapshot columns, `area_indicator_snapshots`, the monthly job, §28.7); the published **methodology** page (§28.8); the later risk flags (§31.2); the monthly summary for followed areas (§33).
 
-**13b. Social publishing and social inbox** (after 13, §30): per-country Facebook Page and Instagram channels; an async post queue with retries on approval, never blocking it; post ids per listing and channel; updates and deletions when sold, let, withdrawn or rejected; allow-listed content with UTM links; Meta webhooks for comments, Messenger and Instagram DMs → enquiries for the assigned supervisor (unmatched → super_admin queue); replies from the back office with the 24-hour window countdown, standard public replies; encrypted, staff-only, audited. Needs Meta business verification and app review first.
-14. **Hardening:** tests for contact privacy (real phone, buyers' details, true point never in public responses or rendered HTML; scope isolation between supervisors), Playwright happy paths, performance check with 10k seeded listings. **First map load:** after a dev server restart the first map page load sometimes showed no pins or no map; check first-load behaviour (SSR first paint, client hydration, MapLibre init) and fix it if it is real (and not only the dev server's first-request bundling). **Dev first-load reload:** done early (dev hydration fix, 2026-11-30): `lucide-react`, `zod` and `zustand` are pre-bundled at dev startup (`OPTIMIZE_DEPS_INCLUDE`), checked by `npm run check:dev-hydration` in CI.
-15. **Launch readiness:** the server refuses to start in production while the active terms version is a draft (§20); email sending (free-tier provider), password reset, email verification (required before submitting listings), new-device login notice, personal-data export and account deletion (§20). **Account deletion anonymises the user** instead of deleting the `users` row (personal fields cleared or replaced, sessions and refresh tokens revoked, listings handled per §20), because `audit_log` and `status_history` reference users with `ON DELETE RESTRICT`.
-16. **Deployment:** the VPS setup from §0 — Node 24 LTS app, PostgreSQL 16 + PostGIS on localhost (with `postgresql-contrib` for `pg_trgm`), Caddy with automatic HTTPS (behind Cloudflare: Caddy trusts Cloudflare's IP ranges and forwards the real client IP, so rate limits see visitors, not Cloudflare), `/uploads` served by Caddy, private files outside it, nightly `pg_dump` + file backups off the VPS; **two database roles:** a migration/owner role that owns the schema and runs migrations, and a runtime app role with only the privileges it needs — on `audit_log` and `status_history` only `INSERT` and `SELECT` (no `UPDATE`, `DELETE` or `TRUNCATE`, and not the table owner), so the append-only rule holds even if the app is compromised (the triggers stay as a second line).
+**12c. Nearby places** (§35): the OpenStreetMap places import for Jordan, counts and nearest place per listing and category (on publish, pin move and monthly, from the exact point), rounded public distances with no direction and no markers, coverage report per area, places added by supervisors, the search filter for schools, mosques, hospitals and supermarkets.
 
-**After launch** (§25, §27, §28): [P2] financing providers, disputes, paid market intelligence, the Partner API, the public "Aqar Index" and the valuation tool, the other §12 items; [P3] the regulatory reference dashboard, property catalog, configurable workflow/SLA/permission engines, native mobile apps.
+**4c. Natural-language search** (after 12c, §36): the rule-based parser in the existing search box (prices, rooms, purpose and rent period, areas, types, nearby places, features, dialect words), removable chips, the 200-sentence test set with measured accuracy, the fair-use limit.
 
-Each milestone ends with: typecheck clean, tests passing, short note in `docs/CHANGELOG.md`.
+**12d. Heat maps** (after 12a and 12b, §28.10): optional map layers (price per m², supply, time on market) coloured by our area polygons, "insufficient data" in grey, confidence, count and date shown.
+
+13. **SEO and market hub:** area pages, meta/JSON-LD, hreflang, sitemap, robots (§6); the area hub pages, calculators and buying guides (§6.1).
+
+**13b. Social publishing and social inbox** (after 13, §30): per-country Facebook Page and Instagram channels; an async post queue with retries on approval, never blocking it; post ids per listing and channel; updates and deletions when sold, let, withdrawn or rejected; allow-listed content with UTM links; Meta webhooks for comments, Messenger and Instagram DMs → enquiries for the assigned supervisor (unmatched → super_admin queue); replies from the back office with the 24-hour window countdown, standard public replies; encrypted, staff-only, audited. Needs Meta business verification and app review first. Behind the `social_publishing` flag.
+14. **Hardening:** tests for contact privacy (real phone, buyers' details, true point never in public responses or rendered HTML; scope isolation between supervisors), more Playwright flows on top of the M-arch core journeys, performance check with 10k seeded listings; image-fingerprint duplicates as a risk flag (§31.2). **First map load:** after a dev server restart the first map page load sometimes showed no pins or no map; check first-load behaviour (SSR first paint, client hydration, MapLibre init) and fix it if it is real (and not only the dev server's first-request bundling). **Dev first-load reload:** done early (dev hydration fix, 2026-11-30): `lucide-react`, `zod` and `zustand` are pre-bundled at dev startup (`OPTIMIZE_DEPS_INCLUDE`), checked by `npm run check:dev-hydration` in CI.
+15. **Launch readiness:** the server refuses to start in production while the active terms version is a draft (§20); email sending (free-tier provider) as a notification channel (§33), password reset, email verification (required before submitting listings), new-device login notice, personal-data export and account deletion (§20). **Account deletion anonymises the user** instead of deleting the `users` row (personal fields cleared or replaced, sessions and refresh tokens revoked, listings handled per §20), because `audit_log` and `status_history` reference users with `ON DELETE RESTRICT`.
+16. **Deployment:** the VPS setup from §0 — Node 24 LTS app, PostgreSQL 16 + PostGIS on localhost (with `postgresql-contrib` for `pg_trgm`), Caddy with automatic HTTPS (behind Cloudflare: Caddy trusts Cloudflare's IP ranges and forwards the real client IP, so rate limits see visitors, not Cloudflare), `/uploads` served by Caddy, private files outside it, nightly `pg_dump` + file backups off the VPS; **two database roles:** a migration/owner role that owns the schema and runs migrations, and a runtime app role with only the privileges it needs — on `audit_log`, `status_history` and the other append-only tables (introductions, snapshots, §22.3, §28.7) only `INSERT` and `SELECT` (no `UPDATE`, `DELETE` or `TRUNCATE`, and not the table owner), so the append-only rule holds even if the app is compromised (the triggers stay as a second line).
+
+**After launch** (§25, §27, §28, §37): [P2] financing providers, disputes, paid market intelligence, the Partner API, the public "Aqar Index" and the valuation tool, the other §12 items; the LLM features (natural-language search layer 2, the AI advisor, the listing assistant, §37), WhatsApp going live after Meta's approval (§33.3); [P3] the regulatory reference dashboard, property catalog, configurable workflow/SLA/permission engines, native mobile apps.
+
+Each milestone ends with: typecheck and lint clean, tests passing, and a changelog fragment in `docs/changelog/unreleased/<branch-name>.md` (never `docs/CHANGELOG.md`, which changes only through `npm run changelog:collect`).
 
 ---
 
@@ -635,7 +711,7 @@ Each milestone ends with: typecheck clean, tests passing, short note in `docs/CH
 - **Broker:** an **unlicensed person listing others' properties**.
   - Registers without licence documents, through the same queue as agent registrations (§3).
   - Staff **verify identity and reputation manually** and record **who verified, when and what was checked** (like the licence check).
-  - The type is **enabled or disabled per country** in the settings (`countries.brokers_enabled`); when disabled, the option is hidden and new broker registrations are refused (no code change needed).
+  - The type is **enabled or disabled per country** by the `brokers` feature flag at country level (§32); when disabled, the option is hidden and new broker registrations are refused (no code change needed).
 - **Declarations:** brokers and companies tick, at registration and on every listing, that they **have the owner's consent** to list the property and that **their declared commission is their actual one** (terms clauses 4.1 and 4.6).
 - **Stored as:** `users.lister_type ENUM[owner, company, broker]` (set when an agent registration is approved; owners are `owner`), `agent_applications.applicant_type` gains `broker`, and the broker's verification record is `agent_applications.identity_checked_by`, `identity_checked_at`, `identity_check_notes` (what was checked; staff only, audited).
 
@@ -649,7 +725,7 @@ Each milestone ends with: typecheck clean, tests passing, short note in `docs/CH
   - on the sale, on the first year of an annual lease, or on the first year of an investment lease;
   - **minimum 0.5 % of the final price**, whatever the declared commission.
 - **No commission:** on renewals of an annual lease or investment lease after the first year; on exchange deals.
-- **Payer:** the **lister only**, whatever their type; **never the client**.
+- **Payer:** the **lister only**, whatever their type; **the client never pays a commission**. The client may pay a separate **service fee** for a remote viewing (§19.8), which is not a commission.
 - **Sales tax:** general sales tax (Jordan **16 %**) is added when the company is registered (below).
 - **Concealed deals or under-declared commission** (terms clause 5.11): commission is due in full on the documented final price and the documented lister's commission, or on the listed price if they cannot be established.
 - **Per-country settings, stored when they apply:** every rate, minimum and share is a country setting (`country_commission_rules (country_code, lister_class ENUM[owner, intermediary], purpose ENUM[sale, annual_lease, investment_lease], rate numeric(6,4) nullable, share_of_lister_commission numeric(6,4) nullable, minimum_rate numeric(6,4) nullable, valid_from)`, edited by the super_admin and audited). The rule that applied is **copied onto the listing at consent and onto the commission when the deal completes**, so later changes never alter them.
@@ -667,7 +743,7 @@ Each milestone ends with: typecheck clean, tests passing, short note in `docs/CH
   | 50 or more | JOD 50 |
 
   A per-country price table (`short_term_subscription_tiers (country_code, min_listings, max_listings nullable, price numeric(14,3), valid_from)`), editable by the super_admin (audited).
-- **Payment:** in advance, plus sales tax, with an invoice (JoFotara, below). Collected and confirmed like commission payments (§19.6).
+- **Payment:** in advance, plus sales tax, with an invoice (JoFotara, below). Paid online through an invoice (§34; paying it unhides the lister's short-term listings) or collected and confirmed like commission payments (§19.6).
 - **Tier limit:** a lister who reaches the tier's limit pays the difference to the next tier **before** posting new short-term listings (submission refused with `subscription_tier_full` until then).
 - **Expiry:** a reminder **one week** before expiry; after expiry a **7-day grace period**; then the lister's short-term listings are **hidden from the public, not deleted** (status unchanged; `properties.hidden_reason = subscription_expired`), until renewal.
 - **Refunds:** none once the first listing under the subscription is published.
@@ -693,9 +769,9 @@ Each milestone ends with: typecheck clean, tests passing, short note in `docs/CH
 - `supervisor_earnings (id, supervisor_id FK, commission_id FK, payment_id FK nullable, refund_id FK nullable, supervisor_type, amount numeric(14,3) (negative for reversals), currency, rate numeric(6,4), status ENUM[accrued, paid_out], paid_out_at, created_at)`.
 
 ### 19.6 Due dates, payment, tax, invoices and collections
-- **Protection period:** commission is due on any deal with a client the platform **introduced** to the property (enquiry, viewing, offer, contact through the supervisor **or through the platform's social media pages**, §30), **even if concluded outside the platform**, within **12 months** of that introduction, including the client's **relatives up to the second degree** or representatives.
+- **Protection period:** commission is due on any deal with a client the platform **introduced** to the property, **even if concluded outside the platform**, within **12 months** of that introduction, including the client's **relatives up to the second degree** (recorded by the supervisor on the introduction) or representatives. **An introduction** is the **introduction record** created automatically on the first revealing event — a confirmed viewing (in person or remote), sharing the exact location, or passing on an offer (§22.3). An enquiry, including a contact through the supervisor or the platform's social media pages (§30), is logged as **evidence of interest only** and does not by itself start the protection. (The `2026-12-v2` terms, clause 5(6), still list the enquiry and the contact as introductions; the next terms version aligns its wording after the lawyer's review, §29.6.)
 - **Notification:** the lister reports any such deal and its final price **within 7 days**, with evidence.
-- **When it is due:** a commission record is created with status `due` when the **deal completes** (§23); due date = completion + `countries.commission_due_days` (Jordan **14**). Payment by bank transfer or CliQ.
+- **When it is due:** a commission record is created with status `due` when the **deal completes** (§23); due date = completion + `countries.commission_due_days` (Jordan **14**). An invoice is issued for it (§34): paid online through eFAWATEERcom, or by bank transfer or CliQ with proof (the manual fallback below); either one closes the collection.
 - **Late payment:** **no interest**; after a reminder the company may **suspend the lister's listings and account** until paid, and pursue collection.
 - `commissions (id, deal_id FK, property_id FK, payer_user_id FK, lister_class ENUM[owner, intermediary], purpose ENUM[sale, annual_lease, investment_lease], basis_amount numeric(14,3) (final price, or the first year's value), currency char(3), rule jsonb (rate / share / minimum applied), declared_commission numeric(14,3) nullable, commission_amount numeric(14,3) (net), tax_rate numeric(6,4), tax_amount numeric(14,3), total_amount numeric(14,3), collected_amount numeric(14,3) default 0, status ENUM[due, partially_paid, paid, waived, refunded, partially_refunded], due_date, jofotara_invoice_number nullable, jofotara_qr nullable, invoice_recorded_by FK nullable, invoice_recorded_at nullable, notes, created_at, updated_at)`. "Overdue" is derived. Amounts use the country's decimal count; currency from the listing's country.
 - **General sales tax:** commission and subscriptions are **net**; tax is added at `countries.sales_tax_rate` (**Jordan 16 %**) **when the company is registered** (company legal setting, §20). Each record stores base, rate, tax and total; not registered → rate 0, and the statement says so.
@@ -703,7 +779,7 @@ Each milestone ends with: typecheck clean, tests passing, short note in `docs/CH
 - **Refunds:** a credit note through JoFotara referencing the original invoice. **Cancellation of a completed deal:** refund = collected commission − **10 %** administrative fee (`countries.cancellation_fee_rate`); none for sham cancellations.
 - **Retention:** invoice records kept **at least 4 years**; account deletion (§20) keeps them with personal data minimised.
 - **Payer identification:** JoFotara may need the payer's national ID or tax number (never used to identify properties, §2.4). Stored AES-256-GCM encrypted, super_admin only, every view audited.
-- **Collections (manual in phase 1):** the supervisor records each payment with proof (private file); the super_admin confirms or rejects with a reason; only confirmed payments change `collected_amount`. `commission_payments (id, commission_id FK nullable, subscription_id FK nullable, amount numeric(14,3), currency, method ENUM[bank_transfer, cliq, cash, other], reference, proof_file_key nullable, recorded_by FK, recorded_at, status ENUM[recorded, confirmed, rejected], confirmed_by FK nullable, confirmed_at, reason)`. A collection in another currency records the rate used (§24).
+- **Collections — manual fallback** (online payment is milestone 9b, §34): the supervisor records each payment with proof (private file); the super_admin confirms or rejects with a reason; only confirmed payments change `collected_amount`. `commission_payments (id, commission_id FK nullable, subscription_id FK nullable, amount numeric(14,3), currency, method ENUM[bank_transfer, cliq, cash, efawateercom, other] (`efawateercom` rows come from paid invoices, §34), invoice_id FK nullable, reference, proof_file_key nullable, recorded_by FK, recorded_at, status ENUM[recorded, confirmed, rejected], confirmed_by FK nullable, confirmed_at, reason)`. A collection in another currency records the rate used (§24).
 - **No contact details** in listing text or photos (§8.1); all client contact goes through the supervisor.
 
 ### 19.7 Controls — super_admin approval required
@@ -711,6 +787,13 @@ Each milestone ends with: typecheck clean, tests passing, short note in `docs/CH
 - `approval_requests (id, type ENUM[commission_waiver, final_price_decrease, refund, deal_cancellation, commission_agreement], entity_type, entity_id, payload jsonb (amounts), reason, requested_by FK, requested_at, status ENUM[pending, approved, rejected], decided_by FK nullable, decided_at, decision_reason)`.
 - `commission_refunds (id, commission_id FK, approval_request_id FK, collected_amount, fee_amount, refund_amount, currency, method, reference, proof_file_key, status ENUM[approved, paid], paid_by FK, paid_at)`.
 - **Everything is audited** (§9) and every status change is in the status history (§26).
+
+### 19.8 Service fees (remote viewing)
+- **Remote viewing** (§22.2): a **service fee of JOD 5 including tax**, paid by the buyer who books it. It is a fee for the service, **not a commission**, so "the client never pays a commission" (§19.2) still holds.
+- **Settings:** the amount is a per-country setting (`countries.remote_viewing_fee`, tax included), switched on by the `remote_viewing_fee` flag (§32). It is **free until online payment is live** (`payments_live`, §34); the fee turns on with it.
+- **Payment:** an invoice of kind `viewing_fee` (§34); the appointment is **confirmed only after payment**.
+- **Refunds:** full refund if AQAR cancels, the property is unavailable or the call fails on AQAR's side; **one free reschedule** up to 24 h before; **no refund for a no-show**. Refunds go through the approvals of §19.7.
+- **Legal:** the terms of use need a clause for the fee (§29.6); it is not part of the lister's commission terms.
 
 **Screens:** back office (§9) — commissions due / overdue / paid / waived / refunded, subscriptions (active / grace / expired, tier, listings posted), filters by country, supervisor, payer, date; payment recording and confirmation; approvals queue; printable statements; supervisor earnings (employee / collaborator). Listers: **My commissions** and **My subscription** (§11).
 
@@ -735,6 +818,14 @@ Each milestone ends with: typecheck clean, tests passing, short note in `docs/CH
   - **Account deletion:** the user deletes their account; their listings are archived; personal data (name, email, phones, profile) is cleared or replaced; sessions and refresh tokens are revoked. The `users` row is **anonymised, not deleted**: `audit_log` and `status_history` reference it with `ON DELETE RESTRICT`. The audit trail, status history, deals and commission records keep only non-personal references (e.g. a user id with no personal data attached) where the law allows. Enquiry, viewing and offer contact data follows the same rules on request; financing data [P2] per the consent records (§25).
   - The exact retention rules need legal review before launch.
 
+### 20.1 Pre-launch checklist (outside the code)
+
+Each item is confirmed and dated before launch; the lawyer's items are in §29.6.
+- **eFAWATEERcom:** biller registration, the fees, and **whether non-Jordanian cards are accepted**. If they are not, plan a card gateway for Gulf buyers (§34).
+- **WhatsApp:** Meta's approval of the Arabic and English message templates (§33.3) before the `whatsapp` flag is turned on.
+- **Map tiles:** the production tile source confirmed (OpenFreeMap's terms and capacity for our traffic), with a **fallback style URL in settings** so the map can be switched without a deployment (§1).
+- **Meta for social publishing:** business verification and app review (§30.3).
+
 ---
 
 ## 21. Offers (milestone 10)
@@ -742,6 +833,7 @@ Each milestone ends with: typecheck clean, tests passing, short note in `docs/CH
 - **Who:** logged-in users (not the listing's own lister) on `sale` and `rent` listings that are `published`. Exchange listings take a text **exchange proposal** instead of an amount (no minimum).
 - **Minimum:** amount ≥ **X % of the listed price**, X per country (`countries.min_offer_ratio numeric(4,3)`, default `0.800`), set by the super_admin. Validated **server-side** (and in the form), 400 with a clear message: "الحد الأدنى للعرض هو {amount}" / "The minimum offer is {amount}". Rentals: on the listed rent for the listed period.
 - **Flow (fixed, §26):** `submitted → under_review` (the listing's supervisor) `→ forwarded` (to the lister) `→ accepted | rejected | countered`; the supervisor can also decline before forwarding (`declined`, reason) and the bidder can `withdraw` an open offer; offers can `expire` (expiry date set by the supervisor). A **counter** is a new linked offer in the other direction (lister → bidder), relayed by the supervisor, with the same states; the chain continues until one side accepts or rejects.
+- **Introduction:** forwarding an offer to the lister (`forwarded`) is a revealing event: the first one for the listing and that bidder creates the introduction record (§22.3).
 - **Accepted:** the listing becomes `reserved` (§4.2) and a deal is opened (§23); the other open offers on the listing are closed (`superseded`) and their bidders informed through the supervisor.
 - **Visibility (replaces `offers_visibility`):**
   - **Visitors and other users:** only the **number of approved offers** (forwarded or later) and the **highest approved amount** — never names, never the bidder's details.
@@ -755,17 +847,91 @@ Each milestone ends with: typecheck clean, tests passing, short note in `docs/CH
 
 ## 22. Enquiries & viewings (milestone 9)
 
+### 22.1 Enquiries, buyer readiness and enquiry quality
+
 **Enquiries**
 - **Sources:** the **enquiry form** on the listing page (logged-in users; message, preferred contact time) and **calls/WhatsApp** received on the supervisor's number, logged by the supervisor (caller name and phone encrypted, §8).
-- Assigned to the **listing's supervisor** (else the super_admin queue). Pipeline: `new → contacted → qualified → viewing_requested → offer_submitted → converted | closed | lost` (with reason).
+- Assigned to the **listing's supervisor** (else the super_admin queue). Pipeline: `new → contacted → qualified → viewing_requested → offer_submitted → converted | closed | lost` (with a reason from the fixed list of lost reasons, §23.2).
+- **Every enquiry is logged** and kept as **evidence of interest only**: it does not start the 12-month protection; an introduction does (§22.3, §19.6).
 - Listers see only **counts** per listing, never the enquirer's details.
-- `enquiries (id, property_id FK, user_id FK nullable, source ENUM[web_form, call, whatsapp, other], contact_name_encrypted nullable, contact_phone_encrypted nullable, contact_phone_hash nullable, message, supervisor_id FK nullable, status ENUM[new, contacted, qualified, viewing_requested, offer_submitted, converted, closed, lost], status_reason, created_at, updated_at)` (replaces the earlier call-only enquiry log).
+- `enquiries (id, property_id FK, user_id FK nullable, source ENUM[web_form, call, whatsapp, other], contact_name_encrypted nullable, contact_phone_encrypted nullable, contact_phone_hash nullable, message, supervisor_id FK nullable, status ENUM[new, contacted, qualified, viewing_requested, offer_submitted, converted, closed, lost], status_reason, lost_reason nullable (§23.2), quality_band ENUM[high, medium, low], quality_reasons jsonb, quality_rules_version, created_at, updated_at)` (replaces the earlier call-only enquiry log).
+
+**Buyer readiness profile** (optional; the enquiry and viewing forms encourage it with a short message)
+- **Fields:** purpose; budget (min–max, in the country's currency); preferred areas; timing; financing (`cash`, `loan_approved`, `loan_pending`, `undecided`); living in Jordan or abroad. The value lists are fixed in config.
+- **No proof of funds** here: that belongs to customer due diligence at the deal stage (§29.2).
+- **Visibility:** the user, the supervisor in scope (for that user's enquiries and viewings) and the super_admin. **Never the lister.**
+- `buyer_profiles (user_id PK FK, purpose, budget_min numeric(14,3), budget_max numeric(14,3), currency, preferred_area_ids int[], timing, financing, residence ENUM[jordan, abroad], updated_at)`.
+
+**Enquiry quality band** (`high` / `medium` / `low`, with the reasons shown to staff)
+- **Transparent written rules**, versioned in code (`quality_rules_version` stored on the enquiry): verified contact; profile completeness; budget fit with the listing's price; how specific the request is; engagement (saves, comparisons once they exist, return visits); history: viewings attended raise the band, **no-shows can only lower it**.
+- **Rules of use:**
+  - Every enquiry gets the **same first response and the same deadline**, whatever its band (§26).
+  - The band **never affects listing ranking**.
+  - **The user and the lister never see it.**
+  - A **periodic bias review** (e.g. are buyers living abroad rated lower for the same outcomes?), done by the super_admin and recorded.
+- The privacy policy states that enquiries are rated from these rules (§29.6).
+
+### 22.2 Viewings, remote viewings and viewing feedback
 
 **Viewings**
-- Request (by the user, from the listing or an enquiry) → the supervisor **proposes** time(s) → the user **confirms** → it can be **rescheduled** or **cancelled** (by either side, with reason) → after the viewing the supervisor records the **outcome** (`interested`, `not_interested`, `offer_expected`, `no_show`) and notes.
-- **Exact location:** when a viewing is **confirmed**, the supervisor shares the exact pin, a map link and the `exact_only` address fields with that client (§4.3). The share is recorded on the appointment (`location_shared_at`, `location_shared_by`) and audited; the client sees it on their viewing page only (`private, no-store`).
-- `viewing_appointments (id, property_id FK, enquiry_id FK nullable, user_id FK, supervisor_id FK, status ENUM[requested, proposed, confirmed, rescheduled, cancelled, completed], proposed_times jsonb, scheduled_at, location_shared_at, location_shared_by FK nullable, outcome ENUM[interested, not_interested, offer_expected, no_show] nullable, notes, cancel_reason, created_at, updated_at)`.
-- Overdue reminders: requests without a proposal for more than 48 h (§26).
+- Request (by the user, from the listing or an enquiry) → the supervisor **proposes** time(s) → the user **confirms** → it can be **rescheduled** or **cancelled** (by either side, with reason) → after the viewing the supervisor records the **outcome** (`interested`, `not_interested`, `offer_expected`, `no_show`), the feedback (below) and notes.
+- **Exact location (in-person viewings):** when a viewing is **confirmed**, the supervisor shares the exact pin, a map link and the `exact_only` address fields with that client (§4.3). The share is recorded on the appointment (`location_shared_at`, `location_shared_by`) and audited; the client sees it on their viewing page only (`private, no-store`).
+- **Introduction:** the first confirmed viewing (in person or remote) of a listing by a buyer creates the introduction record (§22.3).
+- `viewing_appointments (id, property_id FK, enquiry_id FK nullable, user_id FK, supervisor_id FK, viewing_type ENUM[in_person, remote], status ENUM[requested, proposed, confirmed, rescheduled, cancelled, completed], proposed_times jsonb, scheduled_at timestamptz, location_shared_at, location_shared_by FK nullable, invoice_id FK nullable (§34), reschedule_count, outcome ENUM[interested, not_interested, offer_expected, no_show] nullable, notes, cancel_reason, created_at, updated_at)`.
+- Overdue reminders: requests without a proposal for more than 48 h; feedback not recorded 24 h after the viewing (§26).
+
+**Remote viewings**
+- A viewing of type `remote`: a **video call over WhatsApp from the supervisor's work number**. The lister is **never shown or revealed** on the call.
+- **Time zones:** `users.time_zone` (IANA name, default `Asia/Amman`, editable in Settings, §11). Times are stored in UTC; the buyer books and sees times in their own zone, the supervisor sees Jordan time, and each one's reminders are in their own zone.
+- **No recording** by default. A recording needs the **lister's prior consent** (recorded on the listing) and is **never stored by AQAR**.
+- **No exact-location share** is needed for a remote viewing; the first confirmed remote viewing still starts the introduction protection (§22.3).
+- **Fee:** the remote-viewing service fee (§19.8, flag `remote_viewing_fee`). While the fee is on, the appointment is confirmed only after its invoice is paid (§34); free until online payment is live.
+- **Tour video** (optional): an **unlisted YouTube link** on the listing (`properties.tour_video_url`), added by the supervisor **with the lister's consent** (recorded), with **no people and no numbers** in it (house numbers, plates, phones). Embedded from `youtube-nocookie.com`.
+
+**Viewing feedback** (extends the outcome; the supervisor fills it **within 24 h**)
+- interest level; price opinion; location, condition, size and finishing — each suitable or not; wants to make an offer; a free note.
+- `viewing_feedback (viewing_id PK FK, interest ENUM[high, medium, low, none], price_opinion ENUM[high, fair, low], location_ok bool, condition_ok bool, size_ok bool, finishing_ok bool, wants_offer bool, note, recorded_by FK, recorded_at)`; staff only.
+- **The lister sees an aggregated report only** (counts per answer for the listing): no names and no free text.
+
+### 22.3 Introduction record
+
+The record that proves AQAR introduced a buyer to a property (the 12-month protection, §19.6).
+
+- **Enquiry vs introduction:** an enquiry is always logged and is evidence of interest only (§22.1). An **introduction** starts the protection. The system creates it **automatically on the first revealing event** for a listing and a buyer:
+  - a **confirmed viewing**, in person or remote (§22.2);
+  - **sharing the exact location** (§4.3);
+  - **passing on an offer** to the lister (§21; from milestone 10).
+  Later events for the same listing and buyer are linked to it as evidence; the protection runs 12 months from the introduction date.
+- **Each introduction has:**
+  - a **reference number**, `INT-<country>-<year>-<6-digit sequence per country and year>`, e.g. `INT-JO-2027-000123`;
+  - the listing, the lister and the buyer (the buyer's **name and phone encrypted**, as they were at that time);
+  - the date, the channel (`viewing_in_person`, `viewing_remote`, `location_share`, `offer`) and the supervisor;
+  - **related persons** added by the supervisor: the buyer's relatives up to the second degree (name and relationship encrypted).
+- **Integrity:** **append-only** (the same triggers as `audit_log`, §13). A **cancellation** is a new entry with a reason, by the supervisor in scope or the super_admin; adding a related person is also a new entry.
+- **Notifications** (through the channel layer, §33):
+  - **the lister** gets the reference number, the date and the **buyer's first name plus the initial of the family name** — never the phone or any other detail (the one exception to "listers never receive buyers' details", §8);
+  - **the buyer** gets the same reference number.
+- **Visibility:** the full record (names, phones, related persons) only to the supervisor in scope and the super_admin; every view of the buyer's details is audited.
+- **Use:** linked to the deal and the commission in milestone 11 (`deals.introduction_id`, §23), and checked when an enquiry is lost with the reason "found another property outside AQAR" (§23.2).
+- `introductions (id bigserial, reference unique, kind ENUM[introduction, cancellation, related_person], introduction_id FK nullable (the entry it refers to), country_code, property_id FK, lister_user_id FK, buyer_user_id FK, buyer_name_encrypted, buyer_phone_encrypted, buyer_phone_hash, channel, source_entity_type, source_entity_id, supervisor_id FK, introduced_at, related_name_encrypted nullable, related_relationship_encrypted nullable, reason nullable, created_by FK, created_at)`.
+
+### 22.4 Visited badge "زارها مندوب عقار"
+
+- **When:** a visit by the **supervisor's decision**, or **on the lister's request**, handled **in order** (first come, first served), with a **monthly cap per supervisor** (per-country setting). **Free**, and it gives **no priority** in ranking or review.
+- **Mobile checklist** (the back office on a phone):
+  - the property exists and the pin is right — the supervisor's location is captured **with their consent** when they press the button, staff only like `point`;
+  - the photos match, and **at least 2 photos are taken by the supervisor** (kept **private**, encrypted, never published);
+  - size, rooms, floor and condition match;
+  - visible defects;
+  - a note.
+- **Results:**
+  - **matches** → the badge with the visit date;
+  - **minor differences** → fixed through the existing edit flow (staff edit or return for changes, §9), then the badge;
+  - **major differences** → a **risk flag** (§31) and the listing is **returned to the lister**.
+- **Expiry:** the badge expires when the **photos, the area or the pin change**, or after **6 months** (per-country setting).
+- **Wording** (i18n, both languages): it confirms the **visible information on the visit date only** — **not ownership, and not freedom from mortgage or seizure** (§29.6).
+- **Search:** an optional "visited" filter (§5.3).
+- `listing_visits (id, property_id FK, supervisor_id FK, requested_by ENUM[supervisor, lister], requested_at, status ENUM[requested, scheduled, completed, cancelled], visited_at, supervisor_point geography(Point,4326) nullable, checklist jsonb, result ENUM[matches, minor_differences, major_differences] nullable, note, expires_at, expired_reason nullable, created_at, updated_at)` and `listing_visit_photos` (private files, §13). Every status change in `status_history`.
 
 ---
 
@@ -774,7 +940,22 @@ Each milestone ends with: typecheck clean, tests passing, short note in `docs/CH
 - A deal opens when an offer is accepted (listing `reserved`), or when the lister reports "sold/rented through AQAR" (§4.2), or when the supervisor opens one from the follow-up list.
 - **Flow:** `reserved → price_recorded` (the supervisor records the **final price** and **evidence**: the contract, or written confirmations — private files) `→ awaiting_confirmation` (buyer and seller confirm in their accounts, or the supervisor records each party's confirmation, with how it was given) `→ completed` (the listing becomes `sold`/`rented`; the **commission is due**, §19). A reserved deal can be `abandoned` (reason; the listing returns to `published`). A completed deal can be **cancelled only with super_admin approval** (§19).
 - **Prices are kept separately:** `asking_price` (the listing's price at the time), `accepted_offer_amount` (if any), `final_price`. **Only verified final prices** (completed deals with evidence) feed analytics and price insights; asking prices and negotiated amounts are labelled as such.
-- `deals (id, property_id FK, offer_id FK nullable, buyer_user_id FK nullable, lister_user_id FK, supervisor_id FK, deal_type ENUM[sale, rent], asking_price, accepted_offer_amount nullable, final_price nullable, rent_period nullable, annual_amount nullable, currency, status ENUM[reserved, price_recorded, awaiting_confirmation, completed, abandoned, cancellation_requested, cancelled], evidence jsonb (private file keys), buyer_confirmed_at, buyer_confirmation_method, seller_confirmed_at, seller_confirmation_method, completed_at, final_price_verified bool, financing_offer_id nullable (§25, [P2]), status_reason, created_at, updated_at)`.
+- `deals (id, property_id FK, offer_id FK nullable, buyer_user_id FK nullable, lister_user_id FK, supervisor_id FK, deal_type ENUM[sale, rent], asking_price, accepted_offer_amount nullable, final_price nullable, rent_period nullable, annual_amount nullable, currency, status ENUM[reserved, price_recorded, awaiting_confirmation, completed, abandoned, cancellation_requested, cancelled], evidence jsonb (private file keys), buyer_confirmed_at, buyer_confirmation_method, seller_confirmed_at, seller_confirmation_method, completed_at, final_price_verified bool, financing_offer_id nullable (§25, [P2]), status_reason, introduction_id FK nullable (§22.3), stage (§23.1), lost_reason nullable (§23.2), created_at, updated_at)`.
+- **Open risk flags** on the listing are copied to the deal file for the compliance officer when the deal opens (§31.4, §29.3).
+
+### 23.1 Deal tracker: stages and checklists (milestone 11)
+
+- **Stages**, one path from first contact to payment: `enquiry → introduction → viewing → offer → negotiation → accepted → deposit_reservation → contract → transfer_or_lease_registration → completed → commission_collected`.
+  - Up to `offer`, the stage is **derived** from the existing records (enquiry §22.1, introduction §22.3, viewing §22.2, offer §21) and shown on the supervisor's pipeline for each listing and buyer.
+  - From `accepted` on, the stage is **recorded on the deal** (`deals.stage`) by the supervisor, with every change in `status_history`. The deal status above stays the fixed workflow: `reserved` covers `accepted` to `transfer_or_lease_registration`, `completed` is `completed`, and `commission_collected` follows the commission's `paid` status (§19.6).
+- **Checklists per stage:** configured **per country and deal type** in the settings (`deal_checklist_templates (country_code, deal_type, stage, items jsonb, valid_from)`), ticked per deal (`deal_checklist_items (deal_id, stage, item_key, done_by, done_at, note)`, audited). The templates **start empty** and are filled only **after the steps are verified** with official sources; **official procedures are never invented**.
+- **Stalled-deal reminders:** the allowed delay per stage is a per-country setting; the existing reminder job (§26) flags a deal that stays in a stage longer, to its supervisor and the super_admin.
+
+### 23.2 Lost reasons
+
+One **fixed list** (in config, extended only by a code change) for enquiries lost (§22.1) and deals abandoned: `price_too_high`, `location_not_suitable`, `property_not_suitable`, `financing_failed`, `postponed_or_changed_mind`, `found_other_on_aqar`, **`found_other_outside_aqar`** ("found another property outside AQAR"), `no_response`, `listing_unavailable`, `other` (with a note).
+
+- **`found_other_outside_aqar` is checked against the introduction record:** the supervisor is shown the buyer's introductions still inside their 12-month protection (§22.3); a match is followed up as a possible deal concluded outside the platform (§19.6). Introductions outside the supervisor's scope go to the super_admin.
 
 ---
 
@@ -810,7 +991,7 @@ Each milestone ends with: typecheck clean, tests passing, short note in `docs/CH
 
 - **Workflows are fixed and predefined in code** (listing review, agent registration, enquiries, viewings, offers, deals, payments, approvals). There is **no configurable workflow, SLA or permission engine in phase 1** (§27).
 - **Every status change is stored** with actor, time and reason: `status_history (id bigserial, entity_type, entity_id, from_status, to_status, actor_user_id FK nullable, reason, created_at)` — append-only like `audit_log`, so an engine can be added later without losing history.
-- **Overdue reminders (simple):** a scheduled job in the app process (every 15 minutes) flags items waiting longer than fixed thresholds — **48 h** for pending listing reviews, agent registrations, offers under review or awaiting the lister, viewing requests without a proposal, and payments awaiting confirmation. Overdue items are highlighted in the back office (per supervisor and for the super_admin) and, from milestone 15, emailed daily to the person responsible. Thresholds are constants in code, except the listing review deadline, a per-country setting (§4.2 B3; the job runs from milestone 7b-2 and also reassigns listing reviews at twice the deadline). Agent registrations and licence renewals show the 48 h overdue badge in their queue (milestone 7c; waiting for the applicant is not overdue). **Office licence reminders** (milestone 7c, same job): every 2 days from 7 days before the DLS licence expires until a renewal is approved or the grace period ends, one in-app reminder to each agent of the office (`companies.license_reminded_on` makes it once per day).
+- **Overdue reminders (simple):** a scheduled job in the app process (every 15 minutes) flags items waiting longer than fixed thresholds — **48 h** for pending listing reviews, agent registrations, offers under review or awaiting the lister, viewing requests without a proposal, and payments awaiting confirmation. Overdue items are highlighted in the back office (per supervisor and for the super_admin) and, from milestone 15, emailed daily to the person responsible. Also in the same job: viewing feedback not recorded **24 h** after a viewing (§22.2), **stalled deals** past their stage's delay (§23.1), and reference-deal batches awaiting approval for **48 h** (§28.9). Thresholds are constants in code, except the listing review deadline and the deal-stage delays, which are per-country settings (§4.2 B3; the job runs from milestone 7b-2 and also reassigns listing reviews at twice the deadline). Agent registrations and licence renewals show the 48 h overdue badge in their queue (milestone 7c; waiting for the applicant is not overdue). **Office licence reminders** (milestone 7c, same job): every 2 days from 7 days before the DLS licence expires until a renewal is approved or the grace period ends, one in-app reminder to each agent of the office (`companies.license_reminded_on` makes it once per day).
 
 ---
 
@@ -822,12 +1003,14 @@ Each milestone ends with: typecheck clean, tests passing, short note in `docs/CH
 - **[P3] Property catalog** separate from listings: asset hierarchy (land → building → units); listings reference assets; identity resolution (identifiers, location, features) with **manual review of uncertain matches**; merge history.
 - **[P3] Configurable workflow, SLA and permission engines** (built on `status_history`, §26).
 - **[P3] Native mobile apps** (iOS/Android), after launch, on the same `/api/v1`.
+- **After launch: LLM features** (§37) — natural-language search layer 2 (§36), the paid **AI advisor** and the free **listing assistant**.
+- **After launch: WhatsApp live** — the channel prepared in milestone 8 is turned on per country after Meta approves the templates (§33.3).
 
 ---
 
 ## 28. Vision & data products (Aqar Intelligence)
 
-**Aqar Intelligence** is the operating company's data line. Phase 1 starts with **market reference prices** and **per-listing indicators** (§28.1–28.2). These are followed by paid market indicators for banks, developers and investors [P2]:
+**Aqar Intelligence** is the operating company's data line. Phase 1 starts with **market reference prices**, **reference deals from offices** and **per-listing indicators** with their history, methodology and heat maps (§28.1–28.2, §28.7–28.10). These are followed by paid market indicators for banks, developers and investors [P2]:
 - price per m²;
 - asking vs negotiated vs verified final prices (§23);
 - time on market;
@@ -867,26 +1050,41 @@ Before the platform has its own data, each area and type gets a **reference base
   - **Bedroom-band types** (`apartment_1BR`, `apartment_3BR`) are stored as given. They are reference rows for rent and do not feed the per-m² formula.
   - **Re-running is idempotent:** the script upserts on the unique key, and the report lists inserted, updated, unmatched and invalid rows.
 - **Editing:** the super_admin can edit baselines in the back office (add, edit, retire). Every change is audited (`audit_log`, before/after), and baselines are never deleted.
-- **Platform data replaces the baseline** for an area and type once it has **30 or more approved listings**. The value then becomes the **median of approved listings** (price per m², outliers removed: outside 1.5 × IQR). **Verified final prices** from completed deals (§23) get the **highest weight**; asking prices count as asking prices. The baseline stays stored for history, and the indicator shows which source it used.
+- **Platform data replaces the baseline** for an area and type once it has **30 or more approved listings**. The value then becomes the **median of approved listings** (price per m², outliers removed: outside 1.5 × IQR). **Verified final prices** from completed deals (§23) get the **highest weight**, then **approved reference deals** from offices (§28.9, weighted by their verification status: `dls_matched` above `evidence_seen` above `unverified`); asking prices count as asking prices. The baseline stays stored for history, and the indicator shows which source it used.
 
 ### 28.2 Per-listing indicators
 
 **Phase 1 (shown from launch, milestone 12b):**
-- **Land: asking price vs administrative price** — the ratio of the listing's asking price per m² to the DLS administrative price (§2.4). Shown only as an **aggregate reference** (e.g. the basin's or area's median administrative price), never the parcel's own figure, which is staff only. Where market data is thin (fewer listings than the thresholds), the aggregated administrative price is the **fallback reference** for land, with its confidence marked low.
-- **Price vs area:** the listing's price per m² ÷ the area median for its type.
-  - Within ±10 % it is shown as "in market"; above or below that, by how much.
-  - The area median comes from the deepest area with data: the listing's area, else its city, else its governorate.
+- **Asking-price index** ("مؤشر أسعار العرض" / "asking-price index"): the median asking price per m² of the comparable listings for the listing's area and type. It is **never called "market price"**.
+  - **Comparables:** approved listings of the same type in the same area (the same zoning for land), published or closed in the last 12 months.
+  - The area comes from the deepest area with data: the listing's area, else its city, else its governorate.
+  - **"Based on completed deals"** replaces "asking prices" in the label **only** for an area and type with **at least 5 approved reference deals from at least 2 offices in the last 12 months** (§28.9), or with at least 5 verified final prices from completed deals (§23) in that period. There, the area's **asking-to-final discount** (from those deals) is applied to the listing's estimate.
+- **Land: asking price vs administrative price** — the ratio of the listing's asking price per m² to the DLS administrative price (§2.4). Shown only as an **aggregate reference** (e.g. the basin's or area's median administrative price), never the parcel's own figure, which is staff only. Where market data is thin, the aggregated administrative price is the **fallback reference** for land, at **low** confidence at most.
 - **Estimated value range (v0 formula):** area median per m² × the listing's area × factors.
-  - **Factors:** floor, age, finishing, size band and view. Each factor is a constant in code, versioned with the formula (`v0`).
-  - **New listing fields (milestone 12b):** optional `finishing` and `view`. They are added to the listing form and to §4.1, with values from fixed lists in i18n, and are never required.
-  - **Missing input:** when a listing lacks an input (e.g. listings without `finishing` or `view`), that factor is neutral (1.0).
-  - **Range:** ±8 % at high confidence, ±15 % at medium, ±25 % at low. With very low confidence, no range is shown.
-- **Confidence indicator:** from the sample size, the share of verified prices and the age of the data (`as_of`, or the newest listing). Shown as a level (low / medium / high) with a short explanation.
+  - **Factors:** floor, age, finishing, size band and view. Each factor is a constant in code, versioned with the rules (`v0`).
+  - **Listing fields (milestone 12b):** optional `finishing` (`super_deluxe`, `deluxe`, `standard`, `unfinished` — the reference-deal values, §4.1) and `view` (a fixed list in i18n), on the listing form and never required.
+  - **Missing input:** when a listing lacks an input (e.g. no `finishing` or `view`), that factor is neutral (1.0).
+  - **Range width by confidence:** **±8 %** at high, **±15 %** at medium, **±25 %** at low. **Low confidence shows the range only** (no central figure). **Insufficient data shows no number.**
+- **Confidence levels: `high`, `medium`, `low`, `insufficient`** (insufficient data), with a short explanation and a badge that **links to the methodology** (§28.8).
+  - **Inputs:** the number of comparable listings; how close their prices are (dispersion); how fresh the data is; the area precision (own area, or a city/governorate fallback); the baseline source's confidence (§28.1); approved reference deals (§28.9).
+  - **Initial thresholds** (per-country settings, edited by the super_admin and audited):
+    - **high:** at least **15** comparables in the neighbourhood with close prices;
+    - **medium:** at least **8** comparables, or a reliable baseline;
+    - **low:** **3 to 7** comparables, or a baseline only;
+    - **insufficient:** fewer than **3** comparables and no baseline — **no number is shown**.
+  - **Baseline confidence mapping** (`market_baselines.confidence`, §28.1): `high` and `medium` count as a **reliable baseline** (medium at most on its own); `low` is a **baseline only** (low at most); `very_low` counts as **no baseline**.
+  - The §28.1 rule stays: **platform data replaces the baseline at 30 or more approved listings** for an area and type.
+- **Basis line** under every figure: "based on asking prices of N similar listings — updated <date>" ("based on N completed deals …" where the completed-deals label applies).
+- **Public classification** (flag `public_price_classification`, §32) — replaces the former "in market ±10 %". **Neutral words only**, comparing the asking price with the estimated value range: **"ضمن النطاق / أقل من النطاق / أعلى من النطاق"** ("within / below / above the range"). **Never "opportunity"** or similar.
+  - Shown **only at high or medium confidence**.
+  - **Never "below the range" while the listing has an open risk flag** (§31); no classification is shown then.
+  - Shown on **result cards and the listing page only, never on map pins**.
 - **Estimated monthly mortgage payment:**
   - **Defaults:** 20 % down payment and the **current average bank rate**. The rate is a per-country setting kept by the super_admin, informed by the market series (§28.3), and shown with its date.
   - **Editable by the visitor:** it uses the same calculator as §25 (in the browser, nothing stored).
 - **Later indicators** appear **automatically once their data thresholds are met** (each threshold is a constant in code): rental yield, payback years, area trend, demand, expected time to sell, negotiation gap, price vs replacement cost and market timing. **An indicator is never shown without enough data:** it is hidden, not shown as zero or as a guess.
 - **Labelling:** every figure is labelled **"reference estimate, not an official valuation"** (i18n, both languages).
+- **Rules version:** every computed indicator stores the **rules version** it was computed with (`INTELLIGENCE_RULES_VERSION`, the same version as the published methodology, §28.8).
 - **Lister side (submit wizard, §7):** the lister sees the indicators before submitting. A price **more than 25 % above the area median** gets a **friendly notice**. It is **never blocked** and never changes the review.
 - **Privacy:** indicators are computed from aggregates. The public payload has the figures only, with no comparable listings' ids, prices or points. Text from listings never enters indicator output (contact masking, §8.1, is unaffected).
 
@@ -922,6 +1120,86 @@ A supervisory dashboard for the competent authorities: DLS, the Anti-Money Laund
 
 - **"Aqar Index":** a public monthly report of aggregated prices and trends by area, with its method and confidence shown.
 - **"What is my property worth?":** a free tool. It runs the §28.2 estimate on what the visitor enters, with the same labelling, and stores nothing unless the visitor chooses to list.
+
+### 28.7 Indicator history (snapshots)
+
+The history behind trends, time on market and the accuracy back-test. Both tables are **append-only** (the same triggers as `audit_log`, §13) and **staff-only**.
+
+- **`listing_indicator_snapshots`** — one row per listing event:
+  - **Events:** `published` (on approval), `price_changed` (every change of the asking price, including an accepted price proposal, §9), `closed` (archived, sold or rented) and, from milestone 12b, `monthly` (each published listing once a month).
+  - **Started early** (before M-arch, §18), with what exists today: `id bigserial, property_id FK, event ENUM[published, price_changed, closed, monthly], event_at, asking_price numeric(14,3), currency, status, admin_area_id, property_type, created_at`. Existing published listings get one backfilled `published` row.
+  - **Milestone 12b adds** the indicator columns: price per m², the area figures used, estimate low/high, confidence, classification, comparables count, open-risk-flag marker and `rules_version`.
+- **`area_indicator_snapshots`** (milestone 12b) — monthly per area and property type (and zoning for land): `period` (month), `price_basis ENUM[asking, deal]`, median per m², range (low/high), count, confidence, median time on market, `rules_version`. Unique on (area, type, zoning, period, price_basis).
+- **Asking prices and deal prices are always kept separate** (`price_basis`); they are never mixed in one figure.
+- **Monthly job:** in the app process under a PostgreSQL advisory lock, idempotent (the unique keys), like the availability job (§26).
+- **Public use:** an aggregate from these tables is public only when it covers **at least 3 listings**. Stricter minimums apply where stated: area pages need 5 listings per area and type (§6.1), and office deals need 5 deals from 2 offices (§28.9).
+
+### 28.8 Published methodology (milestone 12b)
+
+- **Page:** `/:lang/intelligence/methodology`, rendered from `docs/intelligence/methodology-<version>.md` (**Arabic first, then English**) with the existing terms renderer (as `/:lang/terms/commission`, §19).
+- **Versions:** the file's version must equal the code's rules version (`INTELLIGENCE_RULES_VERSION`), checked by a test like `COMMISSION_TERMS_VERSION`. **Old versions stay readable** at `/:lang/intelligence/methodology/<version>`, so every stored indicator can point to the rules it used (§28.2).
+- **Content:** the principles, the rules and thresholds (confidence levels, minimum counts, labels), the sources (baselines, listings, reference deals, DLS administrative prices in aggregate), the limits and the disclaimers ("reference estimate, not an official valuation"). **Exact weights and factors are not published.**
+- **Every confidence badge links to it** (§28.2).
+
+### 28.9 Reference deals from real-estate offices (milestone 12a)
+
+Final prices from partner real-estate offices, collected on paper or Excel and approved in two steps, so that indicators can move from asking prices to completed deals.
+
+**Data** (all staff-only)
+- `partner_offices (id, country_code, name_ar, name_en, company_id FK nullable (when the office is a registered company, §3), office_admin_area_id FK, contact_phone_encrypted, sharing_consent_at, sharing_terms_version, created_by, created_at)`.
+- `market_transaction_batches (id, office_id FK, form_number (printed reference, e.g. TX-FORM-000045), source ENUM[form, excel], period_from, period_to, scan_storage_key nullable (private file), status ENUM[draft, awaiting_approval, returned, approved, partially_approved, rolled_back], note, submitted_by, submitted_at, decided_by, decided_at)`.
+- `market_transactions`, one row per deal:
+  - `source ENUM[office_survey, platform_deal, dls]` (`office_survey` now; the others later), `office_id`, `batch_id`, `form_number`;
+  - `deal_type ENUM[sale, annual_lease, investment_lease]`, `deal_date`, `property_type` (§4.1), `governorate_id`, `city_id`, `admin_area_id` (matched to `admin_areas`);
+  - `final_price numeric(14,3)`, `asking_price numeric(14,3)` (at listing), currency (the country's);
+  - `area_sqm` (built), `land_area_sqm`, `land_zoning`; `bedrooms`, `bathrooms`, `floor_number`, `building_age_years`, `finishing ENUM[super_deluxe, deluxe, standard, unfinished]` (the same values as listings, §4.1), `furnished`;
+  - `days_on_market`; `payment_method ENUM[cash, bank_finance, owner_instalments, mixed, unknown]`;
+  - `buyer_category ENUM[jordanian_resident, jordanian_abroad, gulf, other_nationality, company, unknown]`;
+  - `evidence_type ENUM[sale_contract_or_title_deed, lease_contract, commission_invoice, office_records_only]`;
+  - `parcel_encrypted` (village / basin / parcel, optional, encrypted), `notes`;
+  - `verification_status ENUM[unverified, evidence_seen, dls_matched, rejected]`;
+  - `approval_status ENUM[pending, approved, rejected]`, `rejection_reason`, `duplicate_of` nullable, `is_outlier bool`, `rolled_back_at`.
+- **Never stored:** names, phones or IDs of buyers or sellers.
+
+**Printable Word form**
+- A **"download form"** button for supervisors and the super_admin.
+- **Generated from the same config as the platform** (property types, governorates, option lists) with a free library (e.g. `docx`, MIT), so it never drifts from the data entry.
+- **Contents:** an **office cover page** (office details, period, the data-sharing terms, signature and stamp), **one page per deal** with checkboxes for the options, and a **printed reference number** (`TX-FORM-000045`).
+- Arabic, with an optional English version.
+
+**Data entry** (the same page)
+- The supervisor picks or creates the office, enters the form number and enters the deals **one by one** with the same fields and lists.
+- Uploads a **scan of the signed paper** (an encrypted private file, like the agent documents of 7c), **or** uploads the office's **Excel file** with the same columns as the form (a free library, e.g. `exceljs`, MIT), through the same approval path.
+- **Validation errors per row.** **Area matching** uses the seed aliases (§17, §28.1), with a report of unmatched rows.
+- **Duplicate check:** the same parcel, or the same area, type and size with a price within **2 %** and a date within **30 days** → marked as a possible duplicate for the reviewer.
+- **Outliers are flagged, not deleted** (outside 1.5 × IQR for the area and type, §28.1).
+- A **whole batch can be rolled back** (audited); its deals stop feeding indicators.
+
+**Two-step approval**
+- The supervisor **submits** the batch → `awaiting_approval`.
+- The **super_admin** sees the scan next to the entries and either **approves all**, **approves some and rejects others** (a reason each), or **returns** the batch to the supervisor with a note.
+- If the **super_admin entered** the batch, the **supervisor whose scope contains the office's area** approves it — **no self-approval**.
+- Status history, audit, notifications, and a **48 h** reminder (§26).
+- **Scope:** supervisors see only the offices in their areas (`scopeService`).
+- **Only approved deals feed indicators.**
+
+**Privacy**
+- No single deal, office name or parcel is ever public.
+- Public figures from these deals are **aggregates only, with at least 5 deals from at least 2 offices**.
+
+**Use in indicators** (milestone 12b)
+- Approved deals count as **final prices** in §28.1, weighted by verification status and **below verified platform deals** (§23).
+- They **raise confidence** and change the label to "based on completed deals" (§28.2).
+- The **asking-to-final discount** per area is applied to listing estimates (§28.2).
+- An **accuracy back-test** of our estimates against them, for the methodology (§28.8).
+
+### 28.10 Heat maps (milestone 12d)
+
+- **Optional map layers:** price per m², supply, time on market; rental yield later.
+- **Coloured by our area polygons** first (`admin_areas`); H3 cells later, when the data is dense enough.
+- Areas or cells **without enough data are grey**, labelled "insufficient data" (below the §28.7 public minimum, or at `insufficient` confidence).
+- The **confidence, count and date** are shown, with the honest labels of §28.2 ("asking prices" unless the completed-deals label applies).
+- **Free**, and they **never affect ranking**.
 
 ---
 
@@ -963,6 +1241,8 @@ AQAR is a real-estate business. Under Jordan's **Anti-Money Laundering and Count
 
 **Flag records:** `compliance_flags (id, deal_id FK, rule, details jsonb (no free text from listings), status ENUM[open, dismissed, escalated], decided_by, decided_at, reason, created_at)`. Every status change goes to `status_history` (§26).
 
+**Listing risk flags** (§31) are a separate, listing-level set that **complements** these deal-level flags; it does not replace them. When a deal opens, the listing's open risk flags are **copied to the deal file** for the compliance officer (milestones 11 and 11b).
+
 ### 29.4 Case management (milestone 11b)
 
 - **Cases:** **confidential cases** for the compliance officer. A case is opened from one or more flags, or manually.
@@ -1002,6 +1282,15 @@ AQAR is a real-estate business. Under Jordan's **Anti-Money Laundering and Count
 10. **Listing during the licence grace period** (§3): whether an agent may keep listing for the grace period after the office's DLS licence has expired (default 15 days), and what AQAR must check or record meanwhile.
 11. **Unlicensed brokers** (§19.1): may the platform publish an unlicensed broker's listings and take a share of their commission?
 12. **Already in the spec:** brokerage licensing and the commission terms per country (§19), and the retention rules for personal data (§20).
+13. **OpenStreetMap (ODbL):** the attribution and the share-alike obligations for the imported places and boundaries (§2.2, §35), including whether derived data (counts per listing, coverage) is a "produced work" or a "derivative database", and what must be published if so.
+14. **Methodology and range wording:** the disclaimers on the methodology page, the "asking-price index" name, the confidence labels and the neutral classification "ضمن النطاق / أقل من النطاق / أعلى من النطاق" (§28.2, §28.8).
+15. **Visited badge:** the wording "زارها مندوب عقار" and its limits (visible information on the visit date only; not ownership, mortgage or seizure), and AQAR's liability for it (§22.4).
+16. **Remote-viewing fee:** charging the buyer a service fee while the lister pays the commission; a **clause in the terms of use**; and, in the **next commission-terms version**, wording adjusted from "the Platform never charges the client" to "the client never pays a commission" (§19.2, §19.8).
+17. **Introduction and protection:** the `2026-12-v2` terms (clause 5(6)) list an enquiry and a contact through the supervisor or social media as introductions; the spec now starts the protection only at the introduction record (§19.6, §22.3). The next terms version aligns its wording; until then, which definition applies to v2 listings.
+18. **Buyer readiness and enquiry scoring:** the legal basis and the privacy-policy wording for the readiness profile and the enquiry quality band, and the bias review (§22.1).
+19. **Reference deals from offices:** the data-sharing terms with partner offices (consent, versions, what offices may share about their clients' deals without names), and the evidence kept (§28.9).
+20. **WhatsApp consent:** the opt-in and opt-out wording, the records kept, and the message templates (§33.3).
+21. **Buying guides:** each guide is reviewed before publication and on its review date (§6.1).
 
 ---
 
@@ -1032,4 +1321,173 @@ Approved listings are posted to the company's Facebook Page and Instagram busine
 
 ### 30.3 Prerequisites and later
 - **Before 13b ships:** Meta **Business verification** and **app review** for the permissions used (publishing to the Page and Instagram, reading engagement, and messaging); a privacy-policy URL. Tokens and the app secret come from `.env` or encrypted rows, never from the repo.
-- **[P2]:** Snapchat, TikTok, Telegram and WhatsApp.
+- **[P2]:** Snapchat, TikTok, Telegram and WhatsApp as social channels (WhatsApp notifications are §33.3).
+- Behind the `social_publishing` feature flag per country (§32).
+
+---
+
+## 31. Listing risk flags (milestone 7e-risk)
+
+Staff-only warnings on a **listing**. They complement the deal-level AML/CFT `compliance_flags` (§29.3); they do not replace them.
+
+### 31.1 Table
+- `listing_risk_flags (id, property_id FK, type, level ENUM[info, warning, danger], source ENUM[auto, staff], status ENUM[open, resolved, dismissed], details jsonb (figures only: no listing text, no personal data), raised_by FK nullable (null = the system), raised_at, decided_by FK nullable, decided_at, reason)`; at most one **open** flag per listing and type.
+- **Auto flags** are raised and re-checked by the system (on submit, on edit, on a DLS check, and by the jobs that compute them). When the condition clears, the flag is resolved by the system with the reason "condition cleared". **Staff flags** are raised by the supervisor in scope or the super_admin with a reason.
+- **Resolving** needs a reason; **dismissing** needs a reason. Every change is in `status_history` and `audit_log`.
+
+### 31.2 Flag types
+- **Moved into the table in 7e-risk** (the checks of 7b–7d, same rules, same confirmations):
+  - `location_review` (warning): the pin fell outside every boundary (§2.2); replaces `properties.needs_location_review`; approval still needs "location checked".
+  - `type_review` (warning): the type came from the taxonomy migration (§4.1); replaces `properties.needs_type_review`.
+  - `dls_area_mismatch` (warning): the DLS area check (§2.4).
+  - `dls_pin_distance` (warning): the DLS pin-distance check (§2.4).
+  - `duplicate_identifier` (warning): a listing with the same parcel key (§2.4); the same-building hint is `info`.
+  - `licence_grace` (warning): the agent's office licence is in its grace period (§3); approval still needs "renewal checked".
+- **New in 7e-risk:** `price_below_admin_value` (**danger**): a sale listing's asking price is below the DLS administrative value (the latest DLS check's administrative price per m² × the DLS area), for land and for types on their own plot (§4.1); not for units in a building, whose parcel value is shared.
+- **Not risk flags** (they stay as they are, because the lister is told about them): the contact-details flag (§8.1) and missing DLS numbers (§2.4).
+- **Later:**
+  - milestone 9: `visit_major_differences` (danger) from a visit (§22.4);
+  - milestone 12b: `price_far_below_range` (the asking price more than **30 %** below the estimated range, a per-country setting), `sharp_price_drop`, `lister_multiple_low_prices` (one lister with several abnormally low prices) and `new_lister_cheap_first_listing` (a new lister whose first listing is very cheap);
+  - milestone 14: `image_duplicate` (image fingerprints matching another listing).
+
+### 31.3 Review and bulk approve
+- The queue and the review screen show the open flags with their level and details.
+- **Danger:** approval needs an **explicit supervisor confirmation with a note** (audited), like "location checked".
+- **Bulk approve** (flag `bulk_approve`) **skips** any listing with an open `warning` or `danger` flag and lists the reason; `info` flags never block.
+- A flag never changes the status by itself; the reviewer decides (approve, return, reject).
+
+### 31.4 Privacy and the deal file
+- **Staff only:** the supervisor in scope, the super_admin and, for the deal file, the compliance officer. **The lister is never told** about a flag: no notification, no reason text, no loader data; a return for changes names only the fields to change (§4.2).
+- **Deal file:** when a deal opens, the listing's open flags are copied to it for the compliance officer (§29.3, milestones 11 and 11b).
+
+---
+
+## 32. Feature flags (milestone 7f-flags)
+
+### 32.1 Table and resolution
+- `feature_flags (id, key, level ENUM[global, environment, country, user_group, user], level_value (environment name, country code, group key e.g. `role:supervisor`, or user id; null for global), enabled bool, kill_switch bool default false, reason, updated_by FK, updated_at)`, unique `(key, level, level_value)`.
+- **Resolution:** a **kill switch** on the flag turns it off everywhere and overrides every level. Otherwise the **most specific level wins**: user → user group → country → environment → global → the code default.
+- **Code defaults** live in one registry in code (`app/shared/featureFlags.ts`: key, description, default per environment). **A new feature is off in production and on in development** by default. An unknown key fails the tests.
+
+### 32.2 Changes and reading
+- **Only the super_admin** changes a flag, with a **required reason**; every change is audited (`feature_flag_changed`, before/after).
+- **Read from memory**, refreshed **every minute** from the table (and at once in the process that made the change); **no external service**.
+- The UI gets only the booleans it needs, through the root loader.
+
+### 32.3 Behaviour and limits
+- **When a flag is off, the feature hides gracefully:** no dead buttons, no empty sections; its endpoints answer as if it did not exist. **Each feature has a test that the platform works with it off.**
+- **Existing numeric settings stay in `countries`** (deadlines, rates, thresholds); flags are on/off only.
+- **Flags never control security settings:** `DEV_QUICK_LOGIN` and similar switches stay environment-only, with their startup guards (§13).
+
+### 32.4 First flags
+| Key | Level used | Default (production) |
+|---|---|---|
+| `whatsapp` | country | off until Meta approves the templates, after launch (§33.3) |
+| `social_publishing` | country | off until Meta app review (§30) |
+| `public_price_classification` | global / country | off until 12b is reviewed (§28.2) |
+| `nearby_places` | country | off until coverage is checked (§35) |
+| `alerts` | global | off until milestone 8 ships (§33) |
+| `bulk_approve` | global | on (built in 7d) |
+| `brokers` | country | off; **moved** from the planned `countries.brokers_enabled`, which was never built (§19.1) |
+| `remote_viewing_fee` | country | off until `payments_live` (§19.8) |
+| `payments_live` | global / environment | off until the eFAWATEERcom contract is signed (§34) |
+
+---
+
+## 33. Saved searches, alerts and notification channels (milestone 8; email in 15)
+
+### 33.1 Saved searches and followed listings
+- **Free for registered users:** up to **10 saved searches** and **50 followed listings** (per-country settings).
+- **A saved search** stores the map search state (the shared schema, §5.4: filters, area, view or drawn polygon, text): `saved_searches (id, user_id FK, country_code, name, params jsonb (validated by the map-search schema), frequency ENUM[instant, daily, weekly] default daily, last_notified_at, created_at)`. **"Follow this area"** (§6.1) is a saved search on that area.
+- **Followed listings** are the favorites (`saved_properties`, §11), now capped at 50.
+- **Alerts** (flag `alerts`): a **new listing matching** a saved search, and a **price drop of 2 % or more** on a followed listing or a saved-search match. Frequency **instant, daily or weekly**; **default daily** (digests by the in-process job).
+- **The lister's dashboard** shows the **aggregated count** of saved searches matching each listing — never who.
+- **Statistics:** saved searches are used **only aggregated and anonymous** (stated in the privacy policy).
+- **Monthly area summary** for followed areas comes with milestone 12b (§28.7).
+
+### 33.2 Channel layer
+- **Every notification** goes through one layer (`notificationService.notify`, milestone 7b) that picks the channels: **in-app** (always), **email** (milestone 15) and **WhatsApp** (prepared in milestone 8, off).
+- Per-user, per-channel **opt-in records**: `notification_channel_consents (id, user_id FK, channel ENUM[email, whatsapp], opted_in bool, source (e.g. account settings, WhatsApp reply), recorded_at)`, append-only; the latest row counts.
+
+### 33.3 WhatsApp (prepared now, off)
+- **Explicit opt-in per channel**, with the time and the source recorded; **opt-out** by replying **"إيقاف"** or from the account.
+- **Verified phone only:** a WhatsApp message is sent only to a phone the user confirmed by replying to the opt-in message on WhatsApp (no SMS, §20).
+- **Templates** in Arabic and English, stored in the settings, ready for **Meta's approval**.
+- **Limits:** a per-user message cap (setting); the **daily digest is the default** on WhatsApp.
+- **Provider:** Meta's WhatsApp Cloud API (a paid exception, §0) behind an interface; a **mock provider** in development and tests.
+- **Flag `whatsapp` per country**, off until the templates are approved, after launch (§20.1).
+- WhatsApp as a **social publishing or social inbox** channel stays [P2] (§30.3).
+
+---
+
+## 34. Payments (milestone 9b)
+
+- **Provider-agnostic payment layer** (create a bill, receive a notification, reconcile). The first provider is **eFAWATEERcom**, with AQAR registered as a **biller**; a card gateway can be added later (§20.1).
+- **Unified invoices:** `invoices (id, number unique (the payment number the payer uses), kind ENUM[commission, subscription, viewing_fee, ai_advisor], entity_type, entity_id, payer_user_id FK, amount_net numeric(14,3), tax_rate, tax_amount, amount_total numeric(14,3), currency, due_at, status ENUM[issued, paid, expired, refunded], provider, provider_reference, paid_at, jofotara_invoice_number, jofotara_qr, created_at, updated_at)`. Status changes in `status_history`.
+- **Paying an invoice unlocks what it is for:** it confirms the viewing (§22.2), unhides the short-term listings (§19.3), or closes the commission collection (§19.6).
+- **Payment notifications** from the provider: **verified signature**, **idempotent** (unique provider event id, stored append-only in `payment_events`). A provider-confirmed payment is recorded as a confirmed payment (method `efawateercom`) without the manual super_admin confirmation.
+- **Daily automatic reconciliation** against the provider's report; **any difference is flagged** to the super_admin.
+- **JoFotara:** each paid invoice is **prepared** for JoFotara (the data an invoice needs); issuing stays **manual** in phase 1 (§19.6).
+- **Mock provider** for development and tests; the **real channel stays off** (`payments_live`) until the contract is signed. Live **before launch**.
+- **Manual fallback:** bank transfer / CliQ with proof, confirmed by the super_admin (§19.6), stays.
+- **Refunds** follow the approvals of §19.7.
+
+---
+
+## 35. Nearby places (milestone 12c)
+
+- **Data:** OpenStreetMap places for Jordan, **imported into PostGIS** like the boundaries (`scripts/import-places.ts` from files in `data/places/{country}/`, with a `SOURCES.md`). **No external service at search time.**
+  - `places (id, country_code, category, name_ar, name_en, point geography(Point,4326), source ENUM[osm, manual], source_ref, added_by FK nullable, is_active, imported_at)`.
+  - **Categories** (the OSM tags per category in config): schools, universities, hospitals and clinics, pharmacies, supermarkets and malls, mosques and churches, parks, fuel stations, bus stops, main roads.
+- **Per listing and category:** counts within **500 m, 1 km and 2 km**, and the **nearest place with its distance**: `listing_nearby_places (property_id FK, category, count_500, count_1000, count_2000, nearest_place_id, nearest_distance_m, computed_at)`.
+  - **Computed** on publish, on a pin move and monthly, **from the exact point** (CLAUDE.md rule 2), so the table is staff-only.
+- **Public display** (flag `nearby_places`): **rounded distances** ("less than 500 m", "about 1 km", "about 2 km") and the counts, **no direction**, **no place markers on the map** and no place names, so the exact point can't be worked out. **Staff see the exact values.**
+- **Labels:** "straight-line distance" and "source: OpenStreetMap, may be incomplete".
+- **Coverage:** a coverage report per area and category. In weak areas the filter is **hidden or carries a warning**.
+- **Supervisors can add a missing place** in their scope, marked `manual` (audited).
+- **Search filter from the start** for schools, mosques, hospitals and supermarkets (§5.3).
+- **Licence:** ODbL attribution ("© OpenStreetMap contributors") and the share-alike questions (§29.6).
+
+---
+
+## 36. Natural-language search (milestone 4c, after 12c)
+
+- **Layer 1: a free rule-based parser** in the existing search box (§5.6), PostgreSQL and code only. It reads:
+  - **prices and currency:** "120 ألف", "مية وعشرين", "مش أكثر من", ranges;
+  - **rooms:** "3 نوم", "غرفتين";
+  - **purpose and rent period;**
+  - **areas**, with "أو" for several;
+  - **types** from the taxonomy (§4.1, extending the type words of §5.6);
+  - **nearby places** (§35);
+  - **features** (amenities);
+  - **Jordanian and Gulf dialect words.**
+- **Results:** the extracted filters appear as **removable chips** (the same URL parameters as the filters); **text that is not parsed stays plain text search** (`q`).
+- **Test set:** 200 real sentences in Arabic and English, kept in the repo, with the **accuracy measured** and reported on every change.
+- **Free**, with a **fair-use limit** (e.g. **30 a day for visitors**), counted on the queries that reach layer 2.
+- **Layer 2** (after launch): an optional LLM, §37.1.
+
+---
+
+## 37. LLM features (after launch)
+
+**Common rules** for every LLM feature:
+- Each is behind its **feature flag** (§32) and off unless `LLM_API_KEY` is set.
+- A **small model with caching**; a **monthly cost cap** (setting) that **switches the feature off** when reached.
+- **Outputs are validated** (Zod, the same schemas as the site) before use; an invalid output is dropped.
+- **Never sent to the provider:** phones, lister data, buyers' data or any personal data; listing text is cleaned with the contact-details detector (§8.1) first.
+- They **never affect ranking or the supervisor's service**.
+- The provider is one of the approved paid exceptions (§0).
+
+### 37.1 Natural-language search, layer 2
+Called **only when the rule-based parser fails on an important part** of the query (§36); returns **only validated filters**.
+
+### 37.2 AI advisor (paid subscription)
+- A conversation that understands the buyer's needs, **matching with reasons**, the analysis of one listing, a **comparison of up to 3**, an investment analysis, an area report and alternative areas — from the same public data and indicators as the site (§28).
+- **One complete free trial per verified account**, the same quality as paid, then a subscription offer.
+- **One monthly plan with a fair-use limit**; no "AI units" for now. Paid through an invoice of kind `ai_advisor` (§34).
+
+### 37.3 Listing assistant (free for listers)
+- **Extracts fields** from a pasted description; the **lister confirms each field**. **Translates** titles and descriptions (setting the `*_machine_translated` flags, §4.1). **Cleans contact details** out of the text (§8.1).
+- **Never invents values**: a field it cannot read stays empty.
+- **Free, with a daily limit** per lister.
+- **Prepared in milestone 8:** the primary language with the other optional, the `*_machine_translated` flags, and the review step showing which fields the assistant filled (§4.1, §7).
