@@ -565,42 +565,6 @@ SPEC §3 (registration, office licence), §9 (agent registrations), §13 (privat
   - **Unit** (`scripts/serverOnly.test.ts`): no client dependency, transitively, depends on a package excluded from pre-bundling. Without the fix it reports `react-router → cookie`.
   - **Dev hydration** (`npm run check:dev-hydration`, also in CI): deletes `node_modules/.vite`, starts the dev server on its own port and opens `/ar/jo/map` and `/en/jo/map` in headless Chromium (Playwright, new dev dependency). It fails on a missing map canvas, console errors, page errors, failed module requests from our server, or more than 8 points or listings requests for one page load (a refetch loop). External tile/font errors (OpenFreeMap rate limits) are warnings only. It refuses to run while a dev server holds the HMR port.
 
-## Property taxonomy (2026-11-30)
-
-Every property type in the Jordanian market, before milestone 7d (SPEC §4.1).
-
-- **Config** (`app/shared/propertyTypes.ts`): one source for the DB value lists, the wizard, filters, search, cards and the seed.
-  - **Groups → types:** residential (apartment, villa/palace, house, townhouse, residential building, hotel apartment/suite, room/student housing), leisure/agricultural (chalet, farm), commercial (shop, office, clinic, showroom, warehouse/store, commercial building/complex, mixed-use building, hotel), industrial (factory), land.
-  - **Rules per type:** listing types (rooms are rent only), short-term rent (chalets, farms, hotel apartments, furnished apartments), which detail fields it has, `ownPlot` (land area), `unit` (floor number and the DLS apartment/unit part), photos required, SEO slug, and the words that name it in a text search.
-- **Migration** `…_property_taxonomy`:
-  - `properties.category` → `property_type` (19 types, CHECK).
-  - New nullable fields: `land_zoning` (land only), `apartment_style` (studio/duplex/roof, apartments only), `land_area_sqm`, plus `needs_type_review`.
-  - `rent_period` gains `daily` and `weekly`.
-  - **Existing rows:** house, apartment and villa keep their type. Land gets zoning `other` and commercial becomes `shop`; both are flagged for review. `down` maps back to the five categories.
-- **Wizard:**
-  - **Type step:** group, then type. The listing and rent options follow the type; without JavaScript every type is shown under its group.
-  - **Details step:** only the type's fields, plus zoning (land), apartment style and land area.
-  - **Server:** saving a field the type lacks gives `not_applicable`, and changing the type clears those fields. Submit needs the zoning for land, and a daily/weekly apartment rental must be furnished.
-- **Map and search:**
-  - **Filters:** group chips plus a multi-select of the group's types (`g`, `pt`). Old `cat=` links are read and rewritten.
-  - **API:** pins carry `property_type`; cards and the detail page carry `propertyType` (the detail page also has zoning, style and land area).
-  - **Display:** per-type icons on cards, and per-period price suffixes (/day, /week, /month, /year).
-  - **Text search:** type words ("شقق", "villas", "شقق فندقية") become a type filter. An explicit filter wins; pins and list still agree.
-- **Back office:** a queue flag and a "property type" card on the review screen. The assignee or the super_admin corrects or confirms a flagged type and zoning (`POST /api/v1/backoffice/listings/:id/type`, audited `listing_type_corrected`, 409 `type_conflict` when the listing or rent type doesn't suit the new type).
-- **Seed:**
-  - The fixture covers every type: `EXTRA_LISTINGS` in code adds the types the CSV has no rows for.
-  - Penthouses and studios become apartments with style roof/studio, and chalets and farms are their own types.
-  - Land gets a zoning by area tier, and types on their own plot get a land area.
-  - Chalets, farms and hotel apartments include daily and weekly rents.
-  - Placeholder photos have five looks mapped from the types. The scenario listings keep five types (`shop` instead of `commercial`).
-- **SPEC:** §4.1 (taxonomy, business sales not accepted), §5.3–5.6, §6 (SEO slugs per type and group), §7, §10, §14, §17, §18, §28.1 (baselines keyed by type, zoning).
-- **Tests:**
-  - **Unit:** the config (groups, fields, plot, short-term rent), type words, filters with old `cat` links, the form rules.
-  - **DB:** the migration mapping and CHECKs, wizard rules and field clearing, submit rules (zoning, furnished daily rent), type correction (scope, 409, audit), type words in text search (list and pins agree), the API field names, and the fixture seed per type.
-
-### Known gaps
-- Listings flagged for type review show the flag in the pending queue and on the review screen. A list of flagged published listings comes with 7d's staff edit.
-- The listing purpose (sale / annual lease / investment lease / short-term) and its commission come with the commission model (milestone 11).
 
 ## Spec — lister types, commission model v2, social publishing (2026-11-30)
 
@@ -646,44 +610,40 @@ Spec and docs only; no code.
   - **§18:** new 10b (lister types and commission at listing, before 11); 11 now has the deal commission, subscription and shares; new 13b.
   - **§29.6:** the lawyer question on unlicensed brokers.
 
-## Milestone 7d — Review tools and the DLS land parcel (2026-11-30)
+## Property taxonomy (2026-11-30)
 
-SPEC §2.4, §9, §18 (split 7d / 7e / 7f), §28.2, §28.5, §29.3.
+Every property type in the Jordanian market, before milestone 7d (SPEC §4.1).
 
-- **Migration** `…_review_tools_dls`:
-  - **`jo_land_parcel` takes the DLS parts:** directorate (name or number), village (4 digits), basin (3), hay (3, `000` = none), parcel (5), plus apartment for units in a building.
-  - **Key and parts:** `value_normalized` is the 15-digit parcel key (`/apartment` for units), and `property_identifiers.parts` keeps the parts.
-  - **Old rows** (names only) are kept and flagged `needs_dls_numbers`; a CHECK enforces the key format.
-  - **New tables and settings:** `property_identifier_dls_checks` (administrative price, DLS computed area, parcel point, who/when); `listing_price_proposals`; `countries.dls_area_tolerance_pct` (5), `dls_pin_distance_m` (150) and `default_max_open_listings` (30).
-- **Identifiers** (`identifierService`):
-  - **Normalizing:** fixed-width, zero-padded numbers; a required group (the directorate as a name or a number); a default (hay `000`).
-  - **Matching:** duplicate = same key; same building = same key with another apartment. Legacy rows and drafts are left out.
-  - **Wizard:** widths, the `000` placeholder, a "name or number" hint and a notice for old-format rows.
-  - **Verification:** cleared only when the value changes.
-- **Review** (`dlsService`):
-  - **Identifier panel:** parts, the parcel key, duplicates and same-building listings (linked when in scope, otherwise only a count), and the latest DLS check.
-  - **Two checks:** area (land: its area; types on their own plot: the land area) against the country tolerance, and the true pin's distance from the DLS point.
-  - **Verify form:** the assignee or the super_admin copies the figures by hand from maps.dls.gov.jo; audited, with the point stored as "[changed]".
-  - **Queue flags:** duplicate parcel, DLS warning, DLS numbers missing.
-- **Staff edit** (`staffEditService`, page `/:lang/backoffice/listings/:id/edit`, `PATCH /api/v1/backoffice/listings/:id`):
-  - **Who and what:** the assignee or the super_admin edits a pending or published listing with the wizard's steps. Photos can be removed or reordered, not added.
-  - **One save:** one transaction, one audit entry and one notification to the lister; a stale version gets 409 `edit_conflict`.
-  - **Price:** editable on pending listings. On published listings it is refused (409 `price_needs_proposal`).
-- **Price proposals:**
-  - **Staff:** send one from the review page; a newer one supersedes the open one.
-  - **Lister:** notified, accepts or declines on `/:lang/account/price-proposals/:id` (or the API). Accepting changes the price and writes price history; the proposer is notified. All of it is audited.
-- **Bulk approve:** queue checkboxes, at most 50. Each listing goes through the normal approval (audited with `bulk: true`). Listings needing a confirmation or showing a warning are skipped, with the reason listed.
-- **Country settings** (`/:lang/backoffice/settings`, super_admin, audited): review deadline, licence grace days, default workload cap (new supervisors take it from their country), DLS area tolerance and pin distance.
+- **Config** (`app/shared/propertyTypes.ts`): one source for the DB value lists, the wizard, filters, search, cards and the seed.
+  - **Groups → types:** residential (apartment, villa/palace, house, townhouse, residential building, hotel apartment/suite, room/student housing), leisure/agricultural (chalet, farm), commercial (shop, office, clinic, showroom, warehouse/store, commercial building/complex, mixed-use building, hotel), industrial (factory), land.
+  - **Rules per type:** listing types (rooms are rent only), short-term rent (chalets, farms, hotel apartments, furnished apartments), which detail fields it has, `ownPlot` (land area), `unit` (floor number and the DLS apartment/unit part), photos required, SEO slug, and the words that name it in a text search.
+- **Migration** `…_property_taxonomy`:
+  - `properties.category` → `property_type` (19 types, CHECK).
+  - New nullable fields: `land_zoning` (land only), `apartment_style` (studio/duplex/roof, apartments only), `land_area_sqm`, plus `needs_type_review`.
+  - `rent_period` gains `daily` and `weekly`.
+  - **Existing rows:** house, apartment and villa keep their type. Land gets zoning `other` and commercial becomes `shop`; both are flagged for review. `down` maps back to the five categories.
+- **Wizard:**
+  - **Type step:** group, then type. The listing and rent options follow the type; without JavaScript every type is shown under its group.
+  - **Details step:** only the type's fields, plus zoning (land), apartment style and land area.
+  - **Server:** saving a field the type lacks gives `not_applicable`, and changing the type clears those fields. Submit needs the zoning for land, and a daily/weekly apartment rental must be furnished.
+- **Map and search:**
+  - **Filters:** group chips plus a multi-select of the group's types (`g`, `pt`). Old `cat=` links are read and rewritten.
+  - **API:** pins carry `property_type`; cards and the detail page carry `propertyType` (the detail page also has zoning, style and land area).
+  - **Display:** per-type icons on cards, and per-period price suffixes (/day, /week, /month, /year).
+  - **Text search:** type words ("شقق", "villas", "شقق فندقية") become a type filter. An explicit filter wins; pins and list still agree.
+- **Back office:** a queue flag and a "property type" card on the review screen. The assignee or the super_admin corrects or confirms a flagged type and zoning (`POST /api/v1/backoffice/listings/:id/type`, audited `listing_type_corrected`, 409 `type_conflict` when the listing or rent type doesn't suit the new type).
 - **Seed:**
-  - identifiers in the DLS format: a verified land parcel whose DLS check triggers both warnings, a verified villa with a clean check plus its duplicate typed differently, three apartments in one building;
-  - a pending duplicate (queue flag) and a pending same-building listing;
-  - one old-format row.
+  - The fixture covers every type: `EXTRA_LISTINGS` in code adds the types the CSV has no rows for.
+  - Penthouses and studios become apartments with style roof/studio, and chalets and farms are their own types.
+  - Land gets a zoning by area tier, and types on their own plot get a land area.
+  - Chalets, farms and hotel apartments include daily and weekly rents.
+  - Placeholder photos have five looks mapped from the types. The scenario listings keep five types (`shop` instead of `commercial`).
+- **SPEC:** §4.1 (taxonomy, business sales not accepted), §5.3–5.6, §6 (SEO slugs per type and group), §7, §10, §14, §17, §18, §28.1 (baselines keyed by type, zoning).
 - **Tests:**
-  - **Unit:** key building, padding, widths, groups, units.
-  - **DB/HTTP:** key storage and the CHECK, matches by scope, queue flag and bulk approve skips, the DLS checks and the verify action (rights, audit), area check by type and tolerance, staff edit (one audit, notification, price history, 409 conflict, published price refused, lister refused), price proposals (supersede, accept/decline, strangers 404), settings (ranges, audit, default cap), and no parcel data in public output.
+  - **Unit:** the config (groups, fields, plot, short-term rent), type words, filters with old `cat` links, the form rules.
+  - **DB:** the migration mapping and CHECKs, wizard rules and field clearing, submit rules (zoning, furnished daily rent), type correction (scope, 409, audit), type words in text search (list and pins agree), the API field names, and the fixture seed per type.
 
 ### Known gaps
-- The DLS figures are entered by hand; automated lookups need an official DLS agreement [P3].
-- The aggregated administrative price and the land indicators are built in 12b; the AML price-gap input comes in milestone 11.
-- Staff can't add photos (only remove or reorder).
-- Users, contact numbers, address fields and the audit-log browser are 7e; the boundary viewer and counts are 7f.
+- Listings flagged for type review show the flag in the pending queue and on the review screen. A list of flagged published listings comes with 7d's staff edit.
+- The listing purpose (sale / annual lease / investment lease / short-term) and its commission come with the commission model (milestone 11).
+
