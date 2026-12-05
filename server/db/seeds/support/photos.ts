@@ -2,10 +2,10 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { PropertyType } from "../../../../app/shared/constants";
-import { Semaphore } from "../../../kernel/services/concurrency";
-import { processImage } from "../../../kernel/services/imageService";
+import { Semaphore } from "../../../kernel";
+import { processImage } from "../../../kernel";
 import { distanceMeters, type LngLat } from "../../../services/locationService";
-import type { Storage } from "../../../kernel/services/storageService";
+import type { Storage } from "../../../kernel";
 import { placeholderSvg } from "../../seedPlaceholders";
 
 /**

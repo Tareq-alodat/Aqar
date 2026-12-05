@@ -12,7 +12,7 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { getDb } from "../server/kernel/db/knex";
+import { getDb } from "../server/kernel";
 
 const OUT_DIR = path.resolve("data/boundaries/JO");
 const ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];

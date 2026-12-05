@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { decrypt } from "../server/kernel/services/cryptoService";
+import { decrypt } from "../server/kernel";
 import { e2eDb, expectPinsMatchList, waitForMap } from "./helpers";
 
 /**

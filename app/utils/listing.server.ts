@@ -2,7 +2,7 @@ import { parseCookie } from "cookie";
 import { data, redirect, type AppLoadContext } from "react-router";
 import { listingPath, parseListingParam } from "~/shared/listingUrl";
 import type { Locale } from "~/shared/locales";
-import { env } from "../../server/kernel/env";
+import { env } from "../../server/kernel";
 import { getListingDetail, isSaved, similarListings, type Viewer } from "../../server/services/listingService";
 import { looksLikeVisitorId, newVisitorId, VISITOR_COOKIE, visitorCookie } from "../../server/services/viewService";
 

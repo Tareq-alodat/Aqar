@@ -1,8 +1,8 @@
 import { createServer } from "./app/createServer";
-import { getDb } from "./kernel/db/knex";
+import { getDb } from "./kernel";
 import { COMMISSION_TERMS_VERSION } from "../app/shared/terms";
-import { appEnv, companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning, env, isProduction, requireAuthSecrets, requireSecrets, stagingConfig } from "./kernel/env";
-import { assertLaunchReady, assertStagingReady, productionEnvProblems } from "./kernel/launchChecks";
+import { appEnv, companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning, env, isProduction, requireAuthSecrets, requireSecrets, stagingConfig } from "./kernel";
+import { assertLaunchReady, assertStagingReady, productionEnvProblems } from "./kernel";
 import { startAvailabilityScheduler } from "./services/availabilityService";
 
 // Auth keys are required: refuse to start without them (SPEC §13).

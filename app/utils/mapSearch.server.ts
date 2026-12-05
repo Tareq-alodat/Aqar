@@ -4,9 +4,9 @@ import { toCountryCode } from "~/shared/countries";
 import { bboxAround, viewForBBox } from "~/shared/geo";
 import type { Locale } from "~/shared/locales";
 import { parseMapSearch, searchScope } from "~/shared/schemas/mapSearch";
-import { env } from "../../server/kernel/env";
+import { env } from "../../server/kernel";
 import { getAreaTree, getAreaWithPath, getPathAt } from "../../server/services/areaService";
-import { getCountry } from "../../server/kernel/services/countryService";
+import { getCountry } from "../../server/kernel";
 import { assertValidPolygon, InvalidPolygonError, searchListings, type SearchArea } from "../../server/services/searchService";
 
 /**

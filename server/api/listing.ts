@@ -4,11 +4,11 @@ import type { Knex } from "knex";
 import { z } from "zod";
 import { DEFAULT_LOCALE } from "../../app/shared/locales";
 import { localeSchema } from "../../app/shared/schemas/routeParams";
-import { requestMeta } from "../kernel/middleware/authenticate";
-import { rateLimit } from "../kernel/middleware/rateLimit";
-import { requireAuth } from "../kernel/middleware/requireAuth";
+import { requestMeta } from "../kernel";
+import { rateLimit } from "../kernel";
+import { requireAuth } from "../kernel";
 import { getListingDetail, saveListing, similarListings, unsaveListing, type Viewer } from "../services/listingService";
-import type { Limiters } from "../kernel/services/rateLimitService";
+import type { Limiters } from "../kernel";
 import { recordView, VISITOR_COOKIE, visitorHash, type ViewConfig } from "../services/viewService";
 
 export interface ListingApiDeps {

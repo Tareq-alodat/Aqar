@@ -1,10 +1,10 @@
 import type { Knex } from "knex";
 import { OPEN_LISTING_STATUSES } from "../../app/shared/constants";
 import { AUTO_REASONS, LISTING_COLUMNS, setAssignee, type ListingRow } from "./assignmentService";
-import { recordAudit } from "../kernel/services/auditService";
+import { recordAudit } from "../kernel";
 import { runLicenseReminders } from "./licenseService";
-import { notify } from "../kernel/services/notificationService";
-import { canBeAssigned, findAssignee, isAreaInScope, LEAVE_TIME_ZONE, supervisorAvailability, type Actor, type Availability } from "../kernel/services/scopeService";
+import { notify } from "../kernel";
+import { canBeAssigned, findAssignee, isAreaInScope, LEAVE_TIME_ZONE, supervisorAvailability, type Actor, type Availability } from "../kernel";
 
 /**
  * Supervisor availability (SPEC §4.2 B, §26): leave with a backup supervisor, the workload cap,

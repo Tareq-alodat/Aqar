@@ -1,13 +1,13 @@
 import type { Request, Response } from "express";
 import type { Knex } from "knex";
 import type { AppLoadContext } from "react-router";
-import { requestMeta } from "../kernel/middleware/authenticate";
+import { requestMeta } from "../kernel";
 import type { BackofficeDeps } from "../api/backoffice";
-import type { AppEnv } from "../kernel/appEnv";
-import type { AccessIdentity } from "../kernel/services/accessService";
+import type { AppEnv } from "../kernel";
+import type { AccessIdentity } from "../kernel";
 import type { QuickLoginStaging } from "../services/devQuickLoginService";
-import type { AuthCookies } from "../kernel/services/authCookies";
-import type { AuthService, RequestMeta, Session } from "../kernel/services/authService";
+import type { AuthCookies } from "../kernel";
+import type { AuthService, RequestMeta, Session } from "../kernel";
 import type { AgentDeps } from "../services/agentService";
 import type { SubmissionDeps } from "../services/submissionService";
 import type { ViewConfig } from "../services/viewService";

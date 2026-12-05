@@ -39,18 +39,18 @@ import {
 } from "../../app/shared/schemas/listingForm";
 import { typeConfig, type ApartmentStyle, type LandZoning } from "../../app/shared/propertyTypes";
 import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
-import type { Secrets } from "../kernel/env";
-import { getCountryAddressFields, getCountrySubmissionInfo, type CountrySubmissionInfo } from "../kernel/services/countryService";
-import { listAssignable } from "../kernel/services/scopeService";
+import type { Secrets } from "../kernel";
+import { getCountryAddressFields, getCountrySubmissionInfo, type CountrySubmissionInfo } from "../kernel";
+import { listAssignable } from "../kernel";
 import { AssignmentError, assignOnSubmit } from "./assignmentService";
 import { listingCommissionRate } from "./commissionService";
-import { recordAudit, recordStatusChange } from "../kernel/services/auditService";
-import { decrypt, protectPhone } from "../kernel/services/cryptoService";
+import { recordAudit, recordStatusChange } from "../kernel";
+import { decrypt, protectPhone } from "../kernel";
 import { getIdentifierScheme, IdentifierError, normalizeIdentifier, type IdentifierInput, type IdentifierScheme } from "./identifierService";
-import { processImage } from "../kernel/services/imageService";
+import { processImage } from "../kernel";
 import { listingSubmitBlock } from "./licenseService";
 import { computeDisplayPoint, findAdminAreaForPoint, getAreaPath } from "./locationService";
-import type { Storage } from "../kernel/services/storageService";
+import type { Storage } from "../kernel";
 
 /**
  * Submit wizard (SPEC §7): drafts owned by one lister, saved step by step,

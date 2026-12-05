@@ -2,11 +2,11 @@ import type { Knex } from "knex";
 import { DEV_ACCOUNT_DOMAIN, roleRank, type QuickLoginFact, type QuickLoginUser } from "../../app/shared/devQuickLogin";
 import { todayIn } from "../../app/shared/license";
 import type { Role } from "../../app/shared/constants";
-import { recordAudit } from "../kernel/services/auditService";
-import type { AuthService, AuthSuccess, RequestMeta } from "../kernel/services/authService";
+import { recordAudit } from "../kernel";
+import type { AuthService, AuthSuccess, RequestMeta } from "../kernel";
 import { companyLicense } from "./licenseService";
-import { supervisorAvailability } from "../kernel/services/scopeService";
-import { hashIp } from "../kernel/services/tokenService";
+import { supervisorAvailability } from "../kernel";
+import { hashIp } from "../kernel";
 
 /**
  * Dev quick login (development only, SPEC §20). Lists the seeded `@aqar.test` accounts with a

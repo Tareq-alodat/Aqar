@@ -4,9 +4,9 @@ import { DEFAULT_COUNTRY, toCountryCode } from "~/shared/countries";
 import type { Locale } from "~/shared/locales";
 import { typeStepSchema, wizardStepSchema, type WizardStep } from "~/shared/schemas/listingForm";
 import { COMMISSION_TERMS_VERSION, isDraftTermsVersion } from "~/shared/terms";
-import { env } from "../../server/kernel/env";
+import { env } from "../../server/kernel";
 import { getAreaTree } from "../../server/services/areaService";
-import { getCountry, getCountryAddressFields, getCountrySubmissionInfo } from "../../server/kernel/services/countryService";
+import { getCountry, getCountryAddressFields, getCountrySubmissionInfo } from "../../server/kernel";
 import { listingCommissionRate } from "../../server/services/commissionService";
 import { getIdentifierScheme } from "../../server/services/identifierService";
 import {

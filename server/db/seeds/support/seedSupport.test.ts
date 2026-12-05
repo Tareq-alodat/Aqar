@@ -4,7 +4,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import { hasContactDetails } from "../../../../app/shared/contactDetails";
-import { LocalDiskStorage } from "../../../kernel/services/storageService";
+import { LocalDiskStorage } from "../../../kernel";
 import { allowedRentPeriods, hasField, typeConfig } from "../../../../app/shared/propertyTypes";
 import { generateListing, KIND_TYPE, loadFixture, SALE_PER_SQM, tierFor, TIERS, type Kind, type Tier } from "./fixtureListings";
 import { choose, createPhotoSource, fits, REUSE_DISTANCE_M, slotQueries, type Candidate } from "./photos";
