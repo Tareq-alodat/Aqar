@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
-import { useLocale, useT } from "~/i18n/useT";
-import { LISTING_TYPES, type ListingType } from "~/shared/constants";
+import { useLocale, useT } from "~/kernel";
+import { LISTING_TYPES, type ListingType } from "~/kernel/shared";
 import { PROPERTY_GROUPS, typesInGroup } from "~/shared/propertyTypes";
 import { AMENITIES, BED_OPTIONS, BEDS_OR_MORE, countFilters, type Amenity, type SearchFilters } from "~/shared/schemas/mapSearch";
 import type { AreaSummary } from "./types";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maskPhone } from "../phone";
+import { maskPhone } from "../../kernel/shared/phone";
 import {
   detailsStepSchema,
   hasAtMostDecimals,

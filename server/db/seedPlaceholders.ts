@@ -1,4 +1,4 @@
-import type { PropertyType } from "../../app/shared/constants";
+import type { PropertyType } from "../../app/shared/propertyTypes";
 
 /**
  * Colourful placeholder "photos" for the development seed (design v2): a soft

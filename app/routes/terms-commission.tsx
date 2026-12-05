@@ -1,10 +1,10 @@
 import { data, useLoaderData } from "react-router";
 import { LegalDocument } from "~/components/legal/LegalDocument";
-import { getT } from "~/i18n";
-import { useLocale, useT } from "~/i18n/useT";
-import { ltrIsolate } from "~/shared/digits";
+import { getT } from "~/kernel";
+import { useLocale, useT } from "~/kernel";
+import { ltrIsolate } from "~/kernel/shared";
 import { commissionTermsDocument } from "~/shared/legal/commissionTerms";
-import { langParamsSchema } from "~/shared/schemas/routeParams";
+import { langParamsSchema } from "~/kernel/shared";
 import { loadCommissionTerms } from "~/utils/submission.server";
 import type { Route } from "./+types/terms-commission";
 

@@ -2,27 +2,22 @@
   "note": "Counts may only go down (npm run check:architecture -- --update). See docs/architecture/modules.md §5.",
   "counts": {
     "deep-import": {
-      "agents": 31,
-      "composition": 45,
-      "identity": 40,
-      "moderation": 82,
-      "listings": 94,
-      "search": 58,
-      "geo": 1,
-      "content": 9
+      "identity": 5,
+      "listings": 16,
+      "search": 11,
+      "composition": 21,
+      "moderation": 37,
+      "agents": 2,
+      "content": 1
     },
-    "kernel-imports-module": {
-      "kernel": 14
-    },
+    "kernel-imports-module": {},
     "server-imports-app": {
-      "kernel": 11,
-      "agents": 10,
-      "moderation": 15,
-      "listings": 25,
-      "geo": 1,
-      "search": 10,
-      "identity": 10,
-      "composition": 3
+      "agents": 6,
+      "moderation": 10,
+      "listings": 15,
+      "search": 5,
+      "identity": 5,
+      "composition": 1
     },
     "table-ownership": {
       "kernel": 35,

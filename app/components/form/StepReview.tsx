@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { useLocale, useT } from "~/i18n/useT";
-import { OFFERS_VISIBILITIES, type OffersVisibility } from "~/shared/constants";
-import { ltrIsolate } from "~/shared/digits";
+import { useLocale, useT } from "~/kernel";
+import { OFFERS_VISIBILITIES, type OffersVisibility } from "~/kernel/shared";
+import { ltrIsolate } from "~/kernel/shared";
 import type { DraftView, MissingField, WizardStep } from "~/shared/schemas/listingForm";
-import { formatPrice } from "~/utils/format";
+import { formatPrice } from "~/kernel";
 import { ApiError, listerSupervisors, submitDraft, type SupervisorChoice } from "./api";
 import { SubmitBlockNotice } from "./SubmitBlockNotice";
 import { card, field, primaryButton, type WizardData } from "./types";

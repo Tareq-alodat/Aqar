@@ -5,7 +5,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { canReuse, padBBox, pinsToDraw, roundBBox, searchBBoxAfterMove, type PointsCacheEntry } from "../../app/components/map/pointsCache";
 import type { PointFeature } from "../../app/components/map/types";
-import type { BBox } from "../../app/shared/geo";
+import type { BBox } from "../../app/kernel/shared/geo";
 import { seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
 import { createLimiters, type Limiters } from "../kernel/services/rateLimitService";

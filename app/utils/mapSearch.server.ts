@@ -1,8 +1,8 @@
 import { data, type AppLoadContext } from "react-router";
-import type { ActiveCountry } from "~/shared/countries";
-import { toCountryCode } from "~/shared/countries";
-import { bboxAround, viewForBBox } from "~/shared/geo";
-import type { Locale } from "~/shared/locales";
+import type { ActiveCountry } from "~/kernel/shared";
+import { toCountryCode } from "~/kernel/shared";
+import { bboxAround, viewForBBox } from "~/kernel/shared";
+import type { Locale } from "~/kernel/shared";
 import { parseMapSearch, searchScope } from "~/shared/schemas/mapSearch";
 import { env } from "../../server/kernel";
 import { getAreaTree, getAreaWithPath, getPathAt } from "../../server/services/areaService";

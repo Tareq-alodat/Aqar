@@ -6,7 +6,7 @@ import compression from "compression";
 import express, { type Express } from "express";
 import type { Knex } from "knex";
 import type { ServerBuild } from "react-router";
-import { setDemoPhonesOnly } from "../../app/shared/phone";
+import { setDemoPhonesOnly } from "../../app/kernel/shared";
 import type { AppEnv } from "../kernel";
 import { isLocalBaseUrl, type AuthSecrets, type Secrets, type StagingConfig } from "../kernel";
 import { accessGate, createAccessVerifier, type AccessVerifier } from "../kernel";
@@ -14,7 +14,7 @@ import { UploadQuota, withQuota } from "../kernel";
 import { createApiRouter } from "./api";
 import { LocalDiskStorage } from "../kernel";
 import { assertSeparateDirs, EncryptedDiskStorage } from "../kernel";
-import { DEFAULT_SUBMISSIONS_PER_DAY } from "../../app/shared/constants";
+import { DEFAULT_SUBMISSIONS_PER_DAY } from "../../app/kernel/shared";
 import { createGetLoadContext } from "./loadContext";
 import { authenticate } from "../kernel";
 import { originCheck } from "../kernel";
@@ -93,7 +93,7 @@ export async function createServer(o: ServerOptions): Promise<AqarServer> {
   // Second line of defence after server/kernel/launchChecks.ts: never in production.
   if (o.isProduction && o.devQuickLogin) throw new Error("Refusing to start: the dev quick login is development only.");
   if (appEnv === "production" && o.staging?.quickLogin) throw new Error("Refusing to start: the dev quick login is not allowed in production.");
-  // Staging: only demo phone numbers anywhere (app/shared/phone.ts), in this process.
+  // Staging: only demo phone numbers anywhere (app/kernel/shared/phone.ts), in this process.
   setDemoPhonesOnly(appEnv === "staging");
   // Only on a local base URL, whatever NODE_ENV says (SPEC §20.2); otherwise off, with a warning.
   const localBase = isLocalBaseUrl(o.publicBaseUrl);

@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { stringifySetCookie } from "cookie";
 import type { Knex } from "knex";
-import { isStaffRole } from "../../app/shared/constants";
+import { isStaffRole } from "../../app/kernel/shared";
 import { isPublicStatus, type Viewer } from "./listingService";
 
 /**

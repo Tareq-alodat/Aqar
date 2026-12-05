@@ -1,6 +1,6 @@
 import { data, redirect } from "react-router";
-import { DEFAULT_COUNTRY } from "~/shared/countries";
-import { langParamsSchema } from "~/shared/schemas/routeParams";
+import { DEFAULT_COUNTRY } from "~/kernel/shared";
+import { langParamsSchema } from "~/kernel/shared";
 import type { Route } from "./+types/lang-home";
 
 export function loader({ params }: Route.LoaderArgs) {

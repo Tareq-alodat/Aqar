@@ -1,5 +1,5 @@
 import { data } from "react-router";
-import { AGENT_DOCUMENT_KINDS, AGENT_UPLOAD_REQUEST_MAX_BYTES, type AgentDocumentKind } from "~/shared/constants";
+import { AGENT_DOCUMENT_KINDS, AGENT_UPLOAD_REQUEST_MAX_BYTES, type AgentDocumentKind } from "~/kernel/shared";
 import type { UploadedFile } from "../../server/services/agentService";
 
 /**

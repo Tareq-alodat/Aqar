@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { MODERATION_REASON_MAX, PROPERTY_TYPES, RETURN_FIELD_KEYS } from "../constants";
+import { MODERATION_REASON_MAX, RETURN_FIELD_KEYS } from "../../kernel/shared";
+import { PROPERTY_TYPES } from "~/shared/propertyTypes";
 import { LAND_ZONINGS } from "../propertyTypes";
-import { normalizePhone, PHONE_RULES, type PhoneCountry } from "../phone";
+import { normalizePhone, PHONE_COUNTRIES, type PhoneCountry } from "../../kernel/shared";
 import { emailSchema, PASSWORD_MAX, PASSWORD_MIN } from "./auth";
 
 /**
@@ -90,7 +91,8 @@ export const BACKOFFICE_ERROR_STATUS: Record<BackofficeErrorCode, number> = {
   needs_dls_numbers: 409,
 };
 
-export const PHONE_COUNTRIES = Object.keys(PHONE_RULES) as [PhoneCountry, ...PhoneCountry[]];
+/** The countries a work phone can be from (the kernel's phone rules). */
+export { PHONE_COUNTRIES };
 
 const emptyToNull = (v: unknown) => (typeof v === "string" && v.trim() === "" ? null : v);
 /** HTML checkboxes send "on" (or nothing); JSON sends booleans. */

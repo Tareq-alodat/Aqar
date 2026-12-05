@@ -1,5 +1,5 @@
 import type { Knex } from "knex";
-import type { AddressFieldKind, AddressVisibility } from "../../../app/shared/constants";
+import type { AddressFieldKind, AddressVisibility } from "../../../app/kernel/shared/constants";
 
 /**
  * One active row of a country's address settings with its catalog entry. Same shape as the listings module's

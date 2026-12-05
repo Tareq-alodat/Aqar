@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { TFunction } from "~/i18n";
+import type { TFunction } from "~/kernel";
 import { PASSWORD_MAX, PASSWORD_MIN, type AuthErrorCode } from "~/shared/schemas/auth";
 
 /** Translated text for an auth error code. */

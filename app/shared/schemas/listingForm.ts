@@ -1,19 +1,6 @@
 import { z } from "zod";
-import {
-  AMENITY_TAGS,
-  PROPERTY_TYPES,
-  FURNISHED_OPTIONS,
-  LISTING_TYPES,
-  OFFERS_VISIBILITIES,
-  RENT_PERIODS,
-  type AmenityTag,
-  type PropertyType,
-  type Furnished,
-  type ListingStatus,
-  type ListingType,
-  type OffersVisibility,
-  type RentPeriod,
-} from "../constants";
+import { AMENITY_TAGS, FURNISHED_OPTIONS, LISTING_TYPES, OFFERS_VISIBILITIES, RENT_PERIODS, type AmenityTag, type Furnished, type ListingStatus, type ListingType, type OffersVisibility, type RentPeriod } from "../../kernel/shared";
+import { PROPERTY_TYPES, type PropertyType } from "~/shared/propertyTypes";
 import {
   APARTMENT_STYLES,
   allowedRentPeriods,

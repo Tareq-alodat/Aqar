@@ -6,7 +6,7 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWK } from
 import type { Knex } from "knex";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { setDemoPhonesOnly } from "../../app/shared/phone";
+import { setDemoPhonesOnly } from "../../app/kernel/shared/phone";
 import { createServer, type AqarServer } from "../app/createServer";
 import { seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";

@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import type { Role } from "../../../app/shared/constants";
+import type { Role } from "../../../app/kernel/shared/constants";
 
 /** 401 unless `authenticate` found a session. */
 export const requireAuth: RequestHandler = (_req, res, next) => {

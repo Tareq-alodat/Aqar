@@ -10,18 +10,20 @@ import {
   useRouteLoaderData,
 } from "react-router";
 import type { Route } from "./+types/root";
-import { useLocale, useT } from "./i18n/useT";
-import { BRAND, BRAND_ICONS } from "./shared/brand";
-import { DEFAULT_COUNTRY } from "./shared/countries";
-import { DEFAULT_LOCALE, dirFor, localeFromPathname } from "./shared/locales";
-import type { ClientUser } from "./shared/schemas/auth";
-import { DEFAULT_THEME, themeSchema } from "./shared/schemas/theme";
-import { skipSearchOnlyRevalidation } from "./utils/revalidate";
-import { loadCompanyLegal } from "./utils/company.server";
-import { getTheme } from "./utils/theme.server";
-import { unreadCount } from "./utils/notifications.server";
-import { StagingBanner } from "./components/layout/StagingBanner";
-import { setDemoPhonesOnly } from "./shared/phone";
+import { useLocale, useT } from "./kernel";
+import { BRAND, BRAND_ICONS } from "./kernel/shared";
+import { DEFAULT_COUNTRY } from "./kernel/shared";
+import { DEFAULT_LOCALE, dirFor, localeFromPathname } from "./kernel/shared";
+import type { RootData } from "./kernel";
+import type { ClientUser } from "./kernel/shared";
+import { DEFAULT_THEME, themeSchema } from "./kernel/shared";
+import { skipSearchOnlyRevalidation } from "./kernel";
+import { loadCompanyLegal } from "./kernel/index.server";
+import { getTheme } from "./kernel/index.server";
+import { unreadCount } from "./kernel/index.server";
+import { StagingBanner } from "./kernel";
+import { setDemoPhonesOnly } from "./kernel/shared";
+import "./notificationKinds"; // every module's notification kinds (app/kernel/notifications/registry.ts)
 import "./app.css";
 
 export const shouldRevalidate = skipSearchOnlyRevalidation;
@@ -47,7 +49,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   // Public by nature (shown in the footer and on invoices).
   // Staging (APP_ENV=staging): the demo banner, noindex, demo phones only and no calls (docs/deploy/staging.md).
   const staging = context.services.appEnv === "staging";
-  return { locale, theme, user, unreadNotifications, company: loadCompanyLegal(), staging };
+  return { locale, theme, user, unreadNotifications, company: loadCompanyLegal(), staging } satisfies RootData;
 }
 
 /** Theme being submitted by the toggle, so the page switches before the round-trip ends. */
@@ -62,7 +64,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const locale = data?.locale ?? DEFAULT_LOCALE;
   const theme = usePendingTheme() ?? data?.theme ?? DEFAULT_THEME;
   const staging = data?.staging ?? false;
-  // The browser validates phones like the server: demo numbers only on staging (app/shared/phone.ts).
+  // The browser validates phones like the server: demo numbers only on staging (app/kernel/shared/phone.ts).
   setDemoPhonesOnly(staging);
 
   return (

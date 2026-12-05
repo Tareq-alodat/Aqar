@@ -48,7 +48,7 @@ export const AREAS: Array<[Area, ModuleDef]> = [
     "composition",
     {
       // server/index.ts stays the process entry (deploy units, npm scripts and dev tools start it); the rest is in server/app/.
-      paths: [re("^server/index\\.ts$"), re("^server/app/"), re("^app/(root\\.tsx|routes\\.ts)$"), re("^app/routes/(lang|backoffice|backoffice-home)\\.tsx$")],
+      paths: [re("^server/index\\.ts$"), re("^server/app/"), re("^app/(root\\.tsx|routes\\.ts|notificationKinds\\.ts)$"), re("^app/routes/(lang|backoffice|backoffice-home)\\.tsx$")],
       entries: [],
       tables: [],
     },
@@ -102,7 +102,8 @@ export const AREAS: Array<[Area, ModuleDef]> = [
         re("^server/api/backoffice\\.ts$"),
         re("^app/routes/(backoffice-(listing|listings|listing-edit|availability|settings|supervisor|supervisors|supervisor-new)|account-price-proposal)\\.tsx$"),
         re("^app/components/backoffice/(moderation|availability|ListingTools)\\.tsx$"),
-        re("^app/utils/(backofficeServices|priceProposals)\\.server\\.ts$"),
+        re("^app/components/backoffice/notificationKinds\\.ts$"),
+        re("^app/utils/(backofficeServices|priceProposals|availability)\\.server\\.ts$"),
         re("^app/shared/schemas/backoffice\\.ts$"),
       ],
       entries: [],
@@ -117,7 +118,7 @@ export const AREAS: Array<[Area, ModuleDef]> = [
         re("^server/api/agents\\.ts$"),
         re("^app/routes/(account-agent|backoffice-agent|backoffice-agents)\\.tsx$"),
         re("^app/components/agents/"),
-        re("^app/utils/(agents|company)\\.server\\.ts$"),
+        re("^app/utils/agents\\.server\\.ts$"),
         re("^app/shared/(license|schemas/agents)\\.ts$"),
       ],
       entries: [],
@@ -152,8 +153,8 @@ export const AREAS: Array<[Area, ModuleDef]> = [
     "kernel",
     {
       paths: [re("^(app|server)/")],
-      // The server kernel's entry (M-arch 0b-1); the app kernel's entries come with 0b-2.
-      entries: ["server/kernel/index.ts"],
+      // Entries: server (0b-1); app UI, isomorphic, loader helpers and the map kit (0b-2).
+      entries: ["server/kernel/index.ts", "app/kernel/index.ts", "app/kernel/shared.ts", "app/kernel/index.server.ts", "app/kernel/map.ts"],
       tables: ["countries", "audit_log", "status_history", "notifications", "refresh_tokens", "supervisor_scopes", "feature_flags", "knex_migrations", "knex_migrations_lock"],
     },
   ],
@@ -180,11 +181,13 @@ export const TABLE_OWNERS: ReadonlyMap<string, ModuleName> = new Map(
  */
 export const TESTS: Record<Area, string[]> = {
   kernel: [
-    "app/i18n/translate.test.ts",
-    "app/shared/geo.test.ts",
-    "app/shared/nextPath.test.ts",
-    "app/shared/phone.test.ts",
-    "app/shared/routing.test.ts",
+    "app/kernel/i18n/translate.test.ts",
+    "app/kernel/components/backoffice/parts.test.ts",
+    "app/kernel/notifications/describe.test.ts",
+    "app/kernel/shared/geo.test.ts",
+    "app/kernel/shared/nextPath.test.ts",
+    "app/kernel/shared/phone.test.ts",
+    "app/kernel/shared/routing.test.ts",
     "app/theme.contrast.test.ts",
     "server/kernel/api/health.test.ts",
     "server/kernel/launchChecks.test.ts",

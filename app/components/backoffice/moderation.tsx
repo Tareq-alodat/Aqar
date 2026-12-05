@@ -1,15 +1,11 @@
 import { BadgeAlert, AlertTriangle, Clock, MapPinOff, MessageSquareWarning, RotateCcw, Shapes, Fingerprint } from "lucide-react";
 import type { ReactNode } from "react";
-import { useT } from "~/i18n/useT";
-import type { ListingStatus } from "~/shared/constants";
+import { useT } from "~/kernel";
+import type { ListingStatus } from "~/kernel/shared";
 
 /** Shared bits of the moderation screens (SPEC §9). */
 
 /** A short list in the page language ("a، b" / "a, b"). */
-export function joinList(items: string[], locale: string): string {
-  return items.join(locale === "ar" ? "، " : ", ");
-}
-
 const STATUS_TONE: Partial<Record<ListingStatus, string>> = {
   pending: "bg-accent text-on-accent",
   published: "bg-success text-on-primary",

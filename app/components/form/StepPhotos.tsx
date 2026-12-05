@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { useT } from "~/i18n/useT";
-import { MAX_PHOTOS, MAX_UPLOAD_BYTES } from "~/shared/constants";
+import { useT } from "~/kernel";
+import { MAX_PHOTOS, MAX_UPLOAD_BYTES } from "~/kernel/shared";
 import { photosRequired, type DraftView } from "~/shared/schemas/listingForm";
 import { ApiError, deleteImage, reorderImages, resizeForUpload, uploadImage } from "./api";
 import { card, secondaryButton } from "./types";

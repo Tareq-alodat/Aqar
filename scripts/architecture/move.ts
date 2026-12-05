@@ -4,8 +4,8 @@
  * file of the repo, keeping each import's style (relative or `~/`, with or without extension, `?raw`).
  * Exact repo paths of moved files are also replaced in comments and Markdown docs. No other code changes.
  *
- *   npx tsx scripts/architecture/move.ts <moves.json>                      # [["old", "new"], …]
- *   npx tsx scripts/architecture/move.ts --to-entry <entry> <area>         # other areas import <area>'s files via <entry>
+ *   npx tsx scripts/architecture/move.ts <moves.json> [--dry]              # [["old", "new"], …]; --dry only counts
+ *   npx tsx scripts/architecture/move.ts --to-entry <entry> <area> [--only p1,p2] [--except p3]   # other areas import <area>'s files via <entry>
  *
  * `--to-entry`: imports from files of <area> in any other area (module, composition, tooling) are pointed at the
  * area's entry (e.g. server/kernel/index.ts) when they only take named exports; the entry must re-export them.
@@ -75,14 +75,19 @@ function main() {
     const entry = args[1]!;
     const area = args[2] as Area;
     if (!files.has(entry)) throw new Error(`entry ${entry} does not exist`);
+    // --only <prefixes>: only targets under these paths; --except <prefixes>: not these (comma-separated).
+    const list = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1]!.split(",") : null);
+    const only = list("--only");
+    const except = list("--except") ?? [];
     const root = posix.dirname(entry) + "/";
+    const inScope = (t: string) => t.startsWith(root) && (!only || only.some((p) => t.startsWith(p))) && !except.some((p) => t.startsWith(p));
     for (const f of code) {
       if (areaOf(f) === area || f === entry) continue;
       const src = readFileSync(f, "utf8");
       let changed = 0;
       const text = src.replace(NAMED, (whole: string, _kw: string, _type: string, quote: string, spec: string) => {
         const hit = resolveSpec(f, spec, files);
-        if (!hit || hit.suffix || !hit.file.startsWith(root) || areaOf(hit.file) !== area) return whole;
+        if (!hit || hit.suffix || !inScope(hit.file) || areaOf(hit.file) !== area) return whole;
         const next = specFor(f, entry, spec, "");
         if (next === spec) return whole;
         changed++;
@@ -97,6 +102,7 @@ function main() {
     return;
   }
 
+  const dry = args.includes("--dry");
   const moves = JSON.parse(readFileSync(args[0]!, "utf8")) as Array<[string, string]>;
   const map = new Map(moves);
   for (const [from] of moves) if (!files.has(from)) throw new Error(`not a tracked file: ${from}`);
@@ -109,6 +115,10 @@ function main() {
     const { text, changed } = rewriteImports(src, f, to(f), files, to);
     rewritten += changed;
     if (changed || map.has(f)) contents.set(f, text);
+  }
+  if (dry) {
+    console.log(`dry run: would move ${moves.length} files and rewrite ${rewritten} import specifiers in ${contents.size} files`);
+    return;
   }
   for (const [from, dest] of moves) {
     mkdirSync(posix.dirname(dest), { recursive: true });

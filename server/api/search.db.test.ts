@@ -3,7 +3,7 @@ import type { Knex } from "knex";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { countInView, padBBox } from "../../app/components/map/pointsCache";
-import type { BBox } from "../../app/shared/geo";
+import type { BBox } from "../../app/kernel/shared/geo";
 import { encodePolygon } from "../../app/shared/schemas/mapSearch";
 import { seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";

@@ -8,7 +8,7 @@ describe("module map", () => {
   it("places today's files in their modules (first match wins)", () => {
     expect(areaOf("server/services/searchService.ts")).toBe("search");
     expect(areaOf("app/components/map/MapView.tsx")).toBe("search");
-    expect(areaOf("app/components/map/mapStyle.ts")).toBe("kernel"); // the map UI kit
+    expect(areaOf("app/kernel/components/map/mapStyle.ts")).toBe("kernel"); // the map UI kit
     expect(areaOf("server/services/moderationService.ts")).toBe("moderation");
     expect(areaOf("app/routes/backoffice-agents.tsx")).toBe("agents");
     expect(areaOf("app/routes/backoffice.tsx")).toBe("composition");

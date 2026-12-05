@@ -1,7 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import multer from "multer";
 import { z } from "zod";
-import { AGENT_DOCUMENT_LIMITS, MAX_UPLOAD_BYTES, type AgentDocumentKind } from "../../app/shared/constants";
+import { AGENT_DOCUMENT_LIMITS, MAX_UPLOAD_BYTES, type AgentDocumentKind } from "../../app/kernel/shared";
 import {
   AGENT_ERROR_STATUS,
   agentAnswerSchema,

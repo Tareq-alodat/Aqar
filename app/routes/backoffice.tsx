@@ -1,9 +1,9 @@
 import { BadgeCheck, CalendarClock, ClipboardCheck, LayoutDashboard, Users, Settings } from "lucide-react";
 import { data, NavLink, Outlet, useLoaderData } from "react-router";
-import { getT } from "~/i18n";
-import { useLocale, useT } from "~/i18n/useT";
-import { langParamsSchema } from "~/shared/schemas/routeParams";
-import { BACKOFFICE_HEADERS, requireStaff } from "~/utils/backoffice.server";
+import { getT } from "~/kernel";
+import { useLocale, useT } from "~/kernel";
+import { langParamsSchema } from "~/kernel/shared";
+import { BACKOFFICE_HEADERS, requireStaff } from "~/kernel/index.server";
 import type { Route } from "./+types/backoffice";
 
 /**

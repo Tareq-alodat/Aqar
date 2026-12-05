@@ -1,7 +1,8 @@
 import type { Knex } from "knex";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import * as C from "../../../app/shared/constants";
-import { PHONE_RULES } from "../../../app/shared/phone";
+import * as C from "../../../app/kernel/shared/constants";
+import * as T from "../../../app/shared/propertyTypes";
+import { PHONE_RULES } from "../../../app/kernel/shared/phone";
 import { createTestDb } from "../../db/test/testDb";
 import { truncateForDev } from "./devTruncate";
 
@@ -87,12 +88,12 @@ describe("migrations", () => {
   });
 });
 
-describe("CHECK constraints match app/shared/constants.ts", () => {
+describe("CHECK constraints match the kernel constants and the listings taxonomy", () => {
   it.each([
     ["properties", "status", C.LISTING_STATUSES],
-    ["properties", "property_type", C.PROPERTY_TYPES],
-    ["properties", "land_zoning", C.LAND_ZONINGS],
-    ["properties", "apartment_style", C.APARTMENT_STYLES],
+    ["properties", "property_type", T.PROPERTY_TYPES],
+    ["properties", "land_zoning", T.LAND_ZONINGS],
+    ["properties", "apartment_style", T.APARTMENT_STYLES],
     ["properties", "listing_type", C.LISTING_TYPES],
     ["properties", "rent_period", C.RENT_PERIODS],
     ["properties", "furnished", C.FURNISHED_OPTIONS],

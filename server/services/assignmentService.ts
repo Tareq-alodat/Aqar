@@ -1,5 +1,5 @@
 import type { Knex } from "knex";
-import { OPEN_LISTING_STATUSES, type ListingStatus } from "../../app/shared/constants";
+import { OPEN_LISTING_STATUSES, type ListingStatus } from "../../app/kernel/shared";
 import { recordAudit } from "../kernel";
 import { canBeAssigned, findAssignee, isAreaInScope, type Actor } from "../kernel";
 

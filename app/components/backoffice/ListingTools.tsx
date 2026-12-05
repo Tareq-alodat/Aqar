@@ -1,7 +1,7 @@
 import { Form, Link } from "react-router";
-import { useLocale, useT } from "~/i18n/useT";
-import { formatNumber, formatPrice } from "~/utils/format";
-import { backofficeErrorText, Card, Notice, PrimaryButton, TextAreaField } from "./parts";
+import { useLocale, useT } from "~/kernel";
+import { formatNumber, formatPrice } from "~/kernel";
+import { backofficeErrorText, Card, Notice, PrimaryButton, TextAreaField } from "../../kernel";
 
 /**
  * Review-screen tools of milestone 7d (SPEC §2.4, §9): the property identifiers with their duplicate /

@@ -1,7 +1,7 @@
 import type { Knex } from "knex";
 import { DEV_ACCOUNT_DOMAIN, roleRank, type QuickLoginFact, type QuickLoginUser } from "../../app/shared/devQuickLogin";
 import { todayIn } from "../../app/shared/license";
-import type { Role } from "../../app/shared/constants";
+import type { Role } from "../../app/kernel/shared";
 import { recordAudit } from "../kernel";
 import type { AuthService, AuthSuccess, RequestMeta } from "../kernel";
 import { companyLicense } from "./licenseService";

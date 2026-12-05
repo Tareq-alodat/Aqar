@@ -1,0 +1,1056 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`notification rendering (all kinds, ar and en) > agent_application_answered 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "ردّ مقدّم الطلب: «Villa»",
+    "link": {
+      "label": "فتح الطلب",
+      "to": "/ar/backoffice/agents/9",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: نسخة الرخصة، اسم المكتب",
+    "heading": "ردّ مقدّم الطلب: «مكتب رنا للعقارات»",
+    "link": {
+      "label": "فتح الطلب",
+      "to": "/ar/backoffice/agents/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "ردّ مقدّم الطلب: «(بلا عنوان)»",
+    "link": {
+      "label": "فتح الطلب",
+      "to": "/ar/backoffice/agents/null",
+    },
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "The applicant answered: “Villa”",
+    "link": {
+      "label": "Open the application",
+      "to": "/en/backoffice/agents/9",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Licence copy, Office name",
+    "heading": "The applicant answered: “Rana Real Estate Office”",
+    "link": {
+      "label": "Open the application",
+      "to": "/en/backoffice/agents/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "The applicant answered: “(no title)”",
+    "link": {
+      "label": "Open the application",
+      "to": "/en/backoffice/agents/null",
+    },
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > agent_application_approved 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "تمت الموافقة على تسجيلك كوسيط («Villa»)",
+    "link": {
+      "label": "عرض التسجيل",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: نسخة الرخصة، اسم المكتب",
+    "heading": "تمت الموافقة على تسجيلك كوسيط («مكتب رنا للعقارات»)",
+    "link": {
+      "label": "عرض التسجيل",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "تمت الموافقة على تسجيلك كوسيط («(بلا عنوان)»)",
+    "link": {
+      "label": "عرض التسجيل",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "Your agent registration for “Villa” is approved",
+    "link": {
+      "label": "View the registration",
+      "to": "/en/account/agent-application",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Licence copy, Office name",
+    "heading": "Your agent registration for “Rana Real Estate Office” is approved",
+    "link": {
+      "label": "View the registration",
+      "to": "/en/account/agent-application",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "Your agent registration for “(no title)” is approved",
+    "link": {
+      "label": "View the registration",
+      "to": "/en/account/agent-application",
+    },
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > agent_application_assigned 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "تسجيل وسيط للمراجعة: «Villa»",
+    "link": {
+      "label": "فتح الطلب",
+      "to": "/ar/backoffice/agents/9",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: نسخة الرخصة، اسم المكتب",
+    "heading": "تسجيل وسيط للمراجعة: «مكتب رنا للعقارات»",
+    "link": {
+      "label": "فتح الطلب",
+      "to": "/ar/backoffice/agents/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "تسجيل وسيط للمراجعة: «(بلا عنوان)»",
+    "link": {
+      "label": "فتح الطلب",
+      "to": "/ar/backoffice/agents/null",
+    },
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "Agent registration to review: “Villa”",
+    "link": {
+      "label": "Open the application",
+      "to": "/en/backoffice/agents/9",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Licence copy, Office name",
+    "heading": "Agent registration to review: “Rana Real Estate Office”",
+    "link": {
+      "label": "Open the application",
+      "to": "/en/backoffice/agents/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "Agent registration to review: “(no title)”",
+    "link": {
+      "label": "Open the application",
+      "to": "/en/backoffice/agents/null",
+    },
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > agent_application_info_requested 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "مطلوب معلومات إضافية لتسجيلك كوسيط («Villa»)",
+    "link": {
+      "label": "عرض التسجيل",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: نسخة الرخصة، اسم المكتب",
+    "heading": "مطلوب معلومات إضافية لتسجيلك كوسيط («مكتب رنا للعقارات»)",
+    "link": {
+      "label": "عرض التسجيل",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "مطلوب معلومات إضافية لتسجيلك كوسيط («(بلا عنوان)»)",
+    "link": {
+      "label": "عرض التسجيل",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "More information needed for your agent registration (“Villa”)",
+    "link": {
+      "label": "View the registration",
+      "to": "/en/account/agent-application",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Licence copy, Office name",
+    "heading": "More information needed for your agent registration (“Rana Real Estate Office”)",
+    "link": {
+      "label": "View the registration",
+      "to": "/en/account/agent-application",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "More information needed for your agent registration (“(no title)”)",
+    "link": {
+      "label": "View the registration",
+      "to": "/en/account/agent-application",
+    },
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > agent_application_rejected 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "لم تتم الموافقة على تسجيلك كوسيط («Villa»)",
+    "link": {
+      "label": "عرض التسجيل",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: نسخة الرخصة، اسم المكتب",
+    "heading": "لم تتم الموافقة على تسجيلك كوسيط («مكتب رنا للعقارات»)",
+    "link": {
+      "label": "عرض التسجيل",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "لم تتم الموافقة على تسجيلك كوسيط («(بلا عنوان)»)",
+    "link": {
+      "label": "عرض التسجيل",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "Your agent registration for “Villa” was not approved",
+    "link": {
+      "label": "View the registration",
+      "to": "/en/account/agent-application",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Licence copy, Office name",
+    "heading": "Your agent registration for “Rana Real Estate Office” was not approved",
+    "link": {
+      "label": "View the registration",
+      "to": "/en/account/agent-application",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "Your agent registration for “(no title)” was not approved",
+    "link": {
+      "label": "View the registration",
+      "to": "/en/account/agent-application",
+    },
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > license_expiring 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "تنتهي رخصة مكتب «Villa» في {expiresOn}",
+    "link": {
+      "label": "جدّد الرخصة",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: نسخة الرخصة، اسم المكتب",
+    "heading": "تنتهي رخصة مكتب «مكتب رنا للعقارات» في 31‏/01‏/2027",
+    "link": {
+      "label": "جدّد الرخصة",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "تنتهي رخصة مكتب «(بلا عنوان)» في {expiresOn}",
+    "link": {
+      "label": "جدّد الرخصة",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "The office licence of “Villa” expires on {expiresOn}",
+    "link": {
+      "label": "Renew the licence",
+      "to": "/en/account/agent-application",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Licence copy, Office name",
+    "heading": "The office licence of “Rana Real Estate Office” expires on Jan 31, 2027",
+    "link": {
+      "label": "Renew the licence",
+      "to": "/en/account/agent-application",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "The office licence of “(no title)” expires on {expiresOn}",
+    "link": {
+      "label": "Renew the licence",
+      "to": "/en/account/agent-application",
+    },
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > license_grace 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "انتهت رخصة مكتب «Villa» في {expiresOn}: يمكنك إرسال الإعلانات حتى {graceUntil}",
+    "link": {
+      "label": "جدّد الرخصة",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: نسخة الرخصة، اسم المكتب",
+    "heading": "انتهت رخصة مكتب «مكتب رنا للعقارات» في 31‏/01‏/2027: يمكنك إرسال الإعلانات حتى 15‏/02‏/2027",
+    "link": {
+      "label": "جدّد الرخصة",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "انتهت رخصة مكتب «(بلا عنوان)» في {expiresOn}: يمكنك إرسال الإعلانات حتى {graceUntil}",
+    "link": {
+      "label": "جدّد الرخصة",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "The office licence of “Villa” expired on {expiresOn}: you can submit listings until {graceUntil}",
+    "link": {
+      "label": "Renew the licence",
+      "to": "/en/account/agent-application",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Licence copy, Office name",
+    "heading": "The office licence of “Rana Real Estate Office” expired on Jan 31, 2027: you can submit listings until Feb 15, 2027",
+    "link": {
+      "label": "Renew the licence",
+      "to": "/en/account/agent-application",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "The office licence of “(no title)” expired on {expiresOn}: you can submit listings until {graceUntil}",
+    "link": {
+      "label": "Renew the licence",
+      "to": "/en/account/agent-application",
+    },
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > license_renewal_approved 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "تمت الموافقة على الرخصة المجدّدة لـ«Villa»",
+    "link": {
+      "label": "عرض التسجيل",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: نسخة الرخصة، اسم المكتب",
+    "heading": "تمت الموافقة على الرخصة المجدّدة لـ«مكتب رنا للعقارات»",
+    "link": {
+      "label": "عرض التسجيل",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "تمت الموافقة على الرخصة المجدّدة لـ«(بلا عنوان)»",
+    "link": {
+      "label": "عرض التسجيل",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "The renewed licence of “Villa” is approved",
+    "link": {
+      "label": "View the registration",
+      "to": "/en/account/agent-application",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Licence copy, Office name",
+    "heading": "The renewed licence of “Rana Real Estate Office” is approved",
+    "link": {
+      "label": "View the registration",
+      "to": "/en/account/agent-application",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "The renewed licence of “(no title)” is approved",
+    "link": {
+      "label": "View the registration",
+      "to": "/en/account/agent-application",
+    },
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > license_renewal_info_requested 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "مطلوب معلومات إضافية لتجديد رخصة «Villa»",
+    "link": {
+      "label": "عرض التسجيل",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: نسخة الرخصة، اسم المكتب",
+    "heading": "مطلوب معلومات إضافية لتجديد رخصة «مكتب رنا للعقارات»",
+    "link": {
+      "label": "عرض التسجيل",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "مطلوب معلومات إضافية لتجديد رخصة «(بلا عنوان)»",
+    "link": {
+      "label": "عرض التسجيل",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "More information needed for the licence renewal of “Villa”",
+    "link": {
+      "label": "View the registration",
+      "to": "/en/account/agent-application",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Licence copy, Office name",
+    "heading": "More information needed for the licence renewal of “Rana Real Estate Office”",
+    "link": {
+      "label": "View the registration",
+      "to": "/en/account/agent-application",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "More information needed for the licence renewal of “(no title)”",
+    "link": {
+      "label": "View the registration",
+      "to": "/en/account/agent-application",
+    },
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > license_renewal_rejected 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "لم تتم الموافقة على تجديد رخصة «Villa»",
+    "link": {
+      "label": "عرض التسجيل",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: نسخة الرخصة، اسم المكتب",
+    "heading": "لم تتم الموافقة على تجديد رخصة «مكتب رنا للعقارات»",
+    "link": {
+      "label": "عرض التسجيل",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "لم تتم الموافقة على تجديد رخصة «(بلا عنوان)»",
+    "link": {
+      "label": "عرض التسجيل",
+      "to": "/ar/account/agent-application",
+    },
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "The licence renewal of “Villa” was not approved",
+    "link": {
+      "label": "View the registration",
+      "to": "/en/account/agent-application",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Licence copy, Office name",
+    "heading": "The licence renewal of “Rana Real Estate Office” was not approved",
+    "link": {
+      "label": "View the registration",
+      "to": "/en/account/agent-application",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "The licence renewal of “(no title)” was not approved",
+    "link": {
+      "label": "View the registration",
+      "to": "/en/account/agent-application",
+    },
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > listing_edited_by_staff 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "عدّل فريق عقار إعلانك «Villa»",
+    "link": {
+      "label": "عرض الإعلان",
+      "to": "/ar/property/9",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: السعر، الصور",
+    "heading": "عدّل فريق عقار إعلانك «شقة في عبدون»",
+    "link": {
+      "label": "عرض الإعلان",
+      "to": "/ar/property/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "عدّل فريق عقار إعلانك «(بلا عنوان)»",
+    "link": null,
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "AQAR edited your listing “Villa”",
+    "link": {
+      "label": "View the listing",
+      "to": "/en/property/9",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Price, Photos",
+    "heading": "AQAR edited your listing “Apartment in Abdoun”",
+    "link": {
+      "label": "View the listing",
+      "to": "/en/property/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "AQAR edited your listing “(no title)”",
+    "link": null,
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > listing_published 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "نُشر إعلانك «Villa»",
+    "link": {
+      "label": "عرض الإعلان",
+      "to": "/ar/property/9",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: السعر، الصور",
+    "heading": "نُشر إعلانك «شقة في عبدون»",
+    "link": {
+      "label": "عرض الإعلان",
+      "to": "/ar/property/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "نُشر إعلانك «(بلا عنوان)»",
+    "link": null,
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "Your listing “Villa” is published",
+    "link": {
+      "label": "View the listing",
+      "to": "/en/property/9",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Price, Photos",
+    "heading": "Your listing “Apartment in Abdoun” is published",
+    "link": {
+      "label": "View the listing",
+      "to": "/en/property/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "Your listing “(no title)” is published",
+    "link": null,
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > listing_rejected 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "لم تتم الموافقة على إعلانك «Villa»",
+    "link": null,
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: السعر، الصور",
+    "heading": "لم تتم الموافقة على إعلانك «شقة في عبدون»",
+    "link": null,
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "لم تتم الموافقة على إعلانك «(بلا عنوان)»",
+    "link": null,
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "Your listing “Villa” was not approved",
+    "link": null,
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Price, Photos",
+    "heading": "Your listing “Apartment in Abdoun” was not approved",
+    "link": null,
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "Your listing “(no title)” was not approved",
+    "link": null,
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > listing_returned 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "إعلانك «Villa» بحاجة إلى تعديلات",
+    "link": {
+      "label": "التعديل وإعادة الإرسال",
+      "to": "/ar/listings/9/edit?step=review",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: السعر، الصور",
+    "heading": "إعلانك «شقة في عبدون» بحاجة إلى تعديلات",
+    "link": {
+      "label": "التعديل وإعادة الإرسال",
+      "to": "/ar/listings/12/edit?step=review",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "إعلانك «(بلا عنوان)» بحاجة إلى تعديلات",
+    "link": null,
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "Your listing “Villa” needs changes",
+    "link": {
+      "label": "Edit and resubmit",
+      "to": "/en/listings/9/edit?step=review",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Price, Photos",
+    "heading": "Your listing “Apartment in Abdoun” needs changes",
+    "link": {
+      "label": "Edit and resubmit",
+      "to": "/en/listings/12/edit?step=review",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "Your listing “(no title)” needs changes",
+    "link": null,
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > price_proposal 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "اقتراح سعر جديد لإعلانك «Villa»",
+    "link": {
+      "label": "عرض الاقتراح",
+      "to": "/ar/account/price-proposals/9",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: السعر، الصور",
+    "heading": "اقتراح سعر جديد لإعلانك «شقة في عبدون»",
+    "link": {
+      "label": "عرض الاقتراح",
+      "to": "/ar/account/price-proposals/77",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "اقتراح سعر جديد لإعلانك «(بلا عنوان)»",
+    "link": null,
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "A new price is proposed for your listing “Villa”",
+    "link": {
+      "label": "View the proposal",
+      "to": "/en/account/price-proposals/9",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Price, Photos",
+    "heading": "A new price is proposed for your listing “Apartment in Abdoun”",
+    "link": {
+      "label": "View the proposal",
+      "to": "/en/account/price-proposals/77",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "A new price is proposed for your listing “(no title)”",
+    "link": null,
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > price_proposal_accepted 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "قبل المُعلِن السعر المقترح لـ«Villa»",
+    "link": {
+      "label": "فتح المراجعة",
+      "to": "/ar/backoffice/listings/9",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: السعر، الصور",
+    "heading": "قبل المُعلِن السعر المقترح لـ«شقة في عبدون»",
+    "link": {
+      "label": "فتح المراجعة",
+      "to": "/ar/backoffice/listings/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "قبل المُعلِن السعر المقترح لـ«(بلا عنوان)»",
+    "link": null,
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "The lister accepted the proposed price for “Villa”",
+    "link": {
+      "label": "Open the review",
+      "to": "/en/backoffice/listings/9",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Price, Photos",
+    "heading": "The lister accepted the proposed price for “Apartment in Abdoun”",
+    "link": {
+      "label": "Open the review",
+      "to": "/en/backoffice/listings/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "The lister accepted the proposed price for “(no title)”",
+    "link": null,
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > price_proposal_declined 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "رفض المُعلِن السعر المقترح لـ«Villa»",
+    "link": {
+      "label": "فتح المراجعة",
+      "to": "/ar/backoffice/listings/9",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: السعر، الصور",
+    "heading": "رفض المُعلِن السعر المقترح لـ«شقة في عبدون»",
+    "link": {
+      "label": "فتح المراجعة",
+      "to": "/ar/backoffice/listings/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "رفض المُعلِن السعر المقترح لـ«(بلا عنوان)»",
+    "link": null,
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "The lister declined the proposed price for “Villa”",
+    "link": {
+      "label": "Open the review",
+      "to": "/en/backoffice/listings/9",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Price, Photos",
+    "heading": "The lister declined the proposed price for “Apartment in Abdoun”",
+    "link": {
+      "label": "Open the review",
+      "to": "/en/backoffice/listings/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "The lister declined the proposed price for “(no title)”",
+    "link": null,
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > review_overdue 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "مراجعة متأخرة: «Villa»",
+    "link": {
+      "label": "فتح المراجعة",
+      "to": "/ar/backoffice/listings/9",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: السعر، الصور",
+    "heading": "مراجعة متأخرة: «شقة في عبدون»",
+    "link": {
+      "label": "فتح المراجعة",
+      "to": "/ar/backoffice/listings/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "مراجعة متأخرة: «(بلا عنوان)»",
+    "link": null,
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "Review overdue: “Villa”",
+    "link": {
+      "label": "Open the review",
+      "to": "/en/backoffice/listings/9",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Price, Photos",
+    "heading": "Review overdue: “Apartment in Abdoun”",
+    "link": {
+      "label": "Open the review",
+      "to": "/en/backoffice/listings/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "Review overdue: “(no title)”",
+    "link": null,
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > review_reassigned 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "أُسند إليك (مراجعة متأخرة): «Villa»",
+    "link": {
+      "label": "فتح المراجعة",
+      "to": "/ar/backoffice/listings/9",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: السعر، الصور",
+    "heading": "أُسند إليك (مراجعة متأخرة): «شقة في عبدون»",
+    "link": {
+      "label": "فتح المراجعة",
+      "to": "/ar/backoffice/listings/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "أُسند إليك (مراجعة متأخرة): «(بلا عنوان)»",
+    "link": null,
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "Assigned to you (overdue review): “Villa”",
+    "link": {
+      "label": "Open the review",
+      "to": "/en/backoffice/listings/9",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Price, Photos",
+    "heading": "Assigned to you (overdue review): “Apartment in Abdoun”",
+    "link": {
+      "label": "Open the review",
+      "to": "/en/backoffice/listings/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "Assigned to you (overdue review): “(no title)”",
+    "link": null,
+    "reason": null,
+  },
+}
+`;

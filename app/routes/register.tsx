@@ -1,10 +1,10 @@
 import { data, Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { AuthCard, authErrorText, SubmitButton } from "~/components/auth/AuthCard";
-import { TextField } from "~/components/ui/TextField";
-import { getT } from "~/i18n";
-import { useLocale, useT } from "~/i18n/useT";
-import { DEFAULT_COUNTRY, toCountryCode } from "~/shared/countries";
-import { safeNextPath } from "~/shared/nextPath";
+import { TextField } from "~/kernel";
+import { getT } from "~/kernel";
+import { useLocale, useT } from "~/kernel";
+import { DEFAULT_COUNTRY, toCountryCode } from "~/kernel/shared";
+import { safeNextPath } from "~/kernel/shared";
 import {
   AUTH_ERROR_STATUS,
   fieldErrors,
@@ -12,9 +12,9 @@ import {
   registerSchema,
   type AuthErrorCode,
 } from "~/shared/schemas/auth";
-import { langParamsSchema } from "~/shared/schemas/routeParams";
-import { cookieHeaders, homePath } from "~/utils/auth.server";
-import { getTheme } from "~/utils/theme.server";
+import { langParamsSchema } from "~/kernel/shared";
+import { cookieHeaders, homePath } from "~/kernel/index.server";
+import { getTheme } from "~/kernel/index.server";
 import type { Route } from "./+types/register";
 
 export function meta({ params }: Route.MetaArgs) {

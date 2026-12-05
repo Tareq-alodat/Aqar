@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CompanyLegal } from "../../app/shared/companyLegal";
+import type { CompanyLegal } from "../../app/kernel/shared/companyLegal";
 import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
 import { companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning, type Env } from "./env";
 import { assertLaunchReady, COMPANY_LEGAL_ENV, launchProblems } from "./launchChecks";

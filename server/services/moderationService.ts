@@ -1,7 +1,8 @@
 import type { Knex } from "knex";
-import { RETURN_FIELD_KEYS, type PropertyType, type ListingStatus, type ListingType, type RentPeriod, type ReturnField, type Role } from "../../app/shared/constants";
+import { RETURN_FIELD_KEYS, type ListingStatus, type ListingType, type RentPeriod, type ReturnField, type Role } from "../../app/kernel/shared";
+import { type PropertyType } from "../../app/shared/propertyTypes";
 import { detectContacts, type ContactKind } from "../../app/shared/contactDetails";
-import type { AddressVisibility } from "../../app/shared/constants";
+import type { AddressVisibility } from "../../app/kernel/shared";
 import { needsRenewalConfirmation, type LicenseState, type LicenseStatus } from "../../app/shared/license";
 import type { DraftView } from "../../app/shared/schemas/listingForm";
 import type { Secrets } from "../kernel";
@@ -16,7 +17,7 @@ import { allowedRentPeriods, typeConfig, type LandZoning } from "../../app/share
 import { STAFF_EDIT_STATUSES, staffBlock } from "./staffAccess";
 import { DLS_WARNING_SQL, DUPLICATE_IDENTIFIER_SQL, identifierReview, NEEDS_DLS_NUMBERS_SQL, type IdentifierReview } from "./dlsService";
 import { getIdentifierScheme } from "./identifierService";
-import type { Furnished } from "../../app/shared/constants";
+import type { Furnished } from "../../app/kernel/shared";
 
 /**
  * Listing moderation (SPEC §4.2, §8.1, §9, §26): the review queues, the review

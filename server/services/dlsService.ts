@@ -1,5 +1,6 @@
 import type { Knex } from "knex";
-import type { ListingStatus, PropertyType } from "../../app/shared/constants";
+import type { ListingStatus } from "../../app/kernel/shared";
+import type { PropertyType } from "../../app/shared/propertyTypes";
 import { typeConfig } from "../../app/shared/propertyTypes";
 import { recordAudit } from "../kernel";
 import { buildingKey, getIdentifierScheme, type IdentifierScheme } from "./identifierService";

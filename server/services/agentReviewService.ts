@@ -11,7 +11,7 @@ import {
   type AgentDocumentType,
   type AgentRequestField,
   type ApplicantType,
-} from "../../app/shared/constants";
+} from "../../app/kernel/shared";
 import { licenseStatus, todayIn, type LicenseStatus } from "../../app/shared/license";
 import type { AgentApproveInput, AgentRequestInfoInput } from "../../app/shared/schemas/agents";
 import type { Secrets } from "../kernel";

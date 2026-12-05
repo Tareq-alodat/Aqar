@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { z } from "zod";
-import type { PartialCompanyLegal } from "../../app/shared/companyLegal";
+import type { PartialCompanyLegal } from "../../app/kernel/shared/companyLegal";
 import { APP_ENVS, resolveAppEnv, type AppEnv } from "./appEnv";
 
 /** A base64 string that decodes to exactly 32 bytes (AES-256 key / HMAC key). */

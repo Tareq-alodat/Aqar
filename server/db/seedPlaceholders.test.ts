@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { PROPERTY_TYPES } from "../../app/shared/constants";
+import { PROPERTY_TYPES } from "../../app/shared/propertyTypes";
 import { placeholderSvg } from "./seedPlaceholders";
 
 describe("placeholderSvg (dev seed)", () => {

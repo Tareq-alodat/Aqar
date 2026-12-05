@@ -4,7 +4,7 @@ import type { Knex } from "knex";
 import { RateLimiterMemory } from "rate-limiter-flexible";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { OPEN_LISTING_STATUSES } from "../../app/shared/constants";
+import { OPEN_LISTING_STATUSES } from "../../app/kernel/shared/constants";
 import { DEV_PASSWORD, seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
 import { requireSecrets } from "../kernel/env";

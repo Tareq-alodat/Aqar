@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { normalizePhone } from "../../../app/shared/phone";
+import { normalizePhone } from "../../../app/kernel/shared/phone";
 import { decrypt, decryptBuffer, encrypt, encryptBuffer, hashPhone, protectPhone } from "./cryptoService";
 
 const key = randomBytes(32);
