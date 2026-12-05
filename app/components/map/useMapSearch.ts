@@ -42,6 +42,8 @@ interface Options {
   initialPath: AreaSummary[];
   /** The server refused the drawn polygon (e.g. it crosses itself). */
   onInvalidPolygon(): void;
+  /** "Near me" is outside this country: `country` is the active country it is in, or null (none). */
+  onNearOutside(country: string | null): void;
 }
 
 /**
@@ -62,15 +64,17 @@ interface Options {
  * list refetch the list — each at most once per search, so this cannot loop.
  * A failed list request is an error with a retry, never "no results".
  */
-export function useMapSearch({ country, locale, t, state, initialListings, initialPath, onInvalidPolygon }: Options) {
+export function useMapSearch({ country, locale, t, state, initialListings, initialPath, onInvalidPolygon, onNearOutside }: Options) {
   const searchAsMove = useMapUi((s) => s.searchAsMove);
   const setNotice = useMapUi((s) => s.setNotice);
   const fitTo = useMapUi((s) => s.fitTo);
   // Latest values for callbacks created once.
   const onInvalidPolygonRef = useRef(onInvalidPolygon);
+  const onNearOutsideRef = useRef(onNearOutside);
   const searchAsMoveRef = useRef(searchAsMove);
   useEffect(() => {
     onInvalidPolygonRef.current = onInvalidPolygon;
+    onNearOutsideRef.current = onNearOutside;
     searchAsMoveRef.current = searchAsMove;
   });
 
@@ -140,6 +144,10 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
         }, error.retryAfterS * 1000);
         return;
       }
+      if (error instanceof HttpError && error.status === 400 && error.body?.error === "near_outside_country") {
+        onNearOutsideRef.current(error.body.country ?? null);
+        return;
+      }
       if (error instanceof HttpError && error.status === 400) {
         setNotice("draw_invalid");
         onInvalidPolygonRef.current();
@@ -193,7 +201,8 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
       .then((res) => {
         const entry = { filtersKey: key, bbox: padded ?? WORLD, truncated: res.truncated, features: res.features };
         setCache(entry);
-        setNotice(null);
+        // A load worked: a load error's notice goes; an informational one (e.g. "near me is off") stays.
+        if (useMapUi.getState().notice === "load_error") setNotice(null);
         // Fresh pins that disagree with the list already shown for this search: refetch the list (once).
         const shown = listingsRef.current;
         // Tagged by the search, not the request key: the refetch changes `listTick`, and a new tag each time

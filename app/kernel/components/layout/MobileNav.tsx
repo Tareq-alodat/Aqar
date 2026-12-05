@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router";
 import { useAuth } from "~/kernel/hooks/useAuth";
 import { useLocale, useT } from "~/kernel/i18n/useT";
 import { DEFAULT_COUNTRY } from "~/kernel/shared/countries";
+import { canonicalSearch } from "~/kernel/shared/locales";
 
 /**
  * Mobile bottom navigation (SPEC §5.1). Phase 1 so far: Map, Add (milestone 6)
@@ -14,7 +15,7 @@ export function MobileNav() {
   const location = useLocation();
   const mapHref = `/${locale}/${DEFAULT_COUNTRY}/map`;
   const onMap = location.pathname.endsWith("/map");
-  const accountHref = user ? mapHref : `/${locale}/login?next=${encodeURIComponent(location.pathname + location.search)}`;
+  const accountHref = user ? mapHref : `/${locale}/login?next=${encodeURIComponent(location.pathname + canonicalSearch(location.search))}`;
   const item = (active: boolean) =>
     `flex flex-1 flex-col items-center gap-0.5 py-1.5 text-xs ${active ? "text-primary-text" : "text-muted hover:text-foreground"}`;
 

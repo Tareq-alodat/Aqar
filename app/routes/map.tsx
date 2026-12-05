@@ -1,12 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { data, useLoaderData } from "react-router";
+import { data, useLoaderData, useNavigate } from "react-router";
 import { MobileNav } from "~/kernel";
 import { ListingCard } from "~/components/listing/ListingCard";
 import { BottomSheet, SHEET_PEEK_PX } from "~/components/map/BottomSheet";
 import { SlidersHorizontal } from "lucide-react";
 import { chip, FilterPanel } from "~/components/map/FilterPanel";
 import { LISTING_TYPES } from "~/kernel/shared";
-import { AreaChip, AreaPath, JumpTo, MapToolbar, MapToolsMenu, Notice } from "~/components/map/MapChrome";
+import { fetchCountryAt } from "~/components/map/api";
+import { AreaChip, AreaPath, JumpTo, MapToolbar, MapToolsMenu, NearUnavailable, Notice } from "~/components/map/MapChrome";
 import { ResultsList } from "~/components/map/ResultsList";
 import { NearMe, SearchBox } from "~/components/map/SearchBar";
 import type { AreaSuggestion, AreaSummary, ListingCard as Card, ViewChange } from "~/components/map/types";
@@ -20,7 +21,18 @@ import { useLocale, useT } from "~/kernel";
 import { circleRing, type BBox } from "~/kernel/shared";
 import { dirFor } from "~/kernel/shared";
 import type { LngLatPair } from "~/kernel/shared";
-import { countFilters, DEFAULT_SORT, type LngLat, type RadiusKm, type SearchFilters, type Sort } from "~/shared/schemas/mapSearch";
+import {
+  clearAllFilters,
+  countFilters,
+  DEFAULT_SORT,
+  narrowingFilters,
+  paramsForCountrySwitch,
+  type LngLat,
+  type NarrowingFilter,
+  type RadiusKm,
+  type SearchFilters,
+  type Sort,
+} from "~/shared/schemas/mapSearch";
 import { mapParamsSchema } from "~/kernel/shared";
 import { useMapUi } from "~/store/mapUiStore";
 import { loadMapPage } from "~/utils/mapSearch.server";
@@ -62,14 +74,40 @@ export default function MapPage() {
   const locale = useLocale();
   const dir = dirFor(locale);
   const theme = useTheme();
-  const { state, update } = useMapUrlState();
+  const { state: urlState, update } = useMapUrlState();
+  // A shared link whose "near me" the server refused (outside every active country): ignored from the first render
+  // (same HTML as the server's), and taken out of the URL below. A new "near me" search turns this off.
+  const [dropNear, setDropNear] = useState(data.nearUnavailable);
+  const state = useMemo(() => (dropNear && urlState.near ? { ...urlState, near: undefined } : urlState), [dropNear, urlState]);
 
   const hoveredId = useMapUi((s) => s.hoveredId);
   const selectedId = useMapUi((s) => s.selectedId);
   const drawing = useMapUi((s) => s.drawing);
   const fit = useMapUi((s) => s.fit);
   const filtersOpen = useMapUi((s) => s.filtersOpen);
-  const { setHovered, select, setDrawing, setFiltersOpen, fitTo } = useMapUi.getState();
+  const { setHovered, select, setDrawing, setFiltersOpen, fitTo, setNotice } = useMapUi.getState();
+  const navigate = useNavigate();
+
+  // "Near me" outside every active country (SPEC §5.6): a message with the countries where AQAR is available.
+  // null: as the server found it (a shared link); true/false once the user acts.
+  const [nearMessage, setNearUnavailable] = useState<boolean | null>(null);
+  const nearUnavailable = nearMessage ?? data.nearUnavailable;
+  /** "Near me" found the user in another active country: search there (same language, country-neutral filters). */
+  const switchCountry = (slug: string, near: LngLat) => {
+    const params = paramsForCountrySwitch({ ...state, near }).toString();
+    setNearUnavailable(null);
+    setDropNear(false);
+    void navigate(`/${locale}/${slug}/map${params ? `?${params}` : ""}`);
+  };
+  const onNearOutside = (country: string | null) => {
+    if (country && country !== data.country && state.near) return switchCountry(country, state.near);
+    setNearUnavailable(true);
+    update({ near: undefined, page: 1 });
+  };
+  // A shared link whose "near me" is outside every active country: the server searched without it; drop it here too.
+  useEffect(() => {
+    if (dropNear && urlState.near) update({ near: undefined, page: 1 });
+  }, [dropNear, urlState.near, update]);
 
   const clearPolygon = useCallback(() => update({ poly: undefined, page: 1 }, { push: true }), [update]);
   const search = useMapSearch({
@@ -80,6 +118,7 @@ export default function MapPage() {
     initialListings: data.listings,
     initialPath: data.path,
     onInvalidPolygon: clearPolygon,
+    onNearOutside,
   });
 
   // False during SSR and hydration, true afterwards: the map renders only in the browser.
@@ -118,7 +157,12 @@ export default function MapPage() {
   /** Filters results to the area (and its descendants) and fits the map to it; a text search then follows the map. */
   const applyArea = (area: { id: number; bbox: BBox }) => {
     fitTo(area.bbox);
-    update({ filters: { ...state.filters, area: area.id }, page: 1, ...(search.scope === "country" ? { inView: true } : {}) }, { push: true });
+    // An area and "near me" are mutually exclusive (SPEC §5.6): choosing an area turns "near me" off.
+    if (state.near) setNotice("near_cleared_by_area");
+    update(
+      { filters: { ...state.filters, area: area.id }, near: undefined, page: 1, ...(search.scope === "country" || search.scope === "near" ? { inView: true } : {}) },
+      { push: true },
+    );
   };
   const onArea = (path: AreaSummary[] | null) => {
     if (!path?.length) return update({ filters: { ...state.filters, area: undefined }, page: 1 }, { push: true });
@@ -136,10 +180,25 @@ export default function MapPage() {
   // A place chosen in the search box: same as a dropdown choice (its ancestors are looked up).
   const onLocation = (area: AreaSuggestion) => applyArea(area);
   const clearArea = () => onArea(null);
-  const onNear = (near: LngLat | undefined) => {
+  const onNear = async (near: LngLat | undefined) => {
     setDrawing(false);
-    update({ near, poly: undefined, inView: false, page: 1 }, { push: true });
+    if (!near) return update({ near: undefined, page: 1 }, { push: true });
+    // Near me follows the user's real location across the active countries (SPEC §5.6).
+    const at = await fetchCountryAt(near);
+    if (at === null) return setNearUnavailable(true);
+    if (at !== data.country) return switchCountry(at, near);
+    setNearUnavailable(false);
+    setDropNear(false);
+    // Exclusive with a drawn area and with the area filter.
+    if (state.filters.area !== undefined) setNotice("area_cleared_by_near");
+    update({ near, poly: undefined, filters: { ...state.filters, area: undefined }, inView: false, page: 1 }, { push: true });
   };
+  const narrowing = narrowingFilters(state);
+  const onRemoveFilter = (key: NarrowingFilter) => {
+    const hit = narrowing.find((n) => n.key === key);
+    if (hit) update(hit.remove, { push: true });
+  };
+  const onClearAll = () => update(clearAllFilters(state), { push: true });
   const onRadius = (radius: RadiusKm) => update({ radius, page: 1 }, { push: true });
   const searchThisArea = () => {
     if (search.scope === "country") update({ inView: true, page: 1 }, { push: true });
@@ -224,6 +283,9 @@ export default function MapPage() {
       currencyDecimals={data.currencyDecimals}
       error={search.listingsError}
       onRetry={search.retryListings}
+      narrowing={narrowing.map((n) => n.key)}
+      onRemoveFilter={onRemoveFilter}
+      onClearAll={onClearAll}
       onSort={onSort}
       onPage={onPage}
     />
@@ -363,6 +425,7 @@ export default function MapPage() {
           </div>
 
           <div className="pointer-events-none absolute inset-x-3 bottom-24 z-10 lg:bottom-10">
+            {nearUnavailable && <NearUnavailable countries={data.activeCountries} onDismiss={() => setNearUnavailable(false)} />}
             <Notice />
           </div>
 

@@ -8,6 +8,8 @@ import { encodePolygon } from "../../app/shared/schemas/mapSearch";
 import { seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
 import { clearOutlineCache } from "../services/areaService";
+import { clearActiveCountriesCache } from "../kernel/services/countryService";
+import { loadMapPage } from "../../app/utils/mapSearch.server";
 import { createLimiters } from "../kernel/services/rateLimitService";
 import { createApiRouter } from "../app/api";
 
@@ -381,5 +383,113 @@ describe("rate limits", () => {
     // The 61 points requests did not use the general budget.
     for (let i = 0; i < 100; i++) expect((await request(fresh).get("/api/v1/health")).status).toBe(200);
     expect((await request(fresh).get("/api/v1/health")).status).toBe(429);
+  });
+});
+
+describe("near me across countries (SPEC §5.6)", () => {
+  // Kuwait City (the bug report's location) and Irbid's centre.
+  const KUWAIT = { lng: 48.039, lat: 29.34 };
+  const nearQ = (p: { lng: number; lat: number }) => `near=${p.lng},${p.lat}&radius=2`;
+  const loaderContext = () => ({ services: { db } }) as unknown as Parameters<typeof loadMapPage>[0];
+  const load = (country: "jo" | "kw", query: string) => loadMapPage(loaderContext(), new Request(`http://localhost/ar/${country}/map?${query}`), country, "ar");
+
+  it("refuses near outside every active country (API) and names no country", async () => {
+    for (const path of ["/api/v1/map/points", "/api/v1/listings"]) {
+      const res = await request(app).get(`${path}?country=JO&${nearQ(KUWAIT)}`);
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ error: "near_outside_country", country: null });
+    }
+    const at = await request(app).get(`/api/v1/countries/at?lng=${KUWAIT.lng}&lat=${KUWAIT.lat}`);
+    expect(at.status).toBe(200);
+    expect(at.body).toEqual({ country: null });
+    expect(at.headers["cache-control"]).toBe("private, no-store");
+  });
+
+  it("accepts near inside the country", async () => {
+    const irbid = await centroid((await area("governorate", "إربد"))!.id);
+    const res = await request(app).get(`/api/v1/listings?country=JO&${nearQ(irbid)}`);
+    expect(res.status).toBe(200);
+    expect((await request(app).get(`/api/v1/countries/at?lng=${irbid.lng}&lat=${irbid.lat}`)).body).toEqual({ country: "jo" });
+  });
+
+  it("a shared link with near outside every active country: no near, and the message with the active countries", async () => {
+    const page = await load("jo", `area=14&${nearQ(KUWAIT)}`);
+    // Area and near together: the area wins, near was never applied, so there is nothing to refuse.
+    expect(page.nearUnavailable).toBe(false);
+    const alone = await load("jo", nearQ(KUWAIT));
+    expect(alone.nearUnavailable).toBe(true);
+    expect(alone.activeCountries.map((c) => c.slug)).toEqual(["jo"]);
+    expect(alone.activeCountries[0]).toMatchObject({ nameAr: "الأردن", nameEn: "Jordan" });
+  });
+
+  it("an inactive country's map page is a 404", async () => {
+    const error = await loadMapPage(loaderContext(), new Request("http://localhost/ar/sa/map"), "sa", "ar").catch((e: unknown) => e);
+    expect((error as { init?: { status?: number } }).init?.status).toBe(404);
+  });
+
+  it("an inactive country's map is refused by the API", async () => {
+    const res = await request(app).get(`/api/v1/listings?country=KW&bbox=47,28,49,30`);
+    expect(res.status).toBe(400);
+    expect(res.body.fields).toEqual(["country"]);
+  });
+
+  describe("with a second active country", () => {
+    beforeAll(async () => {
+      await db("countries").where({ code: "KW" }).update({ is_active: true });
+      await db("admin_areas")
+        .insert({
+          country_code: "KW",
+          level: "governorate",
+          name_ar: "العاصمة",
+          name_en: "Capital",
+          slug: "test-capital",
+          source: "manual",
+          boundary: db.raw("ST_GeogFromText('MULTIPOLYGON(((47.8 29.2, 48.2 29.2, 48.2 29.5, 47.8 29.5, 47.8 29.2)))')"),
+          centroid: db.raw("ST_GeogFromText('POINT(48.0 29.35)')"),
+        });
+      clearActiveCountriesCache();
+    });
+    afterAll(async () => {
+      await db("admin_areas").where({ country_code: "KW" }).delete();
+      await db("countries").where({ code: "KW" }).update({ is_active: false });
+      clearActiveCountriesCache();
+    });
+
+    it("the API names the active country the location is in, and accepts it on that country's map", async () => {
+      const refused = await request(app).get(`/api/v1/map/points?country=JO&${nearQ(KUWAIT)}`);
+      expect(refused.status).toBe(400);
+      expect(refused.body).toEqual({ error: "near_outside_country", country: "kw" });
+      expect((await request(app).get(`/api/v1/countries/at?lng=${KUWAIT.lng}&lat=${KUWAIT.lat}`)).body).toEqual({ country: "kw" });
+      const there = await request(app).get(`/api/v1/listings?country=KW&${nearQ(KUWAIT)}`);
+      expect(there.status).toBe(200);
+      expect(there.body.total).toBe(0);
+    });
+
+    it("counts a location within 5 km of an area's centre as inside, like a listing pin", async () => {
+      // A small area whose outline the location is outside of (~2.8 km from its centre), and one ~10 km away.
+      await db("admin_areas").insert({
+        country_code: "KW",
+        level: "governorate",
+        name_ar: "صغيرة",
+        name_en: "Small",
+        slug: "test-small",
+        source: "manual",
+        boundary: db.raw("ST_GeogFromText('MULTIPOLYGON(((47.5 29.0, 47.51 29.0, 47.51 29.01, 47.5 29.01, 47.5 29.0)))')"),
+        centroid: db.raw("ST_GeogFromText('POINT(47.505 29.005)')"),
+      });
+      expect((await request(app).get(`/api/v1/countries/at?lng=47.505&lat=29.03`)).body).toEqual({ country: "kw" });
+      expect((await request(app).get(`/api/v1/countries/at?lng=47.505&lat=29.1`)).body).toEqual({ country: null });
+    });
+
+    it("a shared link switches to that country's map, keeping the language, near and the listing type", async () => {
+      const error = await load("jo", `lat=31.9&lng=35.9&z=12&type=rent&pt=apartment&minPrice=100&${nearQ(KUWAIT)}`).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(Response);
+      const res = error as Response;
+      expect(res.status).toBe(302);
+      expect(res.headers.get("Location")).toBe("/ar/kw/map?type=rent&pt=apartment&near=48.039%2C29.34");
+      const page = await load("kw", nearQ(KUWAIT));
+      expect(page.nearUnavailable).toBe(false);
+      expect(page.activeCountries.map((c) => c.slug)).toEqual(["jo", "kw"]);
+    });
   });
 });

@@ -1,7 +1,8 @@
+import { X } from "lucide-react";
 import { useEffect, useId } from "react";
 import { ListingCard } from "~/components/listing/ListingCard";
 import { useT } from "~/kernel";
-import { SORTS, type Sort } from "~/shared/schemas/mapSearch";
+import { SORTS, type NarrowingFilter, type Sort } from "~/shared/schemas/mapSearch";
 import { useMapUi } from "~/store/mapUiStore";
 import type { ListingsPage } from "./types";
 
@@ -19,12 +20,32 @@ interface ResultsListProps {
   /** The list request failed: an error with a retry instead of the cards or "no results". */
   error?: boolean;
   onRetry?(): void;
+  /** What narrows the results besides the map view: an empty list names them, each with a remove button. */
+  narrowing: NarrowingFilter[];
+  onRemoveFilter(key: NarrowingFilter): void;
+  onClearAll(): void;
   onSort(sort: Sort): void;
   onPage(page: number): void;
 }
 
 /** Result list (desktop side panel and mobile bottom sheet). */
-export function ResultsList({ listings, total, loading, truncated, sort, hasQuery, searching, currencyDecimals, error, onRetry, onSort, onPage }: ResultsListProps) {
+export function ResultsList({
+  listings,
+  total,
+  loading,
+  truncated,
+  sort,
+  hasQuery,
+  searching,
+  currencyDecimals,
+  error,
+  onRetry,
+  narrowing,
+  onRemoveFilter,
+  onClearAll,
+  onSort,
+  onPage,
+}: ResultsListProps) {
   const t = useT();
   const hoveredId = useMapUi((s) => s.hoveredId);
   const selectedId = useMapUi((s) => s.selectedId);
@@ -83,7 +104,34 @@ export function ResultsList({ listings, total, loading, truncated, sort, hasQuer
             </button>
           </div>
         ) : listings.items.length === 0 ? (
-          <p className="py-10 text-center text-sm text-muted">{t(hasQuery ? "list.emptySearch" : "list.empty")}</p>
+          narrowing.length > 0 ? (
+            // Filters narrow the results: name them (zooming out would not help a "near me" or area search).
+            <div data-testid="empty-filtered" className="flex flex-col items-center gap-3 py-10 text-center text-sm">
+              <p className="text-muted">{t("list.emptyFiltered")}</p>
+              <ul className="flex flex-wrap justify-center gap-2">
+                {narrowing.map((key) => (
+                  <li key={key}>
+                    <button
+                      type="button"
+                      data-filter={key}
+                      onClick={() => onRemoveFilter(key)}
+                      aria-label={t("list.removeFilter", { filter: t(`list.narrowing.${key}`) })}
+                      className="flex items-center gap-1 rounded-full border border-muted bg-background px-3 py-1 transition-colors duration-150 hover:border-foreground"
+                    >
+                      {t(`list.narrowing.${key}`)}
+                      <X aria-hidden="true" className="size-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" onClick={onClearAll} className="font-semibold text-primary-text hover:underline">
+                {t("list.clearAll")}
+              </button>
+            </div>
+          ) : (
+            // Only the map view limits the results.
+            <p className="py-10 text-center text-sm text-muted">{t("list.empty")}</p>
+          )
         ) : (
           <ul className="grid grid-cols-2 gap-3">
             {listings.items.map((item) => (

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { LISTING_TYPES, type ListingType } from "../../kernel/shared";
 import { PROPERTY_TYPES, type PropertyType } from "~/shared/propertyTypes";
 import { groupOf, PROPERTY_GROUPS, type PropertyGroup } from "../propertyTypes";
-import { ACTIVE_COUNTRIES, toCountryCode } from "../../kernel/shared";
+import { SITE_COUNTRIES, toCountryCode } from "../../kernel/shared";
 import type { BBox } from "../../kernel/shared";
 import { decodePolyline, encodePolyline, type LngLatPair } from "../../kernel/shared";
 
@@ -78,7 +78,7 @@ export interface MapSearchState {
   poly?: LngLatPair[];
   /** Free text (trimmed, ≤ Q_MAX_LENGTH). Without an area it searches the whole country. */
   q?: string;
-  /** "Near me": rounded location; searches within `radius` km. Never together with `poly`. */
+  /** "Near me": rounded location; searches within `radius` km. Never together with `poly` or `filters.area`. */
   near?: LngLat;
   radius: RadiusKm;
   /** `in=view`: limit a text search to the map view ("Search this area"). */
@@ -287,8 +287,9 @@ export function parseMapSearch(params: Params): ParseResult {
   const rawNear = getParam(params, "near");
   if (rawNear !== undefined) {
     const parsed = nearSchema.safeParse(rawNear);
-    // A drawn area and "near me" are mutually exclusive: the polygon wins.
-    if (parsed.success && !poly) near = parsed.data;
+    // "Near me" is exclusive with a drawn area and with the area filter: those win (an old link with both keeps
+    // the area). The API refuses the pair; the page drops `near`.
+    if (parsed.success && !poly && filters.area === undefined) near = parsed.data;
     else invalid.push("near");
   }
 
@@ -330,7 +331,7 @@ export function toSearchParams(state: Partial<MapSearchState>): URLSearchParams 
   if (state.sort && state.sort !== defaultSortFor(state) && (state.sort !== "relevance" || state.q)) out.set("sort", state.sort);
   if (state.page && state.page > 1) out.set("page", String(state.page));
   if (state.poly) out.set("poly", encodePolygon(state.poly));
-  if (state.near && !state.poly) {
+  if (state.near && !state.poly && state.filters?.area === undefined) {
     const p = roundNear(state.near);
     out.set("near", `${p.lng},${p.lat}`);
     if (state.radius && state.radius !== DEFAULT_RADIUS_KM) out.set("radius", String(state.radius));
@@ -344,8 +345,8 @@ export function countFilters(f: SearchFilters): number {
   return FILTER_KEYS.filter((k) => f[k] !== undefined && !(Array.isArray(f[k]) && (f[k] as unknown[]).length === 0)).length;
 }
 
-export const ACTIVE_COUNTRY_CODES = ACTIVE_COUNTRIES.map(toCountryCode) as [string, ...string[]];
-export const countryCodeSchema = z.enum(ACTIVE_COUNTRY_CODES);
+export const SITE_COUNTRY_CODES = SITE_COUNTRIES.map(toCountryCode) as [string, ...string[]];
+export const countryCodeSchema = z.enum(SITE_COUNTRY_CODES);
 
 /** `minLng,minLat,maxLng,maxLat` */
 export const bboxSchema = z
@@ -369,3 +370,44 @@ export const polygonSchema = z
     const last = ring!.at(-1)!;
     return first[0] === last[0] && first[1] === last[1];
   }, "ring must be closed");
+
+/**
+ * The search moved to another country's map ("near me" found the user there, SPEC §5.6): the location, radius,
+ * listing type, property types and the other country-neutral filters stay; the area (another country's ids),
+ * the drawn polygon, the map view, prices (another currency) and the page are dropped.
+ */
+export function paramsForCountrySwitch(state: MapSearchState): URLSearchParams {
+  const { area: _area, minPrice: _min, maxPrice: _max, ...filters } = state.filters;
+  return toSearchParams({ filters, q: state.q, sort: state.sort, near: state.near, radius: state.radius });
+}
+
+/** Something narrowing the results, which the empty state names with a button to remove it. */
+export type NarrowingFilter = "near" | "area" | "poly" | "q" | "type" | "propertyType" | "price" | "rooms" | "size" | "amenities" | "age";
+
+/** The narrowing filters set in `state`, in display order, each with the state patch that removes it. */
+export function narrowingFilters(state: MapSearchState): Array<{ key: NarrowingFilter; remove: Partial<MapSearchState> }> {
+  const f = state.filters;
+  const without = (...keys: Array<keyof SearchFilters>): Partial<MapSearchState> => {
+    const next = { ...f };
+    for (const k of keys) delete next[k];
+    return { filters: next, page: 1 };
+  };
+  const out: Array<{ key: NarrowingFilter; remove: Partial<MapSearchState> }> = [];
+  if (state.near) out.push({ key: "near", remove: { near: undefined, page: 1 } });
+  if (f.area !== undefined) out.push({ key: "area", remove: without("area") });
+  if (state.poly) out.push({ key: "poly", remove: { poly: undefined, page: 1 } });
+  if (state.q) out.push({ key: "q", remove: { q: undefined, inView: false, sort: state.sort === "relevance" ? DEFAULT_SORT : state.sort, page: 1 } });
+  if (f.type) out.push({ key: "type", remove: without("type") });
+  if (f.g || f.pt?.length) out.push({ key: "propertyType", remove: without("g", "pt") });
+  if (f.minPrice !== undefined || f.maxPrice !== undefined) out.push({ key: "price", remove: without("minPrice", "maxPrice") });
+  if (f.beds?.length || f.baths !== undefined) out.push({ key: "rooms", remove: without("beds", "baths") });
+  if (f.minArea !== undefined || f.maxArea !== undefined) out.push({ key: "size", remove: without("minArea", "maxArea") });
+  if (f.amen?.length) out.push({ key: "amenities", remove: without("amen") });
+  if (f.maxAge !== undefined) out.push({ key: "age", remove: without("maxAge") });
+  return out;
+}
+
+/** "Clear all filters": every narrowing filter removed; the map view and sort stay. */
+export function clearAllFilters(state: MapSearchState): Partial<MapSearchState> {
+  return { filters: {}, near: undefined, poly: undefined, q: undefined, inView: false, sort: state.sort === "relevance" ? DEFAULT_SORT : state.sort, page: 1 };
+}

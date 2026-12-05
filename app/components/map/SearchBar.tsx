@@ -202,7 +202,8 @@ export function SearchBox({ country, q, onSearch, onLocation }: SearchBoxProps) 
 interface NearMeProps {
   near: LngLat | undefined;
   radius: RadiusKm;
-  onNear(near: LngLat | undefined): void;
+  /** May look up where the location is first; the button shows "locating" until it settles. */
+  onNear(near: LngLat | undefined): void | Promise<void>;
   onRadius(radius: RadiusKm): void;
 }
 
@@ -224,8 +225,9 @@ export function NearMe({ near, radius, onNear, onRadius }: NearMeProps) {
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setLocating(false);
-        onNear(roundNear({ lng: pos.coords.longitude, lat: pos.coords.latitude }));
+        void Promise.resolve(onNear(roundNear({ lng: pos.coords.longitude, lat: pos.coords.latitude })))
+          .catch(() => setNotice("geo_unavailable"))
+          .finally(() => setLocating(false));
       },
       (error) => {
         setLocating(false);

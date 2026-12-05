@@ -25,3 +25,12 @@ export function switchLocalePath(pathname: string, locale: Locale): string {
   }
   return `/${locale}${pathname === "/" ? "" : pathname}`;
 }
+
+/**
+ * A query string ("?a=1,2") in one encoding (",": "%2C"), for links built from the current URL: the server and the
+ * browser report a hand-typed query differently, and links that differ break hydration.
+ */
+export function canonicalSearch(search: string): string {
+  const s = new URLSearchParams(search).toString();
+  return s ? `?${s}` : "";
+}

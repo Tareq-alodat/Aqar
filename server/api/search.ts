@@ -11,8 +11,8 @@ import {
   Q_MAX_LENGTH,
 } from "../../app/shared/schemas/mapSearch";
 import { localeSchema } from "../../app/kernel/shared";
-import { rateLimit } from "../kernel";
-import { getAreaTree, getAreaWithPath, getOutlines, getPathAt, suggestAreas } from "../services/areaService";
+import { listActiveCountries, rateLimit } from "../kernel";
+import { findCountryAt, getAreaTree, getAreaWithPath, getOutlines, getPathAt, suggestAreas } from "../services/areaService";
 import type { Limiters } from "../kernel";
 import {
   assertValidPolygon,
@@ -81,6 +81,11 @@ const atQuery = z.object({
   lat: z.coerce.number().min(-90).max(90),
   z: z.coerce.number().min(0).max(22),
 });
+const SEARCH_PATHS = /^\/(map\/points|listings|areas\/[^/]+)$/;
+const nearCountryQuery = z.object({
+  lng: z.coerce.number().min(-180).max(180),
+  lat: z.coerce.number().min(-90).max(90),
+});
 const suggestQuery = z.object({
   country: countryCodeSchema,
   q: z
@@ -93,6 +98,35 @@ const suggestQuery = z.object({
 /** /api/v1/map, /api/v1/listings, /api/v1/areas (SPEC §5.4). Public; published listings only. */
 export function searchRouter({ db, limiters }: SearchApiDeps): Router {
   const router = Router();
+
+  // Only active countries (`countries.is_active`): the code knows a few more, which are off until activated.
+  // This router is mounted at /api/v1 root, so the check is limited to its own paths.
+  router.use(async (req, res, next) => {
+    try {
+      if (!SEARCH_PATHS.test(req.path)) return next();
+      const raw = (req.method === "POST" ? (req.body as { country?: unknown } | undefined)?.country : req.query.country) as unknown;
+      if (typeof raw === "string" && countryCodeSchema.safeParse(raw).success) {
+        const active = await listActiveCountries(db);
+        if (!active.some((c) => c.code === raw)) return badRequest(res, ["country"]);
+      }
+      next();
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  /**
+   * "Near me" must be inside the requested country (SPEC §5.6): a location elsewhere would only ever give an
+   * empty map. The answer names the active country it is in (null: none), so the page can switch to it.
+   */
+  const withNearCheck = async (country: string, area: SearchArea, res: Response): Promise<boolean> => {
+    if (area.kind !== "near") return true;
+    const active = await listActiveCountries(db);
+    const at = await findCountryAt(db, area.center, active.map((c) => c.code));
+    if (at === country) return true;
+    res.status(400).json({ error: "near_outside_country", country: at ? at.toLowerCase() : null });
+    return false;
+  };
   const withPolygonCheck = async (area: SearchArea, res: Response): Promise<boolean> => {
     if (area.kind !== "polygon") return true;
     try {
@@ -114,7 +148,7 @@ export function searchRouter({ db, limiters }: SearchApiDeps): Router {
   router.get("/map/points", ...pointsLimit, async (req, res, next) => {
     try {
       const input = readSearchQuery(req, res);
-      if (!input || !(await withPolygonCheck(input.area, res))) return;
+      if (!input || !(await withPolygonCheck(input.area, res)) || !(await withNearCheck(input.country, input.area, res))) return;
       res.json(await searchPoints(db, input.country, input.area, input.state.filters, input.state.q));
     } catch (error) {
       next(error);
@@ -143,9 +177,23 @@ export function searchRouter({ db, limiters }: SearchApiDeps): Router {
       if (!input) return;
       const lang = localeSchema.default(DEFAULT_LOCALE).safeParse(input.q.lang);
       if (!lang.success) return badRequest(res, ["lang"]);
-      if (!(await withPolygonCheck(input.area, res))) return;
+      if (!(await withPolygonCheck(input.area, res)) || !(await withNearCheck(input.country, input.area, res))) return;
       const { filters, sort, page } = input.state;
       res.json(await searchListings(db, input.country, input.area, filters, sort, page, lang.data, input.state.q));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // "Near me" (SPEC §5.6): which active country a location is in, before searching there. Never logged
+  // (lat/lng are redacted) or stored.
+  router.get("/countries/at", ...atLimit, async (req, res, next) => {
+    try {
+      const q = nearCountryQuery.safeParse(req.query);
+      if (!q.success) return badRequest(res, q.error.issues.map((i) => String(i.path[0])));
+      const active = await listActiveCountries(db);
+      const at = await findCountryAt(db, q.data, active.map((c) => c.code));
+      res.set("Cache-Control", "private, no-store").json({ country: at ? at.toLowerCase() : null });
     } catch (error) {
       next(error);
     }

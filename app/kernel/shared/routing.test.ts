@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { ACTIVE_COUNTRIES, toCountryCode } from "./countries";
-import { dirFor, localeFromPathname, switchLocalePath } from "./locales";
+import { SITE_COUNTRIES, toCountryCode } from "./countries";
+import { canonicalSearch, dirFor, localeFromPathname, switchLocalePath } from "./locales";
 import { mapParamsSchema } from "./schemas/routeParams";
 
 describe("mapParamsSchema (/:lang/:country/map)", () => {
   it.each([
     ["ar", "jo"],
     ["en", "jo"],
+    ["ar", "sa"], // a supported country: whether it is active is the database's (the map loader 404s an inactive one)
   ])("accepts lang=%s country=%s", (lang, country) => {
     expect(mapParamsSchema.safeParse({ lang, country }).success).toBe(true);
   });
 
   it.each([
     ["fr", "jo"], // unknown locale
-    ["ar", "sa"], // country exists but is not active yet
     ["ar", "JO"], // URL segments are lowercase
     ["ar", "xx"],
     ["ar", undefined],
@@ -21,8 +21,8 @@ describe("mapParamsSchema (/:lang/:country/map)", () => {
     expect(mapParamsSchema.safeParse({ lang, country }).success).toBe(false);
   });
 
-  it("only Jordan is active in phase 1", () => {
-    expect(ACTIVE_COUNTRIES).toEqual(["jo"]);
+  it("the supported countries are the seeded ones; activation is a database setting", () => {
+    expect(SITE_COUNTRIES).toEqual(["jo", "sa", "kw", "ae"]);
     expect(toCountryCode("jo")).toBe("JO");
   });
 });
@@ -45,5 +45,14 @@ describe("locale helpers", () => {
     expect(switchLocalePath("/en/jo/map", "ar")).toBe("/ar/jo/map");
     expect(switchLocalePath("/", "en")).toBe("/en");
     expect(switchLocalePath("/unknown", "en")).toBe("/en/unknown");
+  });
+});
+
+describe("canonicalSearch", () => {
+  it("encodes a hand-typed query the same way on the server and in the browser", () => {
+    expect(canonicalSearch("?near=48.039,29.34&beds=2,3")).toBe("?near=48.039%2C29.34&beds=2%2C3");
+    expect(canonicalSearch("?near=48.039%2C29.34&beds=2%2C3")).toBe("?near=48.039%2C29.34&beds=2%2C3");
+    expect(canonicalSearch("")).toBe("");
+    expect(canonicalSearch("?")).toBe("");
   });
 });

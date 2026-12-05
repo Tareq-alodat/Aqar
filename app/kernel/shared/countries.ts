@@ -1,13 +1,13 @@
 /**
- * Countries that are live on the site, as lowercase URL segments.
- * Phase 1: Jordan only. From milestone 2 this mirrors `countries.is_active` in the DB
- * (where codes are uppercase ISO 3166-1 alpha-2, e.g. "JO").
+ * Countries the code supports (phone rules, currencies), as lowercase URL segments; the seeded `countries` rows.
+ * Which of them are live is `countries.is_active` in the database (the map page 404s for an inactive one, the
+ * API answers 400): activating a country is a settings change, not a code change.
  */
-export const ACTIVE_COUNTRIES = ["jo"] as const;
-export type ActiveCountry = (typeof ACTIVE_COUNTRIES)[number];
-export const DEFAULT_COUNTRY: ActiveCountry = "jo";
+export const SITE_COUNTRIES = ["jo", "sa", "kw", "ae"] as const;
+export type CountrySlug = (typeof SITE_COUNTRIES)[number];
+export const DEFAULT_COUNTRY: CountrySlug = "jo";
 
 /** URL segment ("jo") → DB country code ("JO"). */
-export function toCountryCode(country: ActiveCountry): string {
+export function toCountryCode(country: CountrySlug): string {
   return country.toUpperCase();
 }

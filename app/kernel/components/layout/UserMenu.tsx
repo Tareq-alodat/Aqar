@@ -4,6 +4,7 @@ import { useAuth } from "~/kernel/hooks/useAuth";
 import { useRootData } from "../../rootData";
 import { useLocale, useT } from "~/kernel/i18n/useT";
 import { headerControl } from "./headerStyles";
+import { canonicalSearch } from "~/kernel/shared/locales";
 
 /**
  * Header: the user's name and a logout button, or a login link that returns here.
@@ -15,11 +16,11 @@ export function UserMenu({ hideLoginLink = false }: { hideLoginLink?: boolean })
   const user = useAuth();
   const rootData = useRootData();
   const location = useLocation();
-  const here = location.pathname + location.search;
+  const here = location.pathname + canonicalSearch(location.search);
 
   if (!user) {
     const onAuthPage = /^\/(ar|en)\/(login|register)\/?$/.test(location.pathname);
-    const href = onAuthPage ? `/${locale}/login${location.search}` : `/${locale}/login?next=${encodeURIComponent(here)}`;
+    const href = onAuthPage ? `/${locale}/login${canonicalSearch(location.search)}` : `/${locale}/login?next=${encodeURIComponent(here)}`;
     return (
       <Link to={href} className={`${headerControl} px-2.5 py-1.5 text-sm font-semibold ${hideLoginLink ? "max-lg:hidden" : ""}`}>
         {t("auth.loginLink")}

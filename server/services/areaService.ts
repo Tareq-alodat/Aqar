@@ -1,4 +1,5 @@
 import type { Knex } from "knex";
+import { NEAREST_AREA_MAX_M } from "./locationService";
 import type { BBox } from "../../app/kernel/shared";
 
 /**
@@ -251,4 +252,32 @@ export async function suggestAreas(db: Knex, countryCode: string, query: string)
     bbox: toBBox(r),
     parents: parentsOf.get(r.id) ?? [],
   }));
+}
+
+/**
+ * Which of `countryCodes` a point is in ("near me", SPEC §5.6): inside one of the country's active areas, or else
+ * within NEAREST_AREA_MAX_M (5 km) of an area's centroid — the rule that places a listing pin. Null when it is in
+ * none of them.
+ */
+export async function findCountryAt(db: Knex, point: { lng: number; lat: number }, countryCodes: readonly string[]): Promise<string | null> {
+  if (countryCodes.length === 0) return null;
+  const covering = await db.raw<{ rows: Array<{ code: string }> }>(
+    `SELECT a.country_code AS code
+       FROM admin_areas a
+      WHERE a.country_code = ANY(?) AND a.is_active
+        AND ST_Covers(a.boundary, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)
+      LIMIT 1`,
+    [[...countryCodes], point.lng, point.lat],
+  );
+  if (covering.rows[0]) return covering.rows[0].code.trim();
+  const nearest = await db.raw<{ rows: Array<{ code: string }> }>(
+    `SELECT a.country_code AS code
+       FROM admin_areas a
+      WHERE a.country_code = ANY(?) AND a.is_active
+        AND ST_DWithin(a.centroid, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)
+      ORDER BY ST_Distance(a.centroid, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)
+      LIMIT 1`,
+    [[...countryCodes], point.lng, point.lat, NEAREST_AREA_MAX_M, point.lng, point.lat],
+  );
+  return nearest.rows[0]?.code.trim() ?? null;
 }

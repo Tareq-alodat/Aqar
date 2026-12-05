@@ -4,7 +4,7 @@ import { DEFAULT_COUNTRY, toCountryCode } from "../../app/kernel/shared";
 import { DEFAULT_LOCALE } from "../../app/kernel/shared";
 import { AUTH_ERROR_STATUS, fieldErrors, loginSchema, registerSchema } from "../../app/shared/schemas/auth";
 import { changePasswordSchema, issueCodes } from "../../app/shared/schemas/backoffice";
-import { activeCountrySchema, localeSchema } from "../../app/kernel/shared";
+import { countrySlugSchema, localeSchema } from "../../app/kernel/shared";
 import { DEFAULT_THEME, themeSchema } from "../../app/kernel/shared";
 import { appendCookies, requestMeta, setSessionCookies } from "../kernel";
 import { requireAuth } from "../kernel";
@@ -36,7 +36,7 @@ function sendFailure(res: Response, failure: AuthFailure) {
 
 /** Where a registration comes from: country (phone rules), locale and theme. */
 const registerContextSchema = z.object({
-  country: activeCountrySchema.default(DEFAULT_COUNTRY),
+  country: countrySlugSchema.default(DEFAULT_COUNTRY),
   locale: localeSchema.default(DEFAULT_LOCALE),
   theme: themeSchema.default(DEFAULT_THEME),
 });
