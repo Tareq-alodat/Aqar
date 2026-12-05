@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { MAX_UPLOAD_BYTES, type AgentDocumentKind, type AgentDocumentType } from "../../app/shared/constants";
-import { ImageError, processDocumentImage } from "./imageService";
+import { ImageError, processDocumentImage } from "../kernel/services/imageService";
 
 /**
  * Private documents (SPEC §3, §13): what is accepted and how it is stored.

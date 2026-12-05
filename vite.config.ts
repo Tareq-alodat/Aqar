@@ -24,7 +24,7 @@ function buildModeMarker(mode: string): Plugin {
 }
 
 // The SSR build is React Router's default server build (build/server/index.js
-// exports the ServerBuild); server/createServer.ts wraps it in the Express handler.
+// exports the ServerBuild); server/app/createServer.ts wraps it in the Express handler.
 export default defineConfig(({ command, mode }) => {
   if (command === "build" && !(BUILD_MODES as readonly string[]).includes(mode)) throw new Error(`Unknown build mode "${mode}" (production or staging).`);
   return {

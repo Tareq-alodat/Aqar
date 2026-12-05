@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
-import { E164, normalizePhone } from "../../app/shared/phone";
+import { E164, normalizePhone } from "../../../app/shared/phone";
 
 /**
  * Phone privacy (SPEC §8, CLAUDE.md rule 1): AES-256-GCM ciphertext for the

@@ -193,7 +193,7 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT CONNECT ON DATABASE ${DB_NAME} TO ${DB_APP};
 SQL
 if [[ "$ALLOW_SEED" == "true" ]]; then
-  # Staging only: the demo reseed empties the append-only tables (server/db/devTruncate.ts), which needs this.
+  # Staging only: the demo reseed empties the append-only tables (server/kernel/db/devTruncate.ts), which needs this.
   runuser -u postgres -- psql -v ON_ERROR_STOP=1 -q -d postgres -c "GRANT SET ON PARAMETER session_replication_role TO ${DB_OWNER};"
 fi
 

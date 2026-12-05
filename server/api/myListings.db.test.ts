@@ -12,14 +12,14 @@ import { DRAFT_LIMIT } from "../../app/shared/constants";
 import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
 import { DEV_PASSWORD, seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
-import { requireSecrets } from "../env";
-import { createAuthCookies } from "../services/authCookies";
-import { createAuthService } from "../services/authService";
-import { decrypt } from "../services/cryptoService";
+import { requireSecrets } from "../kernel/env";
+import { createAuthCookies } from "../kernel/services/authCookies";
+import { createAuthService } from "../kernel/services/authService";
+import { decrypt } from "../kernel/services/cryptoService";
 import { distanceMeters } from "../services/locationService";
-import { createLimiters } from "../services/rateLimitService";
-import { LocalDiskStorage } from "../services/storageService";
-import { createApiRouter } from "./index";
+import { createLimiters } from "../kernel/services/rateLimitService";
+import { LocalDiskStorage } from "../kernel/services/storageService";
+import { createApiRouter } from "../app/api";
 
 /**
  * Submit wizard API (milestone 6): owner-only drafts, location (always

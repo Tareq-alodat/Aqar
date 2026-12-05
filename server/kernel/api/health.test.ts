@@ -1,7 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
-import { createApiRouter } from "./index";
+import { createApiRouter } from "../../app/api";
 
 function makeApp(isProduction: boolean) {
   const checkDatabase = vi.fn().mockResolvedValue("ok" as const);

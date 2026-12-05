@@ -1,6 +1,6 @@
 import type { Knex } from "knex";
 import { canSubmitWithLicense, DEFAULT_LICENSE_GRACE_DAYS, licenseReminderDue, licenseStatus, todayIn, type LicenseStatus } from "../../app/shared/license";
-import { notify } from "./notificationService";
+import { notify } from "../kernel/services/notificationService";
 
 /**
  * Office licences (SPEC §3, §26, milestone 7c). The DLS licence belongs to the company; its

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dictionaries, getT } from "./index";
+import { dictionaries, getT } from "./";
 import { PLURAL_CATEGORIES, translate, type Dictionary } from "./translate";
 
 describe("t() — Arabic plurals via Intl.PluralRules", () => {

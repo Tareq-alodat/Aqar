@@ -4,10 +4,10 @@ import { z } from "zod";
 import { MAX_UPLOAD_BYTES } from "../../app/shared/constants";
 import { DEFAULT_COUNTRY, toCountryCode } from "../../app/shared/countries";
 import { reorderSchema, saveStepSchema, submitSchema, typeStepSchema } from "../../app/shared/schemas/listingForm";
-import { requireAuth } from "../middleware/requireAuth";
-import { ImageError } from "../services/imageService";
-import { listNotifications, markRead, unreadCount } from "../services/notificationService";
-import { take, type Limiters } from "../services/rateLimitService";
+import { requireAuth } from "../kernel/middleware/requireAuth";
+import { ImageError } from "../kernel/services/imageService";
+import { listNotifications, markRead, unreadCount } from "../kernel/services/notificationService";
+import { take, type Limiters } from "../kernel/services/rateLimitService";
 import {
   addImage,
   createDraft,

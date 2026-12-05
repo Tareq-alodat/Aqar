@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
-import { ROLES, type Role } from "../../app/shared/constants";
+import { ROLES, type Role } from "../../../app/shared/constants";
 
 /**
  * Tokens and session policy (SPEC §13).

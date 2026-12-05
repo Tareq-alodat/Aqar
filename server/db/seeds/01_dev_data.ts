@@ -1,23 +1,23 @@
-import { currentAppEnv } from "../../appEnv";
+import { currentAppEnv } from "../../kernel/appEnv";
 import path from "node:path";
 import type { Knex } from "knex";
 import { AMENITY_TAGS, type PropertyType, type ListingStatus, type ListingType, type ReturnField } from "../../../app/shared/constants";
 import { COMMISSION_TERMS_VERSION } from "../../../app/shared/terms";
-import { env, requireSecrets } from "../../env";
-import { protectPhone } from "../../services/cryptoService";
+import { env, requireSecrets } from "../../kernel/env";
+import { protectPhone } from "../../kernel/services/cryptoService";
 import { getIdentifierScheme, normalizeIdentifier, type IdentifierInput } from "../../services/identifierService";
 import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../services/locationService";
-import { hashPassword } from "../../services/passwordService";
-import { findAssignee } from "../../services/scopeService";
+import { hashPassword } from "../../kernel/services/passwordService";
+import { findAssignee } from "../../kernel/services/scopeService";
 import { fieldFingerprints, listingViewById } from "../../services/submissionService";
-import { LocalDiskStorage } from "../../services/storageService";
+import { LocalDiskStorage } from "../../kernel/services/storageService";
 import { submitRegistration } from "../../services/agentService";
 import { rejectAgentApplication, requestAgentInfo } from "../../services/agentReviewService";
-import { EncryptedDiskStorage } from "../../services/privateStorage";
+import { EncryptedDiskStorage } from "../../kernel/services/privateStorage";
 import { addDays, todayIn } from "../../../app/shared/license";
 import sharp from "sharp";
 import { importBoundaries } from "../boundaries/importBoundaries";
-import { truncateForDev } from "../devTruncate";
+import { truncateForDev } from "../../kernel/db/devTruncate";
 import { KIND_KEYWORDS_BY_TYPE, realisticPoint, seedFixtureListings } from "./support/fixtureListings";
 import { createPhotoSource, type PhotoMode } from "./support/photos";
 
@@ -113,7 +113,7 @@ function defaultOptions(): SeedOptions {
 const SEED_CACHE_DIR = path.resolve(".seed-cache");
 
 export async function seed(knex: Knex, options: SeedOptions = defaultOptions()): Promise<void> {
-  // Keyed on APP_ENV (server/appEnv.ts): staging (NODE_ENV=production, APP_ENV=staging) uses the demo seed.
+  // Keyed on APP_ENV (server/kernel/appEnv.ts): staging (NODE_ENV=production, APP_ENV=staging) uses the demo seed.
   if (currentAppEnv() === "production") {
     throw new Error("Refusing to seed: APP_ENV is production. Seed data and credentials are development and staging only.");
   }

@@ -8,8 +8,8 @@ import type { PointFeature } from "../../app/components/map/types";
 import type { BBox } from "../../app/shared/geo";
 import { seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
-import { createLimiters, type Limiters } from "../services/rateLimitService";
-import { createApiRouter } from "./index";
+import { createLimiters, type Limiters } from "../kernel/services/rateLimitService";
+import { createApiRouter } from "../app/api";
 
 /**
  * Map bugs (STEP 5): the breadcrumb at a point, the own rate limit of /areas/at, and pins drawn =

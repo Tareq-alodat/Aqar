@@ -11,14 +11,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
 import { DEV_PASSWORD, seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
-import { requireSecrets } from "../env";
-import { createAuthCookies } from "../services/authCookies";
-import { createAuthService } from "../services/authService";
+import { requireSecrets } from "../kernel/env";
+import { createAuthCookies } from "../kernel/services/authCookies";
+import { createAuthService } from "../kernel/services/authService";
 import { resolveContactNumber } from "../services/contactService";
-import { protectPhone } from "../services/cryptoService";
-import { createLimiters } from "../services/rateLimitService";
-import { LocalDiskStorage } from "../services/storageService";
-import { createApiRouter } from "./index";
+import { protectPhone } from "../kernel/services/cryptoService";
+import { createLimiters } from "../kernel/services/rateLimitService";
+import { LocalDiskStorage } from "../kernel/services/storageService";
+import { createApiRouter } from "../app/api";
 
 /**
  * Milestone 7b: moderation (SPEC §4.2, §8.1, §9, §26). Queues per role and scope, the review

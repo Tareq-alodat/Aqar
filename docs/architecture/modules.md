@@ -21,7 +21,7 @@ Thirteen modules, plus the shared kernel and the composition root.
 The place where modules are wired together. It is the **only** code that may import every module's entry, and nothing imports it except `app/routes.ts`, which React Router reads.
 
 - **Today:** (s) `index.ts`, `createServer.ts`, `loadContext.ts`, `api/index.ts`; (a) `root.tsx`, `routes.ts`, `routes/lang.tsx`, `routes/backoffice.tsx` (back-office layout), `routes/backoffice-home.tsx` (dashboard that shows every module's counts). 9 files.
-- **Why separate:** today 6 kernel files import types from `app/root.tsx` (`typeof rootLoader`), and `server/api/index.ts` / `createServer.ts` import every router and service. Counting those as kernel would make the kernel depend on every module.
+- **Why separate:** today 6 kernel files import types from `app/root.tsx` (`typeof rootLoader`), and `server/app/api.ts` / `createServer.ts` import every router and service. Counting those as kernel would make the kernel depend on every module.
 
 ### 1.1 Shared kernel
 

@@ -6,24 +6,24 @@ import compression from "compression";
 import express, { type Express } from "express";
 import type { Knex } from "knex";
 import type { ServerBuild } from "react-router";
-import { setDemoPhonesOnly } from "../app/shared/phone";
-import type { AppEnv } from "./appEnv";
-import { isLocalBaseUrl, type AuthSecrets, type Secrets, type StagingConfig } from "./env";
-import { accessGate, createAccessVerifier, type AccessVerifier } from "./services/accessService";
-import { UploadQuota, withQuota } from "./services/uploadQuota";
+import { setDemoPhonesOnly } from "../../app/shared/phone";
+import type { AppEnv } from "../kernel/appEnv";
+import { isLocalBaseUrl, type AuthSecrets, type Secrets, type StagingConfig } from "../kernel/env";
+import { accessGate, createAccessVerifier, type AccessVerifier } from "../kernel/services/accessService";
+import { UploadQuota, withQuota } from "../kernel/services/uploadQuota";
 import { createApiRouter } from "./api";
-import { LocalDiskStorage } from "./services/storageService";
-import { assertSeparateDirs, EncryptedDiskStorage } from "./services/privateStorage";
-import { DEFAULT_SUBMISSIONS_PER_DAY } from "../app/shared/constants";
+import { LocalDiskStorage } from "../kernel/services/storageService";
+import { assertSeparateDirs, EncryptedDiskStorage } from "../kernel/services/privateStorage";
+import { DEFAULT_SUBMISSIONS_PER_DAY } from "../../app/shared/constants";
 import { createGetLoadContext } from "./loadContext";
-import { authenticate } from "./middleware/authenticate";
-import { originCheck } from "./middleware/originCheck";
-import { pageActionGate } from "./middleware/passwordChangeGate";
-import { requestLogger } from "./middleware/requestLog";
-import { createAuthCookies } from "./services/authCookies";
-import { createAuthService } from "./services/authService";
-import { checkDatabase } from "./services/healthService";
-import { createLimiters, type Limiters } from "./services/rateLimitService";
+import { authenticate } from "../kernel/middleware/authenticate";
+import { originCheck } from "../kernel/middleware/originCheck";
+import { pageActionGate } from "../kernel/middleware/passwordChangeGate";
+import { requestLogger } from "../kernel/middleware/requestLog";
+import { createAuthCookies } from "../kernel/services/authCookies";
+import { createAuthService } from "../kernel/services/authService";
+import { checkDatabase } from "../kernel/services/healthService";
+import { createLimiters, type Limiters } from "../kernel/services/rateLimitService";
 
 export interface ServerOptions {
   isProduction: boolean;
@@ -45,7 +45,7 @@ export interface ServerOptions {
   logRequests?: boolean;
   /** Dev quick login (SPEC §20): development only; refused in production. Default off. */
   devQuickLogin?: boolean;
-  /** What the deployment is (server/appEnv.ts). Default: production with a production build, else development. */
+  /** What the deployment is (server/kernel/appEnv.ts). Default: production with a production build, else development. */
   appEnv?: AppEnv;
   /**
    * Staging (docs/deploy/staging.md): every request behind Cloudflare Access, noindex, demo phones only,
@@ -90,7 +90,7 @@ export async function createServer(o: ServerOptions): Promise<AqarServer> {
   const appEnv: AppEnv = o.appEnv ?? (o.isProduction ? "production" : "development");
   if (o.staging && appEnv !== "staging") throw new Error("Staging settings need APP_ENV=staging.");
   if (appEnv === "staging" && !o.staging) throw new Error("APP_ENV=staging needs its settings (STAGING_HOST, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD).");
-  // Second line of defence after server/launchChecks.ts: never in production.
+  // Second line of defence after server/kernel/launchChecks.ts: never in production.
   if (o.isProduction && o.devQuickLogin) throw new Error("Refusing to start: the dev quick login is development only.");
   if (appEnv === "production" && o.staging?.quickLogin) throw new Error("Refusing to start: the dev quick login is not allowed in production.");
   // Staging: only demo phone numbers anywhere (app/shared/phone.ts), in this process.

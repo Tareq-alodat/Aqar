@@ -2,10 +2,10 @@ import { Router } from "express";
 import type { Knex } from "knex";
 import { z } from "zod";
 import { DEV_QUICK_LOGIN_PATH } from "../../app/shared/devQuickLogin";
-import { requestMeta, setSessionCookies } from "../middleware/authenticate";
-import { rateLimit } from "../middleware/rateLimit";
-import type { AuthCookies } from "../services/authCookies";
-import type { AuthService } from "../services/authService";
+import { requestMeta, setSessionCookies } from "../kernel/middleware/authenticate";
+import { rateLimit } from "../kernel/middleware/rateLimit";
+import type { AuthCookies } from "../kernel/services/authCookies";
+import type { AuthService } from "../kernel/services/authService";
 import { quickLogin, stagingCaller, type QuickLoginStaging } from "../services/devQuickLoginService";
 import type { RateLimiterMemory } from "rate-limiter-flexible";
 

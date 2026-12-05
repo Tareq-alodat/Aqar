@@ -1,9 +1,9 @@
 import type { Knex } from "knex";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { requireSecrets } from "../env";
-import { decrypt } from "../services/cryptoService";
+import { requireSecrets } from "../kernel/env";
+import { decrypt } from "../kernel/services/cryptoService";
 import { findIdentifierMatches, getIdentifierScheme } from "../services/identifierService";
-import { verifyPassword } from "../services/passwordService";
+import { verifyPassword } from "../kernel/services/passwordService";
 import { createTestDb } from "./test/testDb";
 import { DEV_PASSWORD, seed, TEST_SEED } from "./seeds/01_dev_data";
 

@@ -1,7 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import type { Role } from "../../app/shared/constants";
+import type { Role } from "../../../app/shared/constants";
 import { requireAuth, requireRole } from "./requireAuth";
 
 function appAs(role: Role | null) {

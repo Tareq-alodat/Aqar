@@ -10,7 +10,7 @@
  */
 import "dotenv/config";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -37,12 +37,16 @@ async function record(out: string, root: string) {
   process.env.PRIVATE_UPLOAD_DIR = path.join(tmpdir(), "aqar-snapshot-private");
   process.env.SEED_PHOTOS = "placeholder";
 
-  const imp = <T>(rel: string) => import(pathToFileURL(path.join(root, rel)).href) as Promise<T>;
+  // The first path that exists in this checkout (files move during M-arch; the "before" side has the old ones).
+  const imp = <T>(...rels: string[]) => {
+    const rel = rels.find((r) => existsSync(path.join(root, r))) ?? rels[0]!;
+    return import(pathToFileURL(path.join(root, rel)).href) as Promise<T>;
+  };
   const { default: knexFactory } = await import("knex");
   const { default: config } = await imp<{ default: Record<string, unknown> }>("knexfile.ts");
   const { seed, TEST_SEED } = await imp<{ seed: (db: unknown, o: unknown) => Promise<void>; TEST_SEED: unknown }>("server/db/seeds/01_dev_data.ts");
-  const { createServer } = await imp<{ createServer: (o: Record<string, unknown>) => Promise<{ app: unknown; close(): Promise<void> }> }>("server/createServer.ts");
-  const { requireSecrets } = await imp<{ requireSecrets: () => unknown }>("server/env.ts");
+  const { createServer } = await imp<{ createServer: (o: Record<string, unknown>) => Promise<{ app: unknown; close(): Promise<void> }> }>("server/app/createServer.ts", "server/createServer.ts");
+  const { requireSecrets } = await imp<{ requireSecrets: () => unknown }>("server/kernel/env.ts", "server/env.ts");
   const { default: request } = await import("supertest");
 
   const admin = new URL(url);

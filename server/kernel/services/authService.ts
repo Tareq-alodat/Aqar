@@ -1,9 +1,9 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Knex } from "knex";
-import type { Role } from "../../app/shared/constants";
-import type { Locale } from "../../app/shared/locales";
-import type { AuthErrorCode, LoginInput, RegisterInput } from "../../app/shared/schemas/auth";
-import type { Theme } from "../../app/shared/schemas/theme";
+import type { Role } from "../../../app/shared/constants";
+import type { Locale } from "../../../app/shared/locales";
+import type { AuthErrorCode, LoginInput, RegisterInput } from "../../../app/shared/schemas/auth";
+import type { Theme } from "../../../app/shared/schemas/theme";
 import type { AuthSecrets, Secrets } from "../env";
 import { recordAudit } from "./auditService";
 import { protectPhone } from "./cryptoService";
@@ -81,7 +81,7 @@ export interface AuthDeps {
   phoneSecrets: () => Secrets;
   passwords?: PasswordFns;
   now?: () => Date;
-  /** Development only (DEV_QUICK_LOGIN): allows `startDevSession`. Never true in production (server/createServer.ts). */
+  /** Development only (DEV_QUICK_LOGIN): allows `startDevSession`. Never true in production (server/app/createServer.ts). */
   devQuickLogin?: boolean;
 }
 

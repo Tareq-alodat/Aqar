@@ -3,7 +3,7 @@ import type { Knex } from "knex";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createServer, type AqarServer } from "./createServer";
-import { createTestDb } from "./db/test/testDb";
+import { createTestDb } from "../db/test/testDb";
 
 /**
  * The development server setup end to end (hotfix: pages failed with "App

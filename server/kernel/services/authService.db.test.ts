@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Knex } from "knex";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { truncateForDev } from "../db/devTruncate";
-import { createTestDb } from "../db/test/testDb";
+import { createTestDb } from "../../db/test/testDb";
 import { createAuthService, type AuthService, type AuthSuccess, type PasswordFns } from "./authService";
 import { decrypt } from "./cryptoService";
 import { createLimiters } from "./rateLimitService";

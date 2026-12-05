@@ -1,8 +1,8 @@
 import type { Knex } from "knex";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import * as C from "../../app/shared/constants";
-import { PHONE_RULES } from "../../app/shared/phone";
-import { createTestDb } from "./test/testDb";
+import * as C from "../../../app/shared/constants";
+import { PHONE_RULES } from "../../../app/shared/phone";
+import { createTestDb } from "../../db/test/testDb";
 import { truncateForDev } from "./devTruncate";
 
 let db: Knex;

@@ -4,8 +4,8 @@ import { localeFromPathname } from "~/shared/locales";
 import type { LeaveResult } from "~/components/backoffice/availability";
 import { idParamSchema, issueCodes, leaveSchema } from "~/shared/schemas/backoffice";
 import { AvailabilityError, cancelLeave, recordLeave } from "../../server/services/availabilityService";
-import { getStaffAccess, type Actor } from "../../server/services/scopeService";
-import { hashIp } from "../../server/services/tokenService";
+import { getStaffAccess, type Actor } from "../../server/kernel/services/scopeService";
+import { hashIp } from "../../server/kernel/services/tokenService";
 import { changePasswordPath, requireUser } from "./auth.server";
 
 /**

@@ -11,7 +11,7 @@ import type { Knex } from "knex";
  * - Listing assignment: `properties.assigned_supervisor_id` / `assigned_at` (null = super_admin queue).
  * - `status_history` (§26) and `audit_log` (§9): append-only, enforced by triggers that
  *   reject UPDATE, DELETE and TRUNCATE. There is no bypass in the schema; dev/test cleanup
- *   uses `session_replication_role` (superuser only) in `server/db/devTruncate.ts`.
+ *   uses `session_replication_role` (superuser only) in `server/kernel/db/devTruncate.ts`.
  */
 
 const NEW_ROLES = ["super_admin", "supervisor", "agent", "owner", "financier"];

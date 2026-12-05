@@ -1,5 +1,5 @@
 import type { Knex } from "knex";
-import { OPEN_LISTING_STATUSES, type Role } from "../../app/shared/constants";
+import { OPEN_LISTING_STATUSES, type Role } from "../../../app/shared/constants";
 
 /**
  * Supervisor scope (SPEC §3, §13; CLAUDE.md rule 10): the only place that

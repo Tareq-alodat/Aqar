@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { z } from "zod";
-import type { PartialCompanyLegal } from "../app/shared/companyLegal";
+import type { PartialCompanyLegal } from "../../app/shared/companyLegal";
 import { APP_ENVS, resolveAppEnv, type AppEnv } from "./appEnv";
 
 /** A base64 string that decodes to exactly 32 bytes (AES-256 key / HMAC key). */
@@ -32,7 +32,7 @@ const envSchema = z.object({
   REFRESH_TOKEN_SECRET: optional(key32),
   // Public origin of the site: CSRF origin check and Secure cookies (https).
   PUBLIC_BASE_URL: z.url().default("http://localhost:3000"),
-  // Operating company's legal details (footer, invoices). Required in production (server/launchChecks.ts).
+  // Operating company's legal details (footer, invoices). Required in production (server/kernel/launchChecks.ts).
   COMPANY_LEGAL_NAME_AR: optional(z.string().trim().min(2).max(200)),
   COMPANY_LEGAL_NAME_EN: optional(z.string().trim().min(2).max(200)),
   COMPANY_CR_NUMBER: optional(z.string().trim().regex(/^[0-9A-Za-z/-]{1,40}$/, "letters, digits, / or - only")),
@@ -42,7 +42,7 @@ const envSchema = z.object({
   // Development only: the "Dev quick login" panel on /:lang/login (one click per seeded @aqar.test user).
   // Never a feature flag. Ignored outside development; the server refuses to start in production when "true".
   DEV_QUICK_LOGIN: optional(z.enum(["true", "false"])),
-  // What the deployment is (SPEC §0, server/appEnv.ts): development | staging | production. Unset: production
+  // What the deployment is (SPEC §0, server/kernel/appEnv.ts): development | staging | production. Unset: production
   // when NODE_ENV=production, else development. Staging runs the production build (NODE_ENV=production).
   APP_ENV: optional(z.enum(APP_ENVS)),
   // Staging (SPEC §0, docs/deploy/staging.md): the public host (e.g. staging.aqarest.com), the Cloudflare Access
@@ -73,7 +73,7 @@ export type Env = z.infer<typeof envSchema>;
 export const env: Env = envSchema.parse(process.env);
 /** Production *build and runtime* (NODE_ENV): static files, the built server, trust proxy. Staging is this too. */
 export const isProduction = env.NODE_ENV === "production";
-/** What the deployment is (APP_ENV, server/appEnv.ts): the production guards key on this. */
+/** What the deployment is (APP_ENV, server/kernel/appEnv.ts): the production guards key on this. */
 export const appEnv: AppEnv = resolveAppEnv(env.NODE_ENV, env.APP_ENV);
 
 export interface Secrets {
@@ -122,7 +122,7 @@ export function isLocalBaseUrl(url: string): boolean {
 /**
  * Dev quick login (development only): on only when NODE_ENV is not production AND DEV_QUICK_LOGIN=true
  * AND PUBLIC_BASE_URL is a localhost / 127.0.0.1 address — so a server reachable under a real domain
- * never has it, whatever NODE_ENV says. In production it is always off (and server/launchChecks.ts
+ * never has it, whatever NODE_ENV says. In production it is always off (and server/kernel/launchChecks.ts
  * refuses to start if the variable is "true").
  */
 export function devQuickLoginEnabled(e: Env = env): boolean {

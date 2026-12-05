@@ -1,5 +1,5 @@
 import type { Knex } from "knex";
-import type { CountrySettingsInput } from "../../app/shared/schemas/backoffice";
+import type { CountrySettingsInput } from "../../../app/shared/schemas/backoffice";
 import { recordAudit } from "./auditService";
 import type { Actor } from "./scopeService";
 

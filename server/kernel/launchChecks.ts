@@ -1,5 +1,5 @@
-import type { CompanyLegal, PartialCompanyLegal } from "../app/shared/companyLegal";
-import { isDraftTermsVersion } from "../app/shared/terms";
+import type { CompanyLegal, PartialCompanyLegal } from "../../app/shared/companyLegal";
+import { isDraftTermsVersion } from "../../app/shared/terms";
 
 /**
  * Production launch guard (SPEC §20): the server refuses to start in

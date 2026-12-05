@@ -1,5 +1,5 @@
 import type { Knex } from "knex";
-import type { CountryAddressField } from "../../app/shared/schemas/address";
+import type { CountryAddressField } from "../../../app/shared/schemas/address";
 
 /** What the map page needs about a country (SPEC §2.1): currency for prices, default view. */
 export interface CountryInfo {

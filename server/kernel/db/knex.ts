@@ -1,5 +1,5 @@
 import knexFactory, { type Knex } from "knex";
-import config from "../../knexfile";
+import config from "../../../knexfile";
 
 let instance: Knex | undefined;
 

@@ -1,6 +1,6 @@
 /**
  * Value lists shared by client and server. The database enforces the same lists
- * with CHECK constraints (server/db/migrations); `server/db/constants.db.test.ts`
+ * with CHECK constraints (server/kernel/db/migrations); `server/db/constants.db.test.ts`
  * fails if they drift apart.
  */
 

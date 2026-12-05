@@ -27,7 +27,7 @@ describe("table scanner", () => {
   it("applies to server code and *.server.ts, not to migrations, seeds or tests", () => {
     expect(tableRulesApply("server/services/searchService.ts")).toBe(true);
     expect(tableRulesApply("app/utils/listing.server.ts")).toBe(true);
-    expect(tableRulesApply("server/db/migrations/20261126000600_properties.ts")).toBe(false);
+    expect(tableRulesApply("server/kernel/db/migrations/20261126000600_properties.ts")).toBe(false);
     expect(tableRulesApply("server/db/seeds/01_dev_data.ts")).toBe(false);
     expect(tableRulesApply("server/api/search.db.test.ts")).toBe(false);
     expect(tableRulesApply("app/components/map/MapView.tsx")).toBe(false);

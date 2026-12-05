@@ -5,20 +5,20 @@ import { RateLimiterMemory } from "rate-limiter-flexible";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { OPEN_LISTING_STATUSES } from "../../app/shared/constants";
-import { truncateForDev } from "../db/devTruncate";
+import { truncateForDev } from "../kernel/db/devTruncate";
 import { DEV_PASSWORD, seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
-import { requireSecrets } from "../env";
+import { requireSecrets } from "../kernel/env";
 import { assignOnSubmit, reassignListing } from "../services/assignmentService";
-import { CHANGED } from "../services/auditService";
-import { createAuthCookies } from "../services/authCookies";
-import { createAuthService } from "../services/authService";
+import { CHANGED } from "../kernel/services/auditService";
+import { createAuthCookies } from "../kernel/services/authCookies";
+import { createAuthService } from "../kernel/services/authService";
 import { resolveContactNumber } from "../services/contactService";
-import { decrypt } from "../services/cryptoService";
-import { createLimiters } from "../services/rateLimitService";
-import { findAssignee, isAreaInScope, isOwnListing, whereListingInScope } from "../services/scopeService";
-import { LocalDiskStorage } from "../services/storageService";
-import { createApiRouter } from "./index";
+import { decrypt } from "../kernel/services/cryptoService";
+import { createLimiters } from "../kernel/services/rateLimitService";
+import { findAssignee, isAreaInScope, isOwnListing, whereListingInScope } from "../kernel/services/scopeService";
+import { LocalDiskStorage } from "../kernel/services/storageService";
+import { createApiRouter } from "../app/api";
 
 /**
  * Milestone 7a: supervisor model. Roles and scope isolation, automatic

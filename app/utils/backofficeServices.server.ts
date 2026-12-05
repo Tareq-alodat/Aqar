@@ -1,4 +1,4 @@
-import { env } from "../../server/env";
+import { env } from "../../server/kernel/env";
 
 /**
  * Back-office services for page loaders/actions (SPEC §9). Route modules reach `server/`
@@ -8,7 +8,7 @@ import { env } from "../../server/env";
 export { AssignmentError, reassignListing } from "../../server/services/assignmentService";
 export { AvailabilityError, backupCandidates, listLeaves, setMaxOpenListings, supervisorStatus } from "../../server/services/availabilityService";
 export { DlsError, recordDlsCheck } from "../../server/services/dlsService";
-export { listCountrySettings, SettingsError, updateCountrySettings } from "../../server/services/settingsService";
+export { listCountrySettings, SettingsError, updateCountrySettings } from "../../server/kernel/services/settingsService";
 export { listingProposals, proposePrice, staffRemoveImage, staffReorderImages, staffSave, StaffEditError } from "../../server/services/staffEditService";
 export {
   approveListing,

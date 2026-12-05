@@ -1,14 +1,14 @@
-import { createServer } from "./createServer";
-import { getDb } from "./db/knex";
+import { createServer } from "./app/createServer";
+import { getDb } from "./kernel/db/knex";
 import { COMMISSION_TERMS_VERSION } from "../app/shared/terms";
-import { appEnv, companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning, env, isProduction, requireAuthSecrets, requireSecrets, stagingConfig } from "./env";
-import { assertLaunchReady, assertStagingReady, productionEnvProblems } from "./launchChecks";
+import { appEnv, companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning, env, isProduction, requireAuthSecrets, requireSecrets, stagingConfig } from "./kernel/env";
+import { assertLaunchReady, assertStagingReady, productionEnvProblems } from "./kernel/launchChecks";
 import { startAvailabilityScheduler } from "./services/availabilityService";
 
 // Auth keys are required: refuse to start without them (SPEC §13).
 const authSecrets = requireAuthSecrets();
 // Production launch guard (SPEC §20): reviewed terms and the company's legal details.
-// The production guards key on APP_ENV (server/appEnv.ts): also refuses DEV_QUICK_LOGIN=true in production.
+// The production guards key on APP_ENV (server/kernel/appEnv.ts): also refuses DEV_QUICK_LOGIN=true in production.
 if (appEnv === "production") {
   const wrongBuild = productionEnvProblems(env.NODE_ENV);
   if (wrongBuild.length) throw new Error(`Refusing to start in production:\n- ${wrongBuild.join("\n- ")}`);

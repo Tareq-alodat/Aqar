@@ -2,11 +2,11 @@ import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { demoPhonesOnlyActive, isDemoPhone, normalizePhone, setDemoPhonesOnly } from "../app/shared/phone";
+import { demoPhonesOnlyActive, isDemoPhone, normalizePhone, setDemoPhonesOnly } from "../../app/shared/phone";
 import { resolveAppEnv } from "./appEnv";
 import { devQuickLoginEnabled, stagingConfig, type Env } from "./env";
 import { stagingProblems } from "./launchChecks";
-import { stagingCaller } from "./services/devQuickLoginService";
+import { stagingCaller } from "../services/devQuickLoginService";
 import { StorageQuotaError, UploadQuota, withQuota } from "./services/uploadQuota";
 
 /** Staging (docs/deploy/staging.md): APP_ENV, the staging start-up checks, the quick-login caller, demo phones, the upload quota. */

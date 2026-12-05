@@ -1,21 +1,21 @@
 import express, { Router, type ErrorRequestHandler, type Request } from "express";
 import type { Knex } from "knex";
-import { authenticate } from "../middleware/authenticate";
-import { rateLimit } from "../middleware/rateLimit";
-import type { Limiters } from "../services/rateLimitService";
+import { authenticate } from "../kernel/middleware/authenticate";
+import { rateLimit } from "../kernel/middleware/rateLimit";
+import type { Limiters } from "../kernel/services/rateLimitService";
 import type { SubmissionDeps } from "../services/submissionService";
 import type { ViewConfig } from "../services/viewService";
-import { apiPasswordGate } from "../middleware/passwordChangeGate";
+import { apiPasswordGate } from "../kernel/middleware/passwordChangeGate";
 import type { AgentDeps } from "../services/agentService";
-import { agentsRouter } from "./agents";
-import { authRouter, type AuthApiDeps } from "./auth";
-import { backofficeRouter, type BackofficeDeps } from "./backoffice";
-import { devQuickLoginRouter, type DevQuickLoginDeps } from "./devQuickLogin";
-import { StorageQuotaError } from "../services/uploadQuota";
-import { healthRouter, type HealthDeps } from "./health";
-import { listingRouter } from "./listing";
-import { myListingsRouter } from "./myListings";
-import { searchRouter } from "./search";
+import { agentsRouter } from "../api/agents";
+import { authRouter, type AuthApiDeps } from "../api/auth";
+import { backofficeRouter, type BackofficeDeps } from "../api/backoffice";
+import { devQuickLoginRouter, type DevQuickLoginDeps } from "../api/devQuickLogin";
+import { StorageQuotaError } from "../kernel/services/uploadQuota";
+import { healthRouter, type HealthDeps } from "../kernel/api/health";
+import { listingRouter } from "../api/listing";
+import { myListingsRouter } from "../api/myListings";
+import { searchRouter } from "../api/search";
 
 export interface ApiDeps extends HealthDeps {
   /** Auth routes and session resolution; omitted only in tests of other routers. */

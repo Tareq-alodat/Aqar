@@ -2,7 +2,7 @@
  * The operating company's legal details (SPEC §20, legal & tax update):
  * shown in the footer and on invoices. Public information by nature.
  * Set through env (`COMPANY_*`); the server refuses to start in production
- * while any of them is missing (`server/launchChecks.ts`).
+ * while any of them is missing (`server/kernel/launchChecks.ts`).
  */
 export interface CompanyLegal {
   nameAr: string;

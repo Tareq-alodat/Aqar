@@ -14,7 +14,7 @@ import { currentAppEnv } from "../appEnv";
  * anyway.
  */
 export async function truncateForDev(knex: Knex, tables: string[]): Promise<void> {
-  // Keyed on APP_ENV (server/appEnv.ts): staging runs NODE_ENV=production but may reseed its demo data.
+  // Keyed on APP_ENV (server/kernel/appEnv.ts): staging runs NODE_ENV=production but may reseed its demo data.
   if (currentAppEnv() === "production") throw new Error("Refusing to truncate tables: APP_ENV is production.");
   for (const t of tables) if (!/^[a-z_]+$/.test(t)) throw new Error(`Unexpected table name "${t}"`);
   await knex.transaction(async (trx) => {

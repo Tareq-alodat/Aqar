@@ -1,9 +1,9 @@
 import type { Knex } from "knex";
 import type { ListingStatus, PropertyType } from "../../app/shared/constants";
 import { typeConfig } from "../../app/shared/propertyTypes";
-import { recordAudit } from "./auditService";
+import { recordAudit } from "../kernel/services/auditService";
 import { buildingKey, getIdentifierScheme, type IdentifierScheme } from "./identifierService";
-import { whereListingInScope, type Actor } from "./scopeService";
+import { whereListingInScope, type Actor } from "../kernel/services/scopeService";
 import { staffBlock } from "./staffAccess";
 
 /**

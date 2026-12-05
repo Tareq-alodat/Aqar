@@ -1,18 +1,18 @@
 import type { Request, Response } from "express";
 import type { Knex } from "knex";
 import type { AppLoadContext } from "react-router";
-import { requestMeta } from "./middleware/authenticate";
-import type { BackofficeDeps } from "./api/backoffice";
-import type { AppEnv } from "./appEnv";
-import type { AccessIdentity } from "./services/accessService";
-import type { QuickLoginStaging } from "./services/devQuickLoginService";
-import type { AuthCookies } from "./services/authCookies";
-import type { AuthService, RequestMeta, Session } from "./services/authService";
-import type { AgentDeps } from "./services/agentService";
-import type { SubmissionDeps } from "./services/submissionService";
-import type { ViewConfig } from "./services/viewService";
+import { requestMeta } from "../kernel/middleware/authenticate";
+import type { BackofficeDeps } from "../api/backoffice";
+import type { AppEnv } from "../kernel/appEnv";
+import type { AccessIdentity } from "../kernel/services/accessService";
+import type { QuickLoginStaging } from "../services/devQuickLoginService";
+import type { AuthCookies } from "../kernel/services/authCookies";
+import type { AuthService, RequestMeta, Session } from "../kernel/services/authService";
+import type { AgentDeps } from "../services/agentService";
+import type { SubmissionDeps } from "../services/submissionService";
+import type { ViewConfig } from "../services/viewService";
 
-/** Server services that page loaders/actions use (created once in server/createServer.ts). */
+/** Server services that page loaders/actions use (created once in server/app/createServer.ts). */
 export interface AppServices {
   auth: AuthService;
   cookies: AuthCookies;
@@ -30,7 +30,7 @@ export interface AppServices {
   publicOrigin: string;
   /** Dev quick login enabled (development only, DEV_QUICK_LOGIN=true; always false in production). */
   devQuickLogin: boolean;
-  /** What the deployment is (server/appEnv.ts): staging shows the demo banner and disables calls. */
+  /** What the deployment is (server/kernel/appEnv.ts): staging shows the demo banner and disables calls. */
   appEnv: AppEnv;
   /** Staging quick login (host and super_admin emails), or null. */
   quickLoginStaging: QuickLoginStaging | null;
@@ -50,7 +50,7 @@ declare module "react-router" {
 }
 
 /**
- * `getLoadContext` for the React Router handler (server/createServer.ts). It
+ * `getLoadContext` for the React Router handler (server/app/createServer.ts). It
  * closes over this process's services, so loaders can never run without them.
  * `res.locals.session` is set by the `authenticate` middleware just before.
  */
