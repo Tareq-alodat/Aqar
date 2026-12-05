@@ -3,12 +3,12 @@ import type { Knex } from "knex";
 import { RateLimiterMemory } from "rate-limiter-flexible";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createServer, type AqarServer } from "./createServer";
+import { createServer, type AqarServer } from "./app/createServer";
 import { DEV_PASSWORD, seed, TEST_SEED } from "./db/seeds/01_dev_data";
 import { createTestDb } from "./db/test/testDb";
-import { requireSecrets } from "./env";
-import { decrypt } from "./services/cryptoService";
-import { createLimiters } from "./services/rateLimitService";
+import { requireSecrets } from "./kernel/env";
+import { decrypt } from "./kernel/services/cryptoService";
+import { createLimiters } from "./kernel/services/rateLimitService";
 
 /**
  * Back-office pages (milestone 7a), server-rendered through the real dev

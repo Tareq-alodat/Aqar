@@ -2,10 +2,10 @@ import { randomInt } from "node:crypto";
 import type { Knex } from "knex";
 import type { ScopesInput, SupervisorCreateInput, SupervisorUpdateInput } from "../../app/shared/schemas/backoffice";
 import { assignQueuedInScopeOf, AUTO_REASONS, openListingCount, reassignOpenListingsOf } from "./assignmentService";
-import { recordAudit } from "./auditService";
+import { recordAudit } from "../kernel";
 import { supervisorStatus, type SupervisorStatus } from "./availabilityService";
-import { hashPassword } from "./passwordService";
-import type { Actor } from "./scopeService";
+import { hashPassword } from "../kernel";
+import type { Actor } from "../kernel";
 
 /**
  * Supervisor accounts (SPEC §3, §9), managed by the super_admin only:

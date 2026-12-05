@@ -7,16 +7,16 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { OPEN_LISTING_STATUSES } from "../../app/shared/constants";
 import { DEV_PASSWORD, seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
-import { requireSecrets } from "../env";
+import { requireSecrets } from "../kernel/env";
 import { reassignListing } from "../services/assignmentService";
-import { createAuthCookies } from "../services/authCookies";
-import { createAuthService } from "../services/authService";
+import { createAuthCookies } from "../kernel/services/authCookies";
+import { createAuthService } from "../kernel/services/authService";
 import { runAvailabilityJob, supervisorStatus } from "../services/availabilityService";
 import { resolveContactNumber } from "../services/contactService";
-import { createLimiters } from "../services/rateLimitService";
-import { canBeAssigned, findAssignee, listAssignable } from "../services/scopeService";
-import { LocalDiskStorage } from "../services/storageService";
-import { createApiRouter } from "./index";
+import { createLimiters } from "../kernel/services/rateLimitService";
+import { canBeAssigned, findAssignee, listAssignable } from "../kernel/services/scopeService";
+import { LocalDiskStorage } from "../kernel/services/storageService";
+import { createApiRouter } from "../app/api";
 
 /**
  * Milestone 7b-2: supervisor availability (SPEC §4.2 B). Leave moves open listings to the

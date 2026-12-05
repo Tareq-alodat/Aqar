@@ -11,9 +11,9 @@ import {
   Q_MAX_LENGTH,
 } from "../../app/shared/schemas/mapSearch";
 import { localeSchema } from "../../app/shared/schemas/routeParams";
-import { rateLimit } from "../middleware/rateLimit";
+import { rateLimit } from "../kernel";
 import { getAreaTree, getAreaWithPath, getOutlines, getPathAt, suggestAreas } from "../services/areaService";
-import type { Limiters } from "../services/rateLimitService";
+import type { Limiters } from "../kernel";
 import {
   assertValidPolygon,
   InvalidPolygonError,

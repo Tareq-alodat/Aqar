@@ -11,15 +11,15 @@ import { addDays, todayIn } from "../../app/shared/license";
 import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
 import { DEV_PASSWORD, seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
-import { env, requireSecrets } from "../env";
-import { createAuthCookies } from "../services/authCookies";
-import { createAuthService } from "../services/authService";
+import { env, requireSecrets } from "../kernel/env";
+import { createAuthCookies } from "../kernel/services/authCookies";
+import { createAuthService } from "../kernel/services/authService";
 import { runAvailabilityJob } from "../services/availabilityService";
 import { listingSubmitBlock } from "../services/licenseService";
-import { EncryptedDiskStorage } from "../services/privateStorage";
-import { createLimiters } from "../services/rateLimitService";
-import { LocalDiskStorage } from "../services/storageService";
-import { createApiRouter } from "./index";
+import { EncryptedDiskStorage } from "../kernel/services/privateStorage";
+import { createLimiters } from "../kernel/services/rateLimitService";
+import { LocalDiskStorage } from "../kernel/services/storageService";
+import { createApiRouter } from "../app/api";
 
 /**
  * Milestone 7c: agent registration and office licences (SPEC §3, §9, §26). Registration and

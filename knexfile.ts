@@ -6,7 +6,7 @@ const config: Knex.Config = {
   connection: process.env.DATABASE_URL,
   pool: { min: 0, max: 10 },
   migrations: {
-    directory: "./server/db/migrations",
+    directory: "./server/kernel/db/migrations",
     extension: "ts",
     loadExtensions: [".ts"],
   },

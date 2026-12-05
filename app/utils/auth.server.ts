@@ -3,7 +3,7 @@ import type { Role } from "~/shared/constants";
 import { DEFAULT_COUNTRY } from "~/shared/countries";
 import type { Locale } from "~/shared/locales";
 import { localeFromPathname } from "~/shared/locales";
-import type { SessionUser } from "../../server/services/authService";
+import type { SessionUser } from "../../server/kernel/services/authService";
 
 /** Where people land after login/logout by default. */
 export function homePath(locale: Locale): string {

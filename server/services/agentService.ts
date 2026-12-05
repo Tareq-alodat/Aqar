@@ -14,15 +14,15 @@ import {
 } from "../../app/shared/constants";
 import { todayIn, type LicenseStatus } from "../../app/shared/license";
 import type { AgentAnswerInput, AgentApplicationInput, AgentErrorCode, LicenseRenewalInput, RenewalAnswerInput } from "../../app/shared/schemas/agents";
-import type { Secrets } from "../env";
-import { recordAudit, recordStatusChange } from "./auditService";
-import { protectPhone } from "./cryptoService";
+import type { Secrets } from "../kernel";
+import { recordAudit, recordStatusChange } from "../kernel";
+import { protectPhone } from "../kernel";
 import { DocumentError, prepareDocument, type PreparedDocument } from "./documentService";
 import { companyLicense } from "./licenseService";
-import { notify } from "./notificationService";
-import type { PrivateStorage } from "./privateStorage";
-import { findAreaAssignee } from "./scopeService";
-import type { Storage } from "./storageService";
+import { notify } from "../kernel";
+import type { PrivateStorage } from "../kernel";
+import { findAreaAssignee } from "../kernel";
+import type { Storage } from "../kernel";
 
 /**
  * Agent registration and office licence renewal, applicant side (SPEC §3, milestone 7c).

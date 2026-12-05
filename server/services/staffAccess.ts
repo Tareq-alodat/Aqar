@@ -1,5 +1,5 @@
 import type { ListingStatus } from "../../app/shared/constants";
-import { isOwnListing, type Actor } from "./scopeService";
+import { isOwnListing, type Actor } from "../kernel";
 
 /**
  * Who may change a listing in the back office (SPEC §9, milestone 7d): correct its type, verify its

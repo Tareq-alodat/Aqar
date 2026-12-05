@@ -14,13 +14,13 @@ import {
 } from "../../app/shared/constants";
 import { licenseStatus, todayIn, type LicenseStatus } from "../../app/shared/license";
 import type { AgentApproveInput, AgentRequestInfoInput } from "../../app/shared/schemas/agents";
-import type { Secrets } from "../env";
+import type { Secrets } from "../kernel";
 import { activeDocuments, AgentError, APP_COLUMNS, applicationFingerprints, RENEWAL_REQUEST_FIELDS, type AgentContext, type AgentDeps } from "./agentService";
-import { recordAudit, recordStatusChange } from "./auditService";
-import { decrypt } from "./cryptoService";
+import { recordAudit, recordStatusChange } from "../kernel";
+import { decrypt } from "../kernel";
 import { companyLicense, companyLicenses } from "./licenseService";
-import { notify, type NotificationKind } from "./notificationService";
-import { canTakeApplication, listApplicationAssignees, whereAreaInScope, type Actor, type AssignableSupervisor } from "./scopeService";
+import { notify, type NotificationKind } from "../kernel";
+import { canTakeApplication, listApplicationAssignees, whereAreaInScope, type Actor, type AssignableSupervisor } from "../kernel";
 
 /**
  * Agent registrations and licence renewals, staff side (SPEC §3, §9, milestone 7c).

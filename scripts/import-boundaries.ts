@@ -8,7 +8,7 @@
  */
 import { z } from "zod";
 import { importBoundaries } from "../server/db/boundaries/importBoundaries";
-import { getDb } from "../server/db/knex";
+import { getDb } from "../server/kernel";
 
 const country = z
   .string()

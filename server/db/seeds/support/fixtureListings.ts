@@ -5,8 +5,8 @@ import type { Knex } from "knex";
 import { AMENITY_TAGS, type PropertyType, type ListingType, type RentPeriod } from "../../../../app/shared/constants";
 import { hasField, typeConfig, type ApartmentStyle, type LandZoning } from "../../../../app/shared/propertyTypes";
 import { COMMISSION_TERMS_VERSION } from "../../../../app/shared/terms";
-import type { Secrets } from "../../../env";
-import { protectPhone } from "../../../services/cryptoService";
+import type { Secrets } from "../../../kernel";
+import { protectPhone } from "../../../kernel";
 import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../../services/locationService";
 import type { PhotoSource } from "./photos";
 

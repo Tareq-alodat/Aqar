@@ -1,10 +1,10 @@
 import type { Knex } from "knex";
 import type { ListingStatus, ReturnField } from "../../app/shared/constants";
 import { hasAtMostDecimals, type DraftView, type SaveStep } from "../../app/shared/schemas/listingForm";
-import { recordAudit, type AuditValue } from "./auditService";
-import { getCountrySubmissionInfo } from "./countryService";
-import { notify } from "./notificationService";
-import { whereListingInScope, type Actor } from "./scopeService";
+import { recordAudit, type AuditValue } from "../kernel";
+import { getCountrySubmissionInfo } from "../kernel";
+import { notify } from "../kernel";
+import { whereListingInScope, type Actor } from "../kernel";
 import { STAFF_EDIT_STATUSES, staffBlock } from "./staffAccess";
 import {
   applyStep,

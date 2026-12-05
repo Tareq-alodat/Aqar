@@ -22,14 +22,20 @@ import {
   countrySettingsSchema,
   dlsCheckSchema,
   priceProposalSchema,
+  type CountrySettingsInput as CountrySettingsForm,
 } from "../../app/shared/schemas/backoffice";
-import type { Secrets } from "../env";
+import type { Secrets } from "../kernel";
 import type { AgentDeps } from "../services/agentService";
-import { requestMeta } from "../middleware/authenticate";
+import { requestMeta } from "../kernel";
 import { AssignmentError, reassignListing } from "../services/assignmentService";
 import { approveListing, bulkApprove, correctListingType, getReview, listQueue, ModerationError, rejectListing, returnListing, viewListerPhone } from "../services/moderationService";
 import { DlsError, recordDlsCheck } from "../services/dlsService";
-import { listCountrySettings, SettingsError, updateCountrySettings } from "../services/settingsService";
+import { listCountrySettings, SettingsError, updateCountrySettings, type CountrySettingsInput } from "../kernel";
+
+/** The settings form (this module's schema) and the kernel's settings service have exactly the same keys. */
+type SameKeys<A, B> = [keyof A] extends [keyof B] ? ([keyof B] extends [keyof A] ? true : never) : never;
+const settingsKeysMatch: SameKeys<CountrySettingsForm, CountrySettingsInput> = true;
+void settingsKeysMatch;
 import { listingProposals, proposePrice, staffRemoveImage, staffReorderImages, staffSave, StaffEditError } from "../services/staffEditService";
 import type { SubmissionDeps } from "../services/submissionService";
 import { reorderSchema, staffSaveSchema } from "../../app/shared/schemas/listingForm";
@@ -42,7 +48,7 @@ import {
   setMaxOpenListings,
   supervisorStatus,
 } from "../services/availabilityService";
-import { getStaffAccess, type Actor } from "../services/scopeService";
+import { getStaffAccess, type Actor } from "../kernel";
 import { AgentError } from "../services/agentService";
 import {
   agentQueueCounts,
@@ -69,7 +75,7 @@ import {
   SupervisorError,
   updateSupervisor,
 } from "../services/supervisorService";
-import { hashIp } from "../services/tokenService";
+import { hashIp } from "../kernel";
 
 /**
  * /api/v1/backoffice (SPEC §9). Staff only: the super_admin, or a supervisor

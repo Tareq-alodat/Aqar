@@ -8,8 +8,8 @@ import { encodePolygon } from "../../app/shared/schemas/mapSearch";
 import { seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
 import { clearOutlineCache } from "../services/areaService";
-import { createLimiters } from "../services/rateLimitService";
-import { createApiRouter } from "./index";
+import { createLimiters } from "../kernel/services/rateLimitService";
+import { createApiRouter } from "../app/api";
 
 const JORDAN = "34.9,29.1,39.4,33.4";
 let db: Knex;

@@ -39,18 +39,18 @@ import {
 } from "../../app/shared/schemas/listingForm";
 import { typeConfig, type ApartmentStyle, type LandZoning } from "../../app/shared/propertyTypes";
 import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
-import type { Secrets } from "../env";
-import { getCountryAddressFields, getCountrySubmissionInfo, type CountrySubmissionInfo } from "./countryService";
-import { listAssignable } from "./scopeService";
+import type { Secrets } from "../kernel";
+import { getCountryAddressFields, getCountrySubmissionInfo, type CountrySubmissionInfo } from "../kernel";
+import { listAssignable } from "../kernel";
 import { AssignmentError, assignOnSubmit } from "./assignmentService";
 import { listingCommissionRate } from "./commissionService";
-import { recordAudit, recordStatusChange } from "./auditService";
-import { decrypt, protectPhone } from "./cryptoService";
+import { recordAudit, recordStatusChange } from "../kernel";
+import { decrypt, protectPhone } from "../kernel";
 import { getIdentifierScheme, IdentifierError, normalizeIdentifier, type IdentifierInput, type IdentifierScheme } from "./identifierService";
-import { processImage } from "./imageService";
+import { processImage } from "../kernel";
 import { listingSubmitBlock } from "./licenseService";
 import { computeDisplayPoint, findAdminAreaForPoint, getAreaPath } from "./locationService";
-import type { Storage } from "./storageService";
+import type { Storage } from "../kernel";
 
 /**
  * Submit wizard (SPEC §7): drafts owned by one lister, saved step by step,

@@ -1,0 +1,84 @@
+import type { Knex } from "knex";
+import type { AddressFieldKind, AddressVisibility } from "../../../app/shared/constants";
+
+/**
+ * One active row of a country's address settings with its catalog entry. Same shape as the listings module's
+ * `CountryAddressField` (app/shared/schemas/address.ts), which TypeScript checks where listings passes these
+ * rows to its schema builder; the kernel declares its own so it imports no module.
+ */
+export interface CountryAddressField {
+  field_key: string;
+  kind: AddressFieldKind;
+  label_ar: string;
+  label_en: string;
+  pattern: string | null;
+  position: number;
+  is_required: boolean;
+  visibility: AddressVisibility;
+}
+
+/** What the map page needs about a country (SPEC §2.1): currency for prices, default view. */
+export interface CountryInfo {
+  code: string;
+  currency: string;
+  currencyDecimals: number;
+  center: { lng: number; lat: number };
+  zoom: number;
+}
+
+export async function getCountry(db: Knex, code: string): Promise<CountryInfo | null> {
+  const row = await db("countries")
+    .where({ code, is_active: true })
+    .first(
+      "code",
+      "currency",
+      "currency_decimals",
+      "default_zoom",
+      db.raw("ST_X(default_center::geometry) AS lng"),
+      db.raw("ST_Y(default_center::geometry) AS lat"),
+    );
+  if (!row) return null;
+  return {
+    code: row.code.trim(),
+    currency: row.currency.trim(),
+    currencyDecimals: row.currency_decimals,
+    center: { lng: Number(row.lng), lat: Number(row.lat) },
+    zoom: row.default_zoom,
+  };
+}
+
+/** The country's active address settings (SPEC §2.3), in order: area levels, typed fields and identifier schemes. */
+export async function getCountryAddressFields(db: Knex, countryCode: string): Promise<CountryAddressField[]> {
+  return db("country_address_fields as c")
+    .join("address_fields as f", "f.key", "c.field_key")
+    .where({ "c.country_code": countryCode, "c.is_active": true })
+    .orderBy("c.position")
+    .select("c.field_key", "f.kind", "f.label_ar", "f.label_en", "f.pattern", "c.position", "c.is_required", "c.visibility");
+}
+
+/** What submitting a listing needs about its country: phone prefix (masking), currency decimals (prices), commission rate (terms). */
+export interface CountrySubmissionInfo {
+  code: string;
+  phonePrefix: string;
+  currency: string;
+  currencyDecimals: number;
+  /** Default commission rate (no agreement). */
+  commissionRate: number;
+  /** Highest rate an agreement may set (SPEC §19; Jordan 5 %). */
+  commissionRateMax: number;
+}
+
+export async function getCountrySubmissionInfo(db: Knex, code: string): Promise<CountrySubmissionInfo | null> {
+  const row = await db("countries")
+    .where({ code, is_active: true })
+    .first("code", "phone_prefix", "currency", "currency_decimals", "commission_rate", "commission_rate_max");
+  if (!row) return null;
+  return {
+    code: row.code.trim(),
+    phonePrefix: row.phone_prefix,
+    currency: row.currency.trim(),
+    currencyDecimals: row.currency_decimals,
+    commissionRate: Number(row.commission_rate),
+    commissionRateMax: Number(row.commission_rate_max),
+  };
+}

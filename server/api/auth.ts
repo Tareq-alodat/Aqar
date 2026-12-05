@@ -6,10 +6,10 @@ import { AUTH_ERROR_STATUS, fieldErrors, loginSchema, registerSchema } from "../
 import { changePasswordSchema, issueCodes } from "../../app/shared/schemas/backoffice";
 import { activeCountrySchema, localeSchema } from "../../app/shared/schemas/routeParams";
 import { DEFAULT_THEME, themeSchema } from "../../app/shared/schemas/theme";
-import { appendCookies, requestMeta, setSessionCookies } from "../middleware/authenticate";
-import { requireAuth } from "../middleware/requireAuth";
-import type { AuthCookies } from "../services/authCookies";
-import type { AuthFailure, AuthService, SessionUser } from "../services/authService";
+import { appendCookies, requestMeta, setSessionCookies } from "../kernel";
+import { requireAuth } from "../kernel";
+import type { AuthCookies } from "../kernel";
+import type { AuthFailure, AuthService, SessionUser } from "../kernel";
 
 export interface AuthApiDeps {
   service: AuthService;

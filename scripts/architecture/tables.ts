@@ -41,6 +41,7 @@ export function findTableUses(source: string): TableUse[] {
 /** Files whose table uses are checked: server code and *.server.ts loaders; not migrations, seeds, tests or tooling. */
 export function tableRulesApply(file: string): boolean {
   const f = file.replace(/\\/g, "/");
-  if (/\.test\.tsx?$/.test(f) || /^server\/db\/(migrations|seeds|test)\//.test(f)) return false;
+  // Migrations (server/kernel/db/migrations since M-arch 0b-1), seeds and the test database helpers.
+  if (/\.test\.tsx?$/.test(f) || /^server\/(kernel\/)?db\/(migrations|seeds|test)\//.test(f)) return false;
   return f.startsWith("server/") || /^app\/.*\.server\.tsx?$/.test(f);
 }

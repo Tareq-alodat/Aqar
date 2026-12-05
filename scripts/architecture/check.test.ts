@@ -12,8 +12,8 @@ describe("module map", () => {
     expect(areaOf("server/services/moderationService.ts")).toBe("moderation");
     expect(areaOf("app/routes/backoffice-agents.tsx")).toBe("agents");
     expect(areaOf("app/routes/backoffice.tsx")).toBe("composition");
-    expect(areaOf("server/createServer.ts")).toBe("composition");
-    expect(areaOf("server/services/auditService.ts")).toBe("kernel");
+    expect(areaOf("server/app/createServer.ts")).toBe("composition");
+    expect(areaOf("server/kernel/services/auditService.ts")).toBe("kernel");
     expect(areaOf("scripts/check-client-bundle.ts")).toBe("tooling");
     expect(areaOf("server/db/seeds/01_dev_data.ts")).toBe("tooling");
   });
@@ -34,8 +34,8 @@ describe("rules", () => {
     const a = analyze(
       [
         { from: "server/services/moderationService.ts", to: "server/services/listingService.ts" }, // moderation → listings internals
-        { from: "server/services/searchService.ts", to: "server/services/auditService.ts" }, // search → kernel internals
-        { from: "server/services/auditService.ts", to: "server/services/searchService.ts" }, // kernel → module
+        { from: "server/services/searchService.ts", to: "server/kernel/services/auditService.ts" }, // search → kernel internals
+        { from: "server/kernel/services/auditService.ts", to: "server/services/searchService.ts" }, // kernel → module
         { from: "server/services/listingService.ts", to: "server/services/submissionService.ts" }, // same module
         { from: "scripts/x.ts", to: "server/services/searchService.ts" }, // tooling: outside the rules
       ],
@@ -75,7 +75,7 @@ describe("rules", () => {
       [
         { file: "server/services/searchService.ts", table: "properties", line: 3 },
         { file: "server/services/listingService.ts", table: "properties", line: 4 },
-        { file: "server/services/scopeService.ts", table: "agent_applications", line: 9 },
+        { file: "server/kernel/services/scopeService.ts", table: "agent_applications", line: 9 },
       ],
     );
     expect(a.counts["table-ownership"]).toEqual({ search: 1, kernel: 1 });

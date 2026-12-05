@@ -6,15 +6,15 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DEV_PASSWORD, seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
-import { requireSecrets } from "../env";
-import { createAuthCookies } from "../services/authCookies";
-import { createAuthService } from "../services/authService";
+import { requireSecrets } from "../kernel/env";
+import { createAuthCookies } from "../kernel/services/authCookies";
+import { createAuthService } from "../kernel/services/authService";
 import { resolveContactNumber } from "../services/contactService";
 import { SIMILAR_COUNT, SIMILAR_RADIUS_M } from "../services/listingService";
-import { createLimiters } from "../services/rateLimitService";
-import { decrypt } from "../services/cryptoService";
+import { createLimiters } from "../kernel/services/rateLimitService";
+import { decrypt } from "../kernel/services/cryptoService";
 import { newVisitorId, recordView, visitorHash } from "../services/viewService";
-import { createApiRouter } from "./index";
+import { createApiRouter } from "../app/api";
 
 /**
  * Listing detail API (milestone 5): the public serializer never leaks the

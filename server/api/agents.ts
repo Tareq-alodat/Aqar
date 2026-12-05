@@ -11,11 +11,11 @@ import {
   renewalAnswerSchema,
   type AgentErrorCode,
 } from "../../app/shared/schemas/agents";
-import { requestMeta } from "../middleware/authenticate";
-import { requireAuth } from "../middleware/requireAuth";
+import { requestMeta } from "../kernel";
+import { requireAuth } from "../kernel";
 import { AgentError, answerApplication, getMyAgentStatus, submitRegistration, submitRenewal, type AgentDeps, type UploadedFile } from "../services/agentService";
-import { take, type Limiters } from "../services/rateLimitService";
-import { hashIp } from "../services/tokenService";
+import { take, type Limiters } from "../kernel";
+import { hashIp } from "../kernel";
 
 /**
  * The applicant's own agent registration and office licence renewal (SPEC §3, milestone 7c).

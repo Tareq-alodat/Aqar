@@ -25,7 +25,7 @@ export function looksLikeVisitorId(v: unknown): v is string {
   return typeof v === "string" && /^[A-Za-z0-9_-]{22}$/.test(v);
 }
 
-/** Settings for view counting, created once in server/createServer.ts. */
+/** Settings for view counting, created once in server/app/createServer.ts. */
 export interface ViewConfig {
   /** HMAC key for visitor hashes (REFRESH_TOKEN_SECRET). */
   secret: Buffer;

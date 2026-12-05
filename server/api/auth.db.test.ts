@@ -4,12 +4,12 @@ import type { Knex } from "knex";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "../db/test/testDb";
-import { originCheck } from "../middleware/originCheck";
-import { createAuthCookies } from "../services/authCookies";
-import { createAuthService } from "../services/authService";
-import { createLimiters } from "../services/rateLimitService";
-import { createApiRouter } from "./index";
-import { truncateForDev } from "../db/devTruncate";
+import { originCheck } from "../kernel/middleware/originCheck";
+import { createAuthCookies } from "../kernel/services/authCookies";
+import { createAuthService } from "../kernel/services/authService";
+import { createLimiters } from "../kernel/services/rateLimitService";
+import { createApiRouter } from "../app/api";
+import { truncateForDev } from "../kernel/db/devTruncate";
 
 const ORIGIN = "http://aqar.test";
 let db: Knex;
