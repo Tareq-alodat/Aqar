@@ -29,3 +29,9 @@ Spec and docs only; no code. `docs/SPEC.md` and `CLAUDE.md`.
 - **§18:** the new build order (M-arch → 7f-flags → 7e-risk → 12a → 7g → 8 → 9 → 9b → 10b → 10 → 11 → 11b → 12 → 12b → 12c → 4c → 12d → 13 → 13b → 14 → 15 → 16), the Done line (7d included), the asking-price snapshots as the next small step, and the milestone-end rule now points to changelog fragments.
 - **§29.6:** nine lawyer items (13–21): ODbL, methodology wording, visited badge, remote-viewing fee and the terms wording, the introduction definition in the v2 terms, buyer scoring, office data-sharing terms, WhatsApp consent, buying guides.
 - **CLAUDE.md:** the paid exceptions, the build order, rule 1 exception, rule 2 (derived location data), append-only tables, rule 10 (online payments), conventions for feature flags, intelligence wording and staff-only signals.
+
+### Decisions after review
+- **Terms v3** replaces `2026-12-v2` before 10b: in 5(5) the client never pays a commission, and optional services such as the remote-viewing fee are allowed; in 5(6) the protection starts at the first introduction. `COMMISSION_TERMS_VERSION` goes live with v3, never with v2 (§0, §4.1, §7, §18, §19, §19.4, §19.6, §29.6 item 17). The terms files are unchanged.
+- **Paid exceptions** (WhatsApp, eFAWATEERcom fees, LLM), the **layered public minimums** (3 / 5 / 5 from 2 offices) and **provider-confirmed online payments** without the super_admin's confirmation are approved as written.
+- **Remote-viewing fee refunds** are automatic only when AQAR cancelled or the call failed on AQAR's side. Each is audited and listed daily for the super_admin; every other refund needs approval (§0, §19.7, §19.8, CLAUDE.md rule 10).
+- **Favorites stay unlimited:** the cap of 50 applies only to saved listings with price alerts on (§11, §33.1).
