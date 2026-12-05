@@ -6,7 +6,8 @@ import { encodePolygon, searchScope, toSearchParams, type MapSearchState } from 
 import { useMapUi } from "~/store/mapUiStore";
 import { shortPrice } from "~/utils/format";
 import { fetchListings, fetchPathAt, fetchPoints, HttpError, RateLimitedError, type PointsResponse, type RequestArea } from "./api";
-import { canReuse, countInView, padBBox, pinsDisagree, type PointsCacheEntry } from "./pointsCache";
+import { createPathLoader } from "./areaPathLoader";
+import { canReuse, countInView, padBBox, pinsDisagree, pinsToDraw, roundBBox, searchBBoxAfterMove, type PointsCacheEntry } from "./pointsCache";
 import type { AreaSummary, ListingsPage, MapPoints, ViewChange } from "./types";
 
 const DEBOUNCE_MS = 300;
@@ -52,8 +53,10 @@ interface Options {
  * retries after Retry-After.
  *
  * Pins and list always describe the same search: both requests use the same
- * filters, text and area (the pins a padded copy of the view, counted inside
- * the view). Cached pins are reused while the view stays inside them, so when
+ * filters, text and area (the pins a padded copy of the view). In the view
+ * scope only the pins inside the last executed search's box are drawn — the
+ * box the list counts — so with "search as I move" off, a pan or zoom-out
+ * shows the previous results (and says so) until the user searches again. Cached pins are reused while the view stays inside them, so when
  * the list's total and the pins in view disagree (the data changed in
  * between), the pins are refetched; fresh pins that disagree with an older
  * list refetch the list — each at most once per search, so this cannot loop.
@@ -153,19 +156,15 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
     window.clearTimeout(moveTimer.current);
     moveTimer.current = window.setTimeout(() => {
       setView(v);
-      if (searchAsMoveRef.current) {
-        setSearchBBox(v.bbox);
-        setPendingMove(false);
-      } else {
-        setPendingMove(true);
-      }
+      setSearchBBox((current) => searchBBoxAfterMove(current, v.bbox, searchAsMoveRef.current));
+      setPendingMove(!searchAsMoveRef.current);
     }, DEBOUNCE_MS);
   }, []);
   useEffect(() => () => window.clearTimeout(moveTimer.current), []);
 
   /** "Search this area": search the current view (the page also sets `in=view` for a text search). */
   const searchThisArea = useCallback(() => {
-    if (view) setSearchBBox(view.bbox);
+    if (view) setSearchBBox(roundBBox(view.bbox));
     setPendingMove(false);
   }, [view]);
 
@@ -237,28 +236,26 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
     return () => controller.abort();
   }, [country, listingsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Address path for the map centre.
+  // Address path for the map centre: the latest move wins; errors show the country only (areaPathLoader.ts).
+  const pathLoader = useMemo(
+    () => createPathLoader({ fetchPath: (v, signal) => fetchPathAt(country, v.lng, v.lat, v.zoom, signal).then((r) => r.path), onPath: setPath }),
+    [country],
+  );
+  useEffect(() => () => pathLoader.dispose(), [pathLoader]);
   useEffect(() => {
-    if (!view) return;
-    const controller = new AbortController();
-    fetchPathAt(country, view.lng, view.lat, view.zoom, controller.signal)
-      .then((r) => setPath(r.path))
-      .catch((error) => {
-        if (!(error instanceof RateLimitedError)) handleError(error);
-      });
-    return () => controller.abort();
-  }, [country, view, handleError]);
+    if (view) pathLoader.load(view);
+  }, [pathLoader, view]);
 
-  // Pins with their labels in the page language.
+  // Pins with their labels in the page language: only those the list counts (pointsCache.ts, pinsToDraw).
   const points: MapPoints = useMemo(
     () => ({
       type: "FeatureCollection",
-      features: (cache?.features ?? []).map((f) => ({
+      features: pinsToDraw(cache, scope, searchBBox).map((f) => ({
         ...f,
         properties: { ...f.properties, label: shortPrice(f.properties.price, f.properties.rent_period, t) },
       })),
     }),
-    [cache, t],
+    [cache, scope, searchBBox, t],
   );
 
   const visibleCount = cache && searchBBox && scope === "view" ? countInView(cache.features, searchBBox) : (cache?.features.length ?? null);

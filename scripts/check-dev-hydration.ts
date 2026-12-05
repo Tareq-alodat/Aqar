@@ -10,7 +10,10 @@
  * Steps: delete `node_modules/.vite`, start the dev server on its own port, open each page
  * in headless Chromium, wait for the map canvas (MapView is client-only, so the canvas
  * proves hydration), and fail on console errors, uncaught page errors, failed module
- * requests or a refetch loop (too many search requests for one page load). Needs the dev
+ * requests or a refetch loop (too many search requests for one page load). Then, with
+ * "search as I move" off, it pans and zooms out and checks that the pins drawn still equal
+ * the results total and that the "results are for the previous area" prompt shows, and
+ * again after "Search this area" (the page exposes both counts as data attributes). Needs the dev
  * database (migrated; seeded or not) and no running dev server (it clears the Vite cache and
  * needs the HMR port). Never run against production.
  */
@@ -18,7 +21,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { rmSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
 import path from "node:path";
-import { chromium, type ConsoleMessage } from "playwright";
+import { chromium, type ConsoleMessage, type Page } from "playwright";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const PORT = Number(process.env.CHECK_PORT ?? 3199);
@@ -59,6 +62,51 @@ async function waitForHealth(child: ChildProcess): Promise<void> {
   throw new Error("dev server did not become healthy in time");
 }
 
+/** Pins drawn and the results total once the list has loaded (map.tsx data attributes); null when truncated. */
+async function pinsAndTotal(page: Page): Promise<{ pins: number; total: number } | null> {
+  await page.waitForFunction(() => document.querySelector("[data-map-pins]")?.hasAttribute("data-map-total"), undefined, { timeout: PAGE_MS });
+  // Let the pins request settle after the list.
+  await page.waitForLoadState("networkidle", { timeout: PAGE_MS }).catch(() => undefined);
+  const el = page.locator("[data-map-pins]");
+  if ((await el.getAttribute("data-map-truncated")) !== null) return null;
+  return { pins: Number(await el.getAttribute("data-map-pins")), total: Number(await el.getAttribute("data-map-total")) };
+}
+
+/**
+ * Search as I move off: pan, then zoom out; the pins drawn must still equal the list total (the previous
+ * search's box) and the stale-results prompt must show; then "Search this area" must agree again.
+ */
+async function checkPinsFollowList(page: Page, problems: string[]): Promise<void> {
+  const agree = async (step: string) => {
+    const counts = await pinsAndTotal(page);
+    if (counts && counts.pins !== counts.total) problems.push(`pins/list disagree ${step}: ${counts.pins} pins drawn, list total ${counts.total}`);
+  };
+  await agree("on load");
+  await page.locator('input[name="searchAsMove"]:visible').first().uncheck();
+  const box = await page.locator("canvas.maplibregl-canvas").boundingBox();
+  if (!box) return void problems.push("map canvas has no size");
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  // Pan.
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + box.width / 4, cy + box.height / 5, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForTimeout(1_500);
+  if (!(await page.locator("[data-stale-results]:visible").count())) problems.push("no stale-results prompt after a pan with search-as-I-move off");
+  await agree("after a pan (search-as-I-move off)");
+  // Zoom out.
+  await page.mouse.move(cx, cy);
+  await page.mouse.wheel(0, 900);
+  await page.waitForTimeout(1_500);
+  await agree("after a zoom-out (search-as-I-move off)");
+  // Search this area.
+  await page.locator("[data-stale-results]:visible").first().click();
+  await page.waitForTimeout(500);
+  if (await page.locator("[data-stale-results]:visible").count()) problems.push("stale-results prompt still shown after 'Search this area'");
+  await agree("after 'Search this area'");
+}
+
 /** Vite's HMR websocket (middleware mode) listens on 24678; a running dev server holds it. */
 const HMR_PORT = 24678;
 
@@ -90,7 +138,7 @@ async function main(): Promise<void> {
   });
   try {
     for (const url of PAGES) {
-      const page = await browser.newPage();
+      const page = await browser.newPage({ viewport: { width: 1366, height: 820 } });
       const problems: string[] = [];
       const warnings: string[] = [];
       const searchRequests = new Map<string, number>();
@@ -130,10 +178,17 @@ async function main(): Promise<void> {
       } catch (err) {
         problems.push(`map canvas not rendered: ${(err as Error).message.split("\n")[0]}`);
       }
+      if (!problems.length) {
+        try {
+          await checkPinsFollowList(page, problems);
+        } catch (err) {
+          problems.push(`pins/list check failed: ${(err as Error).message.split("\n")[0]}`);
+        }
+      }
       await page.close();
       for (const w of warnings) console.warn(`warn ${url}: ${w}`);
       if (problems.length) failures.push(`${url}\n  ${problems.join("\n  ")}`);
-      else console.log(`ok  ${url}: hydrated, map canvas rendered, no console errors`);
+      else console.log(`ok  ${url}: hydrated, map canvas rendered, no console errors; pins = list after a pan and a zoom-out (search-as-I-move off)`);
     }
   } finally {
     await browser.close();

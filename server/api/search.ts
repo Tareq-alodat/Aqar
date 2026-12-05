@@ -109,6 +109,7 @@ export function searchRouter({ db, limiters }: SearchApiDeps): Router {
 
   const pointsLimit = limiters ? [rateLimit(limiters.mapPoints)] : [];
   const suggestLimit = limiters ? [rateLimit(limiters.areasSuggest)] : [];
+  const atLimit = limiters ? [rateLimit(limiters.areasAt)] : [];
 
   router.get("/map/points", ...pointsLimit, async (req, res, next) => {
     try {
@@ -172,7 +173,8 @@ export function searchRouter({ db, limiters }: SearchApiDeps): Router {
     }
   });
 
-  router.get("/areas/at", async (req, res, next) => {
+  // Address path at the map centre (§5.2): its own rate limit, so map moves do not use the general budget.
+  router.get("/areas/at", ...atLimit, async (req, res, next) => {
     try {
       const q = atQuery.safeParse(req.query);
       if (!q.success) return badRequest(res, q.error.issues.map((i) => String(i.path[0])));
