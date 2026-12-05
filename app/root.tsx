@@ -17,7 +17,7 @@ import { DEFAULT_LOCALE, dirFor, localeFromPathname } from "./kernel/shared";
 import type { ClientUser } from "./shared/schemas/auth";
 import { DEFAULT_THEME, themeSchema } from "./kernel/shared";
 import { skipSearchOnlyRevalidation } from "./kernel";
-import { loadCompanyLegal } from "./utils/company.server";
+import { loadCompanyLegal } from "./kernel/index.server";
 import { getTheme } from "./kernel/index.server";
 import { unreadCount } from "./kernel/index.server";
 import { StagingBanner } from "./kernel";

@@ -17,7 +17,7 @@ export * from "./hooks/useAuth";
 export * from "./hooks/useMediaQuery";
 export * from "./hooks/useStaging";
 export * from "./hooks/useTheme";
-export * from "./i18n/index";
+export * from "./i18n";
 export * from "./i18n/translate";
 export * from "./i18n/useT";
 export * from "./utils/format";

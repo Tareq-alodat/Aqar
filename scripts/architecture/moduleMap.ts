@@ -117,7 +117,7 @@ export const AREAS: Array<[Area, ModuleDef]> = [
         re("^server/api/agents\\.ts$"),
         re("^app/routes/(account-agent|backoffice-agent|backoffice-agents)\\.tsx$"),
         re("^app/components/agents/"),
-        re("^app/utils/(agents|company)\\.server\\.ts$"),
+        re("^app/utils/agents\\.server\\.ts$"),
         re("^app/shared/(license|schemas/agents)\\.ts$"),
       ],
       entries: [],
