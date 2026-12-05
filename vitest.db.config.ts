@@ -1,6 +1,7 @@
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { defineConfig } from "vitest/config";
+import { testProjects } from "./scripts/architecture/moduleMap";
 
 // Integration tests against a real PostGIS database (DATABASE_URL_TEST).
 // `npm test` excludes these; run them with `npm run test:db`.
@@ -9,14 +10,17 @@ export default defineConfig({
   // Compile-time flags (app/buildFlags.d.ts), as in development.
   define: { __QUICK_LOGIN_PANEL__: "true" },
   test: {
-    include: ["**/*.db.test.ts"],
+    // The files are listed per project below (an `include` here would be merged into every project).
     exclude: ["node_modules", "build", ".claude/**"],
     environment: "node",
     globalSetup: ["./server/db/test/globalSetup.ts"],
     // Private documents written by the tests (and the test seed) never land in the dev folder.
     env: { PRIVATE_UPLOAD_DIR: path.join(tmpdir(), "aqar-test-private-uploads") },
-    // One database, so files run one at a time.
+    // One database, so files run one at a time — across projects too (one worker).
     fileParallelism: false,
+    maxWorkers: 1,
+    // One project per module (docs/architecture/modules.md §6.2): `npm run test:db -- --project listings`.
+    projects: testProjects("db").map((p) => ({ extends: true, test: { name: p.name, include: p.include } })),
     testTimeout: 60_000,
     hookTimeout: 180_000,
   },

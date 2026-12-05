@@ -27,3 +27,7 @@ Thumbs.db
 
 # Claude Code worktrees
 .claude/worktrees/
+
+# Playwright (npm run test:e2e)
+playwright-report/
+test-results/

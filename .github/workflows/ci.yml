@@ -52,6 +52,8 @@ jobs:
 
       - run: npm run typecheck
       - run: npm run lint
+      # Module boundaries (docs/architecture/modules.md §5): counts may only go down until the last M-arch move.
+      - run: npm run check:architecture
       - run: npm test
       - name: Database tests (migrations, boundary import, seeds)
         run: npm run test:db
@@ -65,3 +67,53 @@ jobs:
           npm run db:migrate
           npx playwright install --with-deps chromium
           npm run check:dev-hydration
+
+  e2e:
+    name: Core journeys (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgis:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: aqar
+          POSTGRES_PASSWORD: aqar
+          POSTGRES_DB: aqar
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U aqar -d aqar"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Create .env
+        run: |
+          cp .env.example .env
+          key() { node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"; }
+          sed -i "s|^ENCRYPTION_KEY=.*|ENCRYPTION_KEY=$(key)|; s|^PHONE_HASH_KEY=.*|PHONE_HASH_KEY=$(key)|" .env
+          sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(key)|; s|^REFRESH_TOKEN_SECRET=.*|REFRESH_TOKEN_SECRET=$(key)|" .env
+
+      - run: npx playwright install --with-deps chromium
+
+      # The 5–6 core journeys (docs/architecture/modules.md §6.1): their own seeded database and dev server.
+      - run: npm run test:e2e
+
+      - name: Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
