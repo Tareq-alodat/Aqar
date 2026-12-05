@@ -2,7 +2,8 @@ import { data, useActionData, useLoaderData, useNavigation } from "react-router"
 import { AvailabilityBadge, LeavePanel, todayInJordan, WorkloadText, type LeaveResult } from "~/components/backoffice/availability";
 import { Card } from "~/kernel";
 import { useT } from "~/kernel";
-import { BACKOFFICE_HEADERS, leaveAction, requireStaff } from "~/kernel/index.server";
+import { BACKOFFICE_HEADERS, requireStaff } from "~/kernel/index.server";
+import { leaveAction } from "~/utils/availability.server";
 import { backupCandidates, listLeaves, supervisorStatus } from "~/utils/backofficeServices.server";
 import type { Route } from "./+types/backoffice-availability";
 

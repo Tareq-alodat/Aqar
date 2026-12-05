@@ -102,7 +102,7 @@ export const AREAS: Array<[Area, ModuleDef]> = [
         re("^server/api/backoffice\\.ts$"),
         re("^app/routes/(backoffice-(listing|listings|listing-edit|availability|settings|supervisor|supervisors|supervisor-new)|account-price-proposal)\\.tsx$"),
         re("^app/components/backoffice/(moderation|availability|ListingTools)\\.tsx$"),
-        re("^app/utils/(backofficeServices|priceProposals)\\.server\\.ts$"),
+        re("^app/utils/(backofficeServices|priceProposals|availability)\\.server\\.ts$"),
         re("^app/shared/schemas/backoffice\\.ts$"),
       ],
       entries: [],
@@ -181,6 +181,7 @@ export const TABLE_OWNERS: ReadonlyMap<string, ModuleName> = new Map(
 export const TESTS: Record<Area, string[]> = {
   kernel: [
     "app/kernel/i18n/translate.test.ts",
+    "app/kernel/components/backoffice/parts.test.ts",
     "app/kernel/shared/geo.test.ts",
     "app/kernel/shared/nextPath.test.ts",
     "app/kernel/shared/phone.test.ts",

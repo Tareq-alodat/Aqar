@@ -14,7 +14,8 @@ import { useLocale, useT } from "./kernel";
 import { BRAND, BRAND_ICONS } from "./kernel/shared";
 import { DEFAULT_COUNTRY } from "./kernel/shared";
 import { DEFAULT_LOCALE, dirFor, localeFromPathname } from "./kernel/shared";
-import type { ClientUser } from "./shared/schemas/auth";
+import type { RootData } from "./kernel";
+import type { ClientUser } from "./kernel/shared";
 import { DEFAULT_THEME, themeSchema } from "./kernel/shared";
 import { skipSearchOnlyRevalidation } from "./kernel";
 import { loadCompanyLegal } from "./kernel/index.server";
@@ -47,7 +48,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   // Public by nature (shown in the footer and on invoices).
   // Staging (APP_ENV=staging): the demo banner, noindex, demo phones only and no calls (docs/deploy/staging.md).
   const staging = context.services.appEnv === "staging";
-  return { locale, theme, user, unreadNotifications, company: loadCompanyLegal(), staging };
+  return { locale, theme, user, unreadNotifications, company: loadCompanyLegal(), staging } satisfies RootData;
 }
 
 /** Theme being submitted by the toggle, so the page switches before the round-trip ends. */

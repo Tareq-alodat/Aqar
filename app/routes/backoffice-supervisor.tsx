@@ -13,7 +13,8 @@ import {
 import { AvailabilityBadge, LeavePanel, todayInJordan, WorkloadText, type LeaveResult } from "~/components/backoffice/availability";
 import { useLocale, useT } from "~/kernel";
 import { capacitySchema, issueCodes, scopesSchema, supervisorActiveSchema, supervisorUpdateSchema } from "~/shared/schemas/backoffice";
-import { auditContext, BACKOFFICE_HEADERS, idParam, leaveAction, requireStaff } from "~/kernel/index.server";
+import { auditContext, BACKOFFICE_HEADERS, idParam, requireStaff } from "~/kernel/index.server";
+import { leaveAction } from "~/utils/availability.server";
 import {
   AvailabilityError,
   backupCandidates,

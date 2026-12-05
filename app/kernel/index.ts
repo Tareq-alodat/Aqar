@@ -22,3 +22,4 @@ export * from "./i18n/translate";
 export * from "./i18n/useT";
 export * from "./utils/format";
 export * from "./utils/revalidate";
+export * from "./rootData";

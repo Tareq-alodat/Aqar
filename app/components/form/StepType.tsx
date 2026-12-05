@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useT } from "~/kernel";
-import { LISTING_TYPES, type ListingType, type PropertyType, type RentPeriod } from "~/kernel/shared";
+import { LISTING_TYPES, type ListingType, type RentPeriod } from "~/kernel/shared";
+import { type PropertyType } from "~/shared/propertyTypes";
 import { groupOf, possibleRentPeriods, PROPERTY_GROUPS, typeConfig, typesInGroup, type PropertyGroup } from "~/shared/propertyTypes";
 import type { TypeStep } from "~/shared/schemas/listingForm";
 

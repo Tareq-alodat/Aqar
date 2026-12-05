@@ -1,25 +1,8 @@
 import { todayIn } from "../../app/shared/license";
 import { createHash, randomUUID } from "node:crypto";
 import type { Knex } from "knex";
-import {
-  AMENITY_TAGS,
-  DEFAULT_SUBMISSIONS_PER_DAY,
-  DRAFT_LIMIT,
-  EDITABLE_LISTING_STATUSES,
-  LISTER_ROLES,
-  MAX_PHOTOS,
-  RETURN_FIELDS,
-  type AmenityTag,
-  type PropertyType,
-  type CommissionPayerType,
-  type Furnished,
-  type ListingStatus,
-  type ListingType,
-  type OffersVisibility,
-  type RentPeriod,
-  type ReturnField,
-  type Role,
-} from "../../app/kernel/shared";
+import { AMENITY_TAGS, DEFAULT_SUBMISSIONS_PER_DAY, DRAFT_LIMIT, EDITABLE_LISTING_STATUSES, LISTER_ROLES, MAX_PHOTOS, RETURN_FIELDS, type AmenityTag, type CommissionPayerType, type Furnished, type ListingStatus, type ListingType, type OffersVisibility, type RentPeriod, type ReturnField, type Role } from "../../app/kernel/shared";
+import { type PropertyType } from "../../app/shared/propertyTypes";
 import { detectContacts } from "../../app/shared/contactDetails";
 import { maskPhone, normalizePhone } from "../../app/kernel/shared";
 import { buildAddressSchema, type CountryAddressField } from "../../app/shared/schemas/address";

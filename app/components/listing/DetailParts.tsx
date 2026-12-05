@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalSt
 import { Link, useLocation } from "react-router";
 import { useAuth } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
-import type { AmenityTag, PropertyType, Furnished } from "~/kernel/shared";
+import type { AmenityTag, Furnished } from "~/kernel/shared";
+import type { PropertyType } from "~/shared/propertyTypes";
 import { hasField, typeConfig, type ApartmentStyle, type DetailField, type LandZoning } from "~/shared/propertyTypes";
 import { formatPhone, telHref, whatsappChatHref, whatsappShareHref } from "~/kernel/shared";
 import { useStaging } from "~/kernel";

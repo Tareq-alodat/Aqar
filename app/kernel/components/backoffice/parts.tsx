@@ -3,12 +3,17 @@ import { useId, useMemo, useState, type ReactNode, type SelectHTMLAttributes, ty
 import { TextField } from "~/kernel/components/ui/TextField";
 import type { TFunction } from "~/kernel/i18n";
 import { useLocale, useT } from "~/kernel/i18n/useT";
-import { BACKOFFICE_ERROR_CODES, PHONE_COUNTRIES } from "~/shared/schemas/backoffice";
+import { PHONE_COUNTRIES } from "../../shared/phone";
 
-/** Translated text for a back-office error code (unknown codes → the generic form error). */
+/**
+ * Translated text for a back-office error code; a code without its own text gets the generic form error. The
+ * kernel asks i18n which codes have a text (`backoffice.errors.*`) instead of importing a module's code list.
+ */
 export function backofficeErrorText(t: TFunction, code: string | undefined): string | undefined {
   if (!code) return undefined;
-  return t(`backoffice.errors.${(BACKOFFICE_ERROR_CODES as readonly string[]).includes(code) ? code : "invalid_input"}`);
+  const key = `backoffice.errors.${code}`;
+  const text = t(key);
+  return text === key ? t("backoffice.errors.invalid_input") : text;
 }
 
 export function Card({ title, children, id }: { title: string; children: ReactNode; id?: string }) {

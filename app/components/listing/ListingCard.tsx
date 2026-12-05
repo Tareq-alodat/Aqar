@@ -25,7 +25,8 @@ import {
 import { Link } from "react-router";
 import type { ListingCard as Card } from "~/components/map/types";
 import { useLocale, useT } from "~/kernel";
-import type { PropertyType, ListingType, RentPeriod } from "~/kernel/shared";
+import type { ListingType, RentPeriod } from "~/kernel/shared";
+import type { PropertyType } from "~/shared/propertyTypes";
 import { hasField } from "~/shared/propertyTypes";
 import { listingPath } from "~/shared/listingUrl";
 import { formatNumber, formatPrice } from "~/kernel";

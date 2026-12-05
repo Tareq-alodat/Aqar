@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, useState, useSyncExternalStore } from "react";
 import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
-import { HighlightedText, joinList, StatusBadge, Warning } from "~/components/backoffice/moderation";
+import { HighlightedText, StatusBadge, Warning } from "~/components/backoffice/moderation";
+import { joinList } from "~/kernel";
 import { backofficeErrorText, Card, Notice, PrimaryButton, SelectField, TextAreaField } from "~/kernel";
 import { FeatureGrid } from "~/components/listing/DetailParts";
 import { Gallery } from "~/components/listing/Gallery";

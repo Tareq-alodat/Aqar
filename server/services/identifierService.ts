@@ -1,6 +1,6 @@
 import type { Knex } from "knex";
 import { z } from "zod";
-import type { PropertyType } from "../../app/kernel/shared";
+import type { PropertyType } from "../../app/shared/propertyTypes";
 import { typeConfig } from "../../app/shared/propertyTypes";
 import { toWesternDigits } from "../../app/kernel/shared";
 

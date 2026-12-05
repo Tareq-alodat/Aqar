@@ -6,10 +6,6 @@ import type { ListingStatus } from "~/kernel/shared";
 /** Shared bits of the moderation screens (SPEC §9). */
 
 /** A short list in the page language ("a، b" / "a, b"). */
-export function joinList(items: string[], locale: string): string {
-  return items.join(locale === "ar" ? "، " : ", ");
-}
-
 const STATUS_TONE: Partial<Record<ListingStatus, string>> = {
   pending: "bg-accent text-on-accent",
   published: "bg-success text-on-primary",

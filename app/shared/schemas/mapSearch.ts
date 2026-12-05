@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { PROPERTY_TYPES, LISTING_TYPES, type PropertyType, type ListingType } from "../../kernel/shared";
+import { LISTING_TYPES, type ListingType } from "../../kernel/shared";
+import { PROPERTY_TYPES, type PropertyType } from "~/shared/propertyTypes";
 import { groupOf, PROPERTY_GROUPS, type PropertyGroup } from "../propertyTypes";
 import { ACTIVE_COUNTRIES, toCountryCode } from "../../kernel/shared";
 import type { BBox } from "../../kernel/shared";

@@ -1,17 +1,7 @@
 import { maskContacts } from "../../app/shared/contactDetails";
 import type { Knex } from "knex";
-import {
-  AMENITY_TAGS,
-  PUBLIC_DETAIL_STATUSES,
-  type AmenityTag,
-  type PropertyType,
-  type Furnished,
-  type ListingStatus,
-  type ListingType,
-  type LocationPrecision,
-  type RentPeriod,
-  type Role,
-} from "../../app/kernel/shared";
+import { AMENITY_TAGS, PUBLIC_DETAIL_STATUSES, type AmenityTag, type Furnished, type ListingStatus, type ListingType, type LocationPrecision, type RentPeriod, type Role } from "../../app/kernel/shared";
+import { type PropertyType } from "../../app/shared/propertyTypes";
 import type { ApartmentStyle, LandZoning } from "../../app/shared/propertyTypes";
 import type { BBox } from "../../app/kernel/shared";
 import type { Locale } from "../../app/kernel/shared";

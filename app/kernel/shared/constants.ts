@@ -8,21 +8,20 @@
 export const LISTING_STATUSES = ["draft", "pending", "published", "rejected", "returned", "reserved", "sold", "rented", "archived"] as const;
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
 
-/** Property groups and types, land zoning, apartment styles, listing types and rent periods (SPEC §4.1): see `propertyTypes.ts`. */
-export {
-  APARTMENT_STYLES,
-  LAND_ZONINGS,
-  LISTING_TYPES,
-  PROPERTY_GROUPS,
-  PROPERTY_TYPES,
-  RENT_PERIODS,
-  type ApartmentStyle,
-  type LandZoning,
-  type ListingType,
-  type PropertyGroup,
-  type PropertyType,
-  type RentPeriod,
-} from "../../shared/propertyTypes";
+/**
+ * Listing types and rent periods (SPEC §4.1): kernel enums, used by the map pins, price formatting and DB checks.
+ * The property taxonomy (groups, types, zoning, apartment styles) belongs to the listings module
+ * (app/shared/propertyTypes.ts), which re-exports these two.
+ */
+export const LISTING_TYPES = ["sale", "rent", "exchange"] as const;
+export type ListingType = (typeof LISTING_TYPES)[number];
+
+/**
+ * Rent periods. `daily` and `weekly` are short-term rentals (the commission model, SPEC §19),
+ * allowed only where the taxonomy's `shortTermRent` says so.
+ */
+export const RENT_PERIODS = ["daily", "weekly", "monthly", "yearly"] as const;
+export type RentPeriod = (typeof RENT_PERIODS)[number];
 
 export const FURNISHED_OPTIONS = ["yes", "no", "partial"] as const;
 export type Furnished = (typeof FURNISHED_OPTIONS)[number];

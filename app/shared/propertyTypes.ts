@@ -1,3 +1,4 @@
+import { LISTING_TYPES, RENT_PERIODS, type ListingType, type RentPeriod } from "../kernel/shared/constants";
 /**
  * Property taxonomy (SPEC §4.1): group → type, for the Jordanian market. One config shared by
  * client and server; the database checks only the value lists (`properties.property_type`,
@@ -49,15 +50,8 @@ export type LandZoning = (typeof LAND_ZONINGS)[number];
 export const APARTMENT_STYLES = ["studio", "duplex", "roof"] as const;
 export type ApartmentStyle = (typeof APARTMENT_STYLES)[number];
 
-export const LISTING_TYPES = ["sale", "rent", "exchange"] as const;
-export type ListingType = (typeof LISTING_TYPES)[number];
-
-/**
- * Rent periods. `daily` and `weekly` are short-term rentals (the commission model, SPEC §19),
- * allowed only where `shortTermRent` says so.
- */
-export const RENT_PERIODS = ["daily", "weekly", "monthly", "yearly"] as const;
-export type RentPeriod = (typeof RENT_PERIODS)[number];
+/** Listing types and rent periods are kernel enums (pins, price formatting, DB checks): re-exported here with the taxonomy. */
+export { LISTING_TYPES, RENT_PERIODS, type ListingType, type RentPeriod };
 export const SHORT_TERM_RENT_PERIODS = ["daily", "weekly"] as const satisfies readonly RentPeriod[];
 
 /** Detail fields a type may have (besides price, area, title and description, which every type has). */

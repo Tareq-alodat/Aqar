@@ -1,7 +1,7 @@
 import { Bell } from "lucide-react";
 import { useEffect } from "react";
 import { data, Link, useFetcher, useLoaderData } from "react-router";
-import { joinList } from "~/components/backoffice/moderation";
+import { joinList } from "../utils/format";
 import { getT } from "~/kernel/i18n";
 import { useLocale, useT } from "~/kernel/i18n/useT";
 import { langParamsSchema } from "~/kernel/shared/schemas/routeParams";

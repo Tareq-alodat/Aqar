@@ -1,5 +1,6 @@
 import type { Knex } from "knex";
-import type { PropertyType, ListingType, RentPeriod } from "../../app/kernel/shared";
+import type { ListingType, RentPeriod } from "../../app/kernel/shared";
+import type { PropertyType } from "../../app/shared/propertyTypes";
 import type { BBox } from "../../app/kernel/shared";
 import type { Locale } from "../../app/kernel/shared";
 import { maskContacts } from "../../app/shared/contactDetails";

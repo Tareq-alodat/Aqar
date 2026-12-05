@@ -1,6 +1,6 @@
-import { Link, useRouteLoaderData } from "react-router";
+import { Link } from "react-router";
 import { CompanyLegalDetails } from "~/kernel/components/legal/CompanyLegalDetails";
-import type { loader as rootLoader } from "~/root";
+import { useRootData } from "../../rootData";
 import { useLocale, useT } from "~/kernel/i18n/useT";
 import { DEFAULT_COUNTRY } from "~/kernel/shared/countries";
 
@@ -14,7 +14,7 @@ export function Footer() {
   const t = useT();
   const locale = useLocale();
   const company = t("brand.company");
-  const legal = useRouteLoaderData<typeof rootLoader>("root")?.company;
+  const legal = useRootData()?.company;
   const link = "rounded transition-colors duration-150 hover:text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text";
   return (
     <footer aria-label={t("footer.label")} className="border-t border-border bg-surface">

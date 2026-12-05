@@ -69,3 +69,8 @@ export function formatDay(day: string, locale: Locale): string {
   if (Number.isNaN(d.getTime())) return day;
   return new Intl.DateTimeFormat(locale === "ar" ? "ar-u-nu-latn" : "en", { dateStyle: "medium", timeZone: "UTC" }).format(d);
 }
+
+/** A list of short items in the page language ("a، b" in Arabic, "a, b" in English). */
+export function joinList(items: string[], locale: string): string {
+  return items.join(locale === "ar" ? "، " : ", ");
+}

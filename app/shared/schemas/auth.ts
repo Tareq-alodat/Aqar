@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { Role } from "../../kernel/shared";
 import { normalizePhone } from "../../kernel/shared";
 
 /**
@@ -100,9 +99,5 @@ export function fieldErrors(error: z.ZodError): Record<string, AuthErrorCode> {
   return out;
 }
 
-/** What pages may know about the signed-in user (root loader data is serialized into the HTML). */
-export interface ClientUser {
-  id: number;
-  name: string;
-  role: Role;
-}
+/** What pages may know about the signed-in user: the kernel's session type (app/kernel/shared/session.ts). */
+export type { ClientUser } from "~/kernel/shared";

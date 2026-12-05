@@ -1,13 +1,13 @@
-import { useFetcher, useRouteLoaderData } from "react-router";
+import { useFetcher } from "react-router";
 import { headerControl } from "~/kernel/components/layout/headerStyles";
 import { useT } from "~/kernel/i18n/useT";
-import type { loader as rootLoader } from "~/root";
+import { useRootData } from "../../rootData";
 import { DEFAULT_THEME, themeSchema } from "~/kernel/shared/schemas/theme";
 
 export function ThemeToggle() {
   const t = useT();
   const fetcher = useFetcher();
-  const data = useRouteLoaderData<typeof rootLoader>("root");
+  const data = useRootData();
   const pending = themeSchema.safeParse(fetcher.formData?.get("theme"));
   const current = pending.success ? pending.data : (data?.theme ?? DEFAULT_THEME);
   const next = current === "dark" ? "light" : "dark";

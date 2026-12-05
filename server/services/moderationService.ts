@@ -1,5 +1,6 @@
 import type { Knex } from "knex";
-import { RETURN_FIELD_KEYS, type PropertyType, type ListingStatus, type ListingType, type RentPeriod, type ReturnField, type Role } from "../../app/kernel/shared";
+import { RETURN_FIELD_KEYS, type ListingStatus, type ListingType, type RentPeriod, type ReturnField, type Role } from "../../app/kernel/shared";
+import { type PropertyType } from "../../app/shared/propertyTypes";
 import { detectContacts, type ContactKind } from "../../app/shared/contactDetails";
 import type { AddressVisibility } from "../../app/kernel/shared";
 import { needsRenewalConfirmation, type LicenseState, type LicenseStatus } from "../../app/shared/license";

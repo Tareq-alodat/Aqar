@@ -1,9 +1,8 @@
-import { useRouteLoaderData } from "react-router";
-import type { loader as rootLoader } from "~/root";
-import type { ClientUser } from "~/shared/schemas/auth";
+import { useRootData } from "../rootData";
+import type { ClientUser } from "../shared/session";
 
 /** The signed-in user ({ id, name, role }) or null. Comes from the root loader. */
 export function useAuth(): ClientUser | null {
-  const data = useRouteLoaderData<typeof rootLoader>("root");
+  const data = useRootData();
   return data?.user ?? null;
 }

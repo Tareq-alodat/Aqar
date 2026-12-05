@@ -34,6 +34,9 @@ export const PHONE_RULES = {
 
 export type PhoneCountry = keyof typeof PHONE_RULES;
 
+/** The countries with phone rules (e.g. the work-phone country select). */
+export const PHONE_COUNTRIES = Object.keys(PHONE_RULES) as [PhoneCountry, ...PhoneCountry[]];
+
 /**
  * Demo phone range (staging and the seed): +962 79 000 0000 – +962 79 000 9999, written 079 000 XXXX.
  * Every seeded phone (supervisors, contact numbers, listers, applicants) is in it. Jordan publishes no

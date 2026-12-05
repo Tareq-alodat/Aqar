@@ -17,3 +17,4 @@ export * from "./shared/phone";
 export * from "./shared/polyline";
 export * from "./shared/schemas/routeParams";
 export * from "./shared/schemas/theme";
+export * from "./shared/session";

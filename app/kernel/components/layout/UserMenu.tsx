@@ -1,7 +1,7 @@
 import { Bell, BriefcaseBusiness } from "lucide-react";
-import { Form, Link, useLocation, useRouteLoaderData } from "react-router";
+import { Form, Link, useLocation } from "react-router";
 import { useAuth } from "~/kernel/hooks/useAuth";
-import type { loader as rootLoader } from "~/root";
+import { useRootData } from "../../rootData";
 import { useLocale, useT } from "~/kernel/i18n/useT";
 import { headerControl } from "./headerStyles";
 
@@ -13,7 +13,7 @@ export function UserMenu({ hideLoginLink = false }: { hideLoginLink?: boolean })
   const t = useT();
   const locale = useLocale();
   const user = useAuth();
-  const rootData = useRouteLoaderData<typeof rootLoader>("root");
+  const rootData = useRootData();
   const location = useLocation();
   const here = location.pathname + location.search;
 
