@@ -111,6 +111,27 @@ export const saveStepSchema = z.discriminatedUnion("step", [
 ]);
 export type SaveStep = z.infer<typeof saveStepSchema>;
 
+/**
+ * PATCH /api/v1/backoffice/listings/:id — a staff edit (SPEC §9, milestone 7d): the wizard's steps (not the
+ * review step) saved together, from the listing version the editor started from.
+ */
+export const staffSaveSchema = z
+  .object({
+    expectedUpdatedAt: z.iso.datetime({ offset: true }),
+    steps: z
+      .array(
+        z.discriminatedUnion("step", [
+          z.object({ step: z.literal("type"), data: typeStepSchema }).strict(),
+          z.object({ step: z.literal("location"), data: locationStepSchema }).strict(),
+          z.object({ step: z.literal("details"), data: detailsStepSchema }).strict(),
+        ]),
+      )
+      .min(1)
+      .max(3),
+  })
+  .strict();
+export type StaffSaveBody = z.infer<typeof staffSaveSchema>;
+
 /** POST /api/v1/my/listings/:id/submit. `phone` only when the lister types a different number than their profile's. */
 export const submitSchema = z
   .object({
@@ -144,6 +165,8 @@ export interface DraftView {
   address: Record<string, string>;
   /** Saved identifiers, split back into their parts for multi-part schemes. */
   identifiers: Record<string, string | Record<string, string>>;
+  /** Identifier schemes saved before the DLS format (names only): the DLS numbers must be entered (SPEC §2.4). */
+  identifiersNeedingDls: string[];
   details: {
     price: number | null;
     areaSqm: number | null;

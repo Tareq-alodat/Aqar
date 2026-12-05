@@ -52,7 +52,7 @@ export function createApiRouter(deps: ApiDeps): Router {
   if (deps.db && deps.views) api.use(listingRouter({ db: deps.db, views: deps.views, limiters: deps.limiters }));
   if (deps.submission) api.use(myListingsRouter({ ...deps.submission, limiters: deps.limiters }));
   if (deps.agents && deps.backoffice) api.use(agentsRouter({ ...deps.agents, limiters: deps.limiters, ipHashSecret: deps.backoffice.ipHashSecret }));
-  if (deps.backoffice) api.use("/backoffice", backofficeRouter(deps.backoffice));
+  if (deps.backoffice) api.use("/backoffice", backofficeRouter({ ...deps.backoffice, submission: deps.backoffice.submission ?? deps.submission }));
 
   api.use((_req, res) => {
     res.status(404).json({ error: "not_found" });

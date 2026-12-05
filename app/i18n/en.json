@@ -396,7 +396,10 @@
         "not_allowed": "Not used for this property type.",
         "unknown": "Not used in this country.",
         "not_applicable": "Not used for this property type."
-      }
+      },
+      "needsDlsNumbers": "These land details were saved in the old format (names only). Enter the Department of Lands and Survey numbers: village, basin, neighbourhood and parcel.",
+      "dlsHint": "As on the title deed or the Department of Lands and Survey site. Leave the neighbourhood number empty if there is none (000).",
+      "nameOrNumber": "name or number"
     },
     "details": {
       "heading": "Price and details",
@@ -580,7 +583,8 @@
       "listings": "Listing review",
       "availability": "My availability",
       "supervisors": "Supervisors",
-      "agents": "Agent registrations"
+      "agents": "Agent registrations",
+      "settings": "Settings"
     },
     "home": {
       "heading": "Overview",
@@ -707,7 +711,15 @@
       "leave_overlap": "This leave overlaps leave already recorded.",
       "capacity_invalid": "Enter a whole number from 1 to 100,000.",
       "confirm_license": "The agent's office licence is in its grace period or expired: confirm the renewal first.",
-      "type_conflict": "The listing type or rent period doesn't suit this property type."
+      "type_conflict": "The listing type or rent period doesn't suit this property type.",
+      "not_editable": "The listing can't be changed in its current status.",
+      "edit_conflict": "The listing changed since you opened it. Reload.",
+      "price_needs_proposal": "A published listing's price changes through a proposal the lister accepts.",
+      "price_invalid": "Enter a valid price with the currency's decimal places.",
+      "price_unchanged": "The proposed price equals the current price.",
+      "proposal_closed": "The proposal is no longer open.",
+      "invalid_order": "The photo order is not valid.",
+      "needs_dls_numbers": "Enter the DLS numbers first."
     }
   },
   "availability": {
@@ -916,7 +928,10 @@
       }
     },
     "flags": {
-      "typeReview": "Check the property type"
+      "typeReview": "Check the property type",
+      "duplicateIdentifier": "Duplicate parcel",
+      "dlsWarning": "DLS warning",
+      "needsDlsNumbers": "DLS numbers missing"
     },
     "typeReview": {
       "title": "Property type",
@@ -948,7 +963,11 @@
       "agent_application_assigned": "Agent registration to review: “{title}”",
       "agent_application_answered": "The applicant answered: “{title}”",
       "license_expiring": "The office licence of “{title}” expires on {expiresOn}",
-      "license_grace": "The office licence of “{title}” expired on {expiresOn}: you can submit listings until {graceUntil}"
+      "license_grace": "The office licence of “{title}” expired on {expiresOn}: you can submit listings until {graceUntil}",
+      "listing_edited_by_staff": "AQAR edited your listing “{title}”",
+      "price_proposal": "A new price is proposed for your listing “{title}”",
+      "price_proposal_accepted": "The lister accepted the proposed price for “{title}”",
+      "price_proposal_declined": "The lister declined the proposed price for “{title}”"
     },
     "reviewListing": "Open the review",
     "reason": "Reviewer's note:",
@@ -957,7 +976,8 @@
     "editListing": "Edit and resubmit",
     "reviewApplication": "Open the application",
     "viewApplication": "View the registration",
-    "renewLicense": "Renew the licence"
+    "renewLicense": "Renew the licence",
+    "viewProposal": "View the proposal"
   },
   "legal": {
     "cr": "Commercial registration no. {number}",
@@ -1267,5 +1287,125 @@
     "studio": "Studio",
     "duplex": "Duplex",
     "roof": "Roof (penthouse)"
+  },
+  "dls": {
+    "staffOnly": "Staff only: the parcel key, the DLS point and the administrative price are never public.",
+    "saved": "DLS check saved.",
+    "needsNumbers": "needs the DLS numbers (old format)",
+    "parcelKey": "Parcel key",
+    "duplicates": "Same parcel in other listings",
+    "sameBuilding": "Same building (other units)",
+    "elsewhere": {
+      "one": "1 outside your scope",
+      "other": "{count} outside your scope"
+    },
+    "checkHeading": "DLS check",
+    "adminPrice": "Administrative price",
+    "dlsArea": "DLS computed area",
+    "point": "Parcel point",
+    "areaWarning": "Warning: the listing area {listing} m² differs from the DLS area {dls} m² by {pct}%.",
+    "areaOk": "Listing area {listing} m², DLS area {dls} m² ({pct}% apart).",
+    "pinWarning": "Warning: the listing pin is {distance} m from the parcel point.",
+    "pinOk": "The listing pin is {distance} m from the parcel point.",
+    "checkedBy": "Checked by {name} · {date}",
+    "verify": "Verify with DLS",
+    "recheck": "New check",
+    "manualNote": "Copy the figures by hand from the parcel information screen on maps.dls.gov.jo (nothing is fetched automatically).",
+    "adminPriceInput": "Administrative price (JOD/m²)",
+    "dlsAreaInput": "Computed area (m²)",
+    "lat": "Latitude",
+    "lng": "Longitude",
+    "note": "Note (optional)",
+    "save": "Save check",
+    "warnings": {
+      "duplicate": "The same land parcel is used in another listing.",
+      "area": "The listing area differs from the DLS area by more than allowed.",
+      "pin": "The listing pin is far from the DLS parcel point.",
+      "needsDls": "Land details in the old format: the DLS numbers are missing."
+    }
+  },
+  "proposals": {
+    "title": "Propose a new price",
+    "hint": "A published listing's price is the commission base, so staff don't change it directly: send a proposal and the lister accepts or declines it.",
+    "sent": "Proposal sent to the lister.",
+    "newPrice": "Proposed price",
+    "reason": "Reason (shown to the lister)",
+    "send": "Send proposal",
+    "status": {
+      "pending": "Waiting for the lister",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "superseded": "Replaced by a newer proposal",
+      "withdrawn": "Withdrawn"
+    },
+    "lister": {
+      "heading": "A price proposal from AQAR",
+      "current": "Current price",
+      "proposed": "Proposed price",
+      "reason": "Reason",
+      "note": "If you accept, your listing's price changes at once and it stays published.",
+      "accept": "Accept the price",
+      "decline": "Decline",
+      "accepted": "You accepted the proposed price; your listing is updated.",
+      "declined": "You declined the proposal; the price is unchanged.",
+      "closed": "This proposal is no longer open."
+    }
+  },
+  "staffEdit": {
+    "open": "Edit",
+    "back": "← Back to the review",
+    "title": "Edit listing #{id}",
+    "intro": "Changes are saved together when you press Save; they are audited and the lister is notified. The status does not change.",
+    "save": "Save changes",
+    "conflict": "The listing changed since you opened this page. Reload it and edit again.",
+    "priceLocked": "Published listing: to change the price, send the lister a proposal from the review page.",
+    "status": {
+      "dirty": "Unsaved changes",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "error": "Could not save",
+      "conflict": "Edit conflict"
+    }
+  },
+  "bulk": {
+    "approve": "Approve selected",
+    "hint": "Listings that need a confirmation or show a warning are skipped; approve them on their review page.",
+    "select": "Select “{title}”",
+    "result": "{approved} approved, {skipped} skipped.",
+    "none": "No listing selected.",
+    "skip": {
+      "not_found": "not found or out of scope",
+      "own_listing": "your own listing",
+      "not_assignee": "assigned to another supervisor",
+      "not_pending": "no longer pending",
+      "location_review": "needs the location confirmed",
+      "contact_details": "has contact details",
+      "license": "office licence expired",
+      "type_review": "property type needs review",
+      "duplicate_identifier": "duplicate land parcel",
+      "dls_warning": "DLS check warning",
+      "needs_dls_numbers": "DLS numbers missing"
+    }
+  },
+  "settings": {
+    "heading": "Settings",
+    "intro": "Settings per country. Every change is audited.",
+    "inactive": "inactive",
+    "saved": "Settings saved.",
+    "save": "Save",
+    "fields": {
+      "reviewDeadlineHours": "Review deadline (hours)",
+      "licenseGraceDays": "Licence grace period (days)",
+      "defaultMaxOpenListings": "Default workload cap for new supervisors",
+      "dlsAreaTolerancePct": "Allowed area difference from DLS (%)",
+      "dlsPinDistanceM": "Maximum pin distance from the parcel point (m)"
+    },
+    "hints": {
+      "reviewDeadlineHours": "A reminder at the deadline, reassignment at twice it. 1–720.",
+      "licenseGraceDays": "After the office licence expires, listing continues this long with the supervisor's confirmation. 0–180.",
+      "defaultMaxOpenListings": "Open listings for a new supervisor; changed per supervisor on their page. 1–1000.",
+      "dlsAreaTolerancePct": "The reviewer is warned above it. 0–100.",
+      "dlsPinDistanceM": "The reviewer is warned above it. 10–5000."
+    }
   }
 }

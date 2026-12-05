@@ -5,7 +5,7 @@ import { COMMISSION_TERMS_VERSION } from "../../../app/shared/terms";
 import { env, requireSecrets } from "../../env";
 import { protectPhone } from "../../services/cryptoService";
 import { getIdentifierScheme, normalizeIdentifier, type IdentifierInput } from "../../services/identifierService";
-import { computeDisplayPoint, findAdminAreaForPoint, type LngLat } from "../../services/locationService";
+import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../services/locationService";
 import { hashPassword } from "../../services/passwordService";
 import { findAssignee } from "../../services/scopeService";
 import { fieldFingerprints, listingViewById } from "../../services/submissionService";
@@ -458,30 +458,67 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     });
   }
 
-  // ── Property identifiers (SPEC §2.4) ─────────────────────────────────────
+  // ── Property identifiers: the DLS land parcel (SPEC §2.4, milestone 7d) ──
   const scheme = await getIdentifierScheme(knex, "jo_land_parcel");
   if (!scheme) throw new Error("jo_land_parcel scheme missing (run migrations)");
-  const addIdentifier = async (propertyId: number, category: PropertyType, input: IdentifierInput, verified = false) => {
-    const n = normalizeIdentifier(scheme, input, category);
-    await knex("property_identifiers").insert({
+  const addIdentifier = async (propertyId: number, propertyType: PropertyType, input: IdentifierInput, verified = false) => {
+    const n = normalizeIdentifier(scheme, input, propertyType);
+    const [row] = await knex("property_identifiers")
+      .insert({
+        property_id: propertyId,
+        country_code: "JO",
+        scheme: scheme.key,
+        value: n.value,
+        value_normalized: n.value_normalized,
+        parts: n.parts ? JSON.stringify(n.parts) : null,
+        verified_by: verified ? admin : null,
+        verified_at: verified ? knex.fn.now() : null,
+      })
+      .returning(["id", "value_normalized"]);
+    return row as { id: number; value_normalized: string };
+  };
+  /** A DLS check copied by hand (seed): the parcel point is placed `offsetM` from the true pin. */
+  const addDlsCheck = async (propertyId: number, ident: { id: number; value_normalized: string }, check: { adminPrice: number; dlsArea: number; offsetM: number }) => {
+    const p = (await knex.raw("SELECT ST_X(point::geometry) AS lng, ST_Y(point::geometry) AS lat FROM properties WHERE id = ?", [propertyId])).rows[0] as { lng: number; lat: number };
+    const at = destination({ lng: p.lng, lat: p.lat }, Math.PI / 3, check.offsetM);
+    await knex("property_identifier_dls_checks").insert({
+      identifier_id: ident.id,
       property_id: propertyId,
-      country_code: "JO",
-      scheme: scheme.key,
-      ...n,
-      verified_by: verified ? admin : null,
-      verified_at: verified ? knex.fn.now() : null,
+      value_normalized: ident.value_normalized,
+      admin_price_per_sqm: check.adminPrice,
+      currency: "JOD",
+      dls_area_sqm: check.dlsArea,
+      dls_point: knex.raw("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", [at.lng, at.lat]),
+      note: "بيانات تجريبية للتطوير / development sample",
+      checked_by: admin,
     });
   };
-  const parcel = { directorate: "عمان الغربية", village: "وادي السير", basin: "3 أم أذينة", parcel: "0123" };
-  // Verified land parcel.
-  await addIdentifier(ids[0]!, "land", { directorate: "عمان الغربية", village: "خلدا", basin: "5 الرونق", parcel: "88" }, true);
-  // Duplicate: same full key typed with different digits and letter forms.
-  await addIdentifier(ids[1]!, "villa", parcel);
-  await addIdentifier(ids[2]!, "villa", { directorate: "عمان الغربيه", village: "وادي السير", basin: "٣ ام اذينة", parcel: "١٢٣" });
-  // Same building: same parcel, different apartments (not duplicates).
-  const building = { directorate: "عمان الغربية", village: "عبدون", basin: "12 عبدون الشمالي", parcel: "456" };
-  await addIdentifier(ids[3]!, "apartment", { ...building, apartment: "4" });
-  await addIdentifier(ids[4]!, "apartment", { ...building, apartment: "7" });
+  const khalda = { directorate_name: "عمان الغربية", directorate_no: "11", village_name: "خلدا", village_no: "179", basin_name: "الرونق", basin_no: "9", parcel_no: "88" };
+  const umUthaina = { directorate_name: "عمان الغربية", village_name: "وادي السير", village_no: "301", basin_name: "أم أذينة", basin_no: "3", parcel_no: "123" };
+  const abdounBuilding = { directorate_no: "11", village_name: "عبدون", village_no: "185", basin_name: "عبدون الشمالي", basin_no: "12", hay_no: "4", parcel_no: "456" };
+  // Land, verified, with a DLS check that disagrees: the DLS area is 30 % larger and its point 400 m from the pin.
+  const landArea = Number((await knex("properties").where({ id: ids[0] }).first("area_sqm")).area_sqm);
+  const land = await addIdentifier(ids[0]!, "land", khalda, true);
+  await addDlsCheck(ids[0]!, land, { adminPrice: 95, dlsArea: Math.round(landArea * 1.3), offsetM: 400 });
+  // Duplicate: the same parcel typed with different digits and spellings; the first is verified with a clean check.
+  const villa = await addIdentifier(ids[1]!, "villa", umUthaina, true);
+  await addDlsCheck(ids[1]!, villa, { adminPrice: 140, dlsArea: 900, offsetM: 40 });
+  await addIdentifier(ids[2]!, "villa", { ...umUthaina, directorate_name: "عمان الغربيه", village_no: "٠٣٠١", basin_no: "٠٠٣", parcel_no: "١٢٣" });
+  // Same building: the same parcel key, different apartments (a hint, not a duplicate).
+  await addIdentifier(ids[3]!, "apartment", { ...abdounBuilding, apartment: "4" });
+  await addIdentifier(ids[4]!, "apartment", { ...abdounBuilding, apartment: "7" });
+  // Pending: one in the same building, one a duplicate of apartment 4 (queue flag, skipped by bulk approve).
+  await addIdentifier(ids[40]!, "apartment", { ...abdounBuilding, apartment: "9" });
+  await addIdentifier(ids[41]!, "apartment", { ...abdounBuilding, apartment: "4" });
+  // Saved before the DLS format (names only): kept, flagged, left out of matching.
+  await knex("property_identifiers").insert({
+    property_id: ids[5],
+    country_code: "JO",
+    scheme: scheme.key,
+    value: "عمان الغربية/وادي السير/3 أم أذينة/0123",
+    value_normalized: "عمان الغربيه/وادي السير/3 ام اذينه/123",
+    needs_dls_numbers: true,
+  });
 
   // ── Contact numbers (SPEC §8) ────────────────────────────────────────────
   await knex("contact_numbers").insert([

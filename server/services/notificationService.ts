@@ -29,6 +29,12 @@ export const NOTIFICATION_KINDS = [
   "agent_application_answered",
   "license_expiring",
   "license_grace",
+  // Milestone 7d. Lister: staff edited their listing; staff propose a new price for a published listing.
+  // Staff: the lister accepted or declined the proposal.
+  "listing_edited_by_staff",
+  "price_proposal",
+  "price_proposal_accepted",
+  "price_proposal_declined",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -62,7 +68,7 @@ export async function notify(
   db: Db,
   userId: number,
   kind: NotificationKind,
-  entity: { type: "listing" | "agent_application" | "company"; id: number } | null,
+  entity: { type: "listing" | "agent_application" | "company" | "price_proposal"; id: number } | null,
   data: NotificationData,
 ): Promise<void> {
   await db("notifications").insert({

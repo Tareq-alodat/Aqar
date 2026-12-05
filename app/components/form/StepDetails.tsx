@@ -32,12 +32,15 @@ export function StepDetails({
   decimals,
   errors,
   onSave,
+  priceLocked = false,
 }: {
   draft: DraftView;
   currency: string;
   decimals: number;
   errors: FieldErrors;
   onSave: (v: DetailsStep) => void;
+  /** Staff on a published listing: the price changes only through a proposal the lister accepts (SPEC §9). */
+  priceLocked?: boolean;
 }) {
   const t = useT();
   const d = draft.details;
@@ -135,7 +138,17 @@ export function StepDetails({
           {t("wizard.details.heading")}
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          {numInput("price", priceLabel, t("wizard.details.priceHint", { currency, decimals }))}
+          {priceLocked ? (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium">{priceLabel}</span>
+              <p dir="ltr" className="text-start font-semibold">
+                {nums.price || "—"}
+              </p>
+              <p className="text-xs text-muted">{t("staffEdit.priceLocked")}</p>
+            </div>
+          ) : (
+            numInput("price", priceLabel, t("wizard.details.priceHint", { currency, decimals }))
+          )}
           {numInput("areaSqm", t(type === "land" ? "wizard.details.landArea" : "filters.area"))}
           {typeConfig(type).ownPlot && numInput("landAreaSqm", t("wizard.details.landArea"), t("wizard.details.landAreaHint"))}
           {type === "land" && (

@@ -20,7 +20,15 @@ const ERROR_KEYS: Record<string, string> = {
  * drag-and-drop or with the buttons (keyboard), delete; the first photo is
  * the cover. At least one photo is required except for land.
  */
-export function StepPhotos({ draft, onImages }: { draft: DraftView; onImages: (images: Images) => void }) {
+/** Photo actions; the wizard uses the lister's API, staff edits (milestone 7d) their own without uploads. */
+export interface PhotoApi {
+  deleteImage: (id: number, imageId: number) => Promise<void>;
+  reorderImages: (id: number, ids: number[]) => Promise<void>;
+  uploadImage: typeof uploadImage | null;
+}
+const LISTER_API: PhotoApi = { deleteImage, reorderImages, uploadImage };
+
+export function StepPhotos({ draft, onImages, api = LISTER_API }: { draft: DraftView; onImages: (images: Images) => void; api?: PhotoApi }) {
   const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState<{ name: string; progress: number } | null>(null);
@@ -53,7 +61,8 @@ export function StepPhotos({ draft, onImages }: { draft: DraftView; onImages: (i
       setUploading({ name: file.name, progress: 0 });
       try {
         const blob = await resizeForUpload(file);
-        const image = await uploadImage(draft.id, blob, (p) => setUploading({ name: file.name, progress: p }));
+        if (!api.uploadImage) return;
+        const image = await api.uploadImage(draft.id, blob, (p) => setUploading({ name: file.name, progress: p }));
         const next = [...imagesRef.current, image];
         imagesRef.current = next;
         onImages(next);
@@ -69,7 +78,7 @@ export function StepPhotos({ draft, onImages }: { draft: DraftView; onImages: (i
     const previous = imagesRef.current;
     onImages(next);
     try {
-      await reorderImages(draft.id, next.map((i) => i.id));
+      await api.reorderImages(draft.id, next.map((i) => i.id));
     } catch (error) {
       onImages(previous);
       setErrors([messageFor(error, "")]);
@@ -89,7 +98,7 @@ export function StepPhotos({ draft, onImages }: { draft: DraftView; onImages: (i
     const previous = imagesRef.current;
     onImages(previous.filter((i) => i.id !== imageId));
     try {
-      await deleteImage(draft.id, imageId);
+      await api.deleteImage(draft.id, imageId);
     } catch (error) {
       onImages(previous);
       setErrors([messageFor(error, "")]);
@@ -142,9 +151,11 @@ export function StepPhotos({ draft, onImages }: { draft: DraftView; onImages: (i
           e.target.value = "";
         }}
       />
-      <button type="button" className={secondaryButton} disabled={!!uploading || images.length >= MAX_PHOTOS} onClick={() => inputRef.current?.click()}>
-        {t("wizard.photos.add")}
-      </button>
+      {api.uploadImage && (
+        <button type="button" className={secondaryButton} disabled={!!uploading || images.length >= MAX_PHOTOS} onClick={() => inputRef.current?.click()}>
+          {t("wizard.photos.add")}
+        </button>
+      )}
 
       <div aria-live="polite" className="mt-3">
         {uploading && (

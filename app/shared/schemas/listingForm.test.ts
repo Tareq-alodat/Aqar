@@ -21,6 +21,7 @@ const draft = (over: Partial<DraftView> = {}): DraftView => ({
   location: { point: { lng: 35.88, lat: 31.95 }, displayPoint: { lng: 35.881, lat: 31.951 }, areaPath: [], needsReview: false },
   address: {},
   identifiers: {},
+  identifiersNeedingDls: [],
   details: {
     price: 100000,
     areaSqm: null,

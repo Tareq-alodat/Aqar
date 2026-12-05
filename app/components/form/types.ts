@@ -15,7 +15,8 @@ export interface WizardIdentifier {
   key: string;
   label: string;
   required: boolean;
-  parts: Array<{ key: string; label: string; required: boolean; numeric: boolean }> | null;
+  /** `width`: fixed digits (zero-padded); `def`: used when empty; `group`: one of the group's parts is required (SPEC §2.4). */
+  parts: Array<{ key: string; label: string; required: boolean; numeric: boolean; width?: number; def?: string; group?: string }> | null;
 }
 
 export interface ListerLimits {
