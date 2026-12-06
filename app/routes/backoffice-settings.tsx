@@ -100,7 +100,7 @@ function NumberSetting({ name, label, hint, value, min, max, step, error }: { na
         required
         aria-invalid={error ? true : undefined}
         aria-describedby={`${id}-hint`}
-        className={`w-full rounded-lg border border-muted bg-background px-3 py-2 text-start text-foreground focus:border-primary-text focus:outline-none focus:ring-1 focus:ring-primary-text ${error ? "border-error-text" : ""}`}
+        className={`w-full rounded-lg border border-input-border bg-background px-3 py-2 text-start text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring ${error ? "border-error-text" : ""}`}
       />
       <p id={`${id}-hint`} className={`text-xs ${error ? "text-error-text" : "text-muted"}`}>
         {error ?? hint}

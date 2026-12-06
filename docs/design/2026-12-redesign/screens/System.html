@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AQAR — Design system</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+.app{font-family:'IBM Plex Sans Arabic','IBM Plex Sans',system-ui,sans-serif;color:var(--foreground);background:var(--background);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased;position:relative}
+.app.en{font-family:'IBM Plex Sans','IBM Plex Sans Arabic',system-ui,sans-serif;line-height:1.5}
+.app *,.app *::before,.app *::after{box-sizing:border-box}
+.app button,.app input,.app select{font:inherit;color:inherit}
+.app a{color:inherit;text-decoration:none}
+.app h1,.app h2,.app h3,.app h4,.app p{margin:0}
+.num{font-variant-numeric:tabular-nums;unicode-bidi:isolate}
+.grow{flex:1}
+.i{flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+[dir=rtl] .mir{transform:scaleX(-1)}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+/* header */
+.hdr{height:64px;background:var(--header);color:var(--on-header);display:flex;align-items:center;gap:8px;padding-inline:24px;flex:none;position:relative}
+.logo{display:flex;align-items:center;gap:10px;margin-inline-end:16px}
+.logo-mark{width:30px;height:30px;border-radius:7px;background:rgba(255,255,255,.14);border:1.5px dashed rgba(255,255,255,.55)}
+.logo-txt{display:flex;flex-direction:column;line-height:1}
+.logo-txt b{font-family:'IBM Plex Sans',sans-serif;font-size:20px;letter-spacing:.14em;font-weight:700}
+.logo-txt small{font-size:9.5px;margin-top:4px;opacity:.9}
+.hlink{display:inline-flex;align-items:center;gap:6px;height:40px;padding-inline:12px;border-radius:10px;font-size:14px;font-weight:500;color:rgba(255,255,255,.88)}
+.hlink:hover{background:rgba(255,255,255,.1);color:#fff}
+.hlink.strong{color:#fff;font-weight:600}
+.hchip{display:inline-flex;align-items:center;gap:6px;height:36px;padding-inline:12px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;border:0;font-size:14px;font-weight:500}
+.hicon{position:relative;width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:#fff;display:grid;place-items:center;font-size:13px;cursor:pointer}
+.hicon:hover{background:rgba(255,255,255,.12)}
+.hicon .dot{position:absolute;top:9px;inset-inline-end:10px;width:8px;height:8px;border-radius:50%;background:var(--accent);border:2px solid var(--header)}
+.who{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500;padding-inline-start:8px}
+.av{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;font-weight:600;font-size:13px}
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding-inline:18px;border-radius:12px;border:1.5px solid transparent;font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap;transition:background .15s,transform .1s,box-shadow .15s}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--primary);color:var(--on-primary)}.btn-primary:hover{background:var(--primary-hover)}
+.btn-accent{background:var(--accent);color:var(--on-accent)}.btn-accent:hover{background:var(--accent-hover)}
+.btn-outline{background:var(--card);border-color:var(--input-border);color:var(--foreground)}.btn-outline:hover{background:var(--surface);border-color:var(--foreground)}
+.btn-ghost{background:transparent;color:var(--primary)}.btn-ghost:hover{background:var(--primary-tint)}
+.btn-secondary{background:var(--secondary);color:var(--on-secondary)}.btn-secondary:hover{background:var(--secondary-hover)}
+.btn-danger{background:var(--card);border-color:var(--error);color:var(--error)}
+.btn-sm{height:36px;padding-inline:14px;font-size:14px;border-radius:10px}
+.btn-lg{height:52px;font-size:16px;border-radius:14px}
+.btn-block{width:100%}
+.btn-icon{width:44px;padding:0}
+/* fields */
+.field{display:flex;flex-direction:column;gap:6px}
+.lbl{font-size:13.5px;font-weight:600;color:var(--foreground)}
+.lbl small{font-weight:400;color:var(--muted);margin-inline-start:6px}
+.inp{height:46px;border-radius:12px;border:1.5px solid var(--input-border);background:var(--card);padding-inline:14px;display:flex;align-items:center;gap:10px;color:var(--muted);font-size:15px;width:100%}
+.inp.foc{border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 28%,transparent)}
+.inp .v{color:var(--foreground);flex:1}
+.inp .ph{flex:1}
+.inp .suf{color:var(--muted);font-size:14px;font-weight:500}
+.help{font-size:12.5px;color:var(--muted)}
+/* chips */
+.chip{display:inline-flex;align-items:center;gap:6px;height:38px;padding-inline:14px;border-radius:999px;border:1.5px solid var(--border);background:var(--card);font-size:14px;font-weight:500;color:var(--foreground);cursor:pointer;white-space:nowrap}
+.chip:hover{border-color:var(--input-border)}
+.chip.on{background:var(--primary-tint);border-color:var(--primary);color:var(--primary);font-weight:600}
+.chip .cnt{min-width:20px;height:20px;border-radius:10px;background:var(--primary);color:var(--on-primary);font-size:12px;display:grid;place-items:center;padding-inline:5px}
+.seg{display:inline-flex;padding:4px;gap:2px;border-radius:14px;background:var(--surface);border:1px solid var(--border)}
+.seg button{display:inline-flex;align-items:center;gap:6px;height:36px;padding-inline:14px;border-radius:10px;border:0;background:transparent;font-size:14px;font-weight:500;cursor:pointer;color:var(--muted)}
+.seg button.on{background:var(--card);color:var(--foreground);font-weight:600;box-shadow:var(--shadow-sm)}
+.seg button.on .i{color:var(--primary)}
+.seg button:hover:not(.on){color:var(--foreground)}
+/* badges */
+.ttag{display:inline-flex;align-items:center;gap:5px;height:24px;padding-inline:9px;border-radius:999px;font-size:12px;font-weight:600;background:var(--card);color:var(--foreground);border:1.5px solid var(--foreground)}
+.ttag.sale{border-color:var(--primary);color:var(--primary)}
+.ttag.rent{border-color:var(--secondary);color:var(--secondary)}
+.ttag.ex{border-color:var(--ink);color:var(--foreground);background:var(--accent-tint)}
+.vbadge{display:inline-flex;align-items:center;gap:5px;height:24px;padding-inline:8px;border-radius:8px;background:var(--primary-tint);color:var(--primary);font-size:12px;font-weight:600;white-space:nowrap}
+.pind{display:inline-flex;align-items:center;gap:5px;height:24px;padding-inline:8px;border-radius:8px;font-size:12px;font-weight:600;white-space:nowrap}
+.pi-within{background:var(--success-tint);color:var(--success)}
+.pi-below{background:var(--secondary-tint);color:var(--secondary)}
+.pi-above{background:var(--accent-tint);color:var(--warning)}
+.conf{display:inline-flex;align-items:center;gap:4px;margin-inline-start:4px;padding-inline-start:7px;border-inline-start:1px solid currentColor}
+.conft{font-weight:500;font-size:11.5px}
+.bars{display:inline-flex;align-items:flex-end;gap:2px;height:11px}
+.bars i{width:3px;border-radius:1px;background:currentColor;opacity:.3}
+.bars i:nth-child(1){height:5px}.bars i:nth-child(2){height:8px}.bars i:nth-child(3){height:11px}
+.bars i.on{opacity:1}
+.status{display:inline-flex;align-items:center;gap:6px;height:24px;padding-inline:9px;border-radius:999px;font-size:12px;font-weight:600;background:var(--surface);border:1px solid var(--border);color:var(--foreground)}
+.status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.status.s-new{color:var(--secondary)}.status.s-prog{color:var(--warning)}.status.s-ok{color:var(--success)}.status.s-back{color:var(--muted)}
+.status span{color:var(--foreground)}
+/* property card */
+.pc{display:flex;gap:14px;padding:10px;border-radius:16px;background:var(--card);border:1px solid var(--border);transition:border-color .15s,box-shadow .15s,transform .15s;cursor:pointer}
+.pc:hover{border-color:var(--input-border);box-shadow:var(--shadow-md)}
+.pc.sel{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+.pc-img{position:relative;width:150px;flex:none;border-radius:12px;overflow:hidden;align-self:stretch;min-height:132px}
+.phimg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pc-tag{position:absolute;top:8px;inset-inline-start:8px}
+.pc-img .ttag{box-shadow:var(--shadow-sm)}
+.fav{position:absolute;bottom:8px;inset-inline-end:8px;width:32px;height:32px;border-radius:50%;border:0;background:var(--card);color:var(--foreground);display:grid;place-items:center;cursor:pointer;box-shadow:var(--shadow-sm)}
+.fav:hover{color:var(--primary)}
+.pc-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding-block:2px}
+.pc-price{display:flex;align-items:baseline;gap:6px;font-size:21px;font-weight:700;line-height:1.3;color:var(--foreground)}
+.pc-price small{font-size:13px;font-weight:500;color:var(--muted)}
+.pc-title{font-size:15px;font-weight:600;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-loc{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--muted)}
+.facts{display:flex;gap:14px;font-size:13px;color:var(--muted);margin-top:2px}
+.fact{display:inline-flex;align-items:center;gap:5px}
+.pc-foot{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:6px}
+.pc.compact{padding:8px;gap:12px}
+.pc.compact .pc-img{width:108px;min-height:104px}
+.pc.compact .pc-price{font-size:18px}
+.pc.compact .pc-title{font-size:14px}
+.pc.compact .pc-foot .conft{display:none}
+/* map */
+.mapwrap{position:relative;flex:1;min-width:0;overflow:hidden;background:var(--map-land)}
+.mapsvg{position:absolute;inset:0;width:100%;height:100%}
+.ml{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:600;color:var(--map-label);text-shadow:0 0 3px var(--map-land),0 0 3px var(--map-land),0 0 5px var(--map-land);white-space:nowrap;pointer-events:none}
+.pin{position:absolute;transform:translate(-50%,-100%);z-index:2;cursor:pointer;filter:drop-shadow(0 2px 3px rgba(0,0,0,.28))}
+.pin .shape{display:flex;align-items:center;gap:5px;height:30px;padding-inline:10px;font-size:13px;font-weight:700;line-height:1}
+.pin::after{content:"";position:absolute;left:50%;bottom:-5px;width:10px;height:10px;transform:translateX(-50%) rotate(45deg);border-radius:2px;z-index:-1}
+.pin.sale .shape{background:var(--type-sale);color:var(--on-type-sale);border-radius:999px}
+.pin.sale::after{background:var(--type-sale)}
+.pin.rent .shape{background:var(--card);color:var(--type-rent);border:2px solid var(--type-rent);border-radius:8px;height:30px}
+.pin.rent::after{background:var(--card);border:2px solid var(--type-rent);border-top:0;border-inline-start:0;left:50%}
+.pin.ex .shape{background:var(--ink);padding:2px;padding-inline:2px;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,9px 100%,0 50%);height:32px}
+.pin.ex .shape-in{display:flex;align-items:center;gap:5px;height:100%;padding-inline:12px;background:var(--type-exchange);color:var(--on-accent);clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,8px 100%,0 50%)}
+.pin.ex::after{background:var(--ink);bottom:-4px}
+.pin:hover{z-index:6;transform:translate(-50%,-100%) scale(1.08)}
+.pin.active{z-index:7;transform:translate(-50%,-100%) scale(1.15)}
+.pin.active .shape{box-shadow:0 0 0 4px color-mix(in srgb,var(--ring) 32%,transparent)}
+.pin.seen .shape{opacity:.72}
+.cl{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:var(--cluster);color:var(--on-cluster);display:grid;place-items:center;font-weight:700;z-index:2;cursor:pointer;box-shadow:0 0 0 5px color-mix(in srgb,var(--cluster) 24%,transparent),0 0 0 9px color-mix(in srgb,var(--cluster) 10%,transparent),var(--shadow-md);transition:transform .15s}
+.cl:hover{transform:translate(-50%,-50%) scale(1.08)}
+.mctl{position:absolute;z-index:8}
+.mgroup{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-md);overflow:hidden}
+.mgroup button,.mbtn{width:44px;height:44px;border:0;background:var(--card);display:grid;place-items:center;cursor:pointer;color:var(--foreground)}
+.mgroup button+button{border-top:1px solid var(--border)}
+.mbtn{border-radius:12px;border:1px solid var(--border);box-shadow:var(--shadow-md)}
+.mgroup button:hover,.mbtn:hover{background:var(--surface)}
+.mpill{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:999px;padding:5px 6px;padding-inline-start:16px;box-shadow:var(--shadow-md);font-size:13.5px;font-weight:500}
+.tog{width:38px;height:22px;border-radius:11px;background:var(--primary);position:relative;flex:none}
+.tog::after{content:"";position:absolute;top:3px;inset-inline-end:3px;width:16px;height:16px;border-radius:50%;background:var(--on-primary)}
+.tog.off{background:var(--input-border)}.tog.off::after{inset-inline-end:auto;inset-inline-start:3px;background:var(--card)}
+.legend{background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow-md);padding:10px 12px;display:flex;flex-direction:column;gap:8px;font-size:12.5px;font-weight:500}
+.legend .lrow{display:flex;align-items:center;gap:9px}
+.sw{display:inline-grid;place-items:center;width:26px;height:20px;font-size:0}
+.sw.sale{background:var(--type-sale);color:var(--on-type-sale);border-radius:999px}
+.sw.rent{background:var(--card);color:var(--type-rent);border:2px solid var(--type-rent);border-radius:6px}
+.sw.ex{background:var(--type-exchange);color:var(--on-accent);border:2px solid var(--ink);border-radius:4px;clip-path:none;transform:rotate(0)}
+.sw.cl2{background:var(--cluster);border-radius:50%;width:20px}
+.sw .i{width:12px;height:12px}
+.preview{position:absolute;z-index:9;display:flex;gap:12px;padding:8px;border-radius:16px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow-lg)}
+/* list pane */
+.listpane{width:468px;flex:none;display:flex;flex-direction:column;background:var(--surface);border-inline-end:1px solid var(--border);min-height:0}
+.lhead{padding:16px 20px 12px;display:flex;flex-direction:column;gap:10px}
+.crumb{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.crumb b{color:var(--foreground);font-weight:600}
+.lrow2{display:flex;align-items:center;gap:12px}
+.lcount{font-size:18px;font-weight:700}
+.lcount small{font-size:13px;color:var(--muted);font-weight:500;margin-inline-start:6px}
+.sort{display:inline-flex;align-items:center;gap:6px;height:36px;padding-inline:12px;border-radius:10px;border:1.5px solid var(--input-border);background:var(--card);font-size:13.5px;font-weight:500}
+.neutral-note{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--muted);background:var(--card);border:1px dashed var(--border);border-radius:10px;padding:7px 10px}
+.neutral-note .i{color:var(--primary)}
+.lscroll{flex:1;min-height:0;overflow:hidden;padding:4px 16px 16px;display:flex;flex-direction:column;gap:10px}
+.fbar{display:flex;align-items:center;gap:10px;padding:10px 24px;background:var(--card);border-bottom:1px solid var(--border);flex:none}
+.sbox{display:flex;align-items:center;gap:10px;height:46px;border-radius:14px;border:1.5px solid var(--input-border);background:var(--card);padding-inline:14px;width:340px;color:var(--muted);font-size:14.5px}
+.vdiv{width:1px;height:26px;background:var(--border);flex:none}
+.skel{background:linear-gradient(90deg,var(--sk1),var(--sk2),var(--sk1));background-size:200% 100%;animation:shimmer 1.4s linear infinite;border-radius:8px}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}
+/* sheet */
+.sheet{position:absolute;inset-inline:0;bottom:0;background:var(--surface);border-radius:22px 22px 0 0;box-shadow:0 -8px 28px rgba(0,0,0,.16);border-top:1px solid var(--border);z-index:12;display:flex;flex-direction:column;padding:8px 14px 0;gap:8px}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--input-border);margin:2px auto 4px}
+/* card generic */
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px}
+.divider{height:1px;background:var(--border);border:0;margin:0}
+.kicker{font-size:12.5px;font-weight:600;color:var(--muted);letter-spacing:.02em}
+.h1{font-size:28px;line-height:1.35;font-weight:700}
+.h2{font-size:20px;line-height:1.4;font-weight:600}
+.h3{font-size:17px;line-height:1.45;font-weight:600}
+.muted{color:var(--muted)}
+.row{display:flex;align-items:center;gap:10px}
+.empty-ic{width:72px;height:72px;border-radius:50%;background:var(--primary-tint);color:var(--primary);display:grid;place-items:center}
+.cell{padding:0}
+
+
+.doc{max-width:1160px;margin-inline:auto;padding:56px 40px 80px;display:flex;flex-direction:column;gap:40px}
+.doc h1{font-size:44px;line-height:1.15;font-weight:700;letter-spacing:-.01em}
+.doc h2{font-size:26px;line-height:1.25;font-weight:700}
+.doc h3{font-size:18px;font-weight:600;line-height:1.35}
+.doc p,.doc li{font-size:16px;line-height:1.65;max-width:72ch}
+.doc ul{margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:6px}
+.eyebrow{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--primary)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:20px}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px}
+.box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:22px 24px;display:flex;flex-direction:column;gap:10px}
+.box.good{border-top:4px solid var(--success)}
+.box.bad{border-top:4px solid var(--warning)}
+.verdict{background:var(--primary-tint);border-radius:18px;padding:26px 30px;display:flex;flex-direction:column;gap:10px}
+.sw2{display:flex;align-items:center;gap:10px}
+.sw2 i{width:28px;height:28px;border-radius:8px;border:1px solid rgba(128,128,128,.4);flex:none;display:block}
+.tt{width:100%;border-collapse:collapse;font-size:13.5px;background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.tt th{text-align:start;padding:10px 14px;font-size:12.5px;color:var(--muted);background:var(--surface);border-bottom:1px solid var(--border);font-weight:600}
+.tt td{padding:7px 14px;border-bottom:1px solid var(--border);vertical-align:middle}
+.tt tr:last-child td{border-bottom:0}
+.tt code,.code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+.hex{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;color:var(--foreground)}
+.demo{border:1px solid var(--border);border-radius:16px;padding:18px;background:var(--surface);display:flex;flex-direction:column;gap:12px}
+.pre{background:var(--ink);color:#E8EEF2;border-radius:14px;padding:18px 20px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.7;white-space:pre;overflow:auto;direction:ltr;text-align:left}
+.tag{display:inline-flex;align-items:center;height:24px;padding-inline:10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--surface);border:1px solid var(--border)}
+.minibar{display:flex;align-items:center;gap:10px;height:44px;border-radius:10px;padding-inline:12px;background:var(--header);color:var(--on-header);font-size:13px}
+.prev{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--border);background:var(--background);color:var(--foreground);padding:12px;display:flex;flex-direction:column;gap:12px}
+.pinrow{position:relative;height:62px;background:var(--map-land);border-radius:10px;overflow:hidden}
+.pinrow .pin,.pinrow .cl{top:70%}
+
+</style>
+</helmet>
+<div class="app en" dir="ltr" lang="en" style="--background:#F4F6F7;--surface:#FAFBFB;--card:#FFFFFF;--border:#DAE1E5;--foreground:#15202B;--muted:#4E5A65;--primary:#0B6A7A;--primary-hover:#08525F;--on-primary:#FFFFFF;--secondary:#3556C7;--secondary-hover:#2644A3;--on-secondary:#FFFFFF;--accent:#F2A93B;--accent-hover:#E39A28;--on-accent:#1B1300;--header:#154E75;--on-header:#FFFFFF;--success:#1F7A52;--error:#B3261E;--warning:#8A5A00;--input-border:#66737E;--ring:#0B6A7A;--primary-tint:#DFF0F2;--secondary-tint:#E7ECFB;--accent-tint:#FCEFD4;--success-tint:#E1F2EA;--ink:#15202B;--cluster:#154E75;--on-cluster:#FFFFFF;--map-land:#EEF1EF;--map-road:#FFFFFF;--map-casing:#D5DCD9;--map-label:#44505A;--shadow-sm:0 1px 2px rgba(16,32,43,.07);--shadow-md:0 4px 14px rgba(16,32,43,.10);--shadow-lg:0 14px 34px rgba(16,32,43,.18);--sk1:#E7ECEE;--sk2:#F3F6F7;--ph0a:#DCE9EE;--ph0b:#9DB8C6;--ph0c:#F4F8FA;--ph1a:#EADFD2;--ph1b:#C2A98E;--ph1c:#FAF5EE;--ph2a:#DDE6DA;--ph2b:#9DB59A;--ph2c:#F4F8F2;--map-water:#CCE2EC;--map-green:#DDEADB;--type-sale:var(--primary);--on-type-sale:var(--on-primary);--type-rent:var(--secondary);--type-exchange:var(--accent);--pin-text:var(--foreground);min-height:100vh"><div class="doc">
+<header style="display:flex;flex-direction:column;gap:12px"><span class="eyebrow">AQAR visual redesign · Part 3 of 3</span><h1>Design system summary</h1><p class="muted" style="font-size:18px">For developers. Direction B, light and dark. Existing token names are unchanged; the new ones below are additive.</p></header>
+<section style="display:flex;flex-direction:column;gap:14px"><h2>1. Tokens</h2><p>Values for the 22 existing tokens are in the Direction B table on the previous artboard. <b>New tokens</b> (add these; all are referenced by the screens):</p><table class="tt"><thead><tr><th>Token</th><th>Light</th><th>Dark</th><th>Purpose</th></tr></thead><tbody><tr><td><code>--input-border</code></td><td class="hex">#66737E</td><td class="hex">#7D8B96</td><td class="muted">Input, select and checkbox borders. ≥3:1 on card and background</td></tr><tr><td><code>--ring</code></td><td class="hex">#0B6A7A</td><td class="hex">#4CC2D1</td><td class="muted">Focus ring (2px + 3px halo). ≥3:1 on all surfaces</td></tr><tr><td><code>--primary-tint</code></td><td class="hex">#DFF0F2</td><td class="hex">#12363C</td><td class="muted">Selected chips, verified badge, empty-state icon (text uses primary, 5.3:1 / 6.1:1)</td></tr><tr><td><code>--secondary-tint</code></td><td class="hex">#E7ECFB</td><td class="hex">#1C2447</td><td class="muted">“Below range” indicator, rent highlights</td></tr><tr><td><code>--accent-tint</code></td><td class="hex">#FCEFD4</td><td class="hex">#33260C</td><td class="muted">Exchange tag, “above range” indicator, dev-only panel</td></tr><tr><td><code>--success-tint</code></td><td class="hex">#E1F2EA</td><td class="hex">#12301F</td><td class="muted">“Within range” indicator</td></tr><tr><td><code>--ink</code></td><td class="hex">#15202B</td><td class="hex">#0E1418</td><td class="muted">Outline on exchange pins and anything that sits on amber</td></tr><tr><td><code>--cluster / on-cluster</code></td><td class="hex">#154E75 / #FFFFFF</td><td class="hex">#DCE8EE / #0E1418</td><td class="muted">Neutral cluster discs. Not a listing colour</td></tr><tr><td><code>--type-sale · type-rent · type-exchange</code></td><td class="hex">= primary · secondary · accent</td><td class="hex">= primary · secondary · accent</td><td class="muted">Aliases so listing colours can diverge from UI colours later without touching components</td></tr><tr><td><code>--map-land · map-road · map-casing · map-label</code></td><td class="hex">#EEF1EF · #FFFFFF · #D5DCD9 · #44505A</td><td class="hex">#121B21 · #1D2A33 · #0C1317 · #A9B6BF</td><td class="muted">Custom basemap style (plus map-water, map-green already in the table)</td></tr><tr><td><code>--shadow-sm · md · lg</code></td><td class="hex">0 1 2 / 0 4 14 / 0 14 34, ink at 7–18%</td><td class="hex">darker, 40–60% black</td><td class="muted">Elevation. Dark theme leans on borders too</td></tr><tr><td><code>--sk1 · sk2</code></td><td class="hex">#E7ECEE · #F3F6F7</td><td class="hex">#1F2B33 · #27353F</td><td class="muted">Skeleton shimmer stops</td></tr></tbody></table>
+<h3>Copy-paste CSS variables</h3><div class="pre">:root {
+  --background: #F4F6F7;
+  --surface: #FAFBFB;
+  --card: #FFFFFF;
+  --border: #DAE1E5;
+  --foreground: #15202B;
+  --muted: #4E5A65;
+  --primary: #0B6A7A;
+  --primary-hover: #08525F;
+  --on-primary: #FFFFFF;
+  --secondary: #3556C7;
+  --secondary-hover: #2644A3;
+  --on-secondary: #FFFFFF;
+  --accent: #F2A93B;
+  --accent-hover: #E39A28;
+  --on-accent: #1B1300;
+  --header: #154E75;
+  --on-header: #FFFFFF;
+  --success: #1F7A52;
+  --error: #B3261E;
+  --warning: #8A5A00;
+  --input-border: #66737E;
+  --ring: #0B6A7A;
+  --primary-tint: #DFF0F2;
+  --secondary-tint: #E7ECFB;
+  --accent-tint: #FCEFD4;
+  --success-tint: #E1F2EA;
+  --ink: #15202B;
+  --cluster: #154E75;
+  --on-cluster: #FFFFFF;
+  --map-land: #EEF1EF;
+  --map-road: #FFFFFF;
+  --map-casing: #D5DCD9;
+  --map-label: #44505A;
+  --shadow-sm: 0 1px 2px rgba(16,32,43,.07);
+  --shadow-md: 0 4px 14px rgba(16,32,43,.10);
+  --shadow-lg: 0 14px 34px rgba(16,32,43,.18);
+  --sk1: #E7ECEE;
+  --sk2: #F3F6F7;
+  --ph0a: #DCE9EE;
+  --ph0b: #9DB8C6;
+  --ph0c: #F4F8FA;
+  --ph1a: #EADFD2;
+  --ph1b: #C2A98E;
+  --ph1c: #FAF5EE;
+  --ph2a: #DDE6DA;
+  --ph2b: #9DB59A;
+  --ph2c: #F4F8F2;
+  --map-water: #CCE2EC;
+  --map-green: #DDEADB;
+  --type-sale: var(--primary);
+  --on-type-sale: var(--on-primary);
+  --type-rent: var(--secondary);
+  --type-exchange: var(--accent);
+  --pin-text: var(--foreground);
+}
+[data-theme="dark"] {
+  --background: #0E1418;
+  --surface: #141C21;
+  --card: #1A242B;
+  --border: #2A3842;
+  --foreground: #EAF0F2;
+  --muted: #9BA8B2;
+  --primary: #4CC2D1;
+  --primary-hover: #6AD0DC;
+  --on-primary: #06242A;
+  --secondary: #8FA6F2;
+  --secondary-hover: #AABBF6;
+  --on-secondary: #0B1233;
+  --accent: #F2A93B;
+  --accent-hover: #F6BB5C;
+  --on-accent: #1B1300;
+  --header: #0D2434;
+  --on-header: #FFFFFF;
+  --success: #4CC38A;
+  --error: #FF8A80;
+  --warning: #F2B24A;
+  --input-border: #7D8B96;
+  --ring: #4CC2D1;
+  --primary-tint: #12363C;
+  --secondary-tint: #1C2447;
+  --accent-tint: #33260C;
+  --success-tint: #12301F;
+  --ink: #0E1418;
+  --cluster: #DCE8EE;
+  --on-cluster: #0E1418;
+  --map-land: #121B21;
+  --map-road: #1D2A33;
+  --map-casing: #0C1317;
+  --map-label: #A9B6BF;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,.4);
+  --shadow-md: 0 6px 18px rgba(0,0,0,.45);
+  --shadow-lg: 0 16px 40px rgba(0,0,0,.6);
+  --sk1: #1F2B33;
+  --sk2: #27353F;
+  --ph0a: #1E3140;
+  --ph0b: #3C5F78;
+  --ph0c: #9FC0D6;
+  --ph1a: #33291D;
+  --ph1b: #6E5A44;
+  --ph1c: #CDB79A;
+  --ph2a: #1F2F25;
+  --ph2b: #46664F;
+  --ph2c: #A8C7AE;
+  --map-water: #14283A;
+  --map-green: #172A21;
+  --type-sale: var(--primary);
+  --on-type-sale: var(--on-primary);
+  --type-rent: var(--secondary);
+  --type-exchange: var(--accent);
+  --pin-text: var(--foreground);
+}</div></section>
+<section style="display:flex;flex-direction:column;gap:14px"><h2>2. Type scale</h2><p>IBM Plex Sans Arabic (Arabic and the default) and IBM Plex Sans (English), weights 400–700, self-hosted woff2. Western digits everywhere, always <code>font-variant-numeric: tabular-nums</code> on prices, counts and tables. Arabic gets about 8% more line-height than Latin.</p><table class="tt"><thead><tr><th>Token</th><th>Size / line</th><th>Weight</th><th>Sample</th><th>Use</th></tr></thead><tbody><tr><td><code>display</code></td><td class="num">32 / 40</td><td class="num">700</td><td><span style="font-size:32px;line-height:1.3;font-weight:700" dir="rtl" lang="ar">شقة في دابوق 119,000</span></td><td class="muted">Hero headings, empty states</td></tr><tr><td><code>h1</code></td><td class="num">28 / 38</td><td class="num">700</td><td><span style="font-size:28px;line-height:1.3;font-weight:700" dir="rtl" lang="ar">شقة في دابوق 119,000</span></td><td class="muted">Page title (Arabic 28/40)</td></tr><tr><td><code>h2</code></td><td class="num">20 / 28</td><td class="num">600</td><td><span style="font-size:20px;line-height:1.3;font-weight:600" dir="rtl" lang="ar">شقة في دابوق 119,000</span></td><td class="muted">Section titles</td></tr><tr><td><code>h3</code></td><td class="num">17 / 26</td><td class="num">600</td><td><span style="font-size:17px;line-height:1.3;font-weight:600" dir="rtl" lang="ar">شقة في دابوق 119,000</span></td><td class="muted">Card titles, panel titles</td></tr><tr><td><code>price-lg</code></td><td class="num">36 / 44</td><td class="num">700</td><td><span style="font-size:36px;line-height:1.3;font-weight:700" dir="rtl" lang="ar">شقة في دابوق 119,000</span></td><td class="muted">Listing price (tabular)</td></tr><tr><td><code>price</code></td><td class="num">21 / 28</td><td class="num">700</td><td><span style="font-size:21px;line-height:1.3;font-weight:700" dir="rtl" lang="ar">شقة في دابوق 119,000</span></td><td class="muted">Card price (tabular)</td></tr><tr><td><code>body</code></td><td class="num">15 / 24</td><td class="num">400</td><td><span style="font-size:15px;line-height:1.3;font-weight:400" dir="rtl" lang="ar">شقة في دابوق 119,000</span></td><td class="muted">Default text. Arabic long text 16 / 28</td></tr><tr><td><code>small</code></td><td class="num">13 / 20</td><td class="num">400–500</td><td><span style="font-size:13px;line-height:1.3;font-weight:400" dir="rtl" lang="ar">شقة في دابوق 119,000</span></td><td class="muted">Meta, helper text, table cells</td></tr><tr><td><code>caption</code></td><td class="num">12 / 16</td><td class="num">500–600</td><td><span style="font-size:12px;line-height:1.3;font-weight:500" dir="rtl" lang="ar">شقة في دابوق 119,000</span></td><td class="muted">Badges, pin labels, axis. Never below 12</td></tr></tbody></table></section>
+<section class="two"><div style="display:flex;flex-direction:column;gap:14px"><h2>3. Spacing</h2><p>4px base. Component padding 12–16, card gap 10–12, section gap 20–24, page gutters 24 (16 on mobile).</p><div style="display:flex;flex-direction:column;gap:6px"><div class="row" style="gap:12px"><code style="width:60px" class="code">space-0</code><span class="num" style="width:36px">2px</span><span style="height:12px;width:6px;background:var(--primary);border-radius:3px;display:block"></span></div><div class="row" style="gap:12px"><code style="width:60px" class="code">space-1</code><span class="num" style="width:36px">4px</span><span style="height:12px;width:12px;background:var(--primary);border-radius:3px;display:block"></span></div><div class="row" style="gap:12px"><code style="width:60px" class="code">space-2</code><span class="num" style="width:36px">8px</span><span style="height:12px;width:24px;background:var(--primary);border-radius:3px;display:block"></span></div><div class="row" style="gap:12px"><code style="width:60px" class="code">space-3</code><span class="num" style="width:36px">12px</span><span style="height:12px;width:36px;background:var(--primary);border-radius:3px;display:block"></span></div><div class="row" style="gap:12px"><code style="width:60px" class="code">space-4</code><span class="num" style="width:36px">16px</span><span style="height:12px;width:48px;background:var(--primary);border-radius:3px;display:block"></span></div><div class="row" style="gap:12px"><code style="width:60px" class="code">space-5</code><span class="num" style="width:36px">20px</span><span style="height:12px;width:60px;background:var(--primary);border-radius:3px;display:block"></span></div><div class="row" style="gap:12px"><code style="width:60px" class="code">space-6</code><span class="num" style="width:36px">24px</span><span style="height:12px;width:72px;background:var(--primary);border-radius:3px;display:block"></span></div><div class="row" style="gap:12px"><code style="width:60px" class="code">space-7</code><span class="num" style="width:36px">32px</span><span style="height:12px;width:96px;background:var(--primary);border-radius:3px;display:block"></span></div><div class="row" style="gap:12px"><code style="width:60px" class="code">space-8</code><span class="num" style="width:36px">40px</span><span style="height:12px;width:120px;background:var(--primary);border-radius:3px;display:block"></span></div><div class="row" style="gap:12px"><code style="width:60px" class="code">space-9</code><span class="num" style="width:36px">48px</span><span style="height:12px;width:144px;background:var(--primary);border-radius:3px;display:block"></span></div><div class="row" style="gap:12px"><code style="width:60px" class="code">space-10</code><span class="num" style="width:36px">64px</span><span style="height:12px;width:192px;background:var(--primary);border-radius:3px;display:block"></span></div></div></div>
+<div style="display:flex;flex-direction:column;gap:14px"><h2>4. Radii</h2><div style="display:flex;flex-wrap:wrap;gap:18px"><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start"><div style="width:88px;height:64px;background:var(--surface);border:1.5px solid var(--primary);border-radius:6px"></div><code class="code">radius-xs · 6</code><span class="help" style="max-width:150px">tags, kbd, checkbox</span></div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start"><div style="width:88px;height:64px;background:var(--surface);border:1.5px solid var(--primary);border-radius:10px"></div><code class="code">radius-sm · 10</code><span class="help" style="max-width:150px">inputs, small buttons, table controls</span></div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start"><div style="width:88px;height:64px;background:var(--surface);border:1.5px solid var(--primary);border-radius:12px"></div><code class="code">radius-md · 12</code><span class="help" style="max-width:150px">buttons, inputs (default), image corners</span></div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start"><div style="width:88px;height:64px;background:var(--surface);border:1.5px solid var(--primary);border-radius:16px"></div><code class="code">radius-lg · 16</code><span class="help" style="max-width:150px">cards, panels, preview card</span></div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start"><div style="width:88px;height:64px;background:var(--surface);border:1.5px solid var(--primary);border-radius:22px"></div><code class="code">radius-xl · 22</code><span class="help" style="max-width:150px">bottom sheet, modals</span></div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start"><div style="width:88px;height:64px;background:var(--surface);border:1.5px solid var(--primary);border-radius:999px"></div><code class="code">radius-full · 999</code><span class="help" style="max-width:150px">chips, pills, sale pins</span></div></div><h2 style="margin-top:12px">5. Shadows</h2><div style="display:flex;flex-wrap:wrap;gap:22px;padding:8px"><div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start"><div style="width:140px;height:80px;background:var(--card);border-radius:16px;box-shadow:var(--shadow-sm)"></div><code class="code">shadow-sm</code><span class="help">resting cards, fav button</span></div><div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start"><div style="width:140px;height:80px;background:var(--card);border-radius:16px;box-shadow:var(--shadow-md)"></div><code class="code">shadow-md</code><span class="help">hover cards, map controls, preview</span></div><div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start"><div style="width:140px;height:80px;background:var(--card);border-radius:16px;box-shadow:var(--shadow-lg)"></div><code class="code">shadow-lg</code><span class="help">modal, popover, bottom sheet</span></div></div></div></section>
+<section style="display:flex;flex-direction:column;gap:16px"><h2>6. Components</h2><div class="two">
+<div class="box"><h3>Buttons</h3><div class="demo" style="background:var(--background)"><div class="row" style="flex-wrap:wrap;gap:10px"><span class="btn btn-primary">Primary</span><span class="btn btn-outline">Outline</span><span class="btn btn-accent"><svg class="i " width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>Add listing</span><span class="btn btn-ghost">Ghost</span><span class="btn btn-danger">Reject</span><span class="btn btn-primary btn-sm">Small 36</span><span class="btn btn-primary btn-lg">Large 52</span></div></div><ul><li>Heights 36 / 44 / 52; touch target never below 44 on mobile (use <code>btn</code> default).</li><li>One primary per view. Accent is only “Add listing”.</li><li>Hover: darken to <code>-hover</code>; active: 1px press; focus: ring.</li><li>Loading: replace label with a 16px spinner, keep width.</li></ul></div>
+<div class="box"><h3>Chips and segmented control</h3><div class="demo" style="background:var(--background)"><div class="row" style="flex-wrap:wrap;gap:8px"><span class="chip">Price <svg class="i " width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span><span class="chip on"><svg class="i " width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>3+ beds</span><span class="seg"><button class="on" type="button">All</button><button type="button"><svg class="i " width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>Sale</button><button type="button"><svg class="i " width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"></circle><path d="m21 2-9.6 9.6"></path><path d="m15.5 7.5 3 3L22 7l-3-3"></path></svg>Rent</button><button type="button"><svg class="i " width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 4 7l4 4"></path><path d="M4 7h16"></path><path d="m16 21 4-4-4-4"></path><path d="M20 17H4"></path></svg>Exchange</button></span></div></div><ul><li>Selected chips show a check and a tint, so they do not rely on colour alone.</li><li>Chip border is decorative (text identifies it); inputs use <code>input-border</code>.</li><li>Filter chips with a value show it in the label (“3+ beds”) and open a popover.</li></ul></div>
+<div class="box"><h3>Inputs</h3><div class="demo" style="background:var(--background)"><div class="three"><div class="field"><span class="lbl">Default</span><div class="inp"><span class="ph">Placeholder</span></div></div><div class="field"><span class="lbl">Focused</span><div class="inp foc"><span class="v">110</span><span class="suf">m²</span></div></div><div class="field"><span class="lbl">Error</span><div class="inp" style="border-color:var(--error)"><span class="v">-5</span></div><span class="help" style="color:var(--error);display:flex;gap:5px;align-items:center"><svg class="i " width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4M12 17h.01"></path></svg>Enter a positive number</span></div></div></div><ul><li>46px tall, radius 12, 1.5px <code>input-border</code> (≥4.5:1).</li><li>Focus: border <code>ring</code> plus 3px halo at 28%. Error: border <code>error</code>, icon and text message.</li><li>Numeric fields: suffix unit, tabular figures, LTR digits inside RTL.</li></ul></div>
+<div class="box"><h3>Badges and status</h3><div class="demo" style="background:var(--background)"><div class="row" style="flex-wrap:wrap;gap:8px"><span class="ttag sale"><svg class="i " width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>For sale</span></span><span class="ttag rent"><svg class="i " width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"></circle><path d="m21 2-9.6 9.6"></path><path d="m15.5 7.5 3 3L22 7l-3-3"></path></svg><span>For rent</span></span><span class="ttag ex"><svg class="i " width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 4 7l4 4"></path><path d="M4 7h16"></path><path d="m16 21 4-4-4-4"></path><path d="M20 17H4"></path></svg><span>Exchange</span></span><span class="vbadge"><svg class="i " width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg><span>Visited by AQAR</span></span><span class="pind pi-within"><svg class="i " width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg><span>Within range</span><span class="conf" title="High confidence"><span class="bars"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="conft">High confidence</span></span></span><span class="pind pi-below"><svg class="i " width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path></svg><span>Below range</span><span class="conf" title="Medium confidence"><span class="bars"><i class="on"></i><i class="on"></i><i class=""></i></span><span class="conft">Medium confidence</span></span></span><span class="pind pi-above"><svg class="i " width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg><span>Above range</span><span class="conf" title="Low confidence"><span class="bars"><i class="on"></i><i class=""></i><i class=""></i></span><span class="conft">Low confidence</span></span></span><span class="status s-new"><span>New</span></span><span class="status s-prog"><span>In review</span></span><span class="status s-ok"><span>Approved</span></span><span class="status s-back"><span>Returned</span></span></div></div><ul><li>Type tag always has icon + label. Price indicator always has icon + text + 3-bar confidence glyph.</li><li>Verified badge is identical for every reviewed listing, so it cannot read as a paid upgrade.</li><li>Status uses a dot plus text; colours are never the only cue.</li></ul></div>
+<div class="box"><h3>Pins and clusters</h3><div class="demo" style="background:var(--background)"><div class="pinrow" style="height:84px"><div class="pin sale" style="left:10%;top:75%"><span class="shape"><svg class="i " width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span class="num">119K</span></span></div><div class="pin sale active" style="left:24%;top:75%"><span class="shape"><svg class="i " width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span class="num">119K</span></span></div><div class="pin rent" style="left:40%;top:75%"><span class="shape"><svg class="i " width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"></circle><path d="m21 2-9.6 9.6"></path><path d="m15.5 7.5 3 3L22 7l-3-3"></path></svg><span class="num">18K</span></span></div><div class="pin ex" style="left:56%;top:75%"><span class="shape"><span class="shape-in"><svg class="i " width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 4 7l4 4"></path><path d="M4 7h16"></path><path d="m16 21 4-4-4-4"></path><path d="M20 17H4"></path></svg><span class="num">85K</span></span></span></div><div class="cl" style="left:72%;top:50%;width:36px;height:36px;font-size:13px"><span class="num">7</span></div><div class="cl" style="left:90%;top:50%;width:58px;height:58px;font-size:16px"><span class="num">162</span></div></div><span class="help">Default sale · selected sale · rent · exchange · clusters (<code>&lt;10</code>: 36px, <code>&lt;50</code>: 44px, <code>50+</code>: 58px)</span></div><ul><li>Sale: solid pill + home. Rent: card fill, 2px outline, 8px radius + key. Exchange: ink outline hexagon, amber fill + swap.</li><li>Pin text is the compact price (119K). Selected: 1.15 scale, 4px ring halo, always on top. Visited pins fade to 72%.</li><li>Clusters are neutral <code>cluster</code> discs with a two-step halo; they never take a type colour.</li><li>Above zoom 15 switch clusters to pins; cap simultaneous labelled pins to about 40 and collapse the rest to dots.</li></ul></div>
+<div class="box"><h3>Property card</h3><div class="demo" style="background:var(--background)"><div style="max-width:440px"><article class="pc sel"><div class="pc-img"><svg class="phimg " viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice" role="img" aria-label="" style="background:var(--ph0a)"><rect x="20" y="30" width="80" height="60" rx="2" style="fill:var(--ph0b)"></rect><rect x="28" y="38" width="14" height="10" rx="1" style="fill:var(--ph0c)"></rect><rect x="50" y="38" width="14" height="10" rx="1" style="fill:var(--ph0c)"></rect><rect x="72" y="38" width="14" height="10" rx="1" style="fill:var(--ph0c)"></rect><rect x="28" y="56" width="14" height="10" rx="1" style="fill:var(--ph0c)"></rect><rect x="50" y="56" width="14" height="10" rx="1" style="fill:var(--ph0c)"></rect><rect x="72" y="56" width="14" height="10" rx="1" style="fill:var(--ph0c)"></rect><rect x="28" y="74" width="14" height="10" rx="1" style="fill:var(--ph0c)"></rect><rect x="50" y="74" width="14" height="10" rx="1" style="fill:var(--ph0c)"></rect><rect x="72" y="74" width="14" height="10" rx="1" style="fill:var(--ph0c)"></rect></svg><span class="pc-tag"><span class="ttag sale"><svg class="i " width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>For sale</span></span></span><button class="fav" type="button" aria-label="Save"><svg class="i " width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg></button></div>
+<div class="pc-body"><div class="pc-price"><span class="num">119,000</span><small>JOD</small></div><h3 class="pc-title">3-bedroom apartment in Dabouq</h3><div class="pc-loc"><svg class="i " width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle></svg><span>Dabouq, Amman</span></div><div class="facts"><span class="fact"><svg class="i " width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8"></path><path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"></path><path d="M12 4v6"></path><path d="M2 18h20"></path></svg><span class="num">3</span></span><span class="fact"><svg class="i " width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6 6.5 3.5a1.5 1.5 0 0 0-1-.5C4.683 3 4 3.683 4 4.5V17a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"></path><line x1="10" x2="8" y1="5" y2="7"></line><line x1="2" x2="22" y1="12" y2="12"></line><line x1="7" x2="7" y1="19" y2="21"></line><line x1="17" x2="17" y1="19" y2="21"></line></svg><span class="num">2</span></span><span class="fact"><svg class="i " width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" x2="14" y1="3" y2="10"></line><line x1="3" x2="10" y1="21" y2="14"></line></svg><span class="num">110</span> m²</span></div><div class="pc-foot"><span class="pind pi-within"><svg class="i " width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg><span>Within range</span><span class="conf" title="High confidence"><span class="bars"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="conft">High confidence</span></span></span><span class="vbadge"><svg class="i " width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg><span>Visited</span></span></div></div></article></div></div><ul><li>Horizontal, 150px image, 10px padding, radius 16. Price (21/700), one-line title, location, 3 facts, one footer row.</li><li>Hover: border to <code>input-border</code> + shadow-md and the matching map pin pulses. Selected: 1px primary border.</li><li>Max two badges in the footer. Never a coloured price, ribbon, or “featured” treatment.</li></ul></div>
+<div class="box"><h3>Skeleton and bottom sheet</h3><div class="demo" style="background:var(--background)"><div class="row" style="gap:12px;max-width:440px"><div class="skel" style="width:108px;height:96px;border-radius:12px"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div class="skel" style="height:20px;width:55%"></div><div class="skel" style="height:14px;width:90%"></div><div class="skel" style="height:12px;width:40%"></div></div></div></div><ul><li>Skeleton uses the card layout with shimmer 1.4s linear; disabled under <code>prefers-reduced-motion</code>.</li><li>Bottom sheet: radius 22 top, grab handle, three snaps: peek 96px (count + sort), half 352px (two cards), full (list only, map hidden). Spring 280ms, no overshoot above 4%.</li><li>Sheet content scrolls only at full snap; at peek/half dragging the sheet moves the sheet.</li></ul></div>
+</div></section>
+<section style="display:flex;flex-direction:column;gap:16px"><h2>7. Improvements and guidance</h2><div class="three">
+<div class="box"><h3>Spacing and density</h3><ul><li>Two densities: <b>comfortable</b> (public, 10px card padding, 12 gaps) and <b>compact</b> (back office, 52px rows → 40px option).</li><li>Public list pane 468px (was 540); cards go from vertical 2-up to horizontal 1-up, which doubles scanned items per screen.</li><li>Filter bar is one 66px row; secondary filters move behind “More filters”.</li></ul></div>
+<div class="box"><h3>Typography</h3><ul><li>Price is the largest number on a card, in foreground, 700. Colour is never used to emphasise it.</li><li>Section titles 600, not 700, to keep weight for prices.</li><li>Arabic: no letter-spacing, no italics, no uppercase; line-height 1.6.</li></ul></div>
+<div class="box"><h3>Icons</h3><ul><li>lucide only, 1.75px stroke, 16 inline / 18 buttons / 24 nav. Icons always pair with text except map controls and close.</li><li>Listing types have fixed glyphs: house, key, swap arrows. Directional icons mirror in RTL (<code>.mir</code>); phone, heart, search do not.</li><li>No emoji and no filled-colour icons.</li></ul></div>
+<div class="box"><h3>Micro-interactions</h3><ul><li>Hover card → pin lifts 8% and halo appears (and the reverse). 120ms ease-out.</li><li>Pin select → card scrolls into view, pin scales 1.15 over 160ms.</li><li>Skeletons for list and sheet; map shows a thin 2px progress line under the filter bar.</li><li>Price indicator bar animates marker in once (400ms); no looping animation anywhere.</li><li>All motion off under <code>prefers-reduced-motion</code>.</li></ul></div>
+<div class="box"><h3>Making the map page less crowded</h3><ul><li>Clusters neutral, pins are small price pills; only the selected pin is large.</li><li>Filter bar reduced to type, price, beds, category + “More filters”. Draw area and search-as-I-move merge into one centred pill.</li><li>Legend is collapsed by default (shown expanded here to document the marks).</li><li>Province dropdown becomes a breadcrumb; “no paid ranking” is one calm line, not a banner.</li><li>Preview card replaces popups; only one floating card at a time.</li></ul></div>
+<div class="box"><h3>Neutrality and accessibility rules</h3><ul><li>No gold borders, stars, ribbons, glows or larger cards for any listing.</li><li>Listing types distinguishable by shape, icon and label, with colour as a third cue.</li><li>Text ≥4.5:1, input borders and rings ≥3:1; amber is never text; map pins that use amber carry an ink outline.</li><li>Full RTL by logical properties (<code>inline-start/end</code>); map geometry is never mirrored; digits stay Western.</li></ul></div></div></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":5200}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

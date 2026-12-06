@@ -594,7 +594,7 @@ exports[`notification rendering (all kinds, ar and en) > listing_edited_by_staff
 {
   "ar/entityOnly": {
     "fields": null,
-    "heading": "عدّل فريق عقار إعلانك «Villa»",
+    "heading": "عدّل فريق ⁨Aqarest⁩ إعلانك «Villa»",
     "link": {
       "label": "عرض الإعلان",
       "to": "/ar/property/9",
@@ -603,7 +603,7 @@ exports[`notification rendering (all kinds, ar and en) > listing_edited_by_staff
   },
   "ar/full": {
     "fields": "المطلوب تعديله: السعر، الصور",
-    "heading": "عدّل فريق عقار إعلانك «شقة في عبدون»",
+    "heading": "عدّل فريق ⁨Aqarest⁩ إعلانك «شقة في عبدون»",
     "link": {
       "label": "عرض الإعلان",
       "to": "/ar/property/12",
@@ -612,13 +612,13 @@ exports[`notification rendering (all kinds, ar and en) > listing_edited_by_staff
   },
   "ar/minimal": {
     "fields": null,
-    "heading": "عدّل فريق عقار إعلانك «(بلا عنوان)»",
+    "heading": "عدّل فريق ⁨Aqarest⁩ إعلانك «(بلا عنوان)»",
     "link": null,
     "reason": null,
   },
   "en/entityOnly": {
     "fields": null,
-    "heading": "AQAR edited your listing “Villa”",
+    "heading": "Aqarest edited your listing “Villa”",
     "link": {
       "label": "View the listing",
       "to": "/en/property/9",
@@ -627,7 +627,7 @@ exports[`notification rendering (all kinds, ar and en) > listing_edited_by_staff
   },
   "en/full": {
     "fields": "To change: Price, Photos",
-    "heading": "AQAR edited your listing “Apartment in Abdoun”",
+    "heading": "Aqarest edited your listing “Apartment in Abdoun”",
     "link": {
       "label": "View the listing",
       "to": "/en/property/12",
@@ -636,7 +636,7 @@ exports[`notification rendering (all kinds, ar and en) > listing_edited_by_staff
   },
   "en/minimal": {
     "fields": null,
-    "heading": "AQAR edited your listing “(no title)”",
+    "heading": "Aqarest edited your listing “(no title)”",
     "link": null,
     "reason": null,
   },

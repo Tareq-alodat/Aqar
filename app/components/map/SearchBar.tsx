@@ -148,7 +148,7 @@ export function SearchBox({ country, q, onSearch, onLocation }: SearchBoxProps) 
           setActive(-1);
         }}
         onKeyDown={onKeyDown}
-        className="h-10 w-full rounded-full border border-muted bg-background ps-9 pe-9 text-sm placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+        className="h-10 w-full rounded-full border border-input-border bg-background ps-9 pe-9 text-sm placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
       />
       {text && (
         <button

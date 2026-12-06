@@ -79,7 +79,7 @@ export default function PriceProposal() {
           </div>
           <div>
             <dt className="text-muted">{t("proposals.lister.proposed")}</dt>
-            <dd className="text-lg font-semibold text-primary-text">
+            <dd className="text-lg font-semibold text-foreground tabular-nums">
               <bdi>{price(p.proposedPrice)}</bdi>
             </dd>
           </div>

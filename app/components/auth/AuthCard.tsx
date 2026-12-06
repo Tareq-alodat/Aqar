@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { TFunction } from "~/kernel";
+import { StackedLockup, type TFunction } from "~/kernel";
 import { PASSWORD_MAX, PASSWORD_MIN, type AuthErrorCode } from "~/shared/schemas/auth";
 
 /** Translated text for an auth error code. */
@@ -7,10 +7,11 @@ export function authErrorText(t: TFunction, code: AuthErrorCode | undefined): st
   return code ? t(`auth.errors.${code}`, { min: PASSWORD_MIN, max: PASSWORD_MAX }) : undefined;
 }
 
-/** Centered card for the login/register forms. */
-export function AuthCard({ heading, error, children, footer }: { heading: string; error?: string | undefined; children: ReactNode; footer?: ReactNode }) {
+/** Centered card for the login/register forms; `brand` shows the stacked Aqarest lockup above it (login). */
+export function AuthCard({ heading, error, children, footer, brand = false }: { heading: string; error?: string | undefined; children: ReactNode; footer?: ReactNode; brand?: boolean }) {
   return (
-    <div className="flex flex-1 items-start justify-center px-4 py-10 sm:items-center">
+    <div className="flex flex-1 flex-col items-center justify-start gap-6 px-4 py-10 sm:justify-center">
+      {brand && <StackedLockup />}
       <div className="w-full max-w-sm rounded-2xl border border-border bg-surface p-6 shadow-lg">
         <h1 className="mb-5 text-xl font-bold">{heading}</h1>
         {error && (

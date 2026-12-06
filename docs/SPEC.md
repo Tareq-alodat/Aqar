@@ -1,4 +1,4 @@
-# AQAR (عقار) — Product & Technical Specification
+# Aqarest — Product & Technical Specification
 
 Map-based real estate website for Jordan and the Gulf, Arabic-first (RTL) with English (LTR).
 
@@ -18,7 +18,7 @@ Map-based real estate website for Jordan and the Gulf, Arabic-first (RTL) with E
 | Maps | **MapLibre GL JS** + **OpenFreeMap** vector tiles (style URLs from env) — no paid APIs |
 | Markets | Multi-country. Phase 1 launches **Jordan**; Saudi Arabia, Kuwait, UAE exist in the schema with `is_active = false`. The super_admin activates or deactivates a country, with a required reason and a readiness checklist the server enforces (§2.1, milestone 7g). A user's **phone country** is separate from the markets: a phone from any country may register, enquire and list in an active market (§8). |
 | Currency | One currency per country (JOD, SAR, KWD, AED). Not selectable per listing. All searches are scoped to one country. |
-| Roles | `super_admin`, `supervisor` (AQAR employees with a geographic scope), `agent` (brokers and companies; registration needs approval), `owner`, `financier` [P2]; visitors browse without an account (§3). |
+| Roles | `super_admin`, `supervisor` (Aqarest employees with a geographic scope), `agent` (brokers and companies; registration needs approval), `owner`, `financier` [P2]; visitors browse without an account (§3). |
 | Organizations | Every agent belongs to an **organization**: a real-estate company or office; an unlicensed broker is an organization of one. Members are owner, org admin, agent or assistant. The organization is the lister for terms, consent, commission, invoices, licence checks and subscriptions; the submitting member is recorded for audit (§3.1, milestone 7h). |
 | Supervisors | Every listing is **assigned to the supervisor whose scope contains its area**; all communication with interested users goes through that supervisor. Listers never receive buyers' contact details (§3, §8); the one exception is the introduction notice (buyer's first name and family initial with the reference number, §22.3). |
 | Offers | **Phase 1**, through the supervisor; minimum offer per country (default 80 % of the listed price). The public sees only the number of approved offers and the highest approved amount — never names. Replaces the owner-chosen `offers_visibility` (§21). |
@@ -32,12 +32,12 @@ Map-based real estate website for Jordan and the Gulf, Arabic-first (RTL) with E
 | Image storage | Always behind the storage interface. **`LocalDiskStorage` in development and production** — on the VPS, files live on its disk under `UPLOAD_DIR` and are served at `/uploads`. |
 | Staging | A permanent test copy behind **Cloudflare Access** (Oracle Cloud Always Free VM, Ubuntu 24.04 ARM64, Cloudflare tunnel, no inbound web port), updated automatically from `main` (pull-based timer, rollback on a failed health check). `APP_ENV=staging` runs the production build in its **staging mode**: every request needs a valid Access JWT; the dev quick login on the staging host (super_admin only for `STAGING_ADMIN_EMAILS`); a demo banner, noindex, demo phone numbers only, no outgoing email or WhatsApp, an upload quota. The production guards key on `APP_ENV=production`. Scripts in `deploy/` (reused for production in milestone 16); see `docs/deploy/staging.md`. |
 | Backups | **Nightly** `pg_dump` of the database and a copy of `UPLOAD_DIR` and `PRIVATE_UPLOAD_DIR` (private files, encrypted at rest: useless without `ENCRYPTION_KEY`, which is kept separately), kept off the VPS (destination TBD with the provider). |
-| Revenue model | **Commission on deals, paid by the lister only** (the client never pays a commission). Rates come from **commission rules** the super_admin designs per country (§19.2, milestone 10b): matched on area, property type, deal nature and lister type, with validity dates, versioned once used, with a simulator. **Seeded with today's model:** direct owners/developers 1 % of a sale, 3 % of the first year of an annual lease, 1 % of the first year of an investment lease (تضمين); real-estate companies and brokers 25 % of their declared commission, at least 0.5 % of the final price; no commission on renewals after the first year or on exchanges. **No retroactive effect:** the rule and amount shown at consent are stored on the listing's consent record and on the deal. **Short-term rentals** (daily/weekly/monthly, under a year): no commission; a yearly **package** by number of listings (seeded JOD 5–50, §19.3). **Packages and subscriptions** (milestone 9c, §38): super_admin-designed packages give users or organizations entitlements; **no package changes search ranking, pin prominence or public visibility**. Sales tax (16 %) is a per-country setting added on top when registered. The lister gives **explicit consent** to the terms and the stated commission before submitting (§19.4). Supervisors earn a share of AQAR's collected commission (seeded employee 0.5 %, collaborator 5 %; rules of the same engine, §19.5). **Separate service fee:** a remote viewing costs the buyer a service fee (JOD 5 including tax, per-country setting; free until online payment is live, §22.2); it is not a commission. **Online payment** through eFAWATEERcom (AQAR as a biller) in milestone 9b, live before launch (§34); the manual path (bank transfer / CliQ with proof, confirmed by the super_admin, §19.6) stays as a fallback. Waivers, downward price corrections, refunds (except the two automatic remote-viewing fee refunds, §19.8) and cancellations need super_admin approval. **Terms v3** (replacing the committed `2026-12-v2`, which never goes live) go live with milestone 10b and refer to "the rate shown and accepted at submission" instead of fixed numbers (§19). Brokerage licensing and the terms need legal review per country before charging (§29.6). |
+| Revenue model | **Commission on deals, paid by the lister only** (the client never pays a commission). Rates come from **commission rules** the super_admin designs per country (§19.2, milestone 10b): matched on area, property type, deal nature and lister type, with validity dates, versioned once used, with a simulator. **Seeded with today's model:** direct owners/developers 1 % of a sale, 3 % of the first year of an annual lease, 1 % of the first year of an investment lease (تضمين); real-estate companies and brokers 25 % of their declared commission, at least 0.5 % of the final price; no commission on renewals after the first year or on exchanges. **No retroactive effect:** the rule and amount shown at consent are stored on the listing's consent record and on the deal. **Short-term rentals** (daily/weekly/monthly, under a year): no commission; a yearly **package** by number of listings (seeded JOD 5–50, §19.3). **Packages and subscriptions** (milestone 9c, §38): super_admin-designed packages give users or organizations entitlements; **no package changes search ranking, pin prominence or public visibility**. Sales tax (16 %) is a per-country setting added on top when registered. The lister gives **explicit consent** to the terms and the stated commission before submitting (§19.4). Supervisors earn a share of Aqarest's collected commission (seeded employee 0.5 %, collaborator 5 %; rules of the same engine, §19.5). **Separate service fee:** a remote viewing costs the buyer a service fee (JOD 5 including tax, per-country setting; free until online payment is live, §22.2); it is not a commission. **Online payment** through eFAWATEERcom (Aqarest as a biller) in milestone 9b, live before launch (§34); the manual path (bank transfer / CliQ with proof, confirmed by the super_admin, §19.6) stays as a fallback. Waivers, downward price corrections, refunds (except the two automatic remote-viewing fee refunds, §19.8) and cancellations need super_admin approval. **Terms v3** (replacing the committed `2026-12-v2`, which never goes live) go live with milestone 10b and refer to "the rate shown and accepted at submission" instead of fixed numbers (§19). Brokerage licensing and the terms need legal review per country before charging (§29.6). |
 | Social publishing | Approved listings are posted to the company's Facebook Page and Instagram business account per country; comments and DMs about them become enquiries for the supervisor (§30, milestone 13b). Meta Graph API (free); Meta business verification and app review first. Other networks [P2]. |
 | Currency | Listings stay in their country's currency. Other currencies are a **display conversion only**, marked "≈", no margin (§24). |
-| Financing | Phase 1: an estimate calculator on the listing page. Licensed banks and financial brokers as financing providers are **[P2]**; AQAR takes no fee from them (§25). |
+| Financing | Phase 1: an estimate calculator on the listing page. Licensed banks and financial brokers as financing providers are **[P2]**; Aqarest takes no fee from them (§25). |
 | Market intelligence | **Aqar Intelligence** (§28): phase 1 has reference baselines (seeded from public sources, replaced by platform data at 30+ approved listings), reference deals collected from real-estate offices (milestone 12a, §28.9), the **asking-price index** and per-listing indicators with honest confidence labels and a published methodology, labelled "reference estimate, not an official valuation" (milestone 12b, §28.2, §28.8), indicator history (§28.7), nearby places (12c, §35), heat maps (12d, §28.10) and public area pages (13, §6.1). Paid indicators, the Partner API and the public index are [P2]. Aggregated and anonymised only. |
-| AML/CFT | AQAR is a reporting entity under Law No. 20 of 2021 (§29): customer due diligence and risk flags at the deal stage (milestone 11), a `compliance_officer` with confidential cases (11b), no tipping off. Required at launch; legal points in §29.6. |
+| AML/CFT | Aqarest is a reporting entity under Law No. 20 of 2021 (§29): customer due diligence and risk flags at the deal stage (milestone 11), a `compliance_officer` with confidential cases (11b), no tipping off. Required at launch; legal points in §29.6. |
 | Workflows | **Fixed, predefined in code** (no configurable workflow/SLA/permission engine in phase 1). Every status change is stored with actor, time and reason, so an engine can be added later (§26). |
 | Text search | **PostgreSQL only**: full-text search (`arabic` / `english` configs) + `pg_trgm` + an Arabic normalization function (§5.6). No Elasticsearch or paid search service. |
 | Email | A **free-tier** email provider (to be chosen; free products only) for verification, password reset and security notices (§20). No SMS in phase 1 (SMS is always paid). |
@@ -149,16 +149,16 @@ JWT auth (details in §13). Roles (`users.role`): **`super_admin`**, **`supervis
 
 | Role | Who | Rights |
 |---|---|---|
-| **super_admin** | AQAR management | Everything: all countries and areas; creates supervisors and sets their scopes; reassigns listings; suspends/reactivates agents and users; activates and deactivates countries (§2.1); country settings (address fields, contact numbers, minimum offer, cancellation fee); designs the commission and supervisor-share rules (§19.2) and the packages, and grants complimentary subscriptions (§38); transfers an organization's ownership (§3.1); confirms payments; approves waivers, downward final-price corrections, refunds and deal cancellations (§19); approves financiers [P2] |
-| **supervisor** | AQAR employees, **created only by the super_admin** | Works **only within their geographic scope**: reviews agent registrations, moderates and is assigned listings, handles enquiries, viewings, offers and deals, records payments with proof; sees the lister's real phone for listings in scope (audited, §8). Has a **work mobile number** (an AQAR number) on their profile — the public contact for their listings |
-| **agent** | Real-estate companies (licensed offices) and, from milestone 10b, **brokers** (unlicensed, verified by staff) — the lister type comes from the organization's kind (§19.1) | Registration needs approval (below); unlimited listings; **every agent belongs to an organization** (§3.1): a company or office (name ar/en, logo, licence, verified badge), or a broker's organization of one; what a member may do follows their organization role; dashboard (§11); declares their commission on each listing and pays AQAR's share of it on deals (§19.2) |
+| **super_admin** | Aqarest management | Everything: all countries and areas; creates supervisors and sets their scopes; reassigns listings; suspends/reactivates agents and users; activates and deactivates countries (§2.1); country settings (address fields, contact numbers, minimum offer, cancellation fee); designs the commission and supervisor-share rules (§19.2) and the packages, and grants complimentary subscriptions (§38); transfers an organization's ownership (§3.1); confirms payments; approves waivers, downward final-price corrections, refunds and deal cancellations (§19); approves financiers [P2] |
+| **supervisor** | Aqarest employees, **created only by the super_admin** | Works **only within their geographic scope**: reviews agent registrations, moderates and is assigned listings, handles enquiries, viewings, offers and deals, records payments with proof; sees the lister's real phone for listings in scope (audited, §8). Has a **work mobile number** (an Aqarest number) on their profile — the public contact for their listings |
+| **agent** | Real-estate companies (licensed offices) and, from milestone 10b, **brokers** (unlicensed, verified by staff) — the lister type comes from the organization's kind (§19.1) | Registration needs approval (below); unlimited listings; **every agent belongs to an organization** (§3.1): a company or office (name ar/en, logo, licence, verified badge), or a broker's organization of one; what a member may do follows their organization role; dashboard (§11); declares their commission on each listing and pays Aqarest's share of it on deals (§19.2) |
 | **owner** | Property owners, and **property developers** listing their own projects (treated as direct owners, §19.1) | Self-registers; no limit on active listings (anti-spam: `SUBMISSIONS_PER_DAY` per rolling 24 h, default 10, §7); favorites; enquiries, viewings and offers as a buyer (§21–22); listing statistics (§11); pays the commission on deals for listings they submitted directly (§19) |
 | **financier** [P2] | Staff of a licensed bank or financial broker | Sees only financing requests addressed to their organisation (§25) |
 | **compliance_officer** | The money-laundering reporting officer (MLRO), **appointed by the super_admin** (milestone 11b) | AML/CFT only: customer due diligence records, risk flags and confidential compliance cases, reports to AMLU (§29). Does not moderate listings or run deals |
 
 Visitors (not logged in) can browse the map, view listings, call the listing's supervisor number, see the public offer summary and use the financing calculator. Enquiries, viewing requests and offers need an account.
 
-**Supervisor scope.** `supervisor_scopes (supervisor_id FK users, admin_area_id FK, PRIMARY KEY (supervisor_id, admin_area_id))` — one or more areas, possibly in several countries; an area includes everything inside it (descendants). A supervisor sees only data inside their scope: listings, agent registrations, enquiries, viewings, offers, deals and payments. `supervisor_profiles (user_id PK FK, work_phone_e164, work_phone_whatsapp bool, title_ar, title_en, is_active)` — the work mobile is AQAR's number, public on listings (§8). Supervisors are never self-registered.
+**Supervisor scope.** `supervisor_scopes (supervisor_id FK users, admin_area_id FK, PRIMARY KEY (supervisor_id, admin_area_id))` — one or more areas, possibly in several countries; an area includes everything inside it (descendants). A supervisor sees only data inside their scope: listings, agent registrations, enquiries, viewings, offers, deals and payments. `supervisor_profiles (user_id PK FK, work_phone_e164, work_phone_whatsapp bool, title_ar, title_en, is_active)` — the work mobile is Aqarest's number, public on listings (§8). Supervisors are never self-registered.
 
 **Registration and approval.**
 - **Owners and visitors** self-register (email verification from milestone 15, §20) and are active at once.
@@ -301,7 +301,7 @@ Visitors (not logged in) can browse the map, view listings, call the listing's s
 
 **Prices:** the asking price is `price`; the accepted offer amount and the final price live on the deal (§23) and are never written back over the asking price. Every asking-price event (publish, price change, close) is also written to `listing_indicator_snapshots` (§28.7).
 
-**Visit and media (milestone 9, §22):** `visited_at` and `visit_id` (the "زارها مندوب عقار" badge, §22.4; cleared when it expires), `tour_video_url` (an unlisted YouTube link added by the supervisor with the lister's consent, §22.2).
+**Visit and media (milestone 9, §22):** `visited_at` and `visit_id` (the "زارها مندوب Aqarest" badge, §22.4; cleared when it expires), `tour_video_url` (an unlisted YouTube link added by the supervisor with the lister's consent, §22.2).
 
 **Risk flags (milestone 7e-risk):** staff-only checks on a listing live in `listing_risk_flags` (§31); `needs_location_review` and `needs_type_review` move there (§31.2).
 
@@ -319,7 +319,7 @@ Visitors (not logged in) can browse the map, view listings, call the listing's s
 - Any lister edit to **price, pin or photos** on a `published` listing → back to `pending` (re-review). Edits to text/features stay published.
 - An accepted offer → `reserved` (§21). A completed deal → `sold` (sale) or `rented` (rent) (§23). A cancelled deal → back to `published` (super_admin approval, §19).
 - The lister can **archive** a listing. Archiving a `published` or `reserved` listing asks for a reason (`close_reason`, `closed_at`, audited):
-  - **Sold/rented through AQAR** (`via_aqar`) → opens a **deal** for the supervisor to complete (§23): the listing is `reserved` while the deal is open; the supervisor records the final price and evidence; the listing becomes `sold`/`rented` when the deal completes. Exchange listings carry no commission at launch, so they are archived with the reason only.
+  - **Sold/rented through Aqarest** (`via_aqar`) → opens a **deal** for the supervisor to complete (§23): the listing is `reserved` while the deal is open; the supervisor records the final price and evidence; the listing becomes `sold`/`rented` when the deal completes. Exchange listings carry no commission at launch, so they are archived with the reason only.
   - **Sold/rented elsewhere** (`elsewhere`) / **No longer available** (`unavailable`) → `archived`, no deal.
   - Archived listings that had enquiries are listed for the supervisor's follow-up (§19).
 - Overdue reviews (pending > 48 h) trigger reminders (§26).
@@ -393,7 +393,7 @@ GIST on `properties.display_point` and on `(display_point::geometry)` (the map v
 - **Matching and ranking:** PostgreSQL full-text search (`to_tsvector('arabic', …)` for Arabic text, `'english'` for English, `'simple'` for area names) in a stored `tsvector` column on `properties` with a GIN index, plus `pg_trgm` (GIN `gin_trgm_ops` on the normalized title and area names) for typo tolerance (`word_similarity`). A listing matches on full-text **or** trigram similarity above a threshold; results are ranked by `ts_rank` and similarity. Only `status = 'published'`.
 - **Location autocomplete** over `admin_areas` (Arabic and English names, normalized, `pg_trgm` index): suggestions show the area path (e.g. "عبدون، عمان"); choosing one flies the map to the area's bounds (like jump-to, §5.2) rather than filtering by text.
 - **Near me:** a button that asks for the browser's location **only when pressed** (never on page load), then searches within a radius (default 2 km; choices 1/2/5/10 km) of that point with `ST_DWithin` on `display_point`. The location is not stored or logged on the server; in the URL it is rounded to 3 decimals (~100 m).
-  - **Across countries:** near me follows the user's real location. Inside the current country (inside one of its `admin_areas`, or within the 5 km fallback used for listing pins) it searches as above; inside another **active** country (`countries.is_active`) it switches to that country's map (`/:lang/<country>/map`) with `near` applied there, keeping the language, the listing type and the country-neutral filters (property types, rooms, size, amenities, age, text) and dropping the area, polygon, map view and prices; inside no active country `near` is not applied and the map says "عقار غير متاح في موقعك بعد — المتاح حالياً: …" / "AQAR isn't available where you are yet — currently in: …", with a button for each active country's map (names from `countries`, not hard-coded). `GET /api/v1/countries/at?lng=&lat=` (own rate limit, `private, no-store`) answers which active country a location is in. `/map/points` and `/listings` answer `400 near_outside_country` (with that country, or null) when `near` is outside the requested country; a shared link with such a `near` is handled the same way (switch, or the message).
+  - **Across countries:** near me follows the user's real location. Inside the current country (inside one of its `admin_areas`, or within the 5 km fallback used for listing pins) it searches as above; inside another **active** country (`countries.is_active`) it switches to that country's map (`/:lang/<country>/map`) with `near` applied there, keeping the language, the listing type and the country-neutral filters (property types, rooms, size, amenities, age, text) and dropping the area, polygon, map view and prices; inside no active country `near` is not applied and the map says "Aqarest غير متاح في موقعك بعد — المتاح حالياً: …" / "Aqarest isn't available where you are yet — currently in: …", with a button for each active country's map (names from `countries`, not hard-coded). `GET /api/v1/countries/at?lng=&lat=` (own rate limit, `private, no-store`) answers which active country a location is in. `/map/points` and `/listings` answer `400 near_outside_country` (with that country, or null) when `near` is outside the requested country; a shared link with such a `near` is handled the same way (switch, or the message).
 - **No results:** when filters narrow the results (near me, area, drawn polygon, text, sale/rent, property type, price, rooms, size, amenities, age), the empty list names each active one with a button to remove it, plus "clear all filters"; "try zooming out" is suggested only when the map view is the only limit.
 - **Search state:** new URL/API parameters `q` (free text, ≤ 100 characters), `near=lng,lat&radius=` and `in=view` in the shared schema (`app/shared/schemas/mapSearch.ts`); they combine with the filters (§5.3). Scope (milestone 4b decision):
   - `q` alone searches **the whole country** and the map fits to the results (the points response carries the `bbox` of all matches); moving the map does not change the results.
@@ -442,7 +442,7 @@ The `{type}-for-{sale|rent}` landing pages above stay as they are. Each area als
 2. **Location:** pick governorate/city to fly the map, then **drop/drag a pin**. Show the detected area path live (server lookup). Fill the country's typed address fields and property identifiers (§2.3–2.4; required ones as configured by the super_admin), with a note on which are never shown publicly. The lister sees their exact pin and a preview of what the public will see: the approximate area (~300 m circle) around the stored public point. There is no exact/approximate choice (§4.3).
 3. **Details:** price, area, the type's fields (§4.1: zoning for land, apartment style, land area for types on their own plot), amenities, titles/descriptions (ar/en tabs; from milestone 8 the lister picks the primary language, whose title is required, and the other language is optional, §4.1).
 4. **Photos:** upload, reorder, choose cover.
-5. **Contact & review:** confirm phone (shown with note "لن يظهر رقمك للعامة"), summary, from milestone 10b the **commission box** (the matching commission rule as it applies to this listing and the expected AQAR commission; for companies and brokers their declared commission and the rule's share of it with its minimum; for short-term rentals the package and how many listings it has left; link to the terms; hidden from an organization's assistants, who can't submit, §3.1) and the **consent checkbox**, unticked by default, without which submit stays disabled and the server refuses (`terms_consent_required`, §19.4), **accept the listing terms** (required checkbox, link to the terms page in Arabic and English: commission §19, and data sharing with financiers §25), submit → `pending` and assigned to the area's supervisor (§4.2). (The offers-visibility setting is removed, §21.) The listing stores `commission_payer_type`, `commission_terms_version` and `commission_terms_accepted_at`.
+5. **Contact & review:** confirm phone (shown with note "لن يظهر رقمك للعامة"), summary, from milestone 10b the **commission box** (the matching commission rule as it applies to this listing and the expected Aqarest commission; for companies and brokers their declared commission and the rule's share of it with its minimum; for short-term rentals the package and how many listings it has left; link to the terms; hidden from an organization's assistants, who can't submit, §3.1) and the **consent checkbox**, unticked by default, without which submit stays disabled and the server refuses (`terms_consent_required`, §19.4), **accept the listing terms** (required checkbox, link to the terms page in Arabic and English: commission §19, and data sharing with financiers §25), submit → `pending` and assigned to the area's supervisor (§4.2). (The offers-visibility setting is removed, §21.) The listing stores `commission_payer_type`, `commission_terms_version` and `commission_terms_accepted_at`.
 
 **From milestone 8 (prepared for the listing assistant, §37.3):** the review step marks the fields the assistant filled or translated, and the `*_machine_translated` flags are kept (§4.1). The assistant itself comes after launch.
 
@@ -458,7 +458,7 @@ Drafts autosave (`status = draft`; at most 10 drafts per user). No limit on acti
 
 - **All communication with interested users goes through the listing's supervisor.** Listers (agents and owners) **never receive buyers' contact details**; buyers never receive the lister's.
 - **Public contact number** on a listing (server-side `resolveContactNumber(listing)`):
-  1. the **assigned supervisor's work mobile** (`supervisor_profiles.work_phone_e164`, an AQAR number, with WhatsApp if enabled);
+  1. the **assigned supervisor's work mobile** (`supervisor_profiles.work_phone_e164`, an Aqarest number, with WhatsApp if enabled);
   2. if no supervisor is assigned (or the profile is inactive), the `contact_numbers` fallback in order: property-level number → the listing's `admin_area`, then each ancestor (area → city → governorate) → country → global default.
 - Public page shows the resolved number with **call** and **WhatsApp** buttons.
 - Lister's real phone stored **AES-256-GCM encrypted** (`ENCRYPTION_KEY` from env; IV + auth tag with the ciphertext), plus `owner_phone_hash` (HMAC-SHA256, indexed) for search without decrypting.
@@ -502,7 +502,7 @@ One back office for both roles; **supervisors see only their scope**, the super_
 - **Reference deals** (milestone 12a, §28.9): partner offices, the printable form, batch entry, scan and Excel upload, two-step approval.
 - **Nearby places** (milestone 12c, §35): coverage report per area; supervisors add a missing place (marked manual).
 - **Commissions & collections** (§19): due / overdue / partially paid / paid / waived; record payments with proof (supervisor); confirm payments, approve waivers, downward corrections, refunds and cancellations (super_admin); printable invoice; supervisor earnings. Invoices and online payments (milestone 9b, §34): the unified invoice list, payment notifications and the daily reconciliation report.
-- **Follow-up list:** archived listings that had enquiries (archive reason, enquiry count, last status), so the supervisor can check whether a deal went through AQAR and open one (§23).
+- **Follow-up list:** archived listings that had enquiries (archive reason, enquiry count, last status), so the supervisor can check whether a deal went through Aqarest and open one (§23).
 - **Settings (super_admin):** per country — address fields (§2.3), contact numbers (§8), minimum offer %, cancellation fee %, payment due period, display currencies (§24); social channels (§30); deal-stage checklists and stalled-deal delays (§23.1); alert limits (§33); WhatsApp message templates (§33.3); remote-viewing fee (§22.2); visit cap and badge validity (§22.4); intelligence thresholds (§28.2); ownership-cost figures (§6.1). Feature flags have their own screen (§32), and brokers are switched by the `brokers` flag (§19.1). All audited.
 - **Countries** (super_admin, milestone 7g, §2.1): every country with its status and readiness checklist; activate / deactivate with a reason; the country's **legal settings** with their history, edited with a reason.
 - **Organizations** (milestone 7h, §3.1): find an organization, its members, roles and licence; ownership transfer with a reason (super_admin); supervisors see the ones in scope, read-only.
@@ -527,7 +527,7 @@ Added by the business model v2:
 
 Added by the later milestones (each behind its feature flag, §32):
 - **Request a remote viewing** (milestone 9, §22.2) and the optional **tour video** (an unlisted YouTube link).
-- The **"زارها مندوب عقار" badge** with the visit date and its wording (milestone 9, §22.4).
+- The **"زارها مندوب Aqarest" badge** with the visit date and its wording (milestone 9, §22.4).
 - **Indicators** (milestone 12b, §28.2): the estimated value range with its confidence badge (linking to the methodology), the basis line and, at high or medium confidence, the neutral classification "ضمن النطاق / أقل من النطاق / أعلى من النطاق".
 - **Nearby places** (milestone 12c, §35): rounded straight-line distances per category, with no map markers.
 - **Follow this listing** (milestone 8, §33).
@@ -611,46 +611,210 @@ Offers moved into phase 1 (§21). Larger later-phase items are in §27 (and fina
 
 ## 14. UI / design
 
-- **Brand:** the platform is **AQAR** (Arabic: **عقار**); the operating company is **شركة الذكاء العقاري – Aqar Intelligence**. Page titles and the web manifest use "AQAR" (Arabic pages: "عقار"); the footer and legal/terms pages name the company (i18n `brand.company`). The repository name stays.
-- **Light theme default**, dark mode via the header toggle (cookie `theme`); mobile-first, 360–1440 px.
-- **Palette (design v2)** (tokens in `app/app.css`; components use the Tailwind tokens, never hex values):
+**Source of truth:** the approved redesign in `docs/design/2026-12-redesign/` (approved 2026-12-06): palette **Direction B "Petrol & Mist"**, the **Aqarest** logo, and every screen design (`screens/*.html`; the design-system text and the logo rules are in its `README.md`). UI-0 applied the tokens, the logo and the name. The layouts come with UI-1 to UI-4 (§14.10), after M-arch.
 
-  | Token | Light | Dark |
-  |---|---|---|
-  | `background` | `#F7F4EF` | `#121519` |
-  | `surface` | `#FBF9F6` | `#181D23` |
-  | `card` | `#FFFFFF` | `#1E252D` |
-  | `border` (dividers, cards) | `#E6DFD4` | `#2C3640` |
-  | `foreground` (text) | `#22262B` | `#F1ECE4` |
-  | `muted` (secondary text, form-control borders) | `#5F6670` | `#9AA3AD` |
-  | `primary` (buttons, fills, clusters) | `#A32A44` | `#C2415A` |
-  | `primary-hover` | `#7E1F33` | `#A32A44` |
-  | `on-primary` (text on primary, sale/rent and status colours) | `#FFFFFF` | `#FFFFFF` |
-  | `secondary` | `#1D6A9E` | `#6FB3E0` |
-  | `secondary-hover` | `#154E75` | `#8EC5EA` ¹ |
-  | `on-secondary` | `#FFFFFF` | `#121519` ¹ |
-  | `accent` (amber: "Add listing" button, featured ring/badge) | `#F2A93B` | `#F2A93B` |
-  | `accent-hover` | `#C98516` | `#C98516` |
-  | `on-accent` (ink on accent, exchange and warning) | `#22262B` | `#22262B` |
-  | `header` (top bar) | `#154E75` | `#0F2A3D` |
-  | `on-header` (text and icons on the header) | `#FFFFFF` | `#FFFFFF` |
-  | `primary-text` (brand colour as text, links, focus rings) | `#A32A44` | `#E8A0AE` ¹ |
-  | `error-text` (error messages) | `#B3261E` | `#F2827A` ¹ |
-  | `map-water` / `map-green` (basemap tints) | `#CFE3F0` / `#DCEBD6` | `#17293A` / `#1C2A21` ¹ |
+### 14.1 Name and brand
+- **The platform is "Aqarest".** It is written in Latin letters in both the Arabic and the English UI and is never transliterated (no عقارست). Always "Aqarest": never "AQAREST", "AqarEst" or the old "AQAR" / "عقار" as the name.
+- **In Arabic text the word is isolated:** `<Brand />` (or `<bdi>`) in React, and U+2068 … U+2069 in i18n strings. In plain-text channels (email, WhatsApp, SMS-like) the isolates are used only where they render safely; otherwise the plain word.
+- **`BRAND_NAME = "Aqarest"`** (`app/kernel/shared/brand.ts`) is used instead of literals wherever practical. Page titles and the web manifest use it (i18n `app.name`).
+- **What does not change:**
+  - the legal operator **"شركة الذكاء العقاري – Aqar Intelligence"** (i18n `brand.company`, the legal settings §2.1). Where the terms name the operator, the company stays, e.g. «منصة Aqarest المملوكة لشركة الذكاء العقاري»;
+  - internal identifiers (the `--aqar-*` CSS prefix, module, table and column names, env vars, package and repository names, cookies, API paths);
+  - the domain `aqarest.com`.
+- **The generic Arabic word عقار / عقارات ("property")** stays in normal text.
+- **The check:** `app/kernel/i18n/brandName.test.ts` fails on the old name, the wrong spellings, a transliteration or a missing isolate in the locale files. Its allowlist is documented there.
 
-  Status (both themes): success `#2F7D5B`, error `#B3261E`, warning `#E0A43A` (dark text on it).
-  Listing types (pins and badges, both themes): sale `#A32A44` and rent `#1D6A9E` with white labels, exchange `#F2A93B` with dark ink.
-  ¹ Not given in the brand palette: chosen to meet WCAG AA in dark mode (dark `primary` is ≈3.1–3.7:1 as text on the dark backgrounds, and white on dark `secondary` is 2.3:1) or as the darker equivalents of the light tints.
-- **Contrast:** WCAG AA. Text ≥ 4.5:1 on `background`/`surface`/`card` and on the header; form-control borders and focus indicators ≥ 3:1, so inputs use `muted` borders (`border` is for decorative dividers only). `app/theme.contrast.test.ts` checks the token pairs in both themes (incl. white on the header and ink on amber).
-- **Header:** the `header` colour with white text and icons, the country as a translucent white chip, and an amber **"أضف إعلانك / Add listing"** button (`accent`, ink text, `accent-hover`). Below it on the map page, the filter bar on a white surface (`card`; dark: card colour) with a subtle bottom border, framing the map. On mobile, a row of listing-type chips (All / For sale / For rent / Exchange, scrolling sideways) and the filters button takes its place.
-- **Logo** (`public/brand/`): "AQAR" large with "شركة الذكاء العقاري" underneath. The header (coloured) shows `aqar-logo-dark.svg` in both languages and themes; `aqar-logo.svg` is for light backgrounds; only the mark (`aqar-mark-dark.svg` on the header, `aqar-mark.svg` on light backgrounds) below 400 px wide. Alt text "AQAR – شركة الذكاء العقاري". Don't recolour or stretch the files.
-- **Icons:** `aqar-favicon.svg` is the source for `favicon.ico` (16/32/48), `apple-touch-icon.png` (180), `icon-192.png`, `icon-512.png` and `site.webmanifest` (name "AQAR", theme colour `#154E75`), all generated by `npm run icons` (`scripts/generate-icons.ts`, sharp) and committed. `<meta name="theme-color">` follows the header colour per theme. UI icons: `lucide-react` (ISC).
-- **Fonts:** IBM Plex Sans Arabic (Arabic) and IBM Plex Sans (Latin), weights 400/500/600/700, self-hosted via `@fontsource` (OFL). Numbers use Western digits by default (setting for Arabic-Indic later).
-- **Map:** basemap follows the theme (OpenFreeMap `positron` in light mode, `dark` in dark mode) with water tinted `map-water` and parks/green areas `map-green`. **Pins:** callouts with a pointer tail, in the listing-type colour, white 2px outline and a soft shadow; the hovered/selected pin is slightly larger; featured listings get an amber ring. **Clusters:** `primary` with a white count, a white ring and a soft halo, growing with the count, darker on hover. **Selected/hovered area and drawn search area:** `primary` 2px outline, 8 % fill.
-- **Listing cards:** white (`card`), `rounded-xl`, soft shadow, lift and a stronger shadow on hover; image on top (4:3; without a photo, a gradient in the type's colour with the property type's icon); price large and bold in the primary colour; solid type badge; key facts as icons with numbers (beds, baths, m²); highlighted with their pin (card ↔ pin). Two-column grid in the results panel.
+### 14.2 Themes and tokens
+- **Light theme by default**, dark mode via the header toggle (cookie `theme`); mobile-first, 360–1440 px.
+- **Tokens:** `app/app.css`, prefix `--aqar-*`, `:root, .light` and `.dark`, exposed to Tailwind through `@theme inline`. The design file uses unprefixed names and `[data-theme="dark"]` and is mapped, not copied. Components use the Tailwind tokens, never hex values.
+
+  | Token | Light | Dark | Use |
+  |---|---|---|---|
+  | `background` | `#F4F6F7` | `#0E1418` | page |
+  | `surface` | `#FAFBFB` | `#141C21` | panels, bars |
+  | `card` | `#FFFFFF` | `#1A242B` | cards, inputs on surfaces |
+  | `border` | `#DAE1E5` | `#2A3842` | decorative dividers and card edges only |
+  | `foreground` | `#15202B` | `#EAF0F2` | text, **prices** |
+  | `muted` | `#4E5A65` | `#9BA8B2` | secondary text |
+  | `primary` / `primary-hover` | `#0B6A7A` / `#08525F` | `#4CC2D1` / `#6AD0DC` | primary actions, sale |
+  | `on-primary` | `#FFFFFF` | `#06242A` | text on primary, success, error |
+  | `primary-text` | = `primary` | = `primary` | brand colour as text and links |
+  | `secondary` / `secondary-hover` | `#3556C7` / `#2644A3` | `#8FA6F2` / `#AABBF6` | rent |
+  | `on-secondary` | `#FFFFFF` | `#0B1233` | text on secondary |
+  | `accent` / `accent-hover` | `#F2A93B` / `#E39A28` | `#F2A93B` / `#F6BB5C` | "Add listing", exchange, the logo dot |
+  | `on-accent` | `#1B1300` | `#1B1300` | ink on amber |
+  | `header` / `on-header` | `#154E75` / `#FFFFFF` | `#0D2434` / `#FFFFFF` | the top bar |
+  | `success` | `#1F7A52` | `#4CC38A` | status |
+  | `error` = `error-text` | `#B3261E` | `#FF8A80` | errors (fill and text) |
+  | `warning` | `#8A5A00` | `#F2B24A` | warning text and icons (on `accent-tint`) |
+  | `input-border` | `#66737E` | `#7D8B96` | input, select and checkbox borders |
+  | `ring` | `#0B6A7A` | `#4CC2D1` | focus rings |
+  | `primary-tint`, `secondary-tint`, `accent-tint`, `success-tint` | `#DFF0F2`, `#E7ECFB`, `#FCEFD4`, `#E1F2EA` | `#12363C`, `#1C2447`, `#33260C`, `#12301F` | selected chips, badges, notes |
+  | `ink` | `#15202B` | `#0E1418` | outlines on amber (exchange pins) |
+  | `cluster` / `on-cluster` | `#154E75` / `#FFFFFF` | `#DCE8EE` / `#0E1418` | map clusters (neutral) |
+  | `map-land`, `map-road`, `map-casing`, `map-label` | `#EEF1EF`, `#FFFFFF`, `#D5DCD9`, `#44505A` | `#121B21`, `#1D2A33`, `#0C1317`, `#A9B6BF` | the custom basemap (UI-2) |
+  | `map-water` / `map-green` | `#CCE2EC` / `#DDEADB` | `#14283A` / `#172A21` | basemap tints |
+  | `sk1` / `sk2` | `#E7ECEE` / `#F3F6F7` | `#1F2B33` / `#27353F` | skeleton shimmer stops |
+  | `type-sale` / `type-rent` / `type-exchange` | aliases of `primary` / `secondary` / `accent` | | listing types (`--color-sale/rent/exchange` use them) |
+  | `pin-outline` | `#FFFFFF` | `#FFFFFF` | the 2 px edge of sale and rent pins |
+
+- **Shadows:** `shadow-sm` `0 1px 2px rgba(16,32,43,.07)` (resting cards, the favourite button), `shadow-md` `0 4px 14px rgba(16,32,43,.10)` (hover, map controls, the preview card) and `shadow-lg` `0 14px 34px rgba(16,32,43,.18)` (modals, popovers, the bottom sheet). Dark: `.4` / `.45` / `.6` black.
+- **Type scale** (IBM Plex Sans Arabic and IBM Plex Sans, 400–700, self-hosted via `@fontsource`, OFL):
+
+  | Token | Size / line | Weight | Use |
+  |---|---|---|---|
+  | display | 32 / 40 | 700 | hero headings, empty states |
+  | h1 | 28 / 38 (Arabic 28 / 40) | 700 | page title |
+  | h2 | 20 / 28 | 600 | section titles |
+  | h3 | 17 / 26 | 600 | card and panel titles |
+  | price-lg | 36 / 44 | 700 | listing price |
+  | price | 21 / 28 | 700 | card price |
+  | body | 15 / 24 (Arabic long text 16 / 28) | 400 | default text |
+  | small | 13 / 20 | 400–500 | meta, helper text, table cells |
+  | caption | 12 / 16 | 500–600 | badges, pin labels; never below 12 |
+
+  Western digits everywhere, `tabular-nums` on prices, counts and tables. Arabic: about 8 % more line height, no letter-spacing, italics or uppercase. Section titles 600, so weight is kept for prices.
+- **Spacing:** 4 px base: `2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64`. Component padding 12–16, card gap 10–12, section gap 20–24, page gutters 24 (16 on mobile).
+- **Radii:** xs 6 (tags, checkbox), sm 10 (small buttons and inputs), md 12 (buttons, inputs, images), lg 16 (cards, panels, the preview card), xl 22 (bottom sheet, modals), full (chips, pills, sale pins).
+
+### 14.3 Components
+- **Buttons:** heights 36 / 44 / 52; on mobile never below 44. **One primary per view**; amber (`accent`) only for "أضف إعلانك / Add listing". Hover darkens to `*-hover`; active presses 1 px; focus shows `ring`; loading replaces the label with a 16 px spinner and keeps the width.
+- **Chips and the segmented control:** a selected chip shows a **check and a tint**, so it never relies on colour. The chip border is decorative, because the text identifies the chip. A filter chip with a value shows it ("3+ beds") and opens a popover.
+- **Inputs:** 46 px, radius 12, 1.5 px `input-border`. Focus: `ring` border plus a 3 px halo at 28 %. Error: `error` border, an icon and a text message. Numeric fields: unit suffix, tabular figures, LTR digits inside RTL.
+- **Badges and status:** a type tag always has an icon and a label. The price indicator always has an icon, text and the 3-bar confidence glyph. Status is a dot plus text, never colour alone.
+- **Property card** (target, UI-1): horizontal, 150 px image, 10 px padding, radius 16. It shows:
+  - the price (21 / 700, `foreground`);
+  - a one-line title;
+  - the location;
+  - three facts;
+  - one footer row with at most two badges.
+
+  On hover the border goes to `input-border` with `shadow-md`, and the matching pin pulses. When selected, a 1 px primary border.
+- **Skeletons:** the card layout with a 1.4 s linear shimmer between `sk1` and `sk2`; off under `prefers-reduced-motion`.
+- **Bottom sheet** (mobile map):
+  - radius 22 at the top, with a grab handle;
+  - three snap points: **peek 96 px** (count and sort), **half 352 px** (two cards) and **full** (list only, map hidden);
+  - a 280 ms spring with at most 4 % overshoot;
+  - the content scrolls only at full; at peek and half, dragging moves the sheet.
+- **Pins:**
+  - **sale** = a solid pill in `type-sale` with a house glyph;
+  - **rent** = an outlined box (card fill, 2 px `type-rent` outline, radius 8) with a key glyph;
+  - **exchange** = an amber hexagon with an **`ink` outline** and a swap glyph.
+  - **Pin labels:** the compact price ("119K"). The selected pin is 1.15× with a 4 px `ring` halo, always on top. Visited pins fade to 72 %.
+  - **Prices are always ink (`foreground`)**, never coloured.
+  - **UI-0** applied only the token parts: the type colours, the ink outline on amber and the label colours. The shapes and glyphs come with UI-2.
+- **Clusters:** **neutral** `cluster` discs with an `on-cluster` count and a two-step halo; never a type colour. Sizes 36 / 44 / 58 px (< 10, < 50, 50+). Above zoom 15, pins replace clusters; about 40 labelled pins at most, and the rest collapse to dots.
+- **Icons:** `lucide-react` (ISC) only:
+  - 1.75 px stroke; 16 px inline, 18 px on buttons, 24 px in navigation;
+  - always paired with text, except map controls and close;
+  - fixed listing-type glyphs: house, key, swap arrows;
+  - only directional icons mirror in RTL; phone, heart and search do not;
+  - no emoji and no filled-colour icons.
+- **Motion:**
+  - hover card → pin lifts 8 % with a halo, and the reverse, 120 ms ease-out;
+  - pin select → the card scrolls into view and the pin scales over 160 ms;
+  - a 2 px progress line under the filter bar while the map loads;
+  - the price-indicator marker animates once (400 ms);
+  - nothing loops;
+  - **all motion is off under `prefers-reduced-motion`** (a global CSS rule; MapLibre skips its animations itself).
+- **Densities:** comfortable (public: 10 px card padding, 12 px gaps) and compact (back office: 52 px rows, 40 px as an option).
 - **Footer** (all pages except the full-screen map): the operating company and links; the legal details come from the page country's legal settings (§2.1, from milestone 7g).
-- **Motion:** 150–200 ms transitions on hover/focus, smooth bottom-sheet and panel transitions; everything respects `prefers-reduced-motion` (global CSS rule; MapLibre skips animations itself).
-- Loading skeletons, empty states, toasts.
+- **Loading skeletons, empty states and error states** as designed (`State-Empty-AR`, `State-Error-AR`).
+
+### 14.4 Neutrality
+- **No ribbons, stars, gold, glows or larger cards for any listing.** No "featured" styling and no paid ranking: no package, subscription or entitlement changes search ranking, pin prominence or visibility (§38.5).
+- **The verified badge is identical for every reviewed listing**, so it can never read as a paid upgrade.
+- **Listing types are told apart by shape, icon and label**, with colour as a third cue.
+- **Still in the code until UI-1 / UI-2:** the amber ring on featured pins and the "مميّز / Featured" card badge (from `is_featured`, §4.1). They contradict this rule and are removed by UI-1 (cards) and UI-2 (pins). Whether `is_featured` itself stays is decided then.
+
+### 14.5 Accessibility
+- WCAG AA:
+  - text ≥ 4.5:1 on `background`, `surface` and `card`, and every `on-*` on its fill;
+  - **input borders and focus rings ≥ 3:1**;
+  - **type is never shown by colour alone**;
+  - **amber is never text**, and map pins that use amber carry an `ink` outline.
+- `app/theme.contrast.test.ts` checks every pair in both themes:
+  - foreground, muted, primary-text, error-text and warning on the three surfaces;
+  - each `on-*` on its fill (primary, secondary, accent, header, cluster, success, error, the type aliases);
+  - foreground on the tints;
+  - `input-border` and `ring` on card and background.
+- Full RTL by logical properties (`inline-start` / `inline-end`, the ESLint rule `aqar/no-physical-direction`). Map geometry is never mirrored, and digits stay Western. Every screen is checked in `/ar` and `/en`.
+
+### 14.6 Logo (Aqarest)
+- **The mark** is a map pin, a roof chevron (also the letter A) and an amber data point (`public/brand/aqarest-*.svg`, from the design package):
+  - `aqarest-mark.svg` (on light);
+  - `aqarest-mark-on-navy.svg` (on the navy header, both themes);
+  - `aqarest-mark-dark-theme.svg` (on dark);
+  - `aqarest-mark-mono-ink.svg` / `-mono-white.svg` (one colour: stamps, contracts, single-colour print; the dot takes the roof background);
+  - `aqarest-favicon-16.svg` (16 px: no dot, roof stroke 5).
+- **Wordmark:** "Aqar" (700) + "est" (400), IBM Plex Sans, letter-spacing −0.015em, `dir="ltr"` (`Wordmark` in `app/kernel/components/layout/Brand.tsx`). Beneath it "شركة الذكاء العقاري" (IBM Plex Sans Arabic 500), and "Real Estate Intelligence" in the stacked and full lockups.
+- **Header lockup** (`HeaderLockup`): the mark on navy, the wordmark and the Arabic company name below, **no English descriptor line**. Below 28 px mark height, the mark alone (the header shows only the mark below 400 px wide).
+- **Stacked lockup** (`StackedLockup`): centred; used on login, splash, print and social.
+- **Colours:** navy `#154E75` (the pin on light; the header), amber `#F2A93B` (only ever the dot), white (the roof on navy), ink `#15202B` (the wordmark on light).
+- **Clearspace and size:**
+  - clearspace on every side: the height of the "A" (about 0.4 × mark height);
+  - minimum mark 24 px;
+  - minimum full lockup 140 px wide on screen, 28 mm in print.
+- **Don't:**
+  - recolour the pin (burgundy, red or gold) or the dot;
+  - add gradients, shadows, glows or a gold edge;
+  - stretch, rotate or outline the wordmark, or set it in another typeface;
+  - put the Arabic company line above or beside the wordmark (it sits below, right-aligned when used alone in RTL);
+  - place the navy pin on mid-blue or teal (use the white version).
+- **Icons:**
+  - `favicon.ico` (16 from the 16 px variant, 32 and 48 from the mark), `apple-touch-icon.png` (180, on `background`), `icon-192.png` and `icon-512.png`, and `site.webmanifest` (name "Aqarest", theme colour `#154E75`);
+  - all generated by `npm run icons` (`scripts/generate-icons.ts`, sharp) and committed;
+  - `<meta name="theme-color">` follows the header per theme: `#154E75` light, `#0D2434` dark.
+
+### 14.7 Header
+The `header` colour with `on-header` text and icons, the country as a translucent chip, and the amber **"أضف إعلانك / Add listing"** button (`accent`, `on-accent`). Below it on the map page, the filter bar on `card` with a subtle bottom border. On mobile, a row of listing-type chips with the filters button. UI-1 / UI-2 bring the one-row filter bar of the design.
+
+### 14.8 Map
+- **Today:** the OpenFreeMap basemap follows the theme (`positron` light, `dark` dark), with water tinted `map-water` and parks `map-green`. Pins are callouts in the type colour with a white 2 px outline (exchange: `ink`) and a soft shadow. Clusters are neutral (`cluster`, `on-cluster`). Selected, hovered and drawn areas use a 2 px `primary` outline with an 8 % fill.
+- **UI-2** replaces this with a custom MapLibre style built from the `map-*` tokens on OpenFreeMap tiles, and the pin shapes of §14.3.
+
+### 14.9 Listing cards
+- **Today:** cards are vertical, in two columns:
+  - `card` surface, `rounded-xl`, `shadow-card` (= `shadow-sm`), lifting on hover;
+  - the image on top (4:3; without a photo, a gradient in the type's colour with the type's icon);
+  - **the price bold in `foreground`**;
+  - a type badge and key facts as icons with numbers;
+  - highlighted together with their pin.
+- **UI-1** switches to the horizontal card of §14.3.
+
+### 14.10 Redesign phases UI-1 … UI-4 (after M-arch, before 7g)
+Implemented **after M-arch, before 7g**, one PR per phase. Each PR has before/after screenshots and the usual checks.
+- **UI-1 Shell and primitives:**
+  - the header;
+  - buttons 36 / 44 / 52 (one primary per view; accent only for "Add listing");
+  - chips with check + tint, and the segmented control;
+  - inputs (46 px, radius 12, 1.5 px `input-border`, `ring` + 3 px halo, error with icon + text);
+  - badges and status (dot + text);
+  - the horizontal property card (150 px image, radius 16, price 21/700 in ink, at most 2 footer badges);
+  - skeletons (1.4 s shimmer);
+  - spacing, radii and shadows;
+  - the comfortable (public) and compact (back office) densities;
+  - lucide 1.75, mirroring only directional icons in RTL;
+  - logical properties and reduced motion.
+- **UI-2 Map, desktop and mobile:**
+  - **Filters and list:** a one-row filter bar (type, price, beds, category + "More filters"); the list pane at 468 px with horizontal cards.
+  - **Pins and clusters:** the new pin shapes with a compact price label (119K); the selected pin 1.15× with a ring halo and always on top; visited pins at 72 %; neutral clusters at 36 / 44 / 58 px; pins above zoom 15; about 40 labelled pins at most, the rest dots.
+  - **Map interactions:** one preview card instead of popups; card ↔ pin hover sync (120 ms); draw-area and "search as I move" in one centred pill; the legend collapsed; the province as a breadcrumb; "No paid ranking" as one calm line; a 2 px progress line.
+  - **Mobile:** the bottom sheet (peek 96, half 352, full; 280 ms spring).
+  - **States and basemap:** empty and error states as designed; a custom MapLibre style from the `map-*` tokens on OpenFreeMap tiles.
+- **UI-3 Listing, wizard and login:**
+  - the price indicator (icon + text + 3-bar confidence; the marker animates once);
+  - the "زارها مندوب Aqarest / Visited by an Aqarest supervisor" badge (§22.4);
+  - the test quick-login list styled as designed. It stays impossible in production: the gates and `check:client` remain.
+- **UI-4 Back-office queue:** compact density (52 px rows, 40 px as an option) and calm status styling.
+- **Constraints for every phase:**
+  - no `.env` or secrets committed;
+  - free products only;
+  - no paid ranking and no "featured" styling;
+  - Western digits;
+  - full RTL / LTR;
+  - the light theme by default.
+
 ---
 
 ## 15. Folder structure and modules (milestone M-arch)
@@ -758,7 +922,7 @@ Done: 1–6, 4b, 7a (supervisor model), 7b (moderation), 7b-2 (supervisor availa
 
 **Staging server** (done before STEP 7, `docs/deploy/staging.md`): `APP_ENV`, the staging build mode, the Cloudflare Access gate, the staging quick login, the tester safety rules (§0) and the `deploy/` scripts. It is not a milestone: it is the test copy every later milestone deploys to on merge.
 
-**Build order from here:** M-arch (the module moves) → 7g (incl. country activation) → 7h → 7f-flags → 7e-risk → 12a → 8 → 9 → 9b → 9c → 10b → 10 → 11 → 11b → 12 → 12b → 12c → 4c → 12d → 13 → 13b → 14 → 15 → 16. The numbers are names, not the order. A feature a milestone depends on but that comes later in the order is added by that later milestone (e.g. offers start an introduction in 10, §22.3).
+**Build order from here:** M-arch (the module moves) → **UI-1 → UI-2 → UI-3 → UI-4** (the approved redesign, §14.10) → 7g (incl. country activation) → 7h → 7f-flags → 7e-risk → 12a → 8 → 9 → 9b → 9c → 10b → 10 → 11 → 11b → 12 → 12b → 12c → 4c → 12d → 13 → 13b → 14 → 15 → 16. The numbers are names, not the order. A feature a milestone depends on but that comes later in the order is added by that later milestone (e.g. offers start an introduction in 10, §22.3).
 
 **Where this order meets a later milestone** (each handled by the later one, as above):
 - **7g → 10b:** the readiness item "commission rules" (§2.1) can't be met before 10b, so no new country is activated before 10b. Jordan stays active, and deactivation works from 7g.
@@ -827,12 +991,12 @@ Each milestone ends with: typecheck and lint clean, tests passing, and a changel
 
 ## 19. Revenue model: commission, short-term packages, supervisor share and collections
 
-**Decision:** AQAR earns a **commission on deals** (sale, annual lease, investment lease), computed by the **commission rules** the super_admin designs (§19.2), and **packages** for short-term rentals and paid features (§19.3, §38). **Legal:** brokerage licensing must be confirmed per country with a lawyer before charging (§29.6).
+**Decision:** Aqarest earns a **commission on deals** (sale, annual lease, investment lease), computed by the **commission rules** the super_admin designs (§19.2), and **packages** for short-term rentals and paid features (§19.3, §38). **Legal:** brokerage licensing must be confirmed per country with a lawyer before charging (§29.6).
 
 **Terms versions.**
 - **Live:** `docs/legal/commission-terms.md`, version **`2026-12-v1`**, rendered on `/:lang/terms/commission`. It is what listers accept today (`COMMISSION_TERMS_VERSION`).
 - **Drafted, never live:** `docs/legal/commission-terms-2026-12-v2.md`, version **`2026-12-v2`** (Arabic authoritative, English translation), committed but not shown. It is kept as the base for v3 and **does not go live**.
-- **Next: terms v3** replaces v2 **before milestone 10b goes live** (the text is provided by AQAR after the lawyer's review, §29.6; its version string comes with it). In **milestone 10b** v3 replaces the live file and `COMMISSION_TERMS_VERSION` becomes the v3 version in the same change, so the page and the recorded consent always match. v3 changes two clauses of v2 and how rates are stated:
+- **Next: terms v3** replaces v2 **before milestone 10b goes live** (the text is provided by Aqarest after the lawyer's review, §29.6; its version string comes with it). In **milestone 10b** v3 replaces the live file and `COMMISSION_TERMS_VERSION` becomes the v3 version in the same change, so the page and the recorded consent always match. v3 changes two clauses of v2 and how rates are stated:
   - **5(5):** the client never pays a **commission**; optional paid services for the client, such as the remote-viewing fee (§19.8), are allowed.
   - **5(6):** the protection starts at the **first introduction** as defined in §22.3 (a confirmed viewing, an exact-location share or a forwarded offer), not at the first enquiry.
   - **Rates:** the terms state no fixed rates. They refer to **"the rate shown and accepted at submission"**: the commission rule and amount in the commission box, stored with the consent (§19.2, §19.4). Packages and complimentary subscriptions are covered too (§38).
@@ -850,12 +1014,12 @@ Each milestone ends with: typecheck and lint clean, tests passing, and a changel
 
 ### 19.2 Commission on deals: the commission rules designer (milestone 10b)
 
-**What AQAR charges is decided by rules the super_admin designs**, not by fixed rates in code or settings.
+**What Aqarest charges is decided by rules the super_admin designs**, not by fixed rates in code or settings.
 - **Payer:** the **lister only**: the organization (§3.1) or the private owner. **The client never pays a commission**; the client may pay a separate **service fee** for a remote viewing (§19.8), which is not a commission.
 - **Sales tax:** a per-country setting (`countries.sales_tax_rate`, Jordan **16 %**), added on top when the company is registered (§19.6). It is not part of a rule.
 
 **A rule** (`commission_rules`, owned by deals & commission) has:
-- **kind:** `platform_commission` (what the lister pays AQAR) or `supervisor_share` (§19.5);
+- **kind:** `platform_commission` (what the lister pays Aqarest) or `supervisor_share` (§19.5);
 - **what it matches:**
   - **country** (required);
   - **area** (optional, any level; it covers every area under it, §2.2);
@@ -946,7 +1110,7 @@ Short-term rentals pay through their package instead (§19.3). The supervisor sh
 - **Purpose:** the wizard asks the purpose: `sale`, `annual_lease`, `investment_lease`, `short_term_rent` (and `exchange`, no commission). It sets the listing type (`sale` → sale; the others → rent) and, as the deal nature, which commission rule matches (§19.2) or that a package is needed (§19.3). Stored as `properties.listing_purpose`.
 - **Declared commission:** for companies and brokers, their commission on the deal, as a percentage or an amount (`properties.declared_commission_kind ENUM[percent, amount]`, `declared_commission_value numeric(14,4)`).
 - **The commission box** on the review step states, clearly:
-  - the **matching rule** as it applies to this listing (method, rate or amount, minimum, cap) and the **expected AQAR commission** with tax;
+  - the **matching rule** as it applies to this listing (method, rate or amount, minimum, cap) and the **expected Aqarest commission** with tax;
   - for companies and brokers: their declared commission and the rule's share of it, with its minimum;
   - for short-term rentals: the package, its status and how many short-term listings it has left;
   - assistants of an organization never see the box (§3.1);
@@ -956,11 +1120,11 @@ Short-term rentals pay through their package instead (§19.3). The supervisor sh
 - **Consent resets** when a commission input changes after it (price, purpose, declared commission): `inputs_hash` no longer matches. A resubmission of a returned listing, and a listing moving to a new terms version, need **fresh consent**.
 
 ### 19.5 Supervisor share (internal; not in the lister terms)
-- **Who earns it:** supervisors earn a share of **AQAR's** commission on the deals they handle.
+- **Who earns it:** supervisors earn a share of **Aqarest's** commission on the deals they handle.
   - **Employees** are paid through payroll on top of their salary; tax and social security are handled outside the system.
   - **Collaborators** (non-employees) are paid on their invoice, outside the system.
 - **The share comes from `supervisor_share` rules** in the same engine as the commission (§19.2): matched on country, area, deal nature and supervisor type, with the method `percent_of_aqar_commission`.
-  - **Seeded:** employee **0.5 %**, collaborator **5 %** of AQAR's share.
+  - **Seeded:** employee **0.5 %**, collaborator **5 %** of Aqarest's share.
   - These rules replace the planned `countries.supervisor_share_employee_rate` / `_collaborator_rate`.
 - **Stored:** `supervisor_profiles.supervisor_type ENUM[employee, collaborator]`. The share rule (id and version) and its rate are copied when each payment is confirmed.
 - **Base:** only **confirmed collections** of commission; refunds reverse the share proportionally. **No share from subscriptions** for now.
@@ -973,7 +1137,7 @@ Short-term rentals pay through their package instead (§19.3). The supervisor sh
 - **Late payment:** **no interest**; after a reminder the company may **suspend the lister's listings and account** (for an organization, its listings and its members' agent access) until paid, and pursue collection.
 - `commissions (id, deal_id FK, property_id FK, payer_user_id FK nullable, payer_organization_id FK nullable (one of the two: the private owner or the organization, §3.1), lister_type ENUM[owner, company, broker], deal_nature ENUM[sale, annual_lease, investment_lease], basis_amount numeric(14,3) (final price, or the first year's value), currency char(3), commission_rule_id FK, commission_rule_version, rule jsonb (as stored at consent, §19.2), declared_commission numeric(14,3) nullable, commission_amount numeric(14,3) (net), tax_rate numeric(6,4), tax_amount numeric(14,3), total_amount numeric(14,3), collected_amount numeric(14,3) default 0, status ENUM[due, partially_paid, paid, waived, refunded, partially_refunded], due_date, jofotara_invoice_number nullable, jofotara_qr nullable, invoice_recorded_by FK nullable, invoice_recorded_at nullable, notes, created_at, updated_at)`. "Overdue" is derived. Amounts use the country's decimal count; currency from the listing's country.
 - **General sales tax:** commission and subscriptions are **net**; tax is added at `countries.sales_tax_rate` (**Jordan 16 %**) **when the company is registered in that country** (`country_legal_settings.sales_tax_registered`, §2.1). Each record stores base, rate, tax and total; not registered → rate 0, and the statement says so. Invoices and statements show the legal details of the invoice's country, **copied onto the invoice** so a later change of the settings never alters an issued invoice.
-- **Invoices through JoFotara:** phase 1 — issued manually on the JoFotara portal; the supervisor in scope or the super_admin records the invoice number and QR code (audited). Phase 2 [P2] — API integration (UBL 2.1). AQAR's printable statement references the JoFotara invoice and shows the company's legal details (§20).
+- **Invoices through JoFotara:** phase 1 — issued manually on the JoFotara portal; the supervisor in scope or the super_admin records the invoice number and QR code (audited). Phase 2 [P2] — API integration (UBL 2.1). Aqarest's printable statement references the JoFotara invoice and shows the company's legal details (§20).
 - **Refunds:** a credit note through JoFotara referencing the original invoice. **Cancellation of a completed deal:** refund = collected commission − **10 %** administrative fee (`countries.cancellation_fee_rate`); none for sham cancellations.
 - **Retention:** invoice records kept **at least 4 years**; account deletion (§20) keeps them with personal data minimised.
 - **Payer identification:** JoFotara may need the payer's national ID or tax number (never used to identify properties, §2.4). Stored AES-256-GCM encrypted, super_admin only, every view audited.
@@ -990,8 +1154,8 @@ Short-term rentals pay through their package instead (§19.3). The supervisor sh
 - **Remote viewing** (§22.2): a **service fee of JOD 5 including tax**, paid by the buyer who books it. It is a fee for the service, **not a commission**, so "the client never pays a commission" (§19.2) still holds.
 - **Settings:** the amount is a per-country setting (`countries.remote_viewing_fee`, tax included), switched on by the `remote_viewing_fee` flag (§32). It is **free until online payment is live** (`payments_live`, §34); the fee turns on with it.
 - **Payment:** an invoice of kind `viewing_fee` (§34); the appointment is **confirmed only after payment**.
-- **Refunds:** full refund if AQAR cancels, the property is unavailable or the call fails on AQAR's side; **one free reschedule** up to 24 h before; **no refund for a no-show**.
-  - **Approved automatically in two cases only:** **AQAR cancelled** the viewing, or **the call failed on AQAR's side** (recorded by the supervisor). Each automatic refund is audited (`viewing_fee_refunded_auto`) and appears on a **daily list for the super_admin**.
+- **Refunds:** full refund if Aqarest cancels, the property is unavailable or the call fails on Aqarest's side; **one free reschedule** up to 24 h before; **no refund for a no-show**.
+  - **Approved automatically in two cases only:** **Aqarest cancelled** the viewing, or **the call failed on Aqarest's side** (recorded by the supervisor). Each automatic refund is audited (`viewing_fee_refunded_auto`) and appears on a **daily list for the super_admin**.
   - **Every other refund** (e.g. the property was unavailable) needs the super_admin's approval (§19.7).
 - **Legal:** the terms of use need a clause for the fee (§29.6); it is not part of the lister's commission terms.
 
@@ -1096,7 +1260,7 @@ A "Dev quick login" panel on `/:lang/login`, labelled **"DEVELOPMENT ONLY"**: it
 **Remote viewings**
 - A viewing of type `remote`: a **video call over WhatsApp from the supervisor's work number**. The lister is **never shown or revealed** on the call.
 - **Time zones:** `users.time_zone` (IANA name, default `Asia/Amman`, editable in Settings, §11). Times are stored in UTC; the buyer books and sees times in their own zone, the supervisor sees Jordan time, and each one's reminders are in their own zone.
-- **No recording** by default. A recording needs the **lister's prior consent** (recorded on the listing) and is **never stored by AQAR**.
+- **No recording** by default. A recording needs the **lister's prior consent** (recorded on the listing) and is **never stored by Aqarest**.
 - **No exact-location share** is needed for a remote viewing; the first confirmed remote viewing still starts the introduction protection (§22.3).
 - **Fee:** the remote-viewing service fee (§19.8, flag `remote_viewing_fee`). While the fee is on, the appointment is confirmed only after its invoice is paid (§34); free until online payment is live.
 - **Tour video** (optional): an **unlisted YouTube link** on the listing (`properties.tour_video_url`), added by the supervisor **with the lister's consent** (recorded), with **no people and no numbers** in it (house numbers, plates, phones). Embedded from `youtube-nocookie.com`.
@@ -1108,7 +1272,7 @@ A "Dev quick login" panel on `/:lang/login`, labelled **"DEVELOPMENT ONLY"**: it
 
 ### 22.3 Introduction record
 
-The record that proves AQAR introduced a buyer to a property (the 12-month protection, §19.6).
+The record that proves Aqarest introduced a buyer to a property (the 12-month protection, §19.6).
 
 - **Enquiry vs introduction:** an enquiry is always logged and is evidence of interest only (§22.1). An **introduction** starts the protection. The system creates it **automatically on the first revealing event** for a listing and a buyer:
   - a **confirmed viewing**, in person or remote (§22.2);
@@ -1125,10 +1289,10 @@ The record that proves AQAR introduced a buyer to a property (the 12-month prote
   - **the lister** gets the reference number, the date and the **buyer's first name plus the initial of the family name** — never the phone or any other detail (the one exception to "listers never receive buyers' details", §8);
   - **the buyer** gets the same reference number.
 - **Visibility:** the full record (names, phones, related persons) only to the supervisor in scope and the super_admin; every view of the buyer's details is audited.
-- **Use:** linked to the deal and the commission in milestone 11 (`deals.introduction_id`, §23), and checked when an enquiry is lost with the reason "found another property outside AQAR" (§23.2).
+- **Use:** linked to the deal and the commission in milestone 11 (`deals.introduction_id`, §23), and checked when an enquiry is lost with the reason "found another property outside Aqarest" (§23.2).
 - `introductions (id bigserial, reference unique, kind ENUM[introduction, cancellation, related_person], introduction_id FK nullable (the entry it refers to), country_code, property_id FK, lister_user_id FK, buyer_user_id FK, buyer_name_encrypted, buyer_phone_encrypted, buyer_phone_hash, channel, source_entity_type, source_entity_id, supervisor_id FK, introduced_at, related_name_encrypted nullable, related_relationship_encrypted nullable, reason nullable, created_by FK, created_at)`.
 
-### 22.4 Visited badge "زارها مندوب عقار"
+### 22.4 Visited badge "زارها مندوب Aqarest" / "Visited by an Aqarest supervisor"
 
 - **When:** a visit by the **supervisor's decision**, or **on the lister's request**, handled **in order** (first come, first served), with a **monthly cap per supervisor** (per-country setting). **Free**, and it gives **no priority** in ranking or review.
 - **Mobile checklist** (the back office on a phone):
@@ -1150,7 +1314,7 @@ The record that proves AQAR introduced a buyer to a property (the 12-month prote
 
 ## 23. Deals (milestone 11)
 
-- A deal opens when an offer is accepted (listing `reserved`), or when the lister reports "sold/rented through AQAR" (§4.2), or when the supervisor opens one from the follow-up list.
+- A deal opens when an offer is accepted (listing `reserved`), or when the lister reports "sold/rented through Aqarest" (§4.2), or when the supervisor opens one from the follow-up list.
 - **Flow:** `reserved → price_recorded` (the supervisor records the **final price** and **evidence**: the contract, or written confirmations — private files) `→ awaiting_confirmation` (buyer and seller confirm in their accounts, or the supervisor records each party's confirmation, with how it was given) `→ completed` (the listing becomes `sold`/`rented`; the **commission is due**, §19). A reserved deal can be `abandoned` (reason; the listing returns to `published`). A completed deal can be **cancelled only with super_admin approval** (§19).
 - **Prices are kept separately:** `asking_price` (the listing's price at the time), `accepted_offer_amount` (if any), `final_price`. **Only verified final prices** (completed deals with evidence) feed analytics and price insights; asking prices and negotiated amounts are labelled as such.
 - `deals (id, property_id FK, offer_id FK nullable, buyer_user_id FK nullable, lister_user_id FK, lister_organization_id FK nullable (§3.1), consent_id FK nullable, commission_rule_id FK nullable, commission_rule_version (the rule and amount accepted at consent, copied when the deal opens, never re-matched, §19.2), supervisor_id FK, deal_type ENUM[sale, rent], asking_price, accepted_offer_amount nullable, final_price nullable, rent_period nullable, annual_amount nullable, currency, status ENUM[reserved, price_recorded, awaiting_confirmation, completed, abandoned, cancellation_requested, cancelled], evidence jsonb (private file keys), buyer_confirmed_at, buyer_confirmation_method, seller_confirmed_at, seller_confirmation_method, completed_at, final_price_verified bool, financing_offer_id nullable (§25, [P2]), status_reason, introduction_id FK nullable (§22.3), stage (§23.1), lost_reason nullable (§23.2), created_at, updated_at)`.
@@ -1166,7 +1330,7 @@ The record that proves AQAR introduced a buyer to a property (the 12-month prote
 
 ### 23.2 Lost reasons
 
-One **fixed list** (in config, extended only by a code change) for enquiries lost (§22.1) and deals abandoned: `price_too_high`, `location_not_suitable`, `property_not_suitable`, `financing_failed`, `postponed_or_changed_mind`, `found_other_on_aqar`, **`found_other_outside_aqar`** ("found another property outside AQAR"), `no_response`, `listing_unavailable`, `other` (with a note).
+One **fixed list** (in config, extended only by a code change) for enquiries lost (§22.1) and deals abandoned: `price_too_high`, `location_not_suitable`, `property_not_suitable`, `financing_failed`, `postponed_or_changed_mind`, `found_other_on_aqar`, **`found_other_outside_aqar`** ("found another property outside Aqarest"), `no_response`, `listing_unavailable`, `other` (with a note).
 
 - **`found_other_outside_aqar` is checked against the introduction record:** the supervisor is shown the buyer's introductions still inside their 12-month protection (§22.3); a match is followed up as a possible deal concluded outside the platform (§19.6). Introductions outside the supervisor's scope go to the super_admin.
 
@@ -1193,8 +1357,8 @@ One **fixed list** (in config, extended only by a code change) for enquiries los
 - **Financing request:** a logged-in user applies from the listing page (starting from the calculator): income, employer, existing obligations, down payment, requested tenor, documents (**private, encrypted**). The applicant chooses one or more financiers, or all active financiers in the country, and gives **explicit consent per financier** to share their data (consent record with time and text version — Jordan PDPL).
 - **Financier access:** for each request addressed to it, the full property data needed for valuation (exact location, area, features, photos, parcel identifiers) — **never the owner's real phone**. The listing terms include the lister's consent to share property data with licensed financiers when a buyer applies for financing (§4.1, §7).
 - **Financier response:** decision (`approved`, `conditionally_approved`, `rejected`, `more_info_needed`) with reason; offer details: financing amount, rate type (**interest or Islamic profit rate, fixed or variable**, labelled correctly), rate, tenor, monthly instalment, fees, conditions, offer expiry date.
-- **Applicant:** compares received offers side by side and selects one; the selection is linked to the deal (`deals.financing_offer_id`). AQAR never presents an offer as guaranteed.
-- **AQAR customer benefit:** AQAR takes **no fee or commission from financiers**. Each financier's agreement defines an "AQAR customer benefit" (rate discount, processing-fee waiver, or cashback on funding), stored per financier with validity dates. **Every financier response states this benefit in a separate, clearly labelled field**, shown on the offer and in the comparison. The applicant-facing text says the benefit is provided by the financier under its agreement with AQAR, and that **AQAR receives nothing from the financing**.
+- **Applicant:** compares received offers side by side and selects one; the selection is linked to the deal (`deals.financing_offer_id`). Aqarest never presents an offer as guaranteed.
+- **Aqarest customer benefit:** Aqarest takes **no fee or commission from financiers**. Each financier's agreement defines an "Aqarest customer benefit" (rate discount, processing-fee waiver, or cashback on funding), stored per financier with validity dates. **Every financier response states this benefit in a separate, clearly labelled field**, shown on the offer and in the comparison. The applicant-facing text says the benefit is provided by the financier under its agreement with Aqarest, and that **Aqarest receives nothing from the financing**.
 - **Controls:** every view of applicant data is audited; expected response time per financier (e.g. 3 business days) with overdue reminders; financiers see only their own requests.
 - **Data model:** `financiers`, `financier_users`, `financier_benefits (validity dates)`, `financing_requests`, `financing_request_targets` (per financier, with consent), `financing_consents (text version, time)`, `financing_documents` (encrypted, private), `financing_offers`. **Prepared in phase 1** where it avoids later migrations or re-consent: the `financier` role value (milestone 7), `deals.financing_offer_id` (milestone 11, nullable; FK added in P2), and the data-sharing clause in the listing terms (next terms version, before launch). The rest is delivered in phase 2.
 
@@ -1418,7 +1582,7 @@ Final prices from partner real-estate offices, collected on paper or Excel and a
 
 ## 29. AML/CFT compliance (phase 1, required at launch)
 
-AQAR is a real-estate business. Under Jordan's **Anti-Money Laundering and Counter Terrorist Financing Law No. 20 of 2021**, that makes it a **designated non-financial business or profession (a reporting entity)**, supervised by the **Companies Control Department** (§29.6). The items below are built in milestones 11 and 11b (§18).
+Aqarest is a real-estate business. Under Jordan's **Anti-Money Laundering and Counter Terrorist Financing Law No. 20 of 2021**, that makes it a **designated non-financial business or profession (a reporting entity)**, supervised by the **Companies Control Department** (§29.6). The items below are built in milestones 11 and 11b (§18).
 
 ### 29.1 Compliance officer
 
@@ -1480,7 +1644,7 @@ AQAR is a real-estate business. Under Jordan's **Anti-Money Laundering and Count
 
 **Every point here needs legal confirmation before launch.** Items marked elsewhere in this spec are listed too.
 
-1. **AQAR's status:** that AQAR is a reporting entity under AML/CFT Law No. 20 of 2021 as a real-estate business, and that the Companies Control Department is the supervisor. Also the registration or notification needed before launch.
+1. **Aqarest's status:** that Aqarest is a reporting entity under AML/CFT Law No. 20 of 2021 as a real-estate business, and that the Companies Control Department is the supervisor. Also the registration or notification needed before launch.
 2. **CDD:** the scope, when it applies (sale and rent, thresholds), the accepted documents, and how beneficial ownership is checked (§29.2).
 3. **Collecting ID documents:** the legal basis for collecting and storing national ID and passport data for CDD under the PDPL, and how this fits the "no civil IDs" rule (§29.2).
 4. **Reports to AMLU:** the deadlines, format and channel for suspicious transaction reports, and whether any threshold-based reports are required (§29.4).
@@ -1492,21 +1656,22 @@ AQAR is a real-estate business. Under Jordan's **Anti-Money Laundering and Count
    - that the indicators and the "reference estimate, not an official valuation" wording do not count as regulated valuation (§28.2, §28.6);
    - the licensing of the source data used in the baselines (§28.1);
    - the anonymisation standard for paid data and the Partner API (§28.4).
-10. **Listing during the licence grace period** (§3): whether an agent may keep listing for the grace period after the office's DLS licence has expired (default 15 days), and what AQAR must check or record meanwhile.
+10. **Listing during the licence grace period** (§3): whether an agent may keep listing for the grace period after the office's DLS licence has expired (default 15 days), and what Aqarest must check or record meanwhile.
 11. **Unlicensed brokers** (§19.1): may the platform publish an unlicensed broker's listings and take a share of their commission?
 12. **Already in the spec:** brokerage licensing and the commission terms per country (§19), and the retention rules for personal data (§20).
 13. **OpenStreetMap (ODbL):** the attribution and the share-alike obligations for the imported places and boundaries (§2.2, §35), including whether derived data (counts per listing, coverage) is a "produced work" or a "derivative database", and what must be published if so.
 14. **Methodology and range wording:** the disclaimers on the methodology page, the "asking-price index" name, the confidence labels and the neutral classification "ضمن النطاق / أقل من النطاق / أعلى من النطاق" (§28.2, §28.8).
-15. **Visited badge:** the wording "زارها مندوب عقار" and its limits (visible information on the visit date only; not ownership, mortgage or seizure), and AQAR's liability for it (§22.4).
+15. **Visited badge:** the wording "زارها مندوب Aqarest" and its limits (visible information on the visit date only; not ownership, mortgage or seizure), and Aqarest's liability for it (§22.4).
 16. **Remote-viewing fee:** charging the buyer a service fee while the lister pays the commission, and a **clause in the terms of use** (§19.2, §19.8).
 17. **Commission terms v3** (replaces `2026-12-v2` before milestone 10b; `COMMISSION_TERMS_VERSION` goes live with v3, never with v2, §19): review of the two changed clauses — 5(5) "the client never pays a commission; optional services such as the remote-viewing fee are allowed", and 5(6) "the protection starts at the first introduction (§22.3), not at the first enquiry" — and the rest of the text as carried over from v2.
 18. **Buyer readiness and enquiry scoring:** the legal basis and the privacy-policy wording for the readiness profile and the enquiry quality band, and the bias review (§22.1).
 19. **Reference deals from offices:** the data-sharing terms with partner offices (consent, versions, what offices may share about their clients' deals without names), and the evidence kept (§28.9).
 20. **WhatsApp consent:** the opt-in and opt-out wording, the records kept, and the message templates (§33.3).
 21. **Buying guides:** each guide is reviewed before publication and on its review date (§6.1).
-22. **The rate in the terms:** terms v3 refer to "the rate shown and accepted at submission" instead of fixed numbers. Is a rate set by AQAR's rules, shown in the commission box and stored with the consent, enough for the lister's agreement? And what notice is needed when the rules change for later listings (§19, §19.2, §19.4)?
+22. **The rate in the terms:** terms v3 refer to "the rate shown and accepted at submission" instead of fixed numbers. Is a rate set by Aqarest's rules, shown in the commission box and stored with the consent, enough for the lister's agreement? And what notice is needed when the rules change for later listings (§19, §19.2, §19.4)?
 23. **Complimentary subscriptions:** granting packages free of charge (tax and invoicing, equal treatment of listers, the record kept), and the terms for packages, trials, renewals, grace and hiding over-limit listings (§38, §19.3).
 24. **Organization responsibility for members' listings:** whether the organization (company, office or broker) is responsible for what its members list and declare, and for the commission on them; what happens when a member leaves and their listings stay with the organization; and an assistant who drafts but can't submit (§3.1).
+25. **Platform renamed to Aqarest:** the platform/service name changed from "عقار / AQAR" to "Aqarest" (Latin in both languages) in the terms, the privacy policy and every user-facing text; the operator stays "شركة الذكاء العقاري – Aqar Intelligence". Confirm the name-only edit of the live commission terms without a new version (`2026-12-v1`, §19; consent is recorded by version only), the trademark/name registration, and that the domain and the company name need no further notice (§14.1).
 
 ---
 
@@ -1639,7 +1804,7 @@ Staff-only warnings on a **listing**. They complement the deal-level AML/CFT `co
 
 ## 34. Payments (milestone 9b)
 
-- **Provider-agnostic payment layer** (create a bill, receive a notification, reconcile). The first provider is **eFAWATEERcom**, with AQAR registered as a **biller**; a card gateway can be added later (§20.1).
+- **Provider-agnostic payment layer** (create a bill, receive a notification, reconcile). The first provider is **eFAWATEERcom**, with Aqarest registered as a **biller**; a card gateway can be added later (§20.1).
 - **Unified invoices:** `invoices (id, number unique (the payment number the payer uses), kind ENUM[commission, subscription, viewing_fee] (the AI advisor is a package, §38), entity_type, entity_id, payer_user_id FK nullable, payer_organization_id FK nullable (one of the two, §3.1), amount_net numeric(14,3), tax_rate, tax_amount, amount_total numeric(14,3), currency, due_at, status ENUM[issued, paid, expired, refunded], provider, provider_reference, paid_at, jofotara_invoice_number, jofotara_qr, created_at, updated_at)`. Status changes in `status_history`.
 - **Paying an invoice unlocks what it is for:** it confirms the viewing (§22.2), activates the subscription and its entitlements (§38; this unhides the short-term listings, §19.3), or closes the commission collection (§19.6).
 - **Payment notifications** from the provider: **verified signature**, **idempotent** (unique provider event id, stored append-only in `payment_events`). A provider-confirmed payment is recorded as a confirmed payment (method `efawateercom`) without the manual super_admin confirmation.

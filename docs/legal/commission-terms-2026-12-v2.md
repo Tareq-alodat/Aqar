@@ -1,4 +1,4 @@
-# شروط الإدراج والعمولة — منصة عقار (AQAR)
+# شروط الإدراج والعمولة — منصة Aqarest
 **الإصدار:** 2026-12-v2  
 **الجهة المشغِّلة:** شركة الذكاء العقاري (Aqar Intelligence)  
 **النص العربي هو المعتمد عند أي اختلاف مع الترجمة الإنجليزية.**
@@ -6,7 +6,7 @@
 ---
 
 ## ١. التعريفات
-- **المنصة:** موقع وتطبيقات "عقار / AQAR" التي تديرها شركة الذكاء العقاري ("الشركة").
+- **المنصة:** موقع وتطبيقات "Aqarest" التي تديرها شركة الذكاء العقاري ("الشركة").
 - **المُعلِن:** كل من يُدرج عقاراً على المنصة، وهو أحد ما يلي:
   - **المالك المباشر:** مالك العقار الذي يعرضه بنفسه، ويُعامَل معاملته **شركات التطوير العقاري** التي تعرض مشاريعها.
   - **الشركة العقارية:** مكتب عقاري مرخّص يعرض عقارات غيره.
@@ -90,10 +90,10 @@
 ---
 ---
 
-# Listing & Commission Terms — AQAR
+# Listing & Commission Terms — Aqarest
 **Version:** 2026-12-v2 · **Operator:** شركة الذكاء العقاري (Aqar Intelligence) · *The Arabic text prevails in case of any difference.*
 
-1. **Definitions.** *Platform*: the AQAR website and apps operated by Aqar Intelligence ("the Company"). *Lister*: anyone who lists a property, being one of: a *direct owner* (property developers listing their own projects are treated as direct owners); a *real-estate company* (a licensed real-estate office listing others' properties); or a *broker* (an unlicensed person listing others' properties, accepted by the Company after verifying their identity and reputation). *Client*: anyone who enquires about, requests a viewing of, or makes an offer on a listed property through the Platform or its supervisor. *Supervisor*: the person who reviews listings and handles client communication, offers and deals in their area for the Company. *Deal*: a sale, lease or investment lease (تضمين) concluded between the lister (or owner) and a client introduced by the Platform. *Investment lease (تضمين)*: handing over a property for a fixed period for a client to exploit, against an agreed consideration. *Annual lease*: a lease of one year or more. *Short-term rental*: a daily, weekly or monthly rental of less than one year. *Final price*: the actual agreed sale price; for annual leases and investment leases, the value of the **first year** of the contract. *Lister's commission*: the commission the real-estate company or broker charges its own client on the deal, as declared when listing.
+1. **Definitions.** *Platform*: the Aqarest website and apps operated by Aqar Intelligence ("the Company"). *Lister*: anyone who lists a property, being one of: a *direct owner* (property developers listing their own projects are treated as direct owners); a *real-estate company* (a licensed real-estate office listing others' properties); or a *broker* (an unlicensed person listing others' properties, accepted by the Company after verifying their identity and reputation). *Client*: anyone who enquires about, requests a viewing of, or makes an offer on a listed property through the Platform or its supervisor. *Supervisor*: the person who reviews listings and handles client communication, offers and deals in their area for the Company. *Deal*: a sale, lease or investment lease (تضمين) concluded between the lister (or owner) and a client introduced by the Platform. *Investment lease (تضمين)*: handing over a property for a fixed period for a client to exploit, against an agreed consideration. *Annual lease*: a lease of one year or more. *Short-term rental*: a daily, weekly or monthly rental of less than one year. *Final price*: the actual agreed sale price; for annual leases and investment leases, the value of the **first year** of the contract. *Lister's commission*: the commission the real-estate company or broker charges its own client on the deal, as declared when listing.
 2. **Acceptance.** Before a listing is submitted for review, the Platform shows the lister **the Platform's commission rate and the expected commission** (or their short-term rental subscription status), and the lister gives **explicit consent to these terms and to the commission rate** by ticking the consent box. **No listing is accepted without this consent.** The accepted version, the commission rate and the date and time of consent are stored with each listing.
 3. **Role of the Platform.** The Platform provides real-estate marketing and brokerage services (publishing on the Platform and on its social media pages, enquiries, viewings, offers and negotiation through the supervisor). It is **not a party** to the sale, lease or investment-lease contract and does not guarantee completion, title or condition; the parties verify these through the official Department of Lands and Survey procedures. All client communication goes through the supervisor; clients' details are not given to listers.
 4. **Lister obligations.** (1) Be the owner or authorised to market the property; **brokers and real-estate companies confirm that they have the owner's consent** to list it and bear responsibility for any claim to the contrary. (2) Keep listing data and photos accurate and up to date. (3) **No phone numbers, emails, links or social handles in listing text or photos**; the Platform may mask them or return the listing for changes. (4) Notify the Platform of any deal with a Platform-introduced client, and its final price, within 7 days, with supporting evidence. (5) Not contact Platform-introduced clients to conclude a deal outside the Platform. (6) Real-estate companies and brokers declare their **actual commission** when listing and notify the Platform of any change.

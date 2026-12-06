@@ -28,7 +28,7 @@ const CSS_ALLOWED_PHYSICAL_PROPERTIES = [
 const CSS_ALLOWED_PHYSICAL_UNITS = ["vh", "vw", "dvh", "dvw", "lvh", "lvw", "svh", "svw", "cqh", "cqw"];
 
 export default defineConfig(
-  globalIgnores(["build/", ".react-router/", "node_modules/", "coverage/", "uploads/"]),
+  globalIgnores(["build/", ".react-router/", "node_modules/", "coverage/", "uploads/", "tmp/"]),
   {
     // JS/TS presets are scoped so they never run against CSS files.
     files: ["**/*.{ts,tsx}"],

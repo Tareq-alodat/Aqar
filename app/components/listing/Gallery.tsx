@@ -161,7 +161,7 @@ function Slides({
         aria-roledescription="carousel"
         aria-label={t("detail.gallery.label")}
         onKeyDown={onKeyDown}
-        className={`flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-xl bg-card outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-primary-text ${
+        className={`flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-xl bg-card outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-ring ${
           size === "lightbox" ? "size-full rounded-none bg-transparent" : "aspect-[3/2]"
         }`}
       >

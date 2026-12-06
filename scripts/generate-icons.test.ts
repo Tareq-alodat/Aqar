@@ -38,9 +38,11 @@ describe("committed icons", () => {
 
   it("the web manifest lists the icons with brand colours", () => {
     const m = JSON.parse(readFileSync(path.join(pub, "site.webmanifest"), "utf8"));
-    expect(m.name).toBe("AQAR");
+    expect(m.name).toBe("Aqarest");
+    expect(m.short_name).toBe("Aqarest");
     expect(m.theme_color).toBe("#154e75");
-    expect(m.background_color).toBe("#f7f4ef");
+    expect(m.background_color).toBe("#f4f6f7");
+    expect(m.icons[0].src).toBe("/brand/aqarest-mark.svg");
     expect(m.icons.map((i: { sizes: string }) => i.sizes)).toEqual(["any", "192x192", "512x512"]);
   });
 });

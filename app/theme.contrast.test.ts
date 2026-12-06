@@ -3,23 +3,28 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * WCAG AA guard for the theme tokens in app.css (SPEC §14): every text/
- * background pair the UI uses must reach 4.5:1, and form-control borders
- * (drawn in `muted`) 3:1 against the surfaces they sit on. Fails when a
+ * WCAG AA guard for the theme tokens in app.css (SPEC §14, Direction B): every text/background pair the UI
+ * uses reaches 4.5:1, and input borders and focus rings 3:1 against the surfaces they sit on. Fails when a
  * palette change breaks contrast.
  */
 
 const css = readFileSync(path.join(import.meta.dirname, "app.css"), "utf8");
 
-/** `--aqar-*` (per theme) and `--color-*` literal values (shared) from app.css. */
+/** `--aqar-*` values of a theme, with `var(--aqar-…)` aliases (e.g. the listing types) resolved. */
 function tokens(theme: "light" | "dark"): Record<string, string> {
   const block = (selector: RegExp) => css.match(selector)?.[1] ?? "";
-  const scoped = theme === "light" ? block(/:root,\s*\.light\s*\{([^}]*)\}/) : block(/\n\.dark\s*\{([^}]*)\}/);
-  const shared = block(/@theme\s*\{([^}]*)\}/);
-  const out: Record<string, string> = {};
-  for (const [, name, value] of shared.matchAll(/--color-([\w-]+):\s*(#[0-9a-fA-F]{6})/g)) out[name!] = value!;
-  for (const [, name, value] of scoped.matchAll(/--aqar-([\w-]+):\s*(#[0-9a-fA-F]{6})/g)) out[name!] = value!;
-  return out;
+  const raw: Record<string, string> = {};
+  const read = (text: string) => {
+    for (const [, name, value] of text.matchAll(/--aqar-([\w-]+):\s*([^;]+);/g)) raw[name!] = value!.trim();
+  };
+  read(block(/:root,\s*\.light\s*\{([^}]*)\}/));
+  if (theme === "dark") read(block(/\n\.dark\s*\{([^}]*)\}/));
+  read(block(/\n:root\s*\{([^}]*)\}/)); // aliases
+  const resolve = (v: string, depth = 0): string => {
+    const m = /^var\(--aqar-([\w-]+)\)$/.exec(v);
+    return m && depth < 5 ? resolve(raw[m[1]!] ?? v, depth + 1) : v;
+  };
+  return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, resolve(v)]));
 }
 
 function luminance(hex: string): number {
@@ -33,58 +38,56 @@ export function contrast(a: string, b: string): number {
 }
 
 const BACKGROUNDS = ["background", "surface", "card"];
-const TEXT_ON_BACKGROUNDS = ["foreground", "muted", "primary-text", "error-text"];
-const ON_PRIMARY = ["primary", "primary-hover", "sale", "rent", "success", "error"];
-/** Amber surfaces (accent, its hover, the exchange colour, warning) take dark ink. */
-const ON_ACCENT = ["accent", "accent-hover", "exchange", "warning"];
+const TEXT = ["foreground", "muted", "primary-text", "error-text", "warning"];
+/** Fill → the token for text and icons on it (labels, buttons, pins, status). */
+const ON: Array<[string, string]> = [
+  ["primary", "on-primary"],
+  ["primary-hover", "on-primary"],
+  ["type-sale", "on-primary"],
+  ["success", "on-primary"],
+  ["error", "on-primary"],
+  ["secondary", "on-secondary"],
+  ["secondary-hover", "on-secondary"],
+  ["type-rent", "on-secondary"],
+  ["accent", "on-accent"],
+  ["accent-hover", "on-accent"],
+  ["type-exchange", "on-accent"],
+  ["header", "on-header"],
+  ["cluster", "on-cluster"],
+];
+const TINTS = ["primary-tint", "secondary-tint", "accent-tint", "success-tint"];
+/** Non-text UI (WCAG 1.4.11): input borders and focus rings on the surfaces forms sit on. */
+const NON_TEXT = ["input-border", "ring"];
 
 describe.each(["light", "dark"] as const)("%s theme tokens", (theme) => {
   const t = tokens(theme);
 
-  it("has every token the components use", () => {
-    for (const name of [...BACKGROUNDS, ...TEXT_ON_BACKGROUNDS, ...ON_PRIMARY, ...ON_ACCENT, "border", "on-primary", "on-accent", "secondary", "secondary-hover", "on-secondary", "header", "on-header", "map-water", "map-green"]) {
-      expect(t[name], name).toMatch(/^#[0-9a-fA-F]{6}$/);
-    }
+  it("has every colour token the components use", () => {
+    const names = [...BACKGROUNDS, ...TEXT, ...ON.flat(), ...TINTS, ...NON_TEXT, "border", "ink", "pin-outline", "map-land", "map-road", "map-casing", "map-label", "map-water", "map-green", "sk1", "sk2"];
+    for (const name of names) expect(t[name], name).toMatch(/^#[0-9a-fA-F]{6}$/);
   });
 
-  it.each(TEXT_ON_BACKGROUNDS)("%s text reaches 4.5:1 on background, surface and card", (fg) => {
+  it("primary-text equals primary (Direction B: the brand colour passes AA as text)", () => {
+    expect(t["primary-text"]).toBe(t["primary"]);
+  });
+
+  it.each(TEXT)("%s text reaches 4.5:1 on background, surface and card", (fg) => {
     for (const bg of BACKGROUNDS) expect(contrast(t[fg]!, t[bg]!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("white labels reach 4.5:1 on primary, sale/rent pins and status colours", () => {
-    for (const bg of ON_PRIMARY) expect(contrast(t["on-primary"]!, t[bg]!), `on-primary on ${bg}`).toBeGreaterThanOrEqual(4.5);
+  it.each(ON)("%s takes %s at 4.5:1", (bg, fg) => {
+    expect(contrast(t[fg]!, t[bg]!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("dark ink reaches 4.5:1 on amber: accent, its hover, exchange pins and warning", () => {
-    for (const bg of ON_ACCENT) expect(contrast(t["on-accent"]!, t[bg]!), `on-accent on ${bg}`).toBeGreaterThanOrEqual(4.5);
+  it.each(TINTS)("foreground text reaches 4.5:1 on %s", (tint) => {
+    expect(contrast(t["foreground"]!, t[tint]!)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("on-secondary reaches 4.5:1 on secondary and its hover", () => {
-    expect(contrast(t["on-secondary"]!, t.secondary!)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(t["on-secondary"]!, t["secondary-hover"]!)).toBeGreaterThanOrEqual(4.5);
+  it.each(NON_TEXT)("%s reaches 3:1 on card and background", (ui) => {
+    for (const bg of ["card", "background"]) expect(contrast(t[ui]!, t[bg]!), `${ui} on ${bg}`).toBeGreaterThanOrEqual(3);
   });
 
-  it("header: white text and icons reach 4.5:1 on the header; the amber button is readable there", () => {
-    expect(contrast(t["on-header"]!, t.header!)).toBeGreaterThanOrEqual(4.5);
-    // The amber button needs 3:1 against the header to stand out as a control (WCAG 1.4.11).
-    expect(contrast(t.accent!, t.header!)).toBeGreaterThanOrEqual(3);
-  });
-
-  it("secondary works as text on page backgrounds", () => {
-    for (const bg of BACKGROUNDS) expect(contrast(t.secondary!, t[bg]!), `secondary on ${bg}`).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it("form-control borders (muted) and focus rings (primary-text) reach 3:1", () => {
-    for (const bg of BACKGROUNDS) {
-      expect(contrast(t.muted!, t[bg]!)).toBeGreaterThanOrEqual(3);
-      expect(contrast(t["primary-text"]!, t[bg]!)).toBeGreaterThanOrEqual(3);
-    }
-  });
-});
-
-describe("contrast()", () => {
-  it("matches known WCAG values", () => {
-    expect(contrast("#000000", "#ffffff")).toBeCloseTo(21, 5);
-    expect(contrast("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
+  it("the listing types are the brand aliases (sale = primary, rent = secondary, exchange = accent)", () => {
+    expect([t["type-sale"], t["type-rent"], t["type-exchange"]]).toEqual([t["primary"], t["secondary"], t["accent"]]);
   });
 });

@@ -40,7 +40,7 @@ describe("development server", () => {
     const res = await request(server.app).get("/ar/jo/map");
     expect(res.status).toBe(200);
     expect(res.text).toContain('dir="rtl"');
-    expect(res.text).toContain("<title>البحث على الخريطة | عقار</title>");
+    expect(res.text).toContain("<title>البحث على الخريطة | Aqarest</title>");
     expect(res.text).not.toContain("App services are not set");
   });
 

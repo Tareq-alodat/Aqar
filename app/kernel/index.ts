@@ -4,6 +4,7 @@
  * and not the map kit, which loads MapLibre (`map.ts`).
  */
 export * from "./components/backoffice/parts";
+export * from "./components/layout/Brand";
 export * from "./components/layout/Footer";
 export * from "./components/layout/Header";
 export * from "./components/layout/headerStyles";

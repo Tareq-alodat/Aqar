@@ -12,64 +12,124 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Theme tokens (SPEC §14, design v2). Light is the default; values switch
+ * Theme tokens (SPEC §14): the approved redesign, Direction B "Petrol & Mist"
+ * (docs/design/2026-12-redesign/tokens-direction-b.css, mapped to the
+ * `--aqar-*` prefix and the `.dark` class). Light is the default; values switch
  * with the class on <html>. Use these tokens, never ad-hoc hex values in
  * components.
  *
- * `*-text` tokens are the brand/status colours to use for TEXT (and focus
- * rings) on page backgrounds. In light mode they equal the base colour; in
- * dark mode the base primary (#C2415A, ≈3.1–3.7:1) and error are too dark for
- * WCAG AA text contrast, so a lighter tint of the same hue is used.
- * `header` / `on-header`: the navy header bar and its white text and icons.
+ * - `primary-text` / `error-text`: brand and error colours for TEXT and focus
+ *   on page backgrounds (≥ 4.5:1, app/theme.contrast.test.ts).
+ * - `on-*`: text and icons on that fill. `header` / `on-header`: the navy bar.
+ * - `input-border` / `ring`: form-control borders and focus rings (≥ 3:1).
+ * - `ink`: outlines on amber (exchange pins); amber is never text.
+ * - `cluster` / `on-cluster`: neutral map clusters (never a type colour).
+ * - `type-sale` / `type-rent` / `type-exchange`: listing types, aliases of
+ *   primary, secondary and accent.
  */
 :root,
 .light {
-  --aqar-background: #f7f4ef;
-  --aqar-surface: #fbf9f6;
+  --aqar-background: #f4f6f7;
+  --aqar-surface: #fafbfb;
   --aqar-card: #ffffff;
-  --aqar-border: #e6dfd4;
-  --aqar-foreground: #22262b;
-  --aqar-muted: #5f6670;
-  --aqar-primary: #a32a44;
-  --aqar-primary-hover: #7e1f33;
-  --aqar-primary-text: #a32a44;
-  --aqar-secondary: #1d6a9e;
-  --aqar-secondary-hover: #154e75;
+  --aqar-border: #dae1e5;
+  --aqar-foreground: #15202b;
+  --aqar-muted: #4e5a65;
+  --aqar-primary: #0b6a7a;
+  --aqar-primary-hover: #08525f;
+  --aqar-primary-text: #0b6a7a;
+  --aqar-on-primary: #ffffff;
+  --aqar-secondary: #3556c7;
+  --aqar-secondary-hover: #2644a3;
   --aqar-on-secondary: #ffffff;
   --aqar-accent: #f2a93b;
-  --aqar-accent-hover: #c98516;
-  --aqar-error-text: #b3261e;
+  --aqar-accent-hover: #e39a28;
+  --aqar-on-accent: #1b1300;
   --aqar-header: #154e75;
-  /* Outline around map pins, separating them from the basemap and each other. */
+  --aqar-on-header: #ffffff;
+  --aqar-success: #1f7a52;
+  --aqar-error: #b3261e;
+  --aqar-error-text: #b3261e;
+  --aqar-warning: #8a5a00;
+  --aqar-input-border: #66737e;
+  --aqar-ring: #0b6a7a;
+  --aqar-primary-tint: #dff0f2;
+  --aqar-secondary-tint: #e7ecfb;
+  --aqar-accent-tint: #fcefd4;
+  --aqar-success-tint: #e1f2ea;
+  --aqar-ink: #15202b;
+  --aqar-cluster: #154e75;
+  --aqar-on-cluster: #ffffff;
+  /* Outline around map pins, separating them from the basemap and each other (amber pins take `ink`). */
   --aqar-pin-outline: #ffffff;
-  /* Basemap tints (positron): water and parks/green areas. */
-  --aqar-map-water: #cfe3f0;
-  --aqar-map-green: #dcebd6;
+  /* Basemap (UI-2 builds the custom style from these; water and green tint the current one). */
+  --aqar-map-land: #eef1ef;
+  --aqar-map-road: #ffffff;
+  --aqar-map-casing: #d5dcd9;
+  --aqar-map-label: #44505a;
+  --aqar-map-water: #cce2ec;
+  --aqar-map-green: #ddeadb;
+  --aqar-shadow-sm: 0 1px 2px rgba(16, 32, 43, 0.07);
+  --aqar-shadow-md: 0 4px 14px rgba(16, 32, 43, 0.1);
+  --aqar-shadow-lg: 0 14px 34px rgba(16, 32, 43, 0.18);
+  /* Skeleton shimmer stops. */
+  --aqar-sk1: #e7ecee;
+  --aqar-sk2: #f3f6f7;
   color-scheme: light;
 }
 
 .dark {
-  --aqar-background: #121519;
-  --aqar-surface: #181d23;
-  --aqar-card: #1e252d;
-  --aqar-border: #2c3640;
-  --aqar-foreground: #f1ece4;
-  --aqar-muted: #9aa3ad;
-  --aqar-primary: #c2415a;
-  --aqar-primary-hover: #a32a44;
-  --aqar-primary-text: #e8a0ae;
-  --aqar-secondary: #6fb3e0;
-  --aqar-secondary-hover: #8ec5ea;
-  --aqar-on-secondary: #121519;
+  --aqar-background: #0e1418;
+  --aqar-surface: #141c21;
+  --aqar-card: #1a242b;
+  --aqar-border: #2a3842;
+  --aqar-foreground: #eaf0f2;
+  --aqar-muted: #9ba8b2;
+  --aqar-primary: #4cc2d1;
+  --aqar-primary-hover: #6ad0dc;
+  --aqar-primary-text: #4cc2d1;
+  --aqar-on-primary: #06242a;
+  --aqar-secondary: #8fa6f2;
+  --aqar-secondary-hover: #aabbf6;
+  --aqar-on-secondary: #0b1233;
   --aqar-accent: #f2a93b;
-  --aqar-accent-hover: #c98516;
-  --aqar-error-text: #f2827a;
-  --aqar-header: #0f2a3d;
+  --aqar-accent-hover: #f6bb5c;
+  --aqar-on-accent: #1b1300;
+  --aqar-header: #0d2434;
+  --aqar-on-header: #ffffff;
+  --aqar-success: #4cc38a;
+  --aqar-error: #ff8a80;
+  --aqar-error-text: #ff8a80;
+  --aqar-warning: #f2b24a;
+  --aqar-input-border: #7d8b96;
+  --aqar-ring: #4cc2d1;
+  --aqar-primary-tint: #12363c;
+  --aqar-secondary-tint: #1c2447;
+  --aqar-accent-tint: #33260c;
+  --aqar-success-tint: #12301f;
+  --aqar-ink: #0e1418;
+  --aqar-cluster: #dce8ee;
+  --aqar-on-cluster: #0e1418;
   --aqar-pin-outline: #ffffff;
-  /* Basemap tints (dark): the same idea, darker. */
-  --aqar-map-water: #17293a;
-  --aqar-map-green: #1c2a21;
+  --aqar-map-land: #121b21;
+  --aqar-map-road: #1d2a33;
+  --aqar-map-casing: #0c1317;
+  --aqar-map-label: #a9b6bf;
+  --aqar-map-water: #14283a;
+  --aqar-map-green: #172a21;
+  --aqar-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --aqar-shadow-md: 0 6px 18px rgba(0, 0, 0, 0.45);
+  --aqar-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.6);
+  --aqar-sk1: #1f2b33;
+  --aqar-sk2: #27353f;
   color-scheme: dark;
+}
+
+/* Listing types: aliases (resolved on <html>, so they follow the theme class). */
+:root {
+  --aqar-type-sale: var(--aqar-primary);
+  --aqar-type-rent: var(--aqar-secondary);
+  --aqar-type-exchange: var(--aqar-accent);
 }
 
 @theme inline {
@@ -82,41 +142,55 @@
   --color-primary: var(--aqar-primary);
   --color-primary-hover: var(--aqar-primary-hover);
   --color-primary-text: var(--aqar-primary-text);
+  --color-on-primary: var(--aqar-on-primary);
   --color-secondary: var(--aqar-secondary);
   --color-secondary-hover: var(--aqar-secondary-hover);
   --color-on-secondary: var(--aqar-on-secondary);
   --color-accent: var(--aqar-accent);
   --color-accent-hover: var(--aqar-accent-hover);
-  --color-error-text: var(--aqar-error-text);
+  --color-on-accent: var(--aqar-on-accent);
   --color-header: var(--aqar-header);
+  --color-on-header: var(--aqar-on-header);
+  --color-success: var(--aqar-success);
+  --color-error: var(--aqar-error);
+  --color-error-text: var(--aqar-error-text);
+  --color-warning: var(--aqar-warning);
+  --color-input-border: var(--aqar-input-border);
+  --color-ring: var(--aqar-ring);
+  --color-primary-tint: var(--aqar-primary-tint);
+  --color-secondary-tint: var(--aqar-secondary-tint);
+  --color-accent-tint: var(--aqar-accent-tint);
+  --color-success-tint: var(--aqar-success-tint);
+  --color-ink: var(--aqar-ink);
+  --color-cluster: var(--aqar-cluster);
+  --color-on-cluster: var(--aqar-on-cluster);
   --color-pin-outline: var(--aqar-pin-outline);
+  --color-map-land: var(--aqar-map-land);
+  --color-map-road: var(--aqar-map-road);
+  --color-map-casing: var(--aqar-map-casing);
+  --color-map-label: var(--aqar-map-label);
   --color-map-water: var(--aqar-map-water);
   --color-map-green: var(--aqar-map-green);
+  --color-sk1: var(--aqar-sk1);
+  --color-sk2: var(--aqar-sk2);
+  --color-type-sale: var(--aqar-type-sale);
+  --color-type-rent: var(--aqar-type-rent);
+  --color-type-exchange: var(--aqar-type-exchange);
+  /* Listing types under their short names (pins, badges): the same aliases. */
+  --color-sale: var(--aqar-type-sale);
+  --color-rent: var(--aqar-type-rent);
+  --color-exchange: var(--aqar-type-exchange);
+  --shadow-sm: var(--aqar-shadow-sm);
+  --shadow-md: var(--aqar-shadow-md);
+  --shadow-lg: var(--aqar-shadow-lg);
+  /* Card elevation: resting and hover. */
+  --shadow-card: var(--aqar-shadow-sm);
+  --shadow-card-hover: var(--aqar-shadow-md);
 }
 
 @theme {
-  /* Text on primary, secondary (light), rent, success and error, and on the header (white in both themes). */
-  --color-on-primary: #ffffff;
-  --color-on-header: #ffffff;
-  /* Dark ink on the accent (amber), the exchange colour and warning. */
-  --color-on-accent: #22262b;
-
-  /* Status — the same in both themes. */
-  --color-success: #2f7d5b;
-  --color-error: #b3261e;
-  --color-warning: #e0a43a;
-
-  /* Listing types (pins, badges) — the same in both themes. Sale and rent take white labels; exchange (amber) takes dark ink. */
-  --color-sale: #a32a44;
-  --color-rent: #1d6a9e;
-  --color-exchange: #f2a93b;
-
   --font-arabic: "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
   --font-latin: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-
-  /* Card elevation. */
-  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.06), 0 2px 8px rgb(16 24 40 / 0.06);
-  --shadow-card-hover: 0 4px 10px rgb(16 24 40 / 0.08), 0 12px 24px rgb(16 24 40 / 0.12);
 }
 
 /* Motion (design v2): short transitions everywhere, none when the visitor prefers reduced motion. */

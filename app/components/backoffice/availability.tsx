@@ -157,7 +157,7 @@ function DateField({ name, label, min, error }: { name: string; label: string; m
         min={min}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="rounded-lg border border-muted bg-background px-3 py-2 text-foreground"
+        className="rounded-lg border border-input-border bg-background px-3 py-2 text-foreground"
       />
       {error && (
         <p id={`${id}-error`} className="text-sm text-error-text">

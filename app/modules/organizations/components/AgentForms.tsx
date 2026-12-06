@@ -112,7 +112,7 @@ function FileInput({ kind, required, requested, hint }: { kind: AgentDocumentKin
         name={kind}
         multiple={max > 1}
         accept={kind === "logo" ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"}
-        className="rounded-lg border border-muted bg-background px-3 py-2 text-sm file:me-3 file:rounded-md file:border-0 file:bg-surface file:px-3 file:py-1 file:text-sm"
+        className="rounded-lg border border-input-border bg-background px-3 py-2 text-sm file:me-3 file:rounded-md file:border-0 file:bg-surface file:px-3 file:py-1 file:text-sm"
       />
       <p className="text-xs text-muted">{hint ?? t(kind === "logo" ? "agents.documents.logoHint" : "agents.documents.fileHint", { max })}</p>
     </div>

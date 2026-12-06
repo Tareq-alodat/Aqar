@@ -150,7 +150,7 @@ export function JumpTo({ areas, selectedPath, onArea }: { areas: AreaSummary[]; 
     const c = cities.find((a) => String(a.id) === id);
     if (governorate) onArea(c ? [governorate, c] : [governorate]);
   };
-  const select = "max-w-40 rounded-lg border border-muted bg-background px-2 py-1.5 text-sm";
+  const select = "max-w-40 rounded-lg border border-input-border bg-background px-2 py-1.5 text-sm";
   const govId = useId();
   const cityId = useId();
   return (

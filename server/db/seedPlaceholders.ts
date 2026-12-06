@@ -41,26 +41,27 @@ const LOOK: Record<PropertyType, Look> = {
   factory: "shop",
 };
 
+// Direction B (SPEC §14; docs/design/2026-12-redesign): navy and indigo, sand, sage, amber, petrol.
 const PALETTES: Record<Look, Palette[]> = {
   apartment: [
-    { sky: ["#bfe0f5", "#e8f3fb"], main: "#1d6a9e", shade: "#154e75", ground: "#cfe3f0" },
-    { sky: ["#c9d9f2", "#eef3fb"], main: "#3b5f9e", shade: "#2b4675", ground: "#d6e0f0" },
+    { sky: ["#dce9ee", "#f4f8fa"], main: "#154e75", shade: "#0d3a58", ground: "#cce2ec" },
+    { sky: ["#e7ecfb", "#f5f7fd"], main: "#3556c7", shade: "#2644a3", ground: "#d9e1f6" },
   ],
   house: [
-    { sky: ["#f6d2c9", "#fbeee9"], main: "#c0563f", shade: "#93402f", ground: "#e7d8c8" },
-    { sky: ["#f5dccb", "#fcf1ea"], main: "#b5653a", shade: "#8a4b2a", ground: "#eadfcd" },
+    { sky: ["#eadfd2", "#faf5ee"], main: "#c2a98e", shade: "#8f7558", ground: "#e5d9c9" },
+    { sky: ["#f2e7da", "#fbf7f1"], main: "#b0906f", shade: "#7d644a", ground: "#e8ddcf" },
   ],
   villa: [
-    { sky: ["#cdeee0", "#eef9f3"], main: "#2f7d5b", shade: "#225c43", ground: "#dcebd6" },
-    { sky: ["#d6f0e6", "#f1faf6"], main: "#3c8c6c", shade: "#2b6650", ground: "#e1efd9" },
+    { sky: ["#dde6da", "#f4f8f2"], main: "#1f7a52", shade: "#165c3d", ground: "#ddeadb" },
+    { sky: ["#e1f2ea", "#f3faf6"], main: "#6f9a74", shade: "#4f7554", ground: "#e3eee0" },
   ],
   land: [
-    { sky: ["#fbe3b8", "#fdf3e1"], main: "#c98516", shade: "#9d6810", ground: "#e9d39f" },
-    { sky: ["#f7e6c4", "#fcf5e6"], main: "#b8860b", shade: "#8d6608", ground: "#e3d3a3" },
+    { sky: ["#fcefd4", "#fef8ea"], main: "#e39a28", shade: "#a86f12", ground: "#f1dcb0" },
+    { sky: ["#f7ead0", "#fcf6ea"], main: "#c9a36a", shade: "#8d6f3f", ground: "#eadcbf" },
   ],
   shop: [
-    { sky: ["#e6d3ef", "#f6eefa"], main: "#a32a44", shade: "#7e1f33", ground: "#ecdcdf" },
-    { sky: ["#e1d6f1", "#f4effb"], main: "#6d4a9e", shade: "#523778", ground: "#e2dbee" },
+    { sky: ["#dff0f2", "#f2f9fa"], main: "#0b6a7a", shade: "#08525f", ground: "#cfe3e6" },
+    { sky: ["#e2ecef", "#f5f9fa"], main: "#4e5a65", shade: "#36414a", ground: "#dde3e6" },
   ],
 };
 
@@ -88,8 +89,8 @@ ${windows.join("")}
 <rect x="360" y="420" width="70" height="60" rx="5" fill="#fff" opacity="0.85"/><rect x="460" y="420" width="70" height="60" rx="5" fill="#fff" opacity="0.85"/><rect x="600" y="420" width="70" height="60" rx="5" fill="#fff" opacity="0.85"/>
 <rect x="450" y="325" width="60" height="40" rx="4" fill="#fff" opacity="0.8"/><rect x="560" y="325" width="60" height="40" rx="4" fill="#fff" opacity="0.8"/>
 <rect x="545" y="520" width="60" height="110" rx="6" fill="${p.shade}"/>
-<rect x="730" y="590" width="200" height="40" rx="18" fill="#7cc6e8"/>
-<circle cx="830" cy="430" r="70" fill="${p.shade}" opacity="0.9"/><rect x="822" y="480" width="16" height="150" fill="#6b4f3a"/>`;
+<rect x="730" y="590" width="200" height="40" rx="18" fill="#cce2ec"/>
+<circle cx="830" cy="430" r="70" fill="${p.shade}" opacity="0.9"/><rect x="822" y="480" width="16" height="150" fill="#7d644a"/>`;
     case "land":
       return `<path d="M0 560 Q 250 440 520 540 T 1200 500 V 800 H 0 Z" fill="${p.main}" opacity="0.55"/>
 <path d="M0 620 Q 300 540 640 610 T 1200 600 V 800 H 0 Z" fill="${p.main}"/>

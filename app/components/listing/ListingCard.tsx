@@ -150,12 +150,12 @@ export function ListingCard({ item, currencyDecimals, active, compact, onHover }
       {image}
       <div className={`flex min-w-0 flex-1 flex-col gap-1 ${compact ? "" : "p-3"}`}>
         <div className="flex items-start justify-between gap-2">
-          <PriceText price={item.price} currency={item.currency} decimals={currencyDecimals} rentPeriod={item.rentPeriod} className="text-lg font-bold text-primary-text" />
+          <PriceText price={item.price} currency={item.currency} decimals={currencyDecimals} rentPeriod={item.rentPeriod} className="text-lg font-bold text-foreground tabular-nums" />
           {compact && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${TYPE_BADGE[item.listingType]}`}>{t(`listing.types.${item.listingType}`)}</span>}
         </div>
         <Link
           to={listingPath(locale, item.id, item.slug)}
-          className="line-clamp-2 text-start text-sm font-semibold outline-none transition-colors duration-150 after:absolute after:inset-0 after:rounded-xl group-hover:text-primary-text focus-visible:text-primary-text focus-visible:after:ring-2 focus-visible:after:ring-primary-text"
+          className="line-clamp-2 text-start text-sm font-semibold outline-none transition-colors duration-150 after:absolute after:inset-0 after:rounded-xl group-hover:text-primary-text focus-visible:text-primary-text focus-visible:after:ring-2 focus-visible:after:ring-ring"
         >
           {item.title}
         </Link>
