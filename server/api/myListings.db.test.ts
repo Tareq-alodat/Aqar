@@ -194,8 +194,9 @@ describe("location step", () => {
     expect(loc.point).toEqual(ABDOUN);
     expect(loc.areaPath.map((x: { nameAr: string }) => x.nameAr)).toContain("عبدون");
     const d = distanceMeters(loc.point, loc.displayPoint);
-    expect(d).toBeGreaterThan(149);
-    expect(d).toBeLessThan(301);
+    // 50–100 m (SPEC §4.3); a new building's point, anchored on this pin.
+    expect(d).toBeGreaterThan(49);
+    expect(d).toBeLessThan(101);
     expect((await db("properties").where({ id }).first("location_precision")).location_precision).toBe("approximate");
 
     // Saving the same pin or other fields does not move the public point.

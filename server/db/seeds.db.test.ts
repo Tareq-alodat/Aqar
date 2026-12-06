@@ -130,14 +130,20 @@ describe("dev seed (SPEC §17)", () => {
     expect(await count(db("properties").whereNot({ location_precision: "approximate" }))).toBe(0);
   });
 
-  it("stores every display point 150–300 m from the true point", async () => {
-    const r = await db.raw<{ rows: Array<{ location_precision: string; d: number }> }>(
-      "SELECT location_precision, ST_Distance(point, display_point) AS d FROM properties",
+  it("stores every public point 50–100 m from the true point; units share their building's point", async () => {
+    // Units in a building (SPEC §4.3) carry the building's point: 50–100 m from its anchor (its first unit's pin).
+    const r = await db.raw<{ rows: Array<{ location_precision: string; grouped: boolean; d: number; gd: number | null; same: boolean | null }> }>(
+      `SELECT p.location_precision, p.location_group_id IS NOT NULL AS grouped, ST_Distance(p.point, p.display_point) AS d,
+              ST_Distance(g.anchor_point, g.display_point) AS gd, ST_Equals(p.display_point::geometry, g.display_point::geometry) AS same
+         FROM properties p LEFT JOIN location_groups g ON g.id = p.location_group_id`,
     );
+    expect(r.rows.some((row) => row.grouped)).toBe(true);
     for (const row of r.rows) {
       expect(row.location_precision).toBe("approximate");
-      expect(row.d).toBeGreaterThanOrEqual(149);
-      expect(row.d).toBeLessThanOrEqual(301);
+      const d = row.grouped ? row.gd! : row.d;
+      expect(d).toBeGreaterThanOrEqual(49);
+      expect(d).toBeLessThanOrEqual(101);
+      if (row.grouped) expect(row.same).toBe(true);
     }
   });
 

@@ -247,6 +247,7 @@ describe("GET /api/v1/map/points with buildings", () => {
     const res = await request(app).get(`/api/v1/listings?country=JO&bbox=${bbox}&minPrice=59000&maxPrice=62000&sort=price_asc`);
     expect(res.status).toBe(200);
     expect(res.body.total).toBe(2);
+    expect(res.body.cards).toBe(1);
     expect(res.body.items).toHaveLength(1);
     expect(res.body.items[0].price).toBe(60_000);
     expect(res.body.items[0].building).toMatchObject({ count: 2, minPrice: 60_000, unitTypes: ["apartment"] });

@@ -3,7 +3,7 @@ import type { Knex } from "knex";
 import { RateLimiterMemory } from "rate-limiter-flexible";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { canReuse, padBBox, pinsToDraw, roundBBox, searchBBoxAfterMove, type PointsCacheEntry } from "../../app/components/map/pointsCache";
+import { canReuse, countUnits, padBBox, pinsToDraw, roundBBox, searchBBoxAfterMove, type PointsCacheEntry } from "../../app/components/map/pointsCache";
 import type { PointFeature } from "../../app/components/map/types";
 import type { BBox } from "../../app/kernel/shared/geo";
 import { seed, TEST_SEED } from "../db/seeds/01_dev_data";
@@ -83,14 +83,14 @@ describe("pins drawn = list total for the same search (search as I move off)", (
     expect(cache.truncated).toBe(false);
     const first = await listTotal(box);
     expect(first).toBeGreaterThan(0);
-    expect(pinsToDraw(cache, "view", box)).toHaveLength(first);
+    expect(countUnits(pinsToDraw(cache, "view", box))).toBe(first);
 
     // Search as I move off: pan, then zoom out. The search keeps its box; the pins in the new view outside it are not drawn.
     const panned: BBox = [35.85, 31.95, 35.96, 32.02];
     const zoomedOut: BBox = [35.6, 31.8, 36.2, 32.15];
     for (const moved of [panned, zoomedOut]) {
       box = searchBBoxAfterMove(box, moved, false)!;
-      expect(pinsToDraw(cache, "view", box)).toHaveLength(first);
+      expect(countUnits(pinsToDraw(cache, "view", box))).toBe(first);
       expect(await listTotal(box)).toBe(first);
     }
 
@@ -100,6 +100,6 @@ describe("pins drawn = list total for the same search (search as I move off)", (
     cache = await fetchCache(box);
     const wider = await listTotal(box);
     expect(wider).toBeGreaterThan(first);
-    expect(pinsToDraw(cache, "view", box)).toHaveLength(wider);
+    expect(countUnits(pinsToDraw(cache, "view", box))).toBe(wider);
   });
 });

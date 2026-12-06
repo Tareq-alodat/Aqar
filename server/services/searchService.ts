@@ -181,7 +181,10 @@ function applySearch(q: Knex.QueryBuilder, countryCode: string, area: SearchArea
     const [minLng, minLat, maxLng, maxLat] = area.bbox;
     // A flat lng/lat rectangle, like the map view and the client's pin count (countInView): a geography
     // envelope has great-circle edges, so on wide views it disagreed with the pins near the edges.
-    q.whereRaw("(p.display_point::geometry) && ST_MakeEnvelope(?, ?, ?, ?, 4326)", [minLng, minLat, maxLng, maxLat]);
+    // ST_Intersects, not a bare `&&`: `&&` compares float4 bounding boxes, so a point a few µ° outside the box
+    // was counted by the list but not drawn by the client's exact filter (pointsCache.pinsToDraw). It still uses
+    // the planar GIST index (properties_display_point_geom_gist).
+    q.whereRaw("ST_Intersects(p.display_point::geometry, ST_MakeEnvelope(?, ?, ?, ?, 4326))", [minLng, minLat, maxLng, maxLat]);
   } else if (area.kind === "polygon") {
     q.whereRaw("ST_Covers(ST_SetSRID(ST_GeomFromGeoJSON(?), 4326)::geography, p.display_point)", [polygonJson(area.ring)]);
   } else if (area.kind === "near") {
