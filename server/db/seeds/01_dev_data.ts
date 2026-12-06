@@ -172,6 +172,8 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     "property_identifiers",
     "contact_numbers",
     "properties",
+    // Buildings are never deleted by the app (SPEC §4.3); a dev/test reseed starts from none.
+    "location_groups",
     "refresh_tokens",
     "users",
     "companies",
@@ -504,14 +506,6 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     lap(`${units.length} listings in 3 demo buildings`);
   }
 
-  // ── Buildings (SPEC §4.3): every unit with a pin joins its building and takes the building's public point ─
-  {
-    const groupRandom = rng(20261211);
-    const unitTypes = (Object.keys(PROPERTY_TYPE_CONFIG) as PropertyType[]).filter((t) => PROPERTY_TYPE_CONFIG[t].unit);
-    const unitIds: number[] = await knex("properties").whereNotNull("point").whereIn("property_type", unitTypes).orderByRaw("published_at NULLS LAST, id").pluck("id");
-    for (const id of unitIds) await syncLocationGroup(knex, id, groupRandom);
-  }
-
   // ── Assignment (SPEC §4.2): every submitted listing goes to its area's supervisor ─
   for (const id of ids) {
     const row = await knex("properties").where({ id }).first("admin_area_id", "owner_id");
@@ -677,6 +671,15 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     })
     .returning("id");
   await user("agent.grace@aqar.test", "يوسف القاسم", "agent", graceCompany.id);
+
+  // ── Buildings (SPEC §4.3), after the parcel identifiers: every unit with a pin joins its building (same parcel, else
+  // within 15 m) and takes the building's public point ─
+  {
+    const groupRandom = rng(20261211);
+    const unitTypes = (Object.keys(PROPERTY_TYPE_CONFIG) as PropertyType[]).filter((t) => PROPERTY_TYPE_CONFIG[t].unit);
+    const unitIds: number[] = await knex("properties").whereNotNull("point").whereIn("property_type", unitTypes).orderByRaw("published_at NULLS LAST, id").pluck("id");
+    for (const id of unitIds) await syncLocationGroup(knex, id, groupRandom);
+  }
 
   const userCount = Number((await knex("users").count<{ count: string }[]>("id as count"))[0]!.count);
   await photos.writeCredits();
