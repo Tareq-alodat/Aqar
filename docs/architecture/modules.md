@@ -32,10 +32,11 @@ Infrastructure and cross-cutting rules every module needs. **The kernel imports 
 | **db** | (s) `db/knex.ts`, `db/devTruncate.ts`, all migrations (they stay in one folder; ownership is recorded below, §1.14), `concurrency.ts` (advisory locks) | — |
 | **auth / sessions** | (s) `authService.ts` (sessions, login and refresh mechanics), `authCookies.ts`, `tokenService.ts`, `passwordService.ts`, `middleware/*` (authenticate, origin check, password gate, rate limit, request log); (a) `utils/auth.server.ts` (`requireUser`, `requireRole`), `hooks/useAuth.ts` | `refresh_tokens` |
 | **i18n** | (a) `i18n/*`, `ar.json`, `en.json` | — |
-| **config / settings** | (s) `env.ts`, `launchChecks.ts`, `countryService.ts`, `settingsService.ts`; (a) `shared/constants.ts`, `countries.ts`, `locales.ts`, `brand.ts`, `companyLegal.ts` | `countries` |
+| **config / settings** | (s) `env.ts`, `launchChecks.ts`, `countryService.ts`, `settingsService.ts`; (a) `shared/constants.ts`, `countries.ts`, `locales.ts`, `brand.ts`, `companyLegal.ts`. **7g:** the country activation service with a **readiness-check registry** (SPEC §2.1): each module registers its checks (geo: boundaries and address fields; moderation: an active supervisor in scope; deals: commission rules, from 10b), like the notification kinds | `countries` |
 | **audit / status_history** | (s) `auditService.ts` (`recordAudit`, `recordStatusChange`) | `audit_log`, `status_history` |
 | **scope** | (s) `scopeService.ts` — area scope only after the split (§3.3): `scopeAreaIds(actor)`, `isAreaInScope`, `whereAreaInScope(column)` | `supervisor_scopes` |
 | **feature flags** | — (milestone 7f-flags, SPEC §32) | `feature_flags` |
+| **entitlements** | — (milestone 9c, SPEC §38): the feature catalog (`app/kernel/shared/entitlements.ts`) and the service `can(user, feature)` / `limit(user, feature)`. It reads subscriptions and memberships through the ports `SubscriptionDirectory` (payments) and `OrganizationDirectory` (organizations & licences). Every module checks entitlements only here | — |
 | **notification channels** | (s) `notificationService.ts` (`notify`); (a) `routes/account-notifications.tsx`, `utils/notifications.server.ts` | `notifications`, later `notification_channel_consents` |
 | **files and crypto** | (s) `storageService.ts`, `privateStorage.ts`, `cryptoService.ts`, `imageService.ts` (moves here from listings: agents use it too, §3.3), `rateLimitService.ts`, `healthService.ts`, `api/health.ts` | — |
 | **design tokens / UI kit** | (a) `app.css` tokens, `components/ui/*`, `components/layout/*`, `components/backoffice/parts.tsx` (back-office UI kit), `utils/backoffice.server.ts` (`requireStaff`), `hooks/useTheme.ts`, `useMediaQuery.ts`, `utils/format.ts`, `revalidate.ts`, `theme.server.ts`, `routes/theme.ts`, `routes/not-found.tsx`; **map UI kit**: `components/map/mapStyle.ts`, `pins.ts`, `mapSetup.ts` (used by search *and* the listing forms) | — |
@@ -83,13 +84,13 @@ Review queues and decisions, assignment, supervisor accounts, availability (leav
 - **Tables:** `supervisor_profiles`, `supervisor_leaves`, `listing_price_proposals`.
 - **Later:** 7g (users screen, audit browser — or kernel, since the audit log is kernel), 9 (visit badge and checklist, SPEC §22.4).
 
-### 1.7 agents & licences
+### 1.7 organizations & licences (today's "agents & licences")
 
-Agent and broker registration, review, office licences and reminders, private documents.
+Agent and broker registration, review, office licences and reminders, private documents; from milestone 7h the **organizations** with their members, roles, invitations and ownership (SPEC §3.1). Folders `server/modules/organizations`, `app/modules/organizations` (named for the target, so 7h needs no rename).
 
 - **Today:** (s) `agentService.ts`, `agentReviewService.ts`, `licenseService.ts`, `documentService.ts`, `api/agents.ts`; (a) `routes/account-agent.tsx`, `backoffice-agent(s).tsx`, `components/agents/*`, `shared/license.ts`, `schemas/agents.ts`, `utils/agents.server.ts`, `company.server.ts`. 13 files.
-- **Tables:** `agent_applications`, `agent_application_documents`, `companies`.
-- **Later:** 10b (brokers, declarations), 12a (`partner_offices` link to `companies` — the offices themselves are intelligence's).
+- **Tables:** `agent_applications`, `agent_application_documents`, `companies` (renamed `organizations` in 7h); later `organization_members`, `organization_invitations` (7h).
+- **Later:** 7h (organizations, members, invitations, ownership transfer; implements `OrganizationDirectory` for the entitlement service; `org_seats` from 9c), 10b (brokers as organizations of one, declarations), 12a (`partner_offices` link to organizations — the offices themselves are intelligence's).
 
 ### 1.8 risk & compliance
 
@@ -109,19 +110,19 @@ Enquiries, viewings and remote viewings, feedback, introductions, the visit badg
 
 ### 1.10 payments
 
-Invoices, the payment provider layer (eFAWATEERcom, mock), reconciliation.
+Invoices, the payment provider layer (eFAWATEERcom, mock), reconciliation; from 9c packages and subscriptions (SPEC §38).
 
 - **Today:** none.
-- **Tables (9b):** `invoices`, `payment_events`.
-- **Later:** 9b, 11 (commission invoices), and the AI advisor after launch.
+- **Tables:** `invoices`, `payment_events` (9b); `packages`, `package_features`, `subscriptions` (9c).
+- **Later:** 9b, 9c (packages, subscriptions, the short-term packages; implements `SubscriptionDirectory` for the kernel's entitlement service), 11 (commission invoices), and the AI advisor's package after launch.
 
 ### 1.11 deals & commission
 
 Offers, deals and stages, commission rules, collections, subscriptions, the terms version.
 
 - **Today:** (s) `commissionService.ts`; (a) `shared/terms.ts`. 2 files.
-- **Tables:** later `offers`, `deals`, `deal_checklist_*`, `commissions`, `commission_payments`, `approval_requests`, `commission_refunds`, `country_commission_rules`, `listing_consents`, `short_term_subscription*`, `supervisor_earnings`.
-- **Later:** 10, 10b, 11.
+- **Tables:** later `offers`, `deals`, `deal_checklist_*`, `commissions`, `commission_payments`, `approval_requests`, `commission_refunds`, `commission_rules` (platform commission and supervisor share, versioned; replaces the planned `country_commission_rules`), `listing_consents`, `supervisor_earnings`. The short-term subscription tables are replaced by payments' packages (SPEC §19.3, §38).
+- **Later:** 10b (the commission rules designer and simulator, consent), 10, 11.
 
 ### 1.12 intelligence
 
@@ -147,8 +148,10 @@ Migrations stay in `server/db/migrations/` (one Knex directory keeps the global 
 | geo | `admin_areas`, `address_fields`, `country_address_fields` |
 | listings | `properties`, `property_images`, `property_identifiers`, `property_identifier_dls_checks`, `price_history`, `property_views`, `saved_properties`, `contact_numbers` |
 | moderation & supervisors | `supervisor_profiles`, `supervisor_leaves`, `listing_price_proposals` |
-| agents & licences | `agent_applications`, `agent_application_documents`, `companies` |
+| organizations & licences | `agent_applications`, `agent_application_documents`, `companies` (→ `organizations`, 7h) |
 | intelligence | `listing_indicator_snapshots` |
+
+**Planned owners of the new tables** (SPEC §2.1, §3.1, §19.2, §38): `organization_members`, `organization_invitations` → organizations & licences (7h); `packages`, `package_features`, `subscriptions` → payments (9c); `commission_rules` → deals & commission (10b). Country activation writes only `countries` (kernel) and the kernel's audit and status history.
 
 ---
 
@@ -372,7 +375,7 @@ Then the modules, least coupled first:
 | # | Module | What moves / changes | Size | Risk |
 |---|---|---|---|---|
 | 1 | **intelligence** | Skeleton (`server/modules/intelligence`), the snapshot tests from #34, `tableOwners` entry. No services yet | XS | Very low |
-| 2 | **agents & licences** | 13 files; `imageService` → kernel; agents mounts its own back-office router; `whereApplicationInScope` from `scopeService`; reads of `users` / `admin_areas` through identity / geo builders | M | Low–medium: the licence block is used by listings and moderation (through the entry) |
+| 2 | **organizations & licences** (today's agents & licences; folders `modules/organizations`) | 13 files; `imageService` → kernel; agents mounts its own back-office router; `whereApplicationInScope` from `scopeService`; reads of `users` / `admin_areas` through identity / geo builders | M | Low–medium: the licence block is used by listings and moderation (through the entry) |
 | 3 | **geo** | 6 files + scripts; exports `areaPathJoin`, `findAreaForPoint`, address-field readers; `countryService`'s address-field part moves here | S | Low |
 | 4 | **moderation & supervisors** | 22 files; assignment + availability rules from `scopeService`; implements `StaffDirectory`; handles `listing.submitted`; the lister's proposal routes move in; writes to `properties` go through `listings.*` functions (the biggest change: status, assignment, staff edit, price) | L | **High**: the most cross-module writes; the journeys 3, 4, 6 and the moderation/availability DB suites guard it |
 | 5 | **listings** (+ **deals** skeleton: `commissionService`, `terms`) | 34 files; emits `listing.submitted`; exports `staffAccess`, `whereListingInScope`, write functions used by moderation, read builders used by search; similar listings decided (§2.2 B) | L | **High**: the central table; everything reads it |
@@ -395,7 +398,7 @@ Then the modules, least coupled first:
 6. **Owners decided:** `saved_searches` → **search & map**; `buyer_profiles` → **enquiries & viewings**.
 
 **Working rules for the moves:**
-- One PR at a time, in this order: 0a → 0b-1 → 0b-2 → intelligence → agents & licences → geo → moderation & supervisors → listings (+ deals skeleton) → search & map → identity → public content → enforcement as errors.
+- One PR at a time, in this order: 0a → 0b-1 → 0b-2 → intelligence → organizations & licences (agents) → geo → moderation & supervisors → listings (+ deals skeleton) → search & map → identity → public content → enforcement as errors.
 - After each PR: open it, check CI, and wait for the merge before the next one.
 - Staging updates after each merge.
 - Each PR description has the before/after snapshot of API responses and loader data (`scripts/architecture/snapshot.ts`).

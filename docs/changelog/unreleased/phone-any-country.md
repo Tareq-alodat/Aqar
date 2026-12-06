@@ -7,5 +7,5 @@
 - Contact details in listing text: the detector also catches the Gulf's 8-digit local mobiles (`9876 5432`); new fixtures for Gulf, UK and US formats. Migration `20261208000100_contact_patterns_intl` updates `aqar_strip_contacts` and rebuilds the listings' search columns (updated_at untouched).
 
 ### Known gaps
-- Enquiry callers come with milestone 8; they will use the same helpers.
+- Enquiry callers come with milestone 9 (§22.1; corrected from "milestone 8" in the spec update), the profile phone with milestone 8; both use the same helpers.
 - A dashed 8-digit local number (`9876-5432`) is not detected without its country code (it reads like a price range).
