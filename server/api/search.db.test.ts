@@ -55,7 +55,7 @@ describe("GET /api/v1/map/points", () => {
     expect(res.body.features).toHaveLength(Number(published!.n));
     expect(res.body.truncated).toBe(false);
     for (const f of res.body.features) {
-      expect(Object.keys(f.properties).sort()).toEqual(["currency", "id", "is_featured", "listing_type", "price", "property_type", "rent_period"]);
+      expect(Object.keys(f.properties).sort()).toEqual(["currency", "id", "listing_type", "price", "property_type", "rent_period"]);
     }
   });
 
@@ -155,7 +155,7 @@ describe("GET /api/v1/listings", () => {
     const p3 = await request(app).get(`/api/v1/listings?country=JO&bbox=${JORDAN}&page=3`);
     expect(p3.body.items).toHaveLength(points - 40);
     expect(Object.keys(p1.body.items[0]).sort()).toEqual(
-      ["areaName", "areaSqm", "bathrooms", "bedrooms", "currency", "id", "isFeatured", "listingType", "price", "propertyType", "rentPeriod", "slug", "thumbnailUrl", "title"].sort(),
+      ["areaName", "areaSqm", "bathrooms", "bedrooms", "currency", "id", "listingType", "price", "propertyType", "rentPeriod", "slug", "thumbnailUrl", "title"].sort(),
     );
     expect(JSON.stringify(p1.body)).not.toMatch(/phone|"point"|address|identifier/i);
   });

@@ -132,9 +132,6 @@ export function ListingCard({ item, currencyDecimals, active, compact, onHover }
           {t(`listing.types.${item.listingType}`)}
         </span>
       )}
-      {item.isFeatured && (
-        <span className="absolute start-2 top-2 rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-on-accent shadow-sm">{t("listing.featured")}</span>
-      )}
     </div>
   );
 

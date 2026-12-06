@@ -34,7 +34,6 @@ export interface PointFeature {
     listing_type: ListingType;
     rent_period: RentPeriod | null;
     property_type: PropertyType;
-    is_featured: boolean;
     /** Pin text, added on the client ("85K", "450/mo"). */
     label?: string;
   };
@@ -59,7 +58,6 @@ export interface ListingCard {
   bedrooms: number | null;
   bathrooms: number | null;
   areaSqm: number | null;
-  isFeatured: boolean;
   thumbnailUrl: string | null;
 }
 

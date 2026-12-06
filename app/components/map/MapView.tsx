@@ -203,7 +203,7 @@ function addOwnLayers(map: MapLibreMap, levels: AreaLevelInfo[], locale: Locale)
     type: "symbol",
     source: SRC_POINTS,
     filter: ["!", ["has", "point_count"]],
-    layout: { ...pinLayout(13), "symbol-sort-key": ["case", ["get", "is_featured"], 1, 0] },
+    layout: pinLayout(13),
     paint: paint[`${OWN}pins`],
   });
   // The hovered/selected pin, drawn on top, slightly larger with a stronger shadow

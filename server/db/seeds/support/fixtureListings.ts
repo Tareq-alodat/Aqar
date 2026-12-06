@@ -734,7 +734,8 @@ export async function seedFixtureListings(knex: Knex, ctx: FixtureSeedContext): 
         owner_phone_encrypted: phone.encrypted,
         owner_phone_hash: phone.hash,
         status: "published",
-        is_featured: random() < 0.05,
+        // Draws the number the removed featured flag used, so the generated fixture (and the dev data) stays the same.
+        ...(random() < 0 ? {} : {}),
         view_count: Math.round(5 + random() * 1200),
         slug: `${f.kind}-${g.listingType}-${place.en}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
         published_at: publishedAt,

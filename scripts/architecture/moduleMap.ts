@@ -228,6 +228,7 @@ export const TESTS: Record<Area, string[]> = {
     "app/shared/schemas/mapSearch.test.ts",
     "server/api/mapBreadcrumbPins.db.test.ts",
     "server/api/search.db.test.ts",
+    "server/services/neutrality.test.ts",
     "server/api/textSearch.db.test.ts",
     "server/db/textSearch.db.test.ts",
   ],
