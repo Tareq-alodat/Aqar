@@ -1,10 +1,10 @@
 import { FileText, Image as ImageIcon } from "lucide-react";
 import { useState } from "react";
 import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
-import { agentErrorText, LicenseBadge, LicenseDates } from "~/components/agents/AgentForms";
+import { agentErrorText, LicenseBadge, LicenseDates } from "~/modules/organizations/components/AgentForms";
 import { Card, Notice, PrimaryButton, SelectField, TextAreaField } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
-import { agentApproveSchema, agentIssueCodes, agentRejectSchema, agentRequestInfoSchema } from "~/shared/schemas/agents";
+import { agentApproveSchema, agentIssueCodes, agentRejectSchema, agentRequestInfoSchema } from "~/modules/organizations/schemas/agents";
 import { reassignSchema } from "~/shared/schemas/backoffice";
 import {
   AgentError,
@@ -14,7 +14,7 @@ import {
   rejectAgentApplication,
   requestAgentInfo,
   viewApplicationPhone,
-} from "~/utils/agents.server";
+} from "~/modules/organizations/agents.server";
 import { auditContext, BACKOFFICE_HEADERS, idParam, requireStaff } from "~/kernel/index.server";
 import { formatDay } from "~/kernel";
 import type { Route } from "./+types/backoffice-agent";

@@ -25,7 +25,7 @@ import {
   type CountrySettingsInput as CountrySettingsForm,
 } from "../../app/shared/schemas/backoffice";
 import type { Secrets } from "../kernel";
-import type { AgentDeps } from "../services/agentService";
+import type { AgentDeps } from "../modules/organizations/services/agentService";
 import { requestMeta } from "../kernel";
 import { AssignmentError, reassignListing } from "../services/assignmentService";
 import { approveListing, bulkApprove, correctListingType, getReview, listQueue, ModerationError, rejectListing, returnListing, viewListerPhone } from "../services/moderationService";
@@ -49,7 +49,7 @@ import {
   supervisorStatus,
 } from "../services/availabilityService";
 import { getStaffAccess, type Actor } from "../kernel";
-import { AgentError } from "../services/agentService";
+import { AgentError } from "../modules/organizations/services/agentService";
 import {
   agentQueueCounts,
   approveAgentApplication,
@@ -61,8 +61,8 @@ import {
   rejectAgentApplication,
   requestAgentInfo,
   viewApplicationPhone,
-} from "../services/agentReviewService";
-import { AGENT_ERROR_STATUS, agentApproveSchema, agentIssueCodes, agentQueueQuerySchema, agentRejectSchema, agentRequestInfoSchema } from "../../app/shared/schemas/agents";
+} from "../modules/organizations/services/agentReviewService";
+import { AGENT_ERROR_STATUS, agentApproveSchema, agentIssueCodes, agentQueueQuerySchema, agentRejectSchema, agentRequestInfoSchema } from "../../app/modules/organizations/schemas/agents";
 import {
   createSupervisor,
   getSupervisor,

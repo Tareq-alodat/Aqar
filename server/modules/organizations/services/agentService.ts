@@ -11,18 +11,18 @@ import {
   type AgentRequestField,
   type ApplicantType,
   type Role,
-} from "../../app/kernel/shared";
-import { todayIn, type LicenseStatus } from "../../app/shared/license";
-import type { AgentAnswerInput, AgentApplicationInput, AgentErrorCode, LicenseRenewalInput, RenewalAnswerInput } from "../../app/shared/schemas/agents";
-import type { Secrets } from "../kernel";
-import { recordAudit, recordStatusChange } from "../kernel";
-import { protectPhone } from "../kernel";
+} from "../../../../app/kernel/shared";
+import { todayIn, type LicenseStatus } from "../../../../app/modules/organizations/license";
+import type { AgentAnswerInput, AgentApplicationInput, AgentErrorCode, LicenseRenewalInput, RenewalAnswerInput } from "../../../../app/modules/organizations/schemas/agents";
+import type { Secrets } from "../../../kernel";
+import { recordAudit, recordStatusChange } from "../../../kernel";
+import { protectPhone } from "../../../kernel";
 import { DocumentError, prepareDocument, type PreparedDocument } from "./documentService";
 import { companyLicense } from "./licenseService";
-import { notify } from "../kernel";
-import type { PrivateStorage } from "../kernel";
-import { findAreaAssignee } from "../kernel";
-import type { Storage } from "../kernel";
+import { notify } from "../../../kernel";
+import type { PrivateStorage } from "../../../kernel";
+import { findAreaAssignee } from "../../../kernel";
+import type { Storage } from "../../../kernel";
 
 /**
  * Agent registration and office licence renewal, applicant side (SPEC §3, milestone 7c).

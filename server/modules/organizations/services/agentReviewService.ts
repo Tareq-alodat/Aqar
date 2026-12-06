@@ -11,16 +11,16 @@ import {
   type AgentDocumentType,
   type AgentRequestField,
   type ApplicantType,
-} from "../../app/kernel/shared";
-import { licenseStatus, todayIn, type LicenseStatus } from "../../app/shared/license";
-import type { AgentApproveInput, AgentRequestInfoInput } from "../../app/shared/schemas/agents";
-import type { Secrets } from "../kernel";
+} from "../../../../app/kernel/shared";
+import { licenseStatus, todayIn, type LicenseStatus } from "../../../../app/modules/organizations/license";
+import type { AgentApproveInput, AgentRequestInfoInput } from "../../../../app/modules/organizations/schemas/agents";
+import type { Secrets } from "../../../kernel";
 import { activeDocuments, AgentError, APP_COLUMNS, applicationFingerprints, RENEWAL_REQUEST_FIELDS, type AgentContext, type AgentDeps } from "./agentService";
-import { recordAudit, recordStatusChange } from "../kernel";
-import { decrypt } from "../kernel";
+import { recordAudit, recordStatusChange } from "../../../kernel";
+import { decrypt } from "../../../kernel";
 import { companyLicense, companyLicenses } from "./licenseService";
-import { notify, type NotificationKind } from "../kernel";
-import { canTakeApplication, listApplicationAssignees, whereAreaInScope, type Actor, type AssignableSupervisor } from "../kernel";
+import { notify, type NotificationKind } from "../../../kernel";
+import { canTakeApplication, listApplicationAssignees, whereAreaInScope, type Actor, type AssignableSupervisor } from "../../../kernel";
 
 /**
  * Agent registrations and licence renewals, staff side (SPEC §3, §9, milestone 7c).

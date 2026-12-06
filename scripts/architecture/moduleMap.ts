@@ -244,7 +244,7 @@ export const TESTS: Record<Area, string[]> = {
     "server/backofficePages.db.test.ts",
     "server/services/moderation.test.ts",
   ],
-  agents: ["app/shared/license.test.ts", "server/agentPages.db.test.ts", "server/api/agents.db.test.ts", "server/services/documentService.test.ts"],
+  agents: ["app/modules/organizations/license.test.ts", "server/modules/organizations/agentPages.db.test.ts", "server/modules/organizations/api.db.test.ts", "server/modules/organizations/services/documentService.test.ts"],
   deals: [],
   intelligence: ["server/modules/intelligence/indicatorSnapshots.db.test.ts"],
   content: ["app/shared/legal/markdown.test.ts"],

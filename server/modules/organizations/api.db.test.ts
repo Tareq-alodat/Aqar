@@ -7,19 +7,19 @@ import { RateLimiterMemory } from "rate-limiter-flexible";
 import sharp from "sharp";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { addDays, todayIn } from "../../app/shared/license";
-import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
-import { DEV_PASSWORD, seed, TEST_SEED } from "../db/seeds/01_dev_data";
-import { createTestDb } from "../db/test/testDb";
-import { env, requireSecrets } from "../kernel/env";
-import { createAuthCookies } from "../kernel/services/authCookies";
-import { createAuthService } from "../kernel/services/authService";
-import { runAvailabilityJob } from "../services/availabilityService";
-import { listingSubmitBlock } from "../services/licenseService";
-import { EncryptedDiskStorage } from "../kernel/services/privateStorage";
-import { createLimiters } from "../kernel/services/rateLimitService";
-import { LocalDiskStorage } from "../kernel/services/storageService";
-import { createApiRouter } from "../app/api";
+import { addDays, todayIn } from "../../../app/modules/organizations/license";
+import { COMMISSION_TERMS_VERSION } from "../../../app/shared/terms";
+import { DEV_PASSWORD, seed, TEST_SEED } from "../../db/seeds/01_dev_data";
+import { createTestDb } from "../../db/test/testDb";
+import { env, requireSecrets } from "../../kernel/env";
+import { createAuthCookies } from "../../kernel/services/authCookies";
+import { createAuthService } from "../../kernel/services/authService";
+import { runAvailabilityJob } from "../../services/availabilityService";
+import { listingSubmitBlock } from "./services/licenseService";
+import { EncryptedDiskStorage } from "../../kernel/services/privateStorage";
+import { createLimiters } from "../../kernel/services/rateLimitService";
+import { LocalDiskStorage } from "../../kernel/services/storageService";
+import { createApiRouter } from "../../app/api";
 
 /**
  * Milestone 7c: agent registration and office licences (SPEC §3, §9, §26). Registration and

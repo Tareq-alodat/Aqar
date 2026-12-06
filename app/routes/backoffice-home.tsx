@@ -1,7 +1,7 @@
 import { data, useLoaderData } from "react-router";
 import { useT } from "~/kernel";
 import { OPEN_LISTING_STATUSES } from "~/kernel/shared";
-import { agentQueueCounts } from "~/utils/agents.server";
+import { agentQueueCounts } from "~/modules/organizations/agents.server";
 import { BACKOFFICE_HEADERS, requireStaff } from "~/kernel/index.server";
 import type { Route } from "./+types/backoffice-home";
 
