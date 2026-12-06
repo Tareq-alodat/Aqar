@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import type { Knex } from "knex";
+import { DEFAULT_COUNTRY, toCountryCode } from "../../app/kernel/shared";
 import type { ScopesInput, SupervisorCreateInput, SupervisorUpdateInput } from "../../app/shared/schemas/backoffice";
 import { assignQueuedInScopeOf, AUTO_REASONS, openListingCount, reassignOpenListingsOf } from "./assignmentService";
 import { recordAudit } from "../kernel";
@@ -167,8 +168,9 @@ export async function createSupervisor(db: Knex, actor: Actor, input: Supervisor
         .insert({ email: input.email, name: input.name, password_hash: passwordHash, role: "supervisor", must_change_password: true })
         .returning("id");
       const userId = user.id as number;
-      // The default workload cap of the supervisor's country (country settings, milestone 7d).
-      const country = await trx("countries").where({ code: input.phoneCountry }).first("default_max_open_listings");
+      // The default workload cap of the market (country settings, milestone 7d; phase 1: Jordan). Not the work phone's
+      // country: a phone can be from anywhere (SPEC §13).
+      const country = await trx("countries").where({ code: toCountryCode(DEFAULT_COUNTRY) }).first("default_max_open_listings");
       await trx("supervisor_profiles").insert({
         user_id: userId,
         ...(country ? { max_open_listings: country.default_max_open_listings } : {}),

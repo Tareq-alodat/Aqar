@@ -2,7 +2,8 @@ import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { demoPhonesOnlyActive, isDemoPhone, normalizePhone, setDemoPhonesOnly } from "../../app/kernel/shared/phone";
+import { normalizePhone } from "../../app/kernel/shared/phone";
+import { demoPhonesOnlyActive, isDemoPhone, setDemoPhonesOnly } from "../../app/kernel/shared/phoneDemo";
 import { resolveAppEnv } from "./appEnv";
 import { devQuickLoginEnabled, stagingConfig, type Env } from "./env";
 import { stagingProblems } from "./launchChecks";
@@ -98,6 +99,9 @@ describe("demo phones", () => {
     expect(normalizePhone("٠٧٩٠٠٠١٢٣٤", "JO")).toBe("+962790001234");
     expect(() => normalizePhone("0791234567", "JO")).toThrow();
     expect(() => normalizePhone("+96265000001", "JO")).toThrow();
+    // Numbers from other countries too: staging keeps the demo range only.
+    expect(() => normalizePhone("9876 5432", "KW")).toThrow();
+    expect(() => normalizePhone("+44 7911 123456", "GB")).toThrow();
     setDemoPhonesOnly(false);
     expect(normalizePhone("0791234567", "JO")).toBe("+962791234567");
   });

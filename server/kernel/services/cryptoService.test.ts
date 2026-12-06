@@ -41,13 +41,15 @@ describe("hashPhone", () => {
     ["KW", ["51234567", "5123 4567", "+965 5123 4567", "0096551234567"]],
     ["SA", ["0512345678", "051 234 5678", "+966 51 234 5678", "00966512345678", "+9660512345678"]],
     ["AE", ["0501234567", "050-123-4567", "+971 50 123 4567", "00971501234567"]],
+    ["GB", ["07911 123456", "+44 7911 123456", "0044 7911 123456", "+44 (0) 7911 123456"]],
+    ["US", ["(415) 555-2671", "415.555.2671", "+1 415 555 2671", "001 415 555 2671"]],
   ] as const)("same %s number, different formats → same hash", (country, formats) => {
     const hashes = new Set(formats.map((f) => hashPhone(normalizePhone(f, country), hashKey)));
     expect(hashes.size).toBe(1);
   });
 
   it("differs between countries for the same local digits", () => {
-    expect(hashPhone(normalizePhone("0512345678", "SA"), hashKey)).not.toBe(hashPhone(normalizePhone("0512345678", "AE"), hashKey));
+    expect(hashPhone(normalizePhone("0551234567", "SA"), hashKey)).not.toBe(hashPhone(normalizePhone("0551234567", "AE"), hashKey));
   });
 
   it("only hashes the normalized form", () => {
@@ -66,6 +68,12 @@ describe("protectPhone", () => {
     const { encrypted, hash } = protectPhone("079 123 4567", "JO", { encryptionKey: key, phoneHashKey: hashKey });
     expect(decrypt(encrypted, key)).toBe("+962791234567");
     expect(hash).toBe(hashPhone("+962791234567", hashKey));
+  });
+
+  it("stores a number from any country as E.164", () => {
+    const { encrypted, hash } = protectPhone("07911 123456", "GB", { encryptionKey: key, phoneHashKey: hashKey });
+    expect(decrypt(encrypted, key)).toBe("+447911123456");
+    expect(hash).toBe(hashPhone("+447911123456", hashKey));
   });
 
   it("rejects a number that is invalid for the country", () => {

@@ -4,7 +4,7 @@ import type { Knex } from "knex";
 import { AMENITY_TAGS, DEFAULT_SUBMISSIONS_PER_DAY, DRAFT_LIMIT, EDITABLE_LISTING_STATUSES, LISTER_ROLES, MAX_PHOTOS, RETURN_FIELDS, type AmenityTag, type CommissionPayerType, type Furnished, type ListingStatus, type ListingType, type OffersVisibility, type RentPeriod, type ReturnField, type Role } from "../../app/kernel/shared";
 import { type PropertyType } from "../../app/shared/propertyTypes";
 import { detectContacts } from "../../app/shared/contactDetails";
-import { maskPhone, normalizePhone } from "../../app/kernel/shared";
+import { maskPhone } from "../../app/kernel/shared";
 import { buildAddressSchema, type CountryAddressField } from "../../app/shared/schemas/address";
 import {
   type DETAIL_FIELD_OF,
@@ -23,7 +23,7 @@ import {
 import { typeConfig, type ApartmentStyle, type LandZoning } from "../../app/shared/propertyTypes";
 import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
 import type { Secrets } from "../kernel";
-import { getCountryAddressFields, getCountrySubmissionInfo, type CountrySubmissionInfo } from "../kernel";
+import { getCountryAddressFields, getCountrySubmissionInfo, isCountryActive } from "../kernel";
 import { listAssignable } from "../kernel";
 import { AssignmentError, assignOnSubmit } from "./assignmentService";
 import { listingCommissionRate } from "./commissionService";
@@ -60,7 +60,9 @@ export type SubmissionErrorCode =
   | "supervisor_change_used"
   // Milestone 7c (SPEC §3): registered as an agent and not approved yet; the office licence is past its grace period.
   | "agent_approval_pending"
-  | "license_expired";
+  | "license_expired"
+  // The listing's market is not active (countries.is_active): no new drafts or submissions there.
+  | "country_inactive";
 
 export class SubmissionError extends Error {
   constructor(
@@ -151,6 +153,7 @@ export async function createDraft(deps: SubmissionDeps, user: Lister, countryCod
   return deps.db.transaction(async (trx) => {
     // Serialize this lister's creates/submits so two requests cannot both pass the limits.
     await trx("users").where({ id: user.id }).forUpdate().first("id");
+    if (!(await isCountryActive(trx, countryCode))) throw new SubmissionError("country_inactive");
     if ((await draftCount(trx, user.id)) >= DRAFT_LIMIT) throw new SubmissionError("draft_limit");
     const [row] = await trx("properties")
       .insert({
@@ -844,10 +847,10 @@ export async function getReturnInfo(db: Knex, user: Lister, id: number): Promise
 }
 
 /** The lister's profile phone, masked (never the number itself), or null if they have none. */
-export async function maskedProfilePhone(deps: SubmissionDeps, user: Lister, country: CountrySubmissionInfo): Promise<string | null> {
+export async function maskedProfilePhone(deps: SubmissionDeps, user: Lister): Promise<string | null> {
   const row = await deps.db("users").where({ id: user.id }).first("phone_encrypted");
   if (!row?.phone_encrypted) return null;
-  return maskPhone(decrypt(row.phone_encrypted, deps.phoneSecrets().encryptionKey), country.phonePrefix);
+  return maskPhone(decrypt(row.phone_encrypted, deps.phoneSecrets().encryptionKey));
 }
 
 /** Slug from category, type and the area's English slug (never the title, so no personal data in URLs). */
@@ -871,6 +874,8 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
     const userRow = await trx("users").where({ id: user.id }).forUpdate().first("id", "role", "phone_encrypted", "phone_hash");
     if (!userRow) throw new SubmissionError("forbidden");
     const row = await ownedDraft(trx, user, id, true);
+    // Listings are submitted only in an active market, whatever country the lister's phone is from.
+    if (!(await isCountryActive(trx, row.country_code))) throw new SubmissionError("country_inactive");
     // Pending agent registration, or an office licence past its grace period (SPEC §3): no submit or resubmit.
     const gate = await listingSubmitBlock(trx, user.id, todayIn(undefined, now));
     if (gate.block) throw new SubmissionError(gate.block);
@@ -917,7 +922,8 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
     let phone: { encrypted: string; hash: string };
     if (input.phone) {
       try {
-        phone = protectPhone(normalizePhone(input.phone, row.country_code), row.country_code, deps.phoneSecrets());
+        // Any country: the phone country picked in the form (the listing's market by default) reads a local number.
+        phone = protectPhone(input.phone, input.phoneCountry ?? row.country_code, deps.phoneSecrets());
       } catch {
         throw new SubmissionError("phone_invalid");
       }

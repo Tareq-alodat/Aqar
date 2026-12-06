@@ -83,6 +83,11 @@ export async function getCountrySubmissionInfo(db: Knex, code: string): Promise<
   };
 }
 
+/** Whether a market is live (`countries.is_active`): listings are created, submitted and shown only there. */
+export async function isCountryActive(db: Knex | Knex.Transaction, code: string): Promise<boolean> {
+  return Boolean(await db("countries").where({ code: code.trim(), is_active: true }).first("code"));
+}
+
 /** A country that is live on the site (`countries.is_active`), with its names from the settings. */
 export interface ActiveCountryInfo {
   /** "JO" */

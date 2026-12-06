@@ -663,6 +663,7 @@ trailer << /Root 1 0 R >>
       licenseExpiresOn: later,
       commercialRegistrationNumber: "CR-55120",
       contactPhone: "+962790000301",
+      phoneCountry: "JO",
       officeAreaId: o.areas.abdoun,
     },
     [
@@ -684,6 +685,7 @@ trailer << /Root 1 0 R >>
       licenseExpiresOn: addDays(today, 200),
       commercialRegistrationNumber: null,
       contactPhone: "+962790000302",
+      phoneCountry: "JO",
       officeAreaId: o.areas.irbid,
     },
     [{ kind: "license", data: await scan("#ddd8cc") }],
@@ -706,6 +708,7 @@ trailer << /Root 1 0 R >>
       licenseExpiresOn: addDays(today, 30),
       commercialRegistrationNumber: null,
       contactPhone: "+962790000303",
+      phoneCountry: "JO",
       officeAreaId: o.areas.abdoun,
     },
     [{ kind: "license", data: pdf("expired copy") }],
@@ -726,6 +729,7 @@ trailer << /Root 1 0 R >>
       licenseExpiresOn: later,
       commercialRegistrationNumber: "CR-77031",
       contactPhone: "+962790000304",
+      phoneCountry: "JO",
       officeAreaId: o.areas.ammanGovernorate,
     },
     [

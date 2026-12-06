@@ -65,6 +65,7 @@ export async function createListingAction(context: AppLoadContext, request: Requ
     return redirect(`/${locale}/listings/${id}/edit?step=location`);
   } catch (error) {
     if (error instanceof SubmissionError && error.code === "draft_limit") return data({ error: "draft_limit" as const }, { status: 409 });
+    if (error instanceof SubmissionError && error.code === "country_inactive") throw data(null, { status: 404 });
     throw error;
   }
 }
@@ -101,7 +102,7 @@ export async function loadEditListing(context: AppLoadContext, request: Request,
       requirements,
       jumpAreas: form.jumpAreas,
       // Masked only: the number itself never reaches the page (CLAUDE.md rule 1).
-      maskedPhone: await maskedProfilePhone(submission, lister, info),
+      maskedPhone: await maskedProfilePhone(submission, lister),
       limits,
       // Returned for changes (SPEC §4.2): the reviewer's reason and the fields to change.
       returned: await getReturnInfo(submission.db, lister, id),

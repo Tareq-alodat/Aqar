@@ -392,6 +392,49 @@ describe("submit", () => {
     expect(row.owner_phone_hash).toBe(row.phone_hash);
     expect(row.commission_payer_type).toBe("owner");
   });
+
+  it("a user with a foreign phone registers and lists in Jordan; a listing phone may be from any country", async () => {
+    // Phone country is separate from the market: a Kuwaiti mobile, a listing in Jordan.
+    const reg = await request(app)
+      .post("/api/v1/auth/register")
+      .send({ name: "Kuwaiti Owner", email: "kw.owner@aqar.test", password: "a-long-password", phone: "9876 5432", phoneCountry: "KW" });
+    expect(reg.status).toBe(201);
+    const kw = ((reg.headers["set-cookie"] as unknown as string[]) ?? []).map((c) => c.split(";")[0]).join("; ");
+    const id = await completeDraft(kw);
+    expect((await db("properties").where({ id }).first("country_code")).country_code.trim()).toBe("JO");
+    expect((await api(kw).submit(id)).status).toBe(200);
+    const row = await db("properties").where({ id }).first("status", "owner_phone_encrypted", "currency");
+    expect(row.status).toBe("pending");
+    expect(row.currency.trim()).toBe("JOD");
+    expect(decrypt(row.owner_phone_encrypted, requireSecrets().encryptionKey)).toBe("+96598765432");
+
+    // Another number for this listing, typed locally with its phone country (UK); an invalid one is refused.
+    const other = await completeDraft(kw);
+    expect((await api(kw).submit(other, { ...TERMS, phone: "07700 900123", phoneCountry: "GB" })).body.error).toBe("phone_invalid");
+    expect((await api(kw).submit(other, { ...TERMS, phone: "07911 123456", phoneCountry: "GB" })).status).toBe(200);
+    const o = await db("properties").where({ id: other }).first("owner_phone_encrypted");
+    expect(decrypt(o.owner_phone_encrypted, requireSecrets().encryptionKey)).toBe("+447911123456");
+  });
+
+  it("listings are created and submitted only in an active market", async () => {
+    // A draft whose market is not active (Kuwait is seeded inactive): the submit is refused.
+    const id = await completeDraft(owner);
+    await db("properties").where({ id }).update({ country_code: "KW" });
+    const res = await api(owner).submit(id);
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "country_inactive" });
+    expect((await db("properties").where({ id }).first("status")).status).toBe("draft");
+
+    // No new drafts while the market is switched off.
+    await db("countries").where({ code: "JO" }).update({ is_active: false });
+    try {
+      const created = await api(owner).create();
+      expect(created.status).toBe(409);
+      expect(created.body).toEqual({ error: "country_inactive" });
+    } finally {
+      await db("countries").where({ code: "JO" }).update({ is_active: true });
+    }
+  });
 });
 
 describe("property types (SPEC §4.1)", () => {

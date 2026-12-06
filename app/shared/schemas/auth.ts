@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizePhone } from "../../kernel/shared";
+import { phoneCountrySchema, withPhone, type PhoneCountry } from "../../kernel/shared";
 
 /**
  * Auth input (SPEC §13). Error messages are codes; the UI translates them
@@ -55,36 +55,27 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
-/** Registration for a country (phone is optional and normalized for that country). */
+/**
+ * Registration from a market. The phone is optional and may be from any country: `phoneCountry` (the dialling
+ * code picked in the form, defaulting to the market's) reads a number typed without `+`; the output is E.164.
+ */
 export function registerSchema(countryCode: string) {
-  return z.object({
-    name: z.string({ error: "name_invalid" }).trim().min(2, { error: "name_invalid" }).max(80, { error: "name_invalid" }),
-    email: emailSchema,
-    password: z
-      .string({ error: "password_too_short" })
-      .min(PASSWORD_MIN, { error: "password_too_short" })
-      .max(PASSWORD_MAX, { error: "password_too_long" }),
-    phone: z.preprocess(
-      emptyToUndefined,
-      z
-        .string({ error: "phone_invalid" })
-        .max(32, { error: "phone_invalid" })
-        .refine(
-          (v) => {
-            try {
-              normalizePhone(v, countryCode);
-              return true;
-            } catch {
-              return false;
-            }
-          },
-          { error: "phone_invalid" },
-        )
-        .optional(),
-    ),
-    /** "I'm a real-estate agent / brokerage" (SPEC §3): the account starts as an owner, continues to the agent registration, and can't list until approved. */
-    asAgent: z.preprocess((v) => v === true || v === "on" || v === "true", z.boolean()).default(false),
-  });
+  return withPhone(
+    z.object({
+      name: z.string({ error: "name_invalid" }).trim().min(2, { error: "name_invalid" }).max(80, { error: "name_invalid" }),
+      email: emailSchema,
+      password: z
+        .string({ error: "password_too_short" })
+        .min(PASSWORD_MIN, { error: "password_too_short" })
+        .max(PASSWORD_MAX, { error: "password_too_long" }),
+      phone: z.preprocess(emptyToUndefined, z.string({ error: "phone_invalid" }).max(32, { error: "phone_invalid" }).optional()),
+      phoneCountry: phoneCountrySchema(countryCode as PhoneCountry),
+      /** "I'm a real-estate agent / brokerage" (SPEC §3): the account starts as an owner, continues to the agent registration, and can't list until approved. */
+      asAgent: z.preprocess((v) => v === true || v === "on" || v === "true", z.boolean()).default(false),
+    }),
+    "phone",
+    "phoneCountry",
+  );
 }
 export type RegisterInput = z.infer<ReturnType<typeof registerSchema>>;
 

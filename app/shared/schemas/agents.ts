@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AGENT_REQUEST_FIELDS, APPLICANT_TYPES, MODERATION_REASON_MAX } from "../../kernel/shared";
 import { toWesternDigits } from "../../kernel/shared";
-import { normalizePhone } from "../../kernel/shared";
+import { phoneCountrySchema, withPhone } from "../../kernel/shared";
 
 /**
  * Agent registration and office licence renewal (SPEC §3, milestone 7c), shared by
@@ -113,18 +113,8 @@ export const agentDateSchema = z
 const companyNameAr = z.string({ error: "company_name_invalid" }).trim().min(2, { error: "company_name_invalid" }).max(120, { error: "company_name_invalid" });
 const companyNameEn = z.preprocess(emptyToNull, z.string({ error: "company_name_invalid" }).trim().min(2, { error: "company_name_invalid" }).max(120, { error: "company_name_invalid" }).nullable());
 
-/** The office's contact mobile, normalized to E.164 (phase 1: Jordan). */
-const contactPhone = z
-  .string({ error: "phone_invalid" })
-  .max(32, { error: "phone_invalid" })
-  .transform((v, ctx) => {
-    try {
-      return normalizePhone(v, "JO");
-    } catch {
-      ctx.addIssue({ code: "custom", message: "phone_invalid" });
-      return z.NEVER;
-    }
-  });
+/** The office's contact mobile (any country; the phone country defaults to Jordan), output as E.164 by `withPhone`. */
+const contactPhone = z.string({ error: "phone_invalid" }).max(32, { error: "phone_invalid" });
 
 /** Document ids to remove (answering a request for more information). */
 const idList = z
@@ -139,6 +129,7 @@ const applicationShape = {
   licenseExpiresOn: agentDateSchema,
   commercialRegistrationNumber: crNumberSchema.default(null),
   contactPhone,
+  phoneCountry: phoneCountrySchema("JO"),
   officeAreaId: idSchema("area_invalid"),
 };
 
@@ -150,11 +141,11 @@ const crRule = (v: { applicantType: string; commercialRegistrationNumber: string
 };
 
 /** Registration as an agent (the files come separately, per kind). */
-export const agentApplicationSchema = z.object(applicationShape).superRefine(crRule);
+export const agentApplicationSchema = withPhone(z.object(applicationShape), "contactPhone", "phoneCountry").superRefine(crRule);
 export type AgentApplicationInput = z.infer<typeof agentApplicationSchema>;
 
 /** Answering "request more information": the same fields (edited in place) plus files to remove. */
-export const agentAnswerSchema = z.object({ ...applicationShape, removeDocuments: idList }).superRefine(crRule);
+export const agentAnswerSchema = withPhone(z.object({ ...applicationShape, removeDocuments: idList }), "contactPhone", "phoneCountry").superRefine(crRule);
 export type AgentAnswerInput = z.infer<typeof agentAnswerSchema>;
 
 /** A renewed office licence (the agent's company); the office area only when the company has none recorded. */

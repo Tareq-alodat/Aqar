@@ -1,3 +1,4 @@
+import { PhoneField } from "~/kernel/phone";
 import { data, Form, Link, useActionData, useNavigation } from "react-router";
 import { backofficeErrorText, Card, Notice, OneTimePassword, PrimaryButton, SupervisorProfileFields, type ProfileValues } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
@@ -80,7 +81,7 @@ export default function NewSupervisorPage() {
       <Card title={t("backoffice.form.profileHeading")}>
         <Form method="post" className="flex flex-col gap-4" noValidate>
           {failed?.fields && <Notice tone="error">{backofficeErrorText(t, "invalid_input")}</Notice>}
-          <SupervisorProfileFields values={failed?.values ?? EMPTY} fields={failed?.fields} withEmail />
+          <SupervisorProfileFields values={failed?.values ?? EMPTY} fields={failed?.fields} withEmail PhoneInput={PhoneField} />
           <PrimaryButton busy={busy}>{t("backoffice.form.create")}</PrimaryButton>
         </Form>
       </Card>

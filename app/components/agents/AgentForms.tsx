@@ -3,6 +3,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Form } from "react-router";
 import { Notice, PrimaryButton, SelectField } from "~/kernel";
 import { TextField } from "~/kernel";
+import { PhoneField } from "~/kernel/phone";
 import type { TFunction } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { AGENT_DOCUMENT_LIMITS, type AgentDocumentKind, type AgentRequestField, type ApplicantType } from "~/kernel/shared";
@@ -238,16 +239,14 @@ export function RegistrationForm({
           hint={t(type === "company" ? "agents.form.crRequired" : "agents.form.crOptional")}
           error={err("commercialRegistrationNumber")}
         />
-        <TextField
+        <PhoneField
           label={label(t("agents.form.contactPhone"), req("contact_phone"), t)}
           name="contactPhone"
-          type="tel"
-          dir="ltr"
-          inputMode="tel"
+          defaultCountry="JO"
           required
-          maxLength={32}
+          autoComplete="off"
           hint={phoneHint ?? t("agents.form.contactPhoneHint")}
-          error={err("contactPhone")}
+          error={err("contactPhone") ?? err("phoneCountry")}
         />
       </div>
       <OfficeAreaSelect areas={areas} defaultValue={values?.officeAreaId ?? undefined} error={err("officeAreaId")} requested={req("office_area")} />

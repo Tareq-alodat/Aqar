@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { createTestDb } from "../db/test/testDb";
 import { originCheck } from "../kernel/middleware/originCheck";
 import { createAuthCookies } from "../kernel/services/authCookies";
+import { decrypt, hashPhone } from "../kernel/services/cryptoService";
 import { createAuthService } from "../kernel/services/authService";
 import { createLimiters } from "../kernel/services/rateLimitService";
 import { createApiRouter } from "../app/api";
@@ -15,6 +16,7 @@ const ORIGIN = "http://aqar.test";
 let db: Knex;
 let app: express.Express;
 let now: Date;
+const phoneKeys = { encryptionKey: randomBytes(32), phoneHashKey: randomBytes(32) };
 
 function buildApp() {
   const limiters = createLimiters();
@@ -22,7 +24,7 @@ function buildApp() {
     db,
     secrets: { jwtSecret: randomBytes(32), refreshTokenSecret: randomBytes(32) },
     limiters,
-    phoneSecrets: () => ({ encryptionKey: randomBytes(32), phoneHashKey: randomBytes(32) }),
+    phoneSecrets: () => phoneKeys,
     passwords: {
       hash: async (pw) => `fake$${pw}`,
       verify: async (pw, stored) => stored === `fake$${pw}`,
@@ -90,6 +92,40 @@ describe("/api/v1/auth", () => {
     const dup = await post("/register").send({ ...account, email: "API@aqar.test" });
     expect(dup.status).toBe(409);
     expect(dup.body).toEqual({ error: "email_taken" });
+  });
+
+  it("registers with a mobile from any country (KW, SA, AE, UK, US), stored encrypted as E.164 with its keyed hash", async () => {
+    const cases = [
+      { phoneCountry: "KW", phone: "5123 4567", e164: "+96551234567" },
+      { phoneCountry: "SA", phone: "051 234 5678", e164: "+966512345678" },
+      { phoneCountry: "AE", phone: "050 123 4567", e164: "+971501234567" },
+      { phoneCountry: "GB", phone: "07911 123456", e164: "+447911123456" },
+      { phoneCountry: "US", phone: "(415) 555-2671", e164: "+14155552671" },
+    ];
+    for (const [i, c] of cases.entries()) {
+      app = buildApp(); // fresh registration rate limits per case
+      const email = `intl${i}@aqar.test`;
+      const res = await post("/register").send({ ...account, email, phone: c.phone, phoneCountry: c.phoneCountry });
+      expect(res.status, c.phoneCountry).toBe(201);
+      const row = (await db("users").where({ email }).first("phone_encrypted", "phone_hash")) as { phone_encrypted: string; phone_hash: string };
+      expect(decrypt(row.phone_encrypted, phoneKeys.encryptionKey)).toBe(c.e164);
+      expect(row.phone_hash).toBe(hashPhone(c.e164, phoneKeys.phoneHashKey));
+    }
+    // Typed internationally: the phone country picked doesn't matter.
+    app = buildApp();
+    const intl = await post("/register").send({ ...account, email: "intl-plus@aqar.test", phone: "+44 7911 123456", phoneCountry: "JO" });
+    expect(intl.status).toBe(201);
+  });
+
+  it("refuses an invalid number, a landline outside Jordan and an unknown phone country", async () => {
+    for (const [phoneCountry, phone] of [["KW", "2200 1234"], ["GB", "020 7946 0000"], ["US", "555 0100"], ["SA", "0412345678"], ["XX", "0791234567"]]) {
+      app = buildApp();
+      const res = await post("/register").send({ ...account, phone, phoneCountry });
+      expect(res.status, `${phoneCountry} ${phone}`).toBe(400);
+      expect(res.body.error).toBe("invalid_input");
+      expect(Object.values(res.body.fields)).toEqual(["phone_invalid"]);
+    }
+    expect(await db("users").count({ n: "*" }).first()).toEqual({ n: "0" });
   });
 
   it("logs in, serves /me, refreshes and logs out", async () => {

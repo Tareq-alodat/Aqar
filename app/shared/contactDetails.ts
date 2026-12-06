@@ -41,9 +41,13 @@ const TLDS = "com|net|org|info|biz|io|me|co|jo|sa|kw|ae|app|link|ly|site|online|
 const AR_PREFIX = "(ال|[وفبلك]ال|عال|[وفبلع]){0,1}";
 
 const BODIES: Record<ContactKind, string> = {
-  // 9+ digits, or + followed by 8+ digits: 0791234567, 079 123 4567, +962-7-9123-4567, 00962791234567, (06) 555 1234.
+  // 9+ digits, or + followed by 8+ digits: 0791234567, 079 123 4567, +962-7-9123-4567, 00962791234567, (06) 555 1234,
+  // 050 123 4567, 07911 123456, (415) 555-2671, +44 7911 123456, +1 415-555-2671.
   // Prices, years and areas have fewer digits (a 1,500,000 price is 7; "2015-2016" is 8).
-  phone: `\\+ {0,1}${DIGIT}(${PHONE_SEP}${DIGIT}){7,14}|${DIGIT}(${PHONE_SEP}${DIGIT}){8,14}`,
+  // Plus the Gulf's 8-digit local mobiles (Kuwait, Qatar, Bahrain, Oman: 9876 5432, 51234567, 3312 3456): starting
+  // with 3–9 and only single spaces between digits, so dates (28.11.2024), year ranges (2015-2016) and price
+  // ranges (4500-5000) stay readable; a dashed 9876-5432 is caught only with its country code.
+  phone: `\\+ {0,1}${DIGIT}(${PHONE_SEP}${DIGIT}){7,14}|${DIGIT}(${PHONE_SEP}${DIGIT}){8,14}|[3-9]( {0,1}${DIGIT}){7}`,
   email: "[a-z0-9._%+-]+@[a-z0-9-]+(\\.[a-z0-9-]+)*\\.[a-z]{2,}",
   url: `(https{0,1}://|www\\.)\\S+|[a-z0-9-]+(\\.[a-z0-9-]+)*\\.(${TLDS})(/\\S*){0,1}`,
   handle: "@[a-z0-9_.]{2,30}",

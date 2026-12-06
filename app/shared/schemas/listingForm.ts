@@ -119,12 +119,16 @@ export const staffSaveSchema = z
   .strict();
 export type StaffSaveBody = z.infer<typeof staffSaveSchema>;
 
-/** POST /api/v1/my/listings/:id/submit. `phone` only when the lister types a different number than their profile's. */
+/**
+ * POST /api/v1/my/listings/:id/submit. `phone` only when the lister types a different number than their profile's;
+ * it may be from any country, read with `phoneCountry` (the listing's market when omitted).
+ */
 export const submitSchema = z
   .object({
     acceptTerms: z.literal(true),
     termsVersion: z.string().min(1).max(40),
     phone: z.string().trim().min(1).max(40).optional(),
+    phoneCountry: z.string().trim().length(2).toUpperCase().optional(),
     /** The supervisor the lister chose (SPEC §4.2); omitted → automatic assignment (or, on a resubmit, the same supervisor). */
     supervisorId: z.number().int().positive().max(2_147_483_647).optional(),
   })
