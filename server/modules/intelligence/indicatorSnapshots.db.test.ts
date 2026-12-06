@@ -1,9 +1,9 @@
 import type { Knex } from "knex";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { seed, TEST_SEED } from "./seeds/01_dev_data";
-import { createTestDb } from "./test/testDb";
-import { approveListing } from "../services/moderationService";
-import { decideProposal, proposePrice } from "../services/staffEditService";
+import { seed, TEST_SEED } from "../../db/seeds/01_dev_data";
+import { createTestDb } from "../../db/test/testDb";
+import { approveListing } from "../../services/moderationService";
+import { decideProposal, proposePrice } from "../../services/staffEditService";
 
 /**
  * Asking-price snapshots (SPEC §28.7, migration …_listing_indicator_snapshots): one row on publish,
