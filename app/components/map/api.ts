@@ -13,7 +13,11 @@ export class RateLimitedError extends Error {
 }
 
 export class HttpError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    /** The JSON error body, when there is one (e.g. `{ error: "near_outside_country", country }`). */
+    readonly body: { error?: string; country?: string | null } | null = null,
+  ) {
     super(`HTTP ${status}`);
   }
 }
@@ -21,7 +25,7 @@ export class HttpError extends Error {
 async function getJson<T>(url: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(url, { ...init, headers: { Accept: "application/json", ...(init.headers ?? {}) } });
   if (res.status === 429) throw new RateLimitedError(Number(res.headers.get("Retry-After")) || 10);
-  if (!res.ok) throw new HttpError(res.status);
+  if (!res.ok) throw new HttpError(res.status, res.status === 400 ? ((await res.json().catch(() => null)) as HttpError["body"]) : null);
   return (await res.json()) as T;
 }
 
@@ -72,6 +76,12 @@ export function fetchListings(
   signal: AbortSignal,
 ) {
   return getJson<ListingsPage>(`/api/v1/listings?${query(country, filters, q, area, { lang: locale, sort, page: String(page) })}`, { signal });
+}
+
+/** "Near me" (SPEC §5.6): the active country (URL segment) a location is in, or null. */
+export async function fetchCountryAt(near: LngLat): Promise<string | null> {
+  const p = new URLSearchParams({ lng: String(near.lng), lat: String(near.lat) });
+  return (await getJson<{ country: string | null }>(`/api/v1/countries/at?${p}`)).country;
 }
 
 /** Location autocomplete (SPEC §5.6). */

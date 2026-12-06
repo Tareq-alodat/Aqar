@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { expectPinsMatchList, waitForMap } from "./helpers";
+import { e2eDb, expectPinsMatchList, pinsAndTotal, waitForMap } from "./helpers";
 
 /**
  * Journey 1 — map search (SPEC §5): the map loads in both languages; pins drawn = list total on load, after a
  * filter, after a pan and a zoom-out with search-as-I-move off (the stale prompt shows), and after "Search this
- * area"; the breadcrumb names the area at the map centre.
+ * area"; the breadcrumb names the area at the map centre. "Near me" (SPEC §5.6): outside every active country it is
+ * refused with the list of countries; near on → choose Irbid → Irbid's results (choosing an area turns near off,
+ * and near clears the area); an old link with both keeps the area; an empty result names the narrowing filters.
  */
 
 test("map search: pins and list agree; breadcrumb follows the centre", async ({ page, request }) => {
@@ -53,4 +55,70 @@ test("map search: pins and list agree; breadcrumb follows the centre", async ({ 
   await page.locator("[data-stale-results]:visible").first().click();
   await expect(page.locator("[data-stale-results]:visible")).toHaveCount(0);
   await expectPinsMatchList(page, "after Search this area");
+});
+
+test("near me: outside the active countries, and near and an area exclude each other", async ({ page, context }) => {
+  const irbid = (await e2eDb()("admin_areas").where({ country_code: "JO", level: "governorate", name_en: "Irbid" }).first("id")) as { id: number };
+  await context.grantPermissions(["geolocation"]);
+  const nearMe = page.locator("button:visible", { hasText: /^Near me$/ }).first();
+
+  // In Kuwait (not active): no near, and a message naming where AQAR is available.
+  await context.setGeolocation({ longitude: 48.039, latitude: 29.34 });
+  await page.goto("/en/jo/map");
+  await waitForMap(page);
+  await nearMe.click();
+  const message = page.getByTestId("near-unavailable");
+  await expect(message).toContainText("AQAR isn't available where you are yet — currently in: Jordan");
+  await expect(message.getByRole("link", { name: "Open the Jordan map" })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("near")).toBeNull();
+
+  // A shared link with that location: the same message, and the search runs without it (no refused request,
+  // and the page hydrates without a mismatch).
+  const errors: string[] = [];
+  page.on("console", (m) => void (m.type() === "error" && errors.push(m.text())));
+  await page.goto("/ar/jo/map?near=48.039,29.34");
+  await expect(page.getByTestId("near-unavailable")).toContainText("عقار غير متاح في موقعك بعد — المتاح حالياً: الأردن");
+  await expect.poll(() => new URL(page.url()).searchParams.get("near")).toBeNull();
+  await page.waitForLoadState("networkidle").catch(() => undefined);
+  expect(errors).toEqual([]);
+
+  // In Amman: near on, then choose Irbid → near is turned off (with a notice) and Irbid's results appear.
+  await context.setGeolocation({ longitude: 35.91, latitude: 31.95 });
+  await page.goto("/en/jo/map");
+  await waitForMap(page);
+  await nearMe.click();
+  await page.waitForURL(/near=/);
+  // The browser's URL changes just before the page commits the change: wait for the "near me" control.
+  await expect(page.locator('select[name="radius"]:visible').first()).toBeVisible();
+  await page.locator('select[name="jumpGovernorate"]:visible').first().selectOption(String(irbid.id));
+  await page.waitForURL(new RegExp(`area=${irbid.id}`));
+  expect(new URL(page.url()).searchParams.get("near")).toBeNull();
+  await expect(page.getByRole("status").filter({ hasText: "Near me is off: you chose an area." })).toBeVisible();
+  const inIrbid = await expectPinsMatchList(page, "Irbid after near me");
+  expect(inIrbid).toBeGreaterThan(0);
+
+  // Near on again: the area filter is removed, with a notice.
+  await nearMe.click();
+  await page.waitForURL(/near=/);
+  await expect(page.locator('select[name="radius"]:visible').first()).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("area")).toBeNull();
+  await expect(page.getByRole("status").filter({ hasText: "The area filter was removed: searching near you." })).toBeVisible();
+
+  // An old link with both keeps the area and drops near.
+  await page.goto(`/en/jo/map?area=${irbid.id}&near=35.91,31.95`);
+  await waitForMap(page);
+  await expect(page.getByRole("button", { name: "Remove the area filter: Irbid" }).first()).toBeVisible();
+  await expect(nearMe).toBeVisible();
+  expect(await expectPinsMatchList(page, "old link with area and near")).toBe(inIrbid);
+
+  // No results while filters narrow them: they are listed, each removable, plus "clear all filters".
+  await page.goto(`/en/jo/map?near=35.91,31.95&radius=1&minPrice=999999999`);
+  await waitForMap(page);
+  await expect.poll(async () => (await pinsAndTotal(page)).total).toBe(0);
+  const empty = page.getByTestId("empty-filtered").first();
+  await expect(empty).toContainText("These filters narrow the results");
+  await expect(empty.locator("[data-filter]")).toHaveText(["Near me", "Price"]);
+  await empty.getByRole("button", { name: "Remove: Price" }).click();
+  await page.waitForURL((u) => !u.searchParams.has("minPrice"));
+  expect(new URL(page.url()).searchParams.get("near")).toBe("35.91,31.95");
 });

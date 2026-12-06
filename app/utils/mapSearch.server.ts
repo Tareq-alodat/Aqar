@@ -1,12 +1,12 @@
-import { data, type AppLoadContext } from "react-router";
-import type { ActiveCountry } from "~/kernel/shared";
+import { data, redirect, type AppLoadContext } from "react-router";
+import type { CountrySlug } from "~/kernel/shared";
 import { toCountryCode } from "~/kernel/shared";
 import { bboxAround, viewForBBox } from "~/kernel/shared";
 import type { Locale } from "~/kernel/shared";
-import { parseMapSearch, searchScope } from "~/shared/schemas/mapSearch";
+import { paramsForCountrySwitch, parseMapSearch, searchScope } from "~/shared/schemas/mapSearch";
 import { env } from "../../server/kernel";
-import { getAreaTree, getAreaWithPath, getPathAt } from "../../server/services/areaService";
-import { getCountry } from "../../server/kernel";
+import { findCountryAt, getAreaTree, getAreaWithPath, getPathAt } from "../../server/services/areaService";
+import { getCountry, listActiveCountries } from "../../server/kernel";
 import { assertValidPolygon, InvalidPolygonError, searchListings, type SearchArea } from "../../server/services/searchService";
 
 /**
@@ -19,13 +19,30 @@ import { assertValidPolygon, InvalidPolygonError, searchListings, type SearchAre
 const SSR_MAP_WIDTH = 860;
 const SSR_MAP_HEIGHT = 760;
 
-export async function loadMapPage(context: AppLoadContext, request: Request, country: ActiveCountry, locale: Locale) {
+export async function loadMapPage(context: AppLoadContext, request: Request, country: CountrySlug, locale: Locale) {
   const db = context.services.db;
   const code = toCountryCode(country);
   const info = await getCountry(db, code);
   if (!info) throw data(null, { status: 404 });
 
-  const { state } = parseMapSearch(new URL(request.url).searchParams);
+  const parsedState = parseMapSearch(new URL(request.url).searchParams).state;
+  const activeCountries = await listActiveCountries(db);
+
+  // "Near me" from a shared link (SPEC §5.6): it must be inside this country. In another active country the
+  // search moves there; in none, `near` is dropped and the page says where AQAR is available.
+  let nearUnavailable = false;
+  let state = parsedState;
+  if (state.near) {
+    const at = await findCountryAt(db, state.near, activeCountries.map((c) => c.code));
+    if (at && at !== code) {
+      const params = paramsForCountrySwitch(state).toString();
+      throw redirect(`/${locale}/${at.toLowerCase()}/map${params ? `?${params}` : ""}`);
+    }
+    if (!at) {
+      nearUnavailable = true;
+      state = { ...state, near: undefined };
+    }
+  }
   // The selected-area filter (`area=`): its ancestors for the chip, outline and dropdowns.
   const selectedAreaPath = state.filters.area !== undefined ? await getAreaWithPath(db, code, state.filters.area) : null;
   // A link with an area but no map position opens on that area.
@@ -70,6 +87,8 @@ export async function loadMapPage(context: AppLoadContext, request: Request, cou
     listings,
     path,
     selectedAreaPath,
+    activeCountries,
+    nearUnavailable,
     styles: { dark: env.MAP_STYLE_URL_DARK, light: env.MAP_STYLE_URL_LIGHT },
   };
 }

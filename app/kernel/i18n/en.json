@@ -66,10 +66,15 @@
       "weekly": "/wk",
       "monthly": "/mo",
       "yearly": "/yr"
-    }
+    },
+    "nearUnavailable": "AQAR isn't available where you are yet — currently in: {countries}",
+    "countryMap": "Open the {country} map",
+    "nearClearedByArea": "Near me is off: you chose an area.",
+    "areaClearedByNear": "The area filter was removed: searching near you.",
+    "dismiss": "Dismiss"
   },
   "list": {
-    "empty": "No properties match here. Try zooming out or removing filters.",
+    "empty": "No properties in this part of the map. Try zooming out or moving the map.",
     "sort": "Sort",
     "sorts": {
       "newest": "Newest",
@@ -83,9 +88,24 @@
     "next": "Next",
     "pageOf": "Page {page} of {pages}",
     "loading": "Updating results…",
-    "emptySearch": "No properties match your search. Try other words or remove some filters.",
     "loadError": "Couldn't load the results.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "emptyFiltered": "No properties match. These filters narrow the results:",
+    "removeFilter": "Remove: {filter}",
+    "clearAll": "Clear all filters",
+    "narrowing": {
+      "near": "Near me",
+      "area": "Area",
+      "poly": "Drawn area",
+      "q": "Search text",
+      "type": "Sale or rent",
+      "propertyType": "Property type",
+      "price": "Price",
+      "rooms": "Rooms",
+      "size": "Size",
+      "amenities": "Amenities",
+      "age": "Building age"
+    }
   },
   "filters": {
     "title": "Filters",

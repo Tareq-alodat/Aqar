@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { decodePolyline, encodePolyline } from "../../kernel/shared/polyline";
-import { bboxSchema, cleanQuery, countFilters, decodePolygon, encodePolygon, parseMapSearch, polygonSchema, searchScope, searchTypes, toSearchParams } from "./mapSearch";
+import {
+  bboxSchema,
+  cleanQuery,
+  countFilters,
+  decodePolygon,
+  encodePolygon,
+  parseMapSearch,
+  polygonSchema,
+  searchScope,
+  searchTypes,
+  toSearchParams,
+  clearAllFilters,
+  narrowingFilters,
+  paramsForCountrySwitch,
+} from "./mapSearch";
 
 const ring: Array<[number, number]> = [
   [35.85, 31.95],
@@ -200,5 +214,50 @@ describe("property group and types (SPEC §4.1)", () => {
     expect(searchTypes({ pt: ["office"] })).toEqual(["office"]);
     expect(searchTypes({ g: "leisure" })).toEqual(["chalet", "farm"]);
     expect(searchTypes({})).toBeUndefined();
+  });
+});
+
+describe("near me, the area filter and the empty state (SPEC §5.6)", () => {
+  const kuwait = "near=48.039,29.34";
+
+  it("an old link with both an area and near keeps the area and drops near", () => {
+    const { state, invalid } = parseMapSearch(new URLSearchParams(`area=14&${kuwait}`));
+    expect(state.filters.area).toBe(14);
+    expect(state.near).toBeUndefined();
+    expect(invalid).toContain("near");
+    expect(toSearchParams(state).toString()).toBe("area=14");
+  });
+
+  it("never writes near together with an area", () => {
+    const state = parseMapSearch(new URLSearchParams(kuwait)).state;
+    expect(toSearchParams({ ...state, filters: { area: 14 } }).get("near")).toBeNull();
+    expect(toSearchParams(state).get("near")).toBe("48.039,29.34");
+  });
+
+  it("a country switch keeps near, the listing type and country-neutral filters, and drops area, prices, polygon and view", () => {
+    const { state } = parseMapSearch(new URLSearchParams("lat=31.9&lng=35.9&z=12&type=rent&pt=apartment&beds=2&minPrice=100&maxPrice=900&page=3&near=48.039,29.34&radius=5"));
+    const out = paramsForCountrySwitch(state);
+    expect(Object.fromEntries(out)).toEqual({ type: "rent", pt: "apartment", beds: "2", near: "48.039,29.34", radius: "5" });
+    const withArea = parseMapSearch(new URLSearchParams("type=sale&area=14")).state;
+    expect(paramsForCountrySwitch({ ...withArea, near: { lng: 48.039, lat: 29.34 } }).get("area")).toBeNull();
+  });
+
+  it("lists the narrowing filters with a patch that removes each", () => {
+    const { state } = parseMapSearch(new URLSearchParams("type=sale&g=residential&minPrice=1000&beds=2&q=pool&near=35.9,31.95&maxAge=10"));
+    const list = narrowingFilters(state);
+    expect(list.map((n) => n.key)).toEqual(["near", "q", "type", "propertyType", "price", "rooms", "age"]);
+    const price = list.find((n) => n.key === "price")!;
+    expect(price.remove.filters).toEqual({ type: "sale", g: "residential", beds: [2], maxAge: 10 });
+    expect(toSearchParams({ ...state, ...list.find((n) => n.key === "near")!.remove }).get("near")).toBeNull();
+    const q = list.find((n) => n.key === "q")!;
+    expect({ ...state, ...q.remove }.sort).toBe("newest");
+  });
+
+  it("only the view limits a plain map search; clear all removes everything but the view", () => {
+    const { state } = parseMapSearch(new URLSearchParams("lat=31.9&lng=35.9&z=12"));
+    expect(narrowingFilters(state)).toEqual([]);
+    const busy = parseMapSearch(new URLSearchParams("lat=31.9&lng=35.9&z=12&area=14&type=rent&q=x")).state;
+    expect(narrowingFilters(busy).map((n) => n.key)).toEqual(["area", "q", "type"]);
+    expect(toSearchParams({ ...busy, ...clearAllFilters(busy) }).toString()).toBe("lat=31.9&lng=35.9&z=12");
   });
 });

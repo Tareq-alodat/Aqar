@@ -7,7 +7,7 @@ import type { BBox } from "~/kernel/shared";
  */
 
 export type SheetSnap = "peek" | "half" | "full";
-export type NoticeKind = "rate_limited" | "load_error" | "draw_invalid" | "geo_denied" | "geo_unavailable";
+export type NoticeKind = "rate_limited" | "load_error" | "draw_invalid" | "geo_denied" | "geo_unavailable" | "near_cleared_by_area" | "area_cleared_by_near";
 
 interface MapUiState {
   hoveredId: number | null;

@@ -1,7 +1,8 @@
 import { ArrowLeft, Layers, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { useLocale, useT } from "~/kernel";
-import type { ActiveCountry } from "~/kernel/shared";
+import { Link } from "react-router";
+import { joinList, useLocale, useT } from "~/kernel";
+import type { CountrySlug } from "~/kernel/shared";
 import type { BBox } from "~/kernel/shared";
 import { useMapUi } from "~/store/mapUiStore";
 import type { AreaSummary } from "./types";
@@ -29,7 +30,7 @@ export function collapseCrumbs(crumbs: Crumb[]): Crumb[] {
  * Below md only the last two parts show, with a back button to the part
  * before them, so the pill stays small over the map.
  */
-export function AreaPath({ country, countryBBox, path }: { country: ActiveCountry; countryBBox: BBox | null; path: AreaSummary[] }) {
+export function AreaPath({ country, countryBBox, path }: { country: CountrySlug; countryBBox: BBox | null; path: AreaSummary[] }) {
   const t = useT();
   const locale = useLocale();
   const fitTo = useMapUi((s) => s.fitTo);
@@ -277,6 +278,36 @@ export function MapToolbar({
 }
 
 /** Gentle status messages (429, load errors, invalid drawing); clears itself. */
+/**
+ * "Near me" outside every active country (SPEC §5.6): where AQAR is available, with a link to each country's map.
+ * Country names come from the settings (`countries.name_ar` / `name_en`).
+ */
+export function NearUnavailable({ countries, onDismiss }: { countries: Array<{ slug: string; nameAr: string; nameEn: string }>; onDismiss(): void }) {
+  const t = useT();
+  const locale = useLocale();
+  const name = (c: { nameAr: string; nameEn: string }) => (locale === "ar" ? c.nameAr : c.nameEn);
+  return (
+    <div role="alert" data-testid="near-unavailable" className={`${panel} pointer-events-auto mx-auto flex max-w-sm flex-col gap-3 px-4 py-3 text-sm`}>
+      <p>{t("map.nearUnavailable", { countries: joinList(countries.map(name), locale) })}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        {countries.map((c) => (
+          <Link
+            key={c.slug}
+            to={`/${locale}/${c.slug}/map`}
+            onClick={onDismiss}
+            className="rounded-lg bg-primary px-3 py-1.5 font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-hover"
+          >
+            {t("map.countryMap", { country: name(c) })}
+          </Link>
+        ))}
+        <button type="button" onClick={onDismiss} className="rounded-lg px-3 py-1.5 text-muted hover:text-foreground">
+          {t("map.dismiss")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function Notice() {
   const t = useT();
   const notice = useMapUi((s) => s.notice);
@@ -293,6 +324,8 @@ export function Notice() {
     draw_invalid: t("map.drawInvalid"),
     geo_denied: t("map.geoDenied"),
     geo_unavailable: t("map.geoUnavailable"),
+    near_cleared_by_area: t("map.nearClearedByArea"),
+    area_cleared_by_near: t("map.areaClearedByNear"),
   };
   const text = notice ? messages[notice] : "";
   return (

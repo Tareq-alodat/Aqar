@@ -5,8 +5,8 @@ import { useAuth } from "~/kernel/hooks/useAuth";
 import { useLocale, useT } from "~/kernel/i18n/useT";
 import { isStaffRole, LISTER_ROLES } from "~/kernel/shared/constants";
 import { DEFAULT_COUNTRY } from "~/kernel/shared/countries";
-import { switchLocalePath } from "~/kernel/shared/locales";
-import { activeCountrySchema } from "~/kernel/shared/schemas/routeParams";
+import { canonicalSearch, switchLocalePath } from "~/kernel/shared/locales";
+import { countrySlugSchema } from "~/kernel/shared/schemas/routeParams";
 import { headerControl } from "./headerStyles";
 import { UserMenu } from "./UserMenu";
 
@@ -20,7 +20,7 @@ export function Header() {
   const locale = useLocale();
   const location = useLocation();
   const params = useParams();
-  const country = activeCountrySchema.safeParse(params.country);
+  const country = countrySlugSchema.safeParse(params.country);
   const otherLocale = locale === "ar" ? "en" : "ar";
   const user = useAuth();
   // Visitors are sent to log in first (the page requires a session); back-office roles do not list properties.
@@ -73,7 +73,7 @@ export function Header() {
           </Link>
         )}
         <Link
-          to={switchLocalePath(location.pathname, otherLocale) + location.search}
+          to={switchLocalePath(location.pathname, otherLocale) + canonicalSearch(location.search)}
           lang={otherLocale}
           hrefLang={otherLocale}
           aria-label={t("header.switchLanguageLabel")}

@@ -82,3 +82,30 @@ export async function getCountrySubmissionInfo(db: Knex, code: string): Promise<
     commissionRateMax: Number(row.commission_rate_max),
   };
 }
+
+/** A country that is live on the site (`countries.is_active`), with its names from the settings. */
+export interface ActiveCountryInfo {
+  /** "JO" */
+  code: string;
+  /** URL segment, "jo". */
+  slug: string;
+  nameAr: string;
+  nameEn: string;
+}
+
+const ACTIVE_TTL_MS = 60_000;
+let activeCache: { at: number; list: ActiveCountryInfo[] } | null = null;
+
+/** The active countries, from the database (cached for a minute: the map's API calls check it on every move). */
+export async function listActiveCountries(db: Knex): Promise<ActiveCountryInfo[]> {
+  if (activeCache && Date.now() - activeCache.at < ACTIVE_TTL_MS) return activeCache.list;
+  const rows = (await db("countries").where({ is_active: true }).orderBy("code").select("code", "name_ar", "name_en")) as Array<{ code: string; name_ar: string; name_en: string }>;
+  const list = rows.map((r) => ({ code: r.code.trim(), slug: r.code.trim().toLowerCase(), nameAr: r.name_ar, nameEn: r.name_en }));
+  activeCache = { at: Date.now(), list };
+  return list;
+}
+
+/** Tests that change `countries.is_active`. */
+export function clearActiveCountriesCache(): void {
+  activeCache = null;
+}
