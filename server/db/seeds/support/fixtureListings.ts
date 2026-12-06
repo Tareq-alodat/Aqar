@@ -8,6 +8,7 @@ import { hasField, typeConfig, type ApartmentStyle, type LandZoning } from "../.
 import { COMMISSION_TERMS_VERSION } from "../../../../app/shared/terms";
 import type { Secrets } from "../../../kernel";
 import { protectPhone } from "../../../kernel";
+import { LOCATION_PRIVACY } from "../../../services/buildingService";
 import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../../services/locationService";
 import type { PhotoSource } from "./photos";
 
@@ -686,7 +687,7 @@ export async function seedFixtureListings(knex: Knex, ctx: FixtureSeedContext): 
     const area = await areaIdByPath(knex, f.area, areaCache);
     const point = await realisticPoint(knex, area, f.kind, random, 5000 + i, f.place);
     const match = await findAdminAreaForPoint(knex, "JO", point);
-    const display = computeDisplayPoint(point, random);
+    const display = computeDisplayPoint(point, LOCATION_PRIVACY.offset, random);
     const place = f.place ?? { ar: area.nameAr, en: area.nameEn };
     const g = generateListing(f.kind, tierFor(f.area, f.place), place, random);
     const amman = f.area.startsWith("عمان");

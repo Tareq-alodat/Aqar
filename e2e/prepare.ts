@@ -22,7 +22,8 @@ try {
 const db = knexFactory({ ...config, connection: url.toString(), pool: { min: 0, max: 4 } });
 try {
   await db.migrate.latest();
-  await seed(db, TEST_SEED);
+  // The journeys also see the demo buildings (one building pin for several units, SPEC §4.3).
+  await seed(db, { ...TEST_SEED, buildings: true });
 } finally {
   await db.destroy();
 }

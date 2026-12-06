@@ -12,8 +12,7 @@ export interface LngLat {
 }
 
 const EARTH_RADIUS_M = 6_371_008.8;
-export const APPROXIMATE_MIN_M = 150;
-export const APPROXIMATE_MAX_M = 300;
+
 /** SPEC §2.2 fallback: nearest area centroid within this distance. */
 export const NEAREST_AREA_MAX_M = 5_000;
 
@@ -26,14 +25,14 @@ export function secureRandom(): number {
 }
 
 /**
- * The public point for a listing: the pin moved 150–300 m in a random
- * direction. Every listing is public as an approximate area (milestone 6
- * decision). Call once when the pin is saved and store the result — never
- * per request (averaging repeated offsets would reveal the true point).
+ * A point moved between `range.minM` and `range.maxM` metres in a random direction. The listings module's
+ * `LOCATION_PRIVACY` (buildingService.ts) sets the range of the public offset (SPEC §4.3); the seeds use it too.
+ * Called once when a pin is saved and stored — never per request (averaging repeated offsets would reveal the
+ * true point).
  */
-export function computeDisplayPoint(point: LngLat, random: () => number = secureRandom): LngLat {
+export function computeDisplayPoint(point: LngLat, range: { minM: number; maxM: number }, random: () => number = secureRandom): LngLat {
   const bearing = random() * 2 * Math.PI;
-  const distance = APPROXIMATE_MIN_M + random() * (APPROXIMATE_MAX_M - APPROXIMATE_MIN_M);
+  const distance = range.minM + random() * (range.maxM - range.minM);
   return destination(point, bearing, distance);
 }
 
