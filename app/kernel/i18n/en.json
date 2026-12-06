@@ -154,7 +154,6 @@
       "rent": "For rent",
       "exchange": "Exchange"
     },
-    "featured": "Featured",
     "beds": {
       "one": "1 bedroom",
       "other": "{count} bedrooms"

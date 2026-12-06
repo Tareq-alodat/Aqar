@@ -266,7 +266,6 @@ export default function MapPage() {
       bedrooms: null,
       bathrooms: null,
       areaSqm: null,
-      isFeatured: p.is_featured,
       thumbnailUrl: null,
     };
   }, [selectedId, search.listings.items, search.points.features, t]);

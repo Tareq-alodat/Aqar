@@ -56,7 +56,6 @@ export interface ListingDetail {
   furnished: Furnished | null;
   features: { parking: boolean; garden: boolean; pool: boolean; elevator: boolean };
   amenities: AmenityTag[];
-  isFeatured: boolean;
   viewCount: number;
   publishedAt: string | null;
   /** The public point only (display_point), always shown as an approximate area (circle). */
@@ -133,7 +132,6 @@ interface DetailRow {
   pool: boolean;
   elevator: boolean;
   amenities: string[];
-  is_featured: boolean;
   view_count: number;
   published_at: Date | null;
   location_precision: LocationPrecision;
@@ -235,7 +233,6 @@ export async function getListingDetail(
       "p.pool",
       "p.elevator",
       "p.amenities",
-      "p.is_featured",
       "p.view_count",
       "p.published_at",
       "p.location_precision",
@@ -304,7 +301,6 @@ export async function getListingDetail(
       furnished: row.furnished,
       features: { parking: row.parking, garden: row.garden, pool: row.pool, elevator: row.elevator },
       amenities: (row.amenities ?? []).filter((a): a is AmenityTag => (AMENITY_TAGS as readonly string[]).includes(a)),
-      isFeatured: row.is_featured,
       viewCount: row.view_count,
       publishedAt: row.published_at ? row.published_at.toISOString() : null,
       location:

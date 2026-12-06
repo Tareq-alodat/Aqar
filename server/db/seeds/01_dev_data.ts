@@ -370,7 +370,6 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
         owner_phone_encrypted: ownerPhone.encrypted,
         owner_phone_hash: ownerPhone.hash,
         status: p.status,
-        is_featured: p.status === "published" && i % 9 === 0,
         // Never-public listings have no views.
         view_count: p.status === "pending" || p.status === "returned" || p.status === "rejected" ? 0 : Math.round(between(5, 900)),
         slug: `${p.propertyType}-${p.type}-${placeEn}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),

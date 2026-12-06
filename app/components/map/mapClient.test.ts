@@ -59,7 +59,7 @@ describe("points cache (no refetch when zooming in)", () => {
     type: "Feature",
     id,
     geometry: { type: "Point", coordinates: [lng, lat] },
-    properties: { id, price: 1, currency: "JOD", listing_type: "sale", rent_period: null, property_type: "land", is_featured: false },
+    properties: { id, price: 1, currency: "JOD", listing_type: "sale", rent_period: null, property_type: "land" },
   });
   const view: BBox = [35.8, 31.9, 36.0, 32.0];
   const entry: PointsCacheEntry = { filtersKey: "type=sale|", bbox: padBBox(view), truncated: false, features: [feature(1, 35.9, 31.95), feature(2, 35.81, 32.04)] };

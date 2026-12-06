@@ -16,17 +16,13 @@ const TYPE_TOKENS: Record<ListingType, string> = {
   exchange: "--color-exchange",
 };
 
-export type PinVariant = "plain" | "featured" | "active";
+/** Every listing gets the same pin; only the hovered/selected one is drawn larger, on top (neutrality, SPEC §14.4). */
+export type PinVariant = "plain" | "active";
 
 export const pinImageId = (type: ListingType, variant: PinVariant) => `${PIN_PREFIX}${type}-${variant}`;
 
-/** Image expression for the pins layer: type × featured. */
-export const PIN_IMAGE_EXPRESSION = [
-  "concat",
-  PIN_PREFIX,
-  ["get", "listing_type"],
-  ["case", ["get", "is_featured"], "-featured", "-plain"],
-] as const;
+/** Image expression for the pins layer: one pin per listing type. */
+export const PIN_IMAGE_EXPRESSION = ["concat", PIN_PREFIX, ["get", "listing_type"], "-plain"] as const;
 
 function token(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#888888";
@@ -43,7 +39,7 @@ const PW = 54; // pill width before stretching (also the narrowest pin)
 const PH = 26; // pill height
 const TAIL = 6; // tail height below the pill
 const TAIL_HALF = 6; // half of the tail's base width
-const PAD = 4; // room for the featured ring and the shadow
+const PAD = 4; // room for the shadow
 const W = PW + 2 * PAD;
 const H = PAD + PH + TAIL + PAD;
 const CX = W / 2;
@@ -78,7 +74,7 @@ export const PIN_STRETCH_X: Array<[number, number]> = [
 
 /** Draws one pin image, or null when `id` is not one of ours. */
 export function makePinImage(id: string): PinImage | null {
-  const m = /^aqar-pin-(sale|rent|exchange)-(plain|featured|active)$/.exec(id);
+  const m = /^aqar-pin-(sale|rent|exchange)-(plain|active)$/.exec(id);
   if (!m) return null;
   const type = m[1] as ListingType;
   const variant = m[2] as PinVariant;
@@ -90,12 +86,6 @@ export function makePinImage(id: string): PinImage | null {
   if (!ctx) return null;
   ctx.scale(pr, pr);
 
-  // Featured listings: an amber ring around the white outline.
-  if (variant === "featured") {
-    callout(ctx, -2);
-    ctx.fillStyle = token("--color-accent");
-    ctx.fill();
-  }
   // Outline (2 px) with a soft shadow; stronger for the hovered/selected pin. Amber (exchange) pins take an ink
   // outline, so amber never meets the basemap or white without an edge (SPEC §14).
   ctx.save();

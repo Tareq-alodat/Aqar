@@ -30,7 +30,6 @@ export interface PointProperties {
   listing_type: ListingType;
   rent_period: RentPeriod | null;
   property_type: PropertyType;
-  is_featured: boolean;
 }
 
 export interface PointsResult {
@@ -60,7 +59,6 @@ export interface ListingCard {
   bedrooms: number | null;
   bathrooms: number | null;
   areaSqm: number | null;
-  isFeatured: boolean;
   thumbnailUrl: string | null;
 }
 
@@ -204,7 +202,6 @@ interface PointRow {
   listing_type: ListingType;
   rent_period: RentPeriod | null;
   property_type: PropertyType;
-  is_featured: boolean;
   lng: number;
   lat: number;
 }
@@ -222,7 +219,6 @@ export interface CardRow {
   bedrooms: number | null;
   bathrooms: number | null;
   area_sqm: string | null;
-  is_featured: boolean;
   area_name_ar: string | null;
   area_name_en: string | null;
   thumbnail_url: string | null;
@@ -256,12 +252,10 @@ export async function searchPoints(
       "p.listing_type",
       "p.rent_period",
       "p.property_type",
-      "p.is_featured",
       db.raw("ST_X(p.display_point::geometry) AS lng"),
       db.raw("ST_Y(p.display_point::geometry) AS lat"),
     )
     .orderBy([
-      { column: "p.is_featured", order: "desc" },
       { column: "p.published_at", order: "desc" },
       { column: "p.id", order: "desc" },
     ])
@@ -290,7 +284,6 @@ export async function searchPoints(
         listing_type: r.listing_type as ListingType,
         rent_period: (r.rent_period as RentPeriod | null) ?? null,
         property_type: r.property_type as PropertyType,
-        is_featured: Boolean(r.is_featured),
       },
     })),
   };
@@ -352,7 +345,6 @@ export function selectCards(db: Knex, q: Knex.QueryBuilder): Knex.QueryBuilder {
       "p.bedrooms",
       "p.bathrooms",
       "p.area_sqm",
-      "p.is_featured",
       "a.name_ar as area_name_ar",
       "a.name_en as area_name_en",
       db.raw("CASE WHEN p.area_sqm > 0 THEN p.price / p.area_sqm END AS price_per_sqm"),
@@ -379,7 +371,6 @@ export function toCard(r: CardRow, locale: Locale): ListingCard {
     bedrooms: r.bedrooms ?? null,
     bathrooms: r.bathrooms ?? null,
     areaSqm: num(r.area_sqm),
-    isFeatured: Boolean(r.is_featured),
     thumbnailUrl: r.thumbnail_url ?? null,
   };
 }

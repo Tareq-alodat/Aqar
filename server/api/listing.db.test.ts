@@ -141,7 +141,7 @@ describe("GET /api/v1/listings/:id — privacy", () => {
       expect(Object.keys(res.body.listing).sort()).toEqual(
         [
           "address", "ageYears", "amenities", "areaPath", "areaSqm", "apartmentStyle", "bathrooms", "bedrooms", "contact", "currency",
-          "currencyDecimals", "description", "features", "floorNumber", "floors", "furnished", "id", "images", "isFeatured",
+          "currencyDecimals", "description", "features", "floorNumber", "floors", "furnished", "id", "images",
           "landAreaSqm", "landZoning", "listingType", "location", "owner", "price", "pricePerSqm", "propertyType", "publishedAt", "rentPeriod", "slug", "status", "title", "viewCount",
         ].sort(),
       );

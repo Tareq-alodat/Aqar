@@ -93,7 +93,6 @@ export default function ListingPage() {
                 {t(`listing.types.${listing.listingType}`)}
               </span>
               <span className="rounded-full bg-card px-2.5 py-0.5 text-xs">{t(`propertyTypes.${listing.propertyType}`)}</span>
-              {listing.isFeatured && <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-on-accent">{t("listing.featured")}</span>}
             </div>
             <h1 className="text-2xl font-bold">{listing.title}</h1>
             <PriceText
