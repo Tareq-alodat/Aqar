@@ -451,7 +451,7 @@ export class BuildingQueryError extends Error {
 }
 
 /**
- * The published units of a building that match the map's filters (`query`, as for /map/points), sorted by floor
+ * The published units of a building that match the map's filters and text (`query`, as for /map/points), sorted by floor
  * (unknown floors last), then price, paged above BUILDING_PAGE_SIZE. Null when the building has no published unit
  * (404). Public fields only: never `point`, the anchor, the address or the lister.
  */
@@ -462,13 +462,13 @@ export async function buildingUnits(
   locale: Locale,
   opts: { excludeId?: number; limit?: number } = {},
 ): Promise<BuildingView | null> {
-  const { filters, invalid } = filtersFromQuery(query);
+  const { filters, text, invalid } = filtersFromQuery(query);
   if (invalid.length) throw new BuildingQueryError(invalid);
   const page = Math.max(1, Math.min(1000, Number(query.page) || 1));
   const country = await db("properties").where({ location_group_id: groupId, status: "published" }).first("country_code");
   if (!country) return null;
 
-  const base = applyFilters(db("properties as p"), country.country_code as string, filters).where("p.location_group_id", groupId);
+  const base = applyFilters(db("properties as p"), country.country_code as string, filters, text).where("p.location_group_id", groupId);
   if (opts.excludeId !== undefined) base.whereNot("p.id", opts.excludeId);
   const total = Number((await base.clone().count({ n: "*" }).first())?.n ?? 0);
   const size = opts.limit ?? BUILDING_PAGE_SIZE;

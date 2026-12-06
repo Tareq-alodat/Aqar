@@ -29,9 +29,12 @@ function buildApp() {
   return a;
 }
 
-type Card = { id: number; title: string; propertyType: string; areaName: string | null };
+type Card = { id: number; title: string; propertyType: string; areaName: string | null; building?: { groupId: string } };
 
-/** Every result card of a search (all pages). */
+/**
+ * Every listing a search returns (all pages). A building card (2+ matching units, SPEC §5.4) stands for several
+ * listings: it is expanded to its matching units through /map/groups with the same search.
+ */
 async function search(qs: string): Promise<{ total: number; items: Card[] }> {
   const items: Card[] = [];
   let total = 0;
@@ -39,8 +42,15 @@ async function search(qs: string): Promise<{ total: number; items: Card[] }> {
     const res = await request(app).get(`/api/v1/listings?country=JO&${qs}&page=${page}`);
     expect(res.status, qs).toBe(200);
     total = res.body.total;
-    items.push(...res.body.items);
-    if (items.length >= total) break;
+    for (const card of res.body.items as Card[]) {
+      if (!card.building) {
+        items.push(card);
+        continue;
+      }
+      const units = (await request(app).get(`/api/v1/map/groups/${card.building.groupId}?${qs}&lang=ar`)).body.units as Array<{ id: number; propertyType: string }>;
+      for (const u of units) items.push(u.id === card.id ? card : { id: u.id, title: "", propertyType: u.propertyType, areaName: card.areaName });
+    }
+    if (page * res.body.pageSize >= res.body.cards) break;
   }
   return { total, items };
 }
@@ -213,7 +223,8 @@ describe("near me", () => {
     expect(both.total).toBeLessThanOrEqual(onlyNear.total);
     for (const i of both.items) expect(i.propertyType).toBe("apartment");
     const points = await request(app).get(`/api/v1/map/points?country=JO&${near(10)}`);
-    expect(points.body.features).toHaveLength(onlyNear.total);
+    // A building feature counts its matching units (SPEC §5.4).
+    expect(points.body.features.reduce((n: number, f: { properties: { count?: number } }) => n + (f.properties.count ?? 1), 0)).toBe(onlyNear.total);
   });
 
   it("refuses bad radii and near with a drawn area", async () => {

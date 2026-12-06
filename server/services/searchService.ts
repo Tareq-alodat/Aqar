@@ -230,15 +230,19 @@ function applySearch(q: Knex.QueryBuilder, countryCode: string, area: SearchArea
   return q;
 }
 
-/** The map's filters from a query string (same schema as /map/points), for the building endpoint. */
-export function filtersFromQuery(query: Record<string, unknown>): { filters: SearchFilters; invalid: string[] } {
+/** The map's filters and text from a query string (same schema as /map/points), for the building endpoint. */
+export function filtersFromQuery(query: Record<string, unknown>): { filters: SearchFilters; text: string | undefined; invalid: string[] } {
   const { state, invalid } = parseMapSearch(query as Parameters<typeof parseMapSearch>[0]);
-  return { filters: state.filters, invalid };
+  return { filters: state.filters, text: state.q, invalid };
 }
 
-/** The map's filters (no area, no text) on the caller's query of `properties as p` in one country, published only. */
-export function applyFilters(q: Knex.QueryBuilder, countryCode: string, filters: SearchFilters): Knex.QueryBuilder {
-  return applySearch(q, countryCode, { kind: "country" }, filters);
+/**
+ * The map's filters and text (no area) on the caller's query of `properties as p` in one country, published only:
+ * a building's units match the same search as its pin (type words in the text become a type filter, §5.6).
+ */
+export function applyFilters(q: Knex.QueryBuilder, countryCode: string, rawFilters: SearchFilters, rawText?: string): Knex.QueryBuilder {
+  const { filters, text } = splitTypeWords(rawFilters, rawText);
+  return applySearch(q, countryCode, { kind: "country" }, filters, text);
 }
 
 const num = (v: string | number | null): number | null => (v === null ? null : Number(v));
