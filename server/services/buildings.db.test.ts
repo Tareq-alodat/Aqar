@@ -221,7 +221,8 @@ describe("GET /api/v1/map/points with buildings", () => {
       count: 3,
       unit_types: ["apartment"],
       listing_types: ["rent", "sale"],
-      min_price: 450,
+      // Mixed sale and rent: "from" is the lowest sale price, never a monthly rent.
+      min_price: 85_000,
       currency: "JOD",
       rent_period: null,
     });

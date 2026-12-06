@@ -432,7 +432,7 @@ export default function MapView(props: MapViewProps) {
       map.on("mouseleave", layer, clearHover);
       map.on("click", layer, (e) => {
         if (latest.current.drawing) return;
-        const onPin = map.queryRenderedFeatures(e.point, { layers: [`${OWN}pins`, `${OWN}pin-active`, `${OWN}clusters`] });
+        const onPin = map.queryRenderedFeatures(e.point, { layers: [`${OWN}pins`, `${OWN}pin-active`, `${OWN}clusters`, `${OWN}buildings`, `${OWN}building-active`, `${OWN}building-hit`] });
         if (onPin.length) return;
         const raw = e.features?.[0]?.properties?.bbox;
         const bbox = typeof raw === "string" ? (JSON.parse(raw) as BBox) : (raw as BBox | undefined);

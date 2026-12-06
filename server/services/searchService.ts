@@ -41,7 +41,10 @@ export interface BuildingPointProperties {
   count: number;
   unit_types: PropertyType[];
   listing_types: ListingType[];
-  /** Lowest price among the matching units (null when none has a price, e.g. exchange only). */
+  /**
+   * "From" price: the lowest sale price when any matching unit is for sale; else the lowest rent when every matching
+   * unit is for rent with the same period; else null (a sale price and a monthly rent are never compared).
+   */
   min_price: number | null;
   currency: string;
   /** Only when every matching unit is for rent with the same period. */
@@ -88,7 +91,7 @@ export interface BuildingCard {
   /** Matching units in the building. */
   count: number;
   unitTypes: PropertyType[];
-  /** Lowest matching price, with the photo of that cheapest unit. */
+  /** "From" price (as the building pin's min_price), and the photo of the cheapest matching unit. */
   minPrice: number | null;
   rentPeriod: RentPeriod | null;
   thumbnailUrl: string | null;
@@ -321,7 +324,9 @@ export async function searchPoints(
   const pointsQuery = db.raw<{ rows: PointRow[] }>(
     `WITH m AS (${matches.sql}),
      b AS (
-       SELECT location_group_id AS gid, count(*)::int AS n, min(price) AS min_price, min(currency) AS currency,
+       SELECT location_group_id AS gid, count(*)::int AS n, coalesce(min(price) FILTER (WHERE listing_type = 'sale'),
+                       CASE WHEN bool_and(listing_type = 'rent' AND rent_period IS NOT NULL) AND count(DISTINCT rent_period) = 1
+                            THEN min(price) END) AS min_price, min(currency) AS currency,
               array_agg(DISTINCT property_type ORDER BY property_type) AS unit_types,
               array_agg(DISTINCT listing_type ORDER BY listing_type) AS listing_types,
               CASE WHEN bool_and(listing_type = 'rent' AND rent_period IS NOT NULL) AND count(DISTINCT rent_period) = 1
@@ -499,10 +504,12 @@ async function buildingCards(
     `WITH m AS (${matches.sql})
      SELECT location_group_id AS gid,
             array_agg(DISTINCT property_type ORDER BY property_type) AS unit_types,
-            min(price) AS min_price,
+            coalesce(min(price) FILTER (WHERE listing_type = 'sale'),
+                       CASE WHEN bool_and(listing_type = 'rent' AND rent_period IS NOT NULL) AND count(DISTINCT rent_period) = 1
+                            THEN min(price) END) AS min_price,
             CASE WHEN bool_and(listing_type = 'rent' AND rent_period IS NOT NULL) AND count(DISTINCT rent_period) = 1
                  THEN min(rent_period) END AS rent_period,
-            (array_agg(id ORDER BY price ASC NULLS LAST, id))[1] AS cheapest_id
+            (array_agg(id ORDER BY listing_type <> 'sale', price ASC NULLS LAST, id))[1] AS cheapest_id
        FROM m
       WHERE location_group_id = ANY(?::uuid[])
       GROUP BY location_group_id`,
