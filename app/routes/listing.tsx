@@ -17,6 +17,7 @@ import { useLocale, useT } from "~/kernel";
 import { DEFAULT_COUNTRY } from "~/kernel/shared";
 import { langParamsSchema } from "~/kernel/shared";
 import { formatNumber, formatPrice } from "~/kernel";
+import { BuildingSection } from "~/components/listing/BuildingSection";
 import { loadListingPage } from "~/utils/listing.server";
 import type { Route } from "./+types/listing";
 
@@ -150,6 +151,9 @@ export default function ListingPage() {
               <p className="text-sm text-muted">{t("detail.location.approximate")}</p>
               <LazyDetailMap lng={listing.location.lng} lat={listing.location.lat} styleUrl={styles[theme]} />
             </section>
+          )}
+          {listing.building && (
+            <BuildingSection building={listing.building} currentType={listing.propertyType} currencyDecimals={listing.currencyDecimals} mapHref={mapHref.replace(/z=15$/, "z=17")} />
           )}
         </article>
 

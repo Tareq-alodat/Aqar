@@ -115,6 +115,103 @@ export function makePinImage(id: string): PinImage | null {
   };
 }
 
+// ── Building pins (SPEC §4.3, §5.4): one pin for 2+ matching units ─────────────────────────────────
+
+export type BuildingStyle = ListingType | "neutral";
+export const BUILDING_PREFIX = "aqar-building-";
+export const buildingImageId = (style: BuildingStyle, variant: PinVariant) => `${BUILDING_PREFIX}${style}-${variant}`;
+/** Image expression for the buildings layer (`style` and the variant suffix). */
+export const BUILDING_IMAGE_EXPRESSION = ["concat", BUILDING_PREFIX, ["get", "style"], "-plain"] as const;
+
+const BH = 30; // pill height (taller than a price pin)
+const BGLYPH = 22; // room for the building glyph at the start of the pill
+const BW = BGLYPH + 48 + 2 * PAD;
+const BH_TOTAL = PAD + BH + TAIL + PAD;
+const BCX = BW / 2;
+
+/** Pill + tail for a building pin, grown or shrunk by `inset` px. */
+function buildingCallout(ctx: CanvasRenderingContext2D, inset: number) {
+  const x = PAD + inset;
+  const y = PAD + inset;
+  ctx.beginPath();
+  ctx.roundRect(x, y, BW - 2 * PAD - 2 * inset, BH - 2 * inset, 10);
+  const base = PAD + BH - inset - 0.5;
+  ctx.moveTo(BCX - TAIL_HALF + inset * 0.6, base);
+  ctx.lineTo(BCX, PAD + BH + TAIL - inset * 1.6);
+  ctx.lineTo(BCX + TAIL_HALF - inset * 0.6, base);
+  ctx.closePath();
+}
+
+/**
+ * Draws a building pin: a rounded box with a building glyph and room for the label. The fill is the listing type's
+ * colour when every matching unit shares one type, else neutral (card fill, ink outline): the shape, the glyph
+ * and the label carry the meaning, not the colour (SPEC §14.5). Null when `id` is not a building image.
+ */
+export function makeBuildingImage(id: string): PinImage | null {
+  const m = /^aqar-building-(sale|rent|exchange|neutral)-(plain|active)$/.exec(id);
+  if (!m) return null;
+  const style = m[1] as BuildingStyle;
+  const active = m[2] === "active";
+  const pr = Math.min(3, Math.max(1, Math.round(window.devicePixelRatio || 1)));
+  const canvas = document.createElement("canvas");
+  canvas.width = BW * pr;
+  canvas.height = BH_TOTAL * pr;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.scale(pr, pr);
+  const neutral = style === "neutral";
+  ctx.save();
+  ctx.shadowColor = active ? "rgba(16, 32, 43, 0.38)" : "rgba(16, 32, 43, 0.25)";
+  ctx.shadowBlur = active ? 5 : 3;
+  ctx.shadowOffsetY = 1;
+  buildingCallout(ctx, 0);
+  ctx.fillStyle = token(neutral || style === "exchange" ? "--color-ink" : "--color-pin-outline");
+  ctx.fill();
+  ctx.restore();
+  buildingCallout(ctx, 2);
+  ctx.fillStyle = token(neutral ? "--color-card" : TYPE_TOKENS[style as ListingType]);
+  ctx.fill();
+  // The glyph: a two-tower building with windows, in the label colour.
+  const ink = token(neutral ? "--color-foreground" : style === "exchange" ? "--color-on-accent" : style === "rent" ? "--color-on-secondary" : "--color-on-primary");
+  const gx = PAD + 7;
+  const gy = PAD + 7;
+  ctx.fillStyle = ink;
+  ctx.fillRect(gx, gy, 8, 16);
+  ctx.fillRect(gx + 9, gy + 6, 5, 10);
+  ctx.fillStyle = token(neutral ? "--color-card" : TYPE_TOKENS[style as ListingType]);
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) ctx.fillRect(gx + 1.5 + c * 3.2, gy + 2 + r * 4.5, 1.8, 2.2);
+
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const px = (v: number) => v * pr;
+  return {
+    data,
+    options: {
+      pixelRatio: pr,
+      stretchX: [
+        [px(PAD + BGLYPH + 2), px(BCX - TAIL_HALF - 1)],
+        [px(BCX + TAIL_HALF + 1), px(BW - PAD - 10)],
+      ],
+      stretchY: [[px(PAD + BH / 2 - 1), px(PAD + BH / 2 + 1)]],
+      content: [px(PAD + BGLYPH), px(PAD + 6), px(BW - PAD - 8), px(PAD + BH - 6)],
+    },
+  };
+}
+
+/** Label colour of a building pin by style (the `on-*` token of its fill; ink on neutral). */
+export function buildingTextColor(): ExpressionSpecification {
+  return [
+    "match",
+    ["get", "style"],
+    "exchange",
+    token("--color-on-accent"),
+    "rent",
+    token("--color-on-secondary"),
+    "sale",
+    token("--color-on-primary"),
+    token("--color-foreground"),
+  ];
+}
+
 /** Label colour per listing type: the `on-*` token of its fill (on-primary, on-secondary, on-accent). */
 export function pinTextColor(): ExpressionSpecification {
   return ["match", ["get", "listing_type"], "exchange", token("--color-on-accent"), "rent", token("--color-on-secondary"), token("--color-on-primary")];

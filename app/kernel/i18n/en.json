@@ -403,7 +403,7 @@
       "outOfArea": "This location is outside the areas we cover. Place the pin inside Jordan.",
       "needsReview": "This pin is just outside our area boundaries; our team will check the location.",
       "yourPin": "Your exact pin — only you and our team see it.",
-      "publicPreview": "What the public sees: an approximate area of about 300 m around the property. The exact location and address are shared at the viewing.",
+      "publicPreview": "What the public sees: an approximate area of about 150 m around the property. The exact location and address are shared at the viewing.",
       "address": "Address",
       "identifiers": "Property registration details",
       "identifierNote": "Never shown publicly. Our team uses it to verify the property.",
@@ -1457,5 +1457,49 @@
     "banner": "Test version — demo data",
     "phones": "use demo phone numbers only: 079 000 XXXX",
     "callsDisabled": "Calls and WhatsApp are off in the test version."
+  },
+  "building": {
+    "count": {
+      "apartments": {
+        "one": "1 apartment",
+        "other": "{count} apartments"
+      },
+      "offices": {
+        "one": "1 office",
+        "other": "{count} offices"
+      },
+      "shops": {
+        "one": "1 shop",
+        "other": "{count} shops"
+      },
+      "clinics": {
+        "one": "1 clinic",
+        "other": "{count} clinics"
+      },
+      "showrooms": {
+        "one": "1 showroom",
+        "other": "{count} showrooms"
+      },
+      "units": {
+        "one": "1 unit",
+        "other": "{count} units"
+      }
+    },
+    "from": "from {price}",
+    "floor": "Floor {floor}",
+    "groundFloor": "Ground floor",
+    "previewTitle": "Building in {area} · {units} listed",
+    "previewTitleNoArea": "Building · {units} listed",
+    "cardTitle": "{units} in one building",
+    "showUnits": "Show the units",
+    "hideUnits": "Hide the units",
+    "loading": "Loading the units…",
+    "loadError": "The units could not be loaded.",
+    "close": "Close",
+    "more": "Show more",
+    "pinLabel": "Building: {units}",
+    "otherApartments": "Other apartments listed in this building",
+    "otherUnits": "Other units listed in this building",
+    "showAllOnMap": "Show all on the map ({count})"
   }
 }

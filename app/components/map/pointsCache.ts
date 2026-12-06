@@ -1,5 +1,5 @@
 import { bboxContains, pointInBBox, type BBox } from "~/kernel/shared";
-import type { PointFeature } from "./types";
+import { unitsOf, type PointFeature } from "./types";
 
 /**
  * Client cache for /map/points (milestone 4 decision): points are fetched for
@@ -27,11 +27,15 @@ export function padBBox([minLng, minLat, maxLng, maxLat]: BBox, ratio = 0.25): B
   return [Math.max(-180, minLng - dx), Math.max(-85, minLat - dy), Math.min(180, maxLng + dx), Math.min(85, maxLat + dy)];
 }
 
+/** Listings in the view: a building pin counts its matching units, like the list's total (SPEC §5.4). */
 export function countInView(features: readonly PointFeature[], view: BBox): number {
   let n = 0;
-  for (const f of features) if (pointInBBox(f.geometry.coordinates[0], f.geometry.coordinates[1], view)) n++;
+  for (const f of features) if (pointInBBox(f.geometry.coordinates[0], f.geometry.coordinates[1], view)) n += unitsOf(f);
   return n;
 }
+
+/** Listings represented by these features (buildings count their units). */
+export const countUnits = (features: readonly PointFeature[]): number => features.reduce((n, f) => n + unitsOf(f), 0);
 
 /**
  * Whether the cached pins disagree with the list's total for the same search
@@ -43,7 +47,7 @@ export function countInView(features: readonly PointFeature[], view: BBox): numb
  */
 export function pinsDisagree(entry: PointsCacheEntry | null, filtersKey: string, view: BBox | null, listTotal: number): boolean {
   if (!entry || entry.truncated || entry.filtersKey !== filtersKey) return false;
-  return (view ? countInView(entry.features, view) : entry.features.length) !== listTotal;
+  return (view ? countInView(entry.features, view) : countUnits(entry.features)) !== listTotal;
 }
 
 /** Coordinates rounded to 5 decimals (~1 m): the precision the API requests use, so pins and list count the same box. */

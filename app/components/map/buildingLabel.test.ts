@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { getT } from "~/kernel/i18n";
+import { buildingCount, buildingNoun, buildingPinLabel, buildingStyle, floorLabel } from "./buildingLabel";
+
+/** Building labels (SPEC §4.3, §5.4): nouns by unit type, Arabic plural forms by Intl.PluralRules("ar"). */
+describe("building labels", () => {
+  const ar = getT("ar");
+  const en = getT("en");
+
+  it("Arabic plural forms for 1, 2, 3, 11 and 100", () => {
+    expect([1, 2, 3, 11, 100].map((n) => buildingCount(ar, n, ["apartment"]))).toEqual(["شقة واحدة", "شقتان", "3 شقق", "11 شقة", "100 شقة"]);
+    expect([1, 2, 3, 11, 100].map((n) => buildingCount(ar, n, ["office"]))).toEqual(["مكتب واحد", "مكتبان", "3 مكاتب", "11 مكتبًا", "100 مكتب"]);
+    expect([1, 2, 3, 11, 100].map((n) => buildingCount(ar, n, ["apartment", "shop"]))).toEqual(["وحدة واحدة", "وحدتان", "3 وحدات", "11 وحدةً", "100 وحدة"]);
+    expect([1, 2, 3].map((n) => buildingCount(en, n, ["apartment"]))).toEqual(["1 apartment", "2 apartments", "3 apartments"]);
+  });
+
+  it("nouns: apartments (incl. hotel apartments), one other unit type, or units when mixed", () => {
+    expect(buildingNoun(["apartment", "hotel_apartment"])).toBe("apartments");
+    expect(buildingNoun(["office"])).toBe("offices");
+    expect(buildingNoun(["clinic"])).toBe("clinics");
+    expect(buildingNoun(["office", "shop"])).toBe("units");
+  });
+
+  it("the pin label: count and lowest price; without a price, the count alone", () => {
+    expect(buildingPinLabel(ar, 3, ["apartment"], 85_000, null)).toBe("3 شقق · من 85K");
+    expect(buildingPinLabel(en, 3, ["apartment"], 85_000, null)).toBe("3 apartments · from 85K");
+    expect(buildingPinLabel(en, 2, ["office"], null, null)).toBe("2 offices");
+  });
+
+  it("the pin style follows a shared listing type, else neutral", () => {
+    expect(buildingStyle(["rent"])).toBe("rent");
+    expect(buildingStyle(["rent", "sale"])).toBe("neutral");
+  });
+
+  it("floors: الأرضي for 0, the number otherwise, nothing when unknown", () => {
+    expect(floorLabel(ar, 0)).toBe("الأرضي");
+    expect(floorLabel(ar, 2)).toBe("الطابق 2");
+    expect(floorLabel(en, 0)).toBe("Ground floor");
+    expect(floorLabel(en, null)).toBeNull();
+  });
+});

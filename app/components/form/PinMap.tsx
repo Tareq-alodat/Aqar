@@ -33,7 +33,7 @@ const EMPTY = { type: "FeatureCollection" as const, features: [] };
 
 /**
  * Pin placement for the submit wizard (SPEC §7 step 2): click to place the
- * pin, drag to move it. Also shows the public preview — the ~300 m area
+ * pin, drag to move it. Also shows the public preview — the ~150 m area
  * around the stored display point — so the lister sees what the public sees.
  */
 export default function PinMap(props: PinMapProps) {

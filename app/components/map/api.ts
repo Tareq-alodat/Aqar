@@ -2,7 +2,7 @@ import type { BBox } from "~/kernel/shared";
 import type { Locale } from "~/kernel/shared";
 import type { LngLatPair } from "~/kernel/shared";
 import { toSearchParams, type LngLat, type RadiusKm, type SearchFilters, type Sort } from "~/shared/schemas/mapSearch";
-import type { AreaSuggestion, AreaSummary, ListingsPage, MapPoints } from "./types";
+import type { AreaSuggestion, AreaSummary, BuildingView, ListingsPage, MapPoints } from "./types";
 
 /** Browser client for /api/v1 map endpoints. */
 
@@ -79,6 +79,14 @@ export function fetchListings(
 }
 
 /** "Near me" (SPEC §5.6): the active country (URL segment) a location is in, or null. */
+/** The matching published units of a building (SPEC §4.3), with the map's filters and text. */
+export function fetchBuilding(groupId: string, filters: SearchFilters, q: string | undefined, lang: string, page: number, signal?: AbortSignal) {
+  const p = toSearchParams({ filters, q });
+  p.set("lang", lang);
+  if (page > 1) p.set("page", String(page));
+  return getJson<BuildingView>(`/api/v1/map/groups/${encodeURIComponent(groupId)}?${p.toString()}`, { signal });
+}
+
 export async function fetchCountryAt(near: LngLat): Promise<string | null> {
   const p = new URLSearchParams({ lng: String(near.lng), lat: String(near.lat) });
   return (await getJson<{ country: string | null }>(`/api/v1/countries/at?${p}`)).country;
