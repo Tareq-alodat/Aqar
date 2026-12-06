@@ -217,6 +217,7 @@ export const TESTS: Record<Area, string[]> = {
     "server/api/listing.db.test.ts",
     "server/api/myListings.db.test.ts",
     "server/listingPage.db.test.ts",
+    "server/services/buildings.db.test.ts",
     "server/services/identifierService.test.ts",
     "server/services/listingService.test.ts",
     "server/services/viewService.test.ts",

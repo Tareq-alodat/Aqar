@@ -28,7 +28,7 @@ export function randomOffset(random: () => number = secureRandom): { distanceM: 
 /** SQL for a public point offset from `point` (a geography column or expression), with its two bindings. */
 export function offsetPointSql(point: string, random: () => number = secureRandom): { sql: string; bindings: [number, number] } {
   const { distanceM, bearing } = randomOffset(random);
-  return { sql: `ST_Project(${point}, ?, ?)`, bindings: [distanceM, bearing] };
+  return { sql: `ST_Project(${point}, ?::float8, ?::float8)`, bindings: [distanceM, bearing] };
 }
 
 /**
@@ -102,7 +102,7 @@ async function createGroup(trx: Knex, l: ListingLocation, random: () => number):
   const { distanceM, bearing } = randomOffset(random);
   const r = await trx.raw<{ rows: Array<{ id: string }> }>(
     `INSERT INTO location_groups (country_code, anchor_point, display_point)
-     VALUES (?, ${POINT}, ST_Project(${POINT}, ?, ?)) RETURNING id`,
+     VALUES (?, ${POINT}, ST_Project(${POINT}, ?::float8, ?::float8)) RETURNING id`,
     [l.country_code, l.px, l.py, l.px, l.py, distanceM, bearing],
   );
   return r.rows[0]!.id;

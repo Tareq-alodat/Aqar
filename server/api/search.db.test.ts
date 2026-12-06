@@ -55,7 +55,9 @@ describe("GET /api/v1/map/points", () => {
     expect(res.body.features).toHaveLength(Number(published!.n));
     expect(res.body.truncated).toBe(false);
     for (const f of res.body.features) {
-      expect(Object.keys(f.properties).sort()).toEqual(["currency", "id", "listing_type", "price", "property_type", "rent_period"]);
+      // A unit carries its building's id (SPEC §4.3); nothing else is added.
+      const keys = Object.keys(f.properties).filter((k) => k !== "group_id").sort();
+      expect(keys).toEqual(["currency", "id", "listing_type", "price", "property_type", "rent_period"]);
     }
   });
 

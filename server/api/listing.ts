@@ -4,10 +4,10 @@ import type { Knex } from "knex";
 import { z } from "zod";
 import { DEFAULT_LOCALE } from "../../app/kernel/shared";
 import { localeSchema } from "../../app/kernel/shared";
-import { requestMeta } from "../kernel";
+import { isCountryActive, requestMeta } from "../kernel";
 import { rateLimit } from "../kernel";
 import { requireAuth } from "../kernel";
-import { getListingDetail, saveListing, similarListings, unsaveListing, type Viewer } from "../services/listingService";
+import { BuildingQueryError, buildingUnits, getListingDetail, saveListing, similarListings, unsaveListing, type Viewer } from "../services/listingService";
 import type { Limiters } from "../kernel";
 import { recordView, VISITOR_COOKIE, visitorHash, type ViewConfig } from "../services/viewService";
 
@@ -18,6 +18,7 @@ export interface ListingApiDeps {
 }
 
 const idParam = z.coerce.number().int().positive().max(2_147_483_647);
+const groupParam = z.uuid();
 const langQuery = localeSchema.default(DEFAULT_LOCALE);
 
 const viewerOf = (res: Response): Viewer | null => {
@@ -34,10 +35,29 @@ function markPreview(res: Response) {
 /**
  * Listing detail API (SPEC §10):
  * GET /listings/:id, GET /listings/:id/similar, POST /listings/:id/view,
- * PUT|DELETE /listings/:id/save.
+ * PUT|DELETE /listings/:id/save; and the units of a building (SPEC §4.3, §5.4): GET /map/groups/:groupId.
  */
 export function listingRouter({ db, views, limiters }: ListingApiDeps): Router {
   const router = Router();
+
+  // The matching published units of one building, with the map's filters (same rate-limit bucket as /map/points).
+  const pointsLimit = limiters ? [rateLimit(limiters.mapPoints)] : [];
+  router.get("/map/groups/:groupId", ...pointsLimit, async (req, res, next) => {
+    try {
+      const groupId = groupParam.safeParse(req.params.groupId);
+      const lang = langQuery.safeParse(req.query.lang);
+      if (!groupId.success) return void res.status(404).json({ error: "not_found" });
+      if (!lang.success) return void res.status(400).json({ error: "invalid_input", fields: ["lang"] });
+      const view = await buildingUnits(db, groupId.data, req.query as Record<string, unknown>, lang.data);
+      // Unknown building, no published unit, or a country that is not active: nothing public.
+      const country = view && (await db("properties").where({ location_group_id: groupId.data, status: "published" }).first("country_code"));
+      if (!view || !country || !(await isCountryActive(db, country.country_code as string))) return void res.status(404).json({ error: "not_found" });
+      res.json(view);
+    } catch (error) {
+      if (error instanceof BuildingQueryError) return void res.status(400).json({ error: "invalid_input", fields: error.fields });
+      next(error);
+    }
+  });
 
   router.get("/listings/:id", async (req, res, next) => {
     try {

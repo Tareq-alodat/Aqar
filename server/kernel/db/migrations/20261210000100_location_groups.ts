@@ -89,7 +89,7 @@ export async function up(knex: Knex): Promise<void> {
         const o = offset(50, 100);
         gid = (
           await knex.raw<{ rows: Array<{ id: string }> }>(
-            `INSERT INTO location_groups (country_code, anchor_point, display_point) VALUES (?, ${POINT}, ST_Project(${POINT}, ?, ?)) RETURNING id`,
+            `INSERT INTO location_groups (country_code, anchor_point, display_point) VALUES (?, ${POINT}, ST_Project(${POINT}, ?::float8, ?::float8)) RETURNING id`,
             [u.country_code, u.px, u.py, u.px, u.py, o.d, o.b],
           )
         ).rows[0]!.id;
@@ -105,7 +105,7 @@ export async function up(knex: Knex): Promise<void> {
     ).rows;
     for (const o of others) {
       const off = offset(50, 100);
-      await knex.raw("UPDATE properties SET display_point = ST_Project(point, ?, ?) WHERE id = ?", [off.d, off.b, o.id]);
+      await knex.raw("UPDATE properties SET display_point = ST_Project(point, ?::float8, ?::float8) WHERE id = ?", [off.d, off.b, o.id]);
     }
   });
 }
@@ -120,7 +120,7 @@ export async function down(knex: Knex): Promise<void> {
     const rows = (await knex.raw<{ rows: Array<{ id: number }> }>("SELECT id FROM properties WHERE point IS NOT NULL ORDER BY id")).rows;
     for (const r of rows) {
       const o = offset(150, 300);
-      await knex.raw("UPDATE properties SET display_point = ST_Project(point, ?, ?) WHERE id = ?", [o.d, o.b, r.id]);
+      await knex.raw("UPDATE properties SET display_point = ST_Project(point, ?::float8, ?::float8) WHERE id = ?", [o.d, o.b, r.id]);
     }
   });
 }

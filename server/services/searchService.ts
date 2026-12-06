@@ -6,7 +6,7 @@ import type { Locale } from "../../app/kernel/shared";
 import { maskContacts } from "../../app/shared/contactDetails";
 import type { LngLatPair } from "../../app/kernel/shared";
 import { extractTypeWords } from "../../app/shared/propertyTypes";
-import { BEDS_OR_MORE, PAGE_SIZE, POINTS_CAP, searchTypes, type LngLat, type SearchFilters, type Sort } from "../../app/shared/schemas/mapSearch";
+import { BEDS_OR_MORE, PAGE_SIZE, parseMapSearch, POINTS_CAP, searchTypes, type LngLat, type SearchFilters, type Sort } from "../../app/shared/schemas/mapSearch";
 
 /**
  * Map search (SPEC §5.4) and text search (§5.6). Public: published listings
@@ -222,6 +222,17 @@ function applySearch(q: Knex.QueryBuilder, countryCode: string, area: SearchArea
     );
   }
   return q;
+}
+
+/** The map's filters from a query string (same schema as /map/points), for the building endpoint. */
+export function filtersFromQuery(query: Record<string, unknown>): { filters: SearchFilters; invalid: string[] } {
+  const { state, invalid } = parseMapSearch(query as Parameters<typeof parseMapSearch>[0]);
+  return { filters: state.filters, invalid };
+}
+
+/** The map's filters (no area, no text) on the caller's query of `properties as p` in one country, published only. */
+export function applyFilters(q: Knex.QueryBuilder, countryCode: string, filters: SearchFilters): Knex.QueryBuilder {
+  return applySearch(q, countryCode, { kind: "country" }, filters);
 }
 
 const num = (v: string | number | null): number | null => (v === null ? null : Number(v));
