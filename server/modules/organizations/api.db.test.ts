@@ -7,19 +7,19 @@ import { RateLimiterMemory } from "rate-limiter-flexible";
 import sharp from "sharp";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { addDays, todayIn } from "../../app/shared/license";
-import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
-import { DEV_PASSWORD, seed, TEST_SEED } from "../db/seeds/01_dev_data";
-import { createTestDb } from "../db/test/testDb";
-import { env, requireSecrets } from "../kernel/env";
-import { createAuthCookies } from "../kernel/services/authCookies";
-import { createAuthService } from "../kernel/services/authService";
-import { runAvailabilityJob } from "../services/availabilityService";
-import { listingSubmitBlock } from "../services/licenseService";
-import { EncryptedDiskStorage } from "../kernel/services/privateStorage";
-import { createLimiters } from "../kernel/services/rateLimitService";
-import { LocalDiskStorage } from "../kernel/services/storageService";
-import { createApiRouter } from "../app/api";
+import { addDays, todayIn } from "../../../app/modules/organizations/license";
+import { COMMISSION_TERMS_VERSION } from "../../../app/shared/terms";
+import { DEV_PASSWORD, seed, TEST_SEED } from "../../db/seeds/01_dev_data";
+import { createTestDb } from "../../db/test/testDb";
+import { env, requireSecrets } from "../../kernel/env";
+import { createAuthCookies } from "../../kernel/services/authCookies";
+import { createAuthService } from "../../kernel/services/authService";
+import { runAvailabilityJob } from "../../services/availabilityService";
+import { listingSubmitBlock } from "./services/licenseService";
+import { EncryptedDiskStorage } from "../../kernel/services/privateStorage";
+import { createLimiters } from "../../kernel/services/rateLimitService";
+import { LocalDiskStorage } from "../../kernel/services/storageService";
+import { createApiRouter } from "../../app/api";
 
 /**
  * Milestone 7c: agent registration and office licences (SPEC §3, §9, §26). Registration and
@@ -439,6 +439,19 @@ describe("office licence: grace period, block, renewal, reminders (SPEC §3, §2
     expect((await runAvailabilityJob(db)).licenseReminders).toBe(0);
     await setExpiry(8);
     expect((await runAvailabilityJob(db)).licenseReminders).toBe(0);
+  });
+});
+
+describe("offices' licences list (back office)", () => {
+  it("staff only, private and paged; a bad page is a 400 with the field", async () => {
+    const res = await request(app).get("/api/v1/backoffice/licenses").set("Cookie", admin);
+    expect(res.status).toBe(200);
+    expect(res.headers["cache-control"]).toBe("private, no-store");
+    expect(Array.isArray(res.body.items)).toBe(true);
+    expect((await request(app).get("/api/v1/backoffice/licenses?page=0").set("Cookie", admin)).body).toEqual({ error: "invalid_input", fields: { page: "invalid_input" } });
+    expect((await request(app).get("/api/v1/backoffice/licenses").set("Cookie", await login("owner1@aqar.test"))).status).toBe(403);
+    expect((await request(app).get("/api/v1/backoffice/licenses")).status).toBe(401);
+    expect((await request(app).get("/api/v1/backoffice/licenses/extra").set("Cookie", admin)).body).toEqual({ error: "not_found" });
   });
 });
 

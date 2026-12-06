@@ -1,5 +1,5 @@
 import { ROLES, type Role } from "../kernel/shared";
-import type { LicenseStatus } from "./license";
+import type { LicenseStatus } from "../modules/organizations/shared";
 
 /**
  * Dev quick login (development only, SPEC §20): what the login page's "DEVELOPMENT ONLY"

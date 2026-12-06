@@ -1,7 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import multer from "multer";
 import { z } from "zod";
-import { AGENT_DOCUMENT_LIMITS, MAX_UPLOAD_BYTES, type AgentDocumentKind } from "../../app/kernel/shared";
+import { AGENT_DOCUMENT_LIMITS, MAX_UPLOAD_BYTES, type AgentDocumentKind } from "../../../app/kernel/shared";
 import {
   AGENT_ERROR_STATUS,
   agentAnswerSchema,
@@ -10,12 +10,12 @@ import {
   licenseRenewalSchema,
   renewalAnswerSchema,
   type AgentErrorCode,
-} from "../../app/shared/schemas/agents";
-import { requestMeta } from "../kernel";
-import { requireAuth } from "../kernel";
-import { AgentError, answerApplication, getMyAgentStatus, submitRegistration, submitRenewal, type AgentDeps, type UploadedFile } from "../services/agentService";
-import { take, type Limiters } from "../kernel";
-import { hashIp } from "../kernel";
+} from "../../../app/modules/organizations/shared";
+import { requestMeta } from "../../kernel";
+import { requireAuth } from "../../kernel";
+import { AgentError, answerApplication, getMyAgentStatus, submitRegistration, submitRenewal, type AgentDeps, type UploadedFile } from "./services/agentService";
+import { take, type Limiters } from "../../kernel";
+import { hashIp } from "../../kernel";
 
 /**
  * The applicant's own agent registration and office licence renewal (SPEC §3, milestone 7c).

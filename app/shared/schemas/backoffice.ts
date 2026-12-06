@@ -2,7 +2,7 @@ import { z } from "zod";
 import { MODERATION_REASON_MAX, RETURN_FIELD_KEYS } from "../../kernel/shared";
 import { PROPERTY_TYPES } from "~/shared/propertyTypes";
 import { LAND_ZONINGS } from "../propertyTypes";
-import { phoneCountrySchema, withPhone } from "../../kernel/shared";
+import { emptyToNull, idParamSchema, phoneCountrySchema, reasonSchema, withPhone } from "../../kernel/shared";
 import { emailSchema, PASSWORD_MAX, PASSWORD_MIN } from "./auth";
 
 /**
@@ -91,7 +91,8 @@ export const BACKOFFICE_ERROR_STATUS: Record<BackofficeErrorCode, number> = {
   needs_dls_numbers: 409,
 };
 
-const emptyToNull = (v: unknown) => (typeof v === "string" && v.trim() === "" ? null : v);
+// The shared pieces (ids, reason, reassignment, issue codes) are the kernel's; re-exported for this module's callers.
+export { idParamSchema, issueCodes, reasonSchema, reassignSchema, type ReassignInput } from "../../kernel/shared";
 /** HTML checkboxes send "on" (or nothing); JSON sends booleans. */
 const checkbox = z.preprocess((v) => v === true || v === "on" || v === "true", z.boolean());
 
@@ -99,7 +100,6 @@ const nameSchema = z.string({ error: "name_invalid" }).trim().min(2, { error: "n
 const titleSchema = z.preprocess(emptyToNull, z.string({ error: "title_invalid" }).trim().max(80, { error: "title_invalid" }).nullable());
 
 /** A non-empty reason (required for reassigning and deactivating; stored in the audit log). */
-export const reasonSchema = z.string({ error: "reason_required" }).trim().min(1, { error: "reason_required" }).max(500, { error: "reason_required" });
 
 /** Supervisor profile fields; the work mobile (any country) is normalized to E.164 with `phoneCountry`. */
 const profileShape = {
@@ -117,8 +117,7 @@ export type SupervisorCreateInput = z.infer<typeof supervisorCreateSchema>;
 export const supervisorUpdateSchema = withPhone(z.object(profileShape), "workPhone", "phoneCountry");
 export type SupervisorUpdateInput = z.infer<typeof supervisorUpdateSchema>;
 
-const idSchema = z.coerce.number({ error: "invalid_input" }).int({ error: "invalid_input" }).positive({ error: "invalid_input" }).max(2_147_483_647, { error: "invalid_input" });
-export const idParamSchema = idSchema;
+const idSchema = idParamSchema;
 
 export const scopesSchema = z.object({
   areaIds: z.array(idSchema, { error: "area_invalid" }).max(500, { error: "area_invalid" }).transform((ids) => [...new Set(ids)].sort((a, b) => a - b)),
@@ -127,12 +126,6 @@ export type ScopesInput = z.infer<typeof scopesSchema>;
 
 export const supervisorActiveSchema = z.object({ active: checkbox, reason: reasonSchema });
 
-/** Reassign a listing (super_admin): a supervisor id, or null for the super_admin's queue. */
-export const reassignSchema = z.object({
-  supervisorId: z.preprocess(emptyToNull, idSchema.nullable()),
-  reason: reasonSchema,
-});
-export type ReassignInput = z.infer<typeof reassignSchema>;
 
 // ── Supervisor availability (SPEC §4.2 B) ───────────────────────────────────
 
@@ -217,15 +210,6 @@ export const changePasswordSchema = z
   });
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
-/** First error code per field from a failed parse (unknown messages → `invalid_input`). */
-export function issueCodes(error: z.ZodError): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const field = String(issue.path[0] ?? "form");
-    if (!out[field]) out[field] = /^[a-z_]+$/.test(issue.message) ? issue.message : "invalid_input";
-  }
-  return out;
-}
 
 // ── Milestone 7d: country settings, DLS checks, staff edits, bulk approve, price proposals ──
 

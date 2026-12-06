@@ -11,6 +11,8 @@ export default defineConfig({
     // The files are listed per project below (an `include` here would be merged into every project).
     // .claude/ holds Claude Code worktrees (other checkouts with their own node_modules).
     exclude: ["node_modules", "build", ".claude/**", "**/*.db.test.ts"],
+    // Opt-in limit for a machine short of memory (`npm run test:lowmem`); unset = Vitest's default (CI).
+    ...(process.env.TEST_MAX_WORKERS ? { maxWorkers: Number(process.env.TEST_MAX_WORKERS) } : {}),
     environment: "node",
     // One project per module (docs/architecture/modules.md §6.2): `npm test -- --project listings`.
     // Every test file is in exactly one project (checked by npm run check:architecture).

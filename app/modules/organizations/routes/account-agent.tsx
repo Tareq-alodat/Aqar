@@ -1,10 +1,10 @@
 import { data, redirect, useActionData, useLoaderData, useNavigation, useSearchParams } from "react-router";
-import { ApplicationSteps, DocumentList, LicenseBadge, LicenseDates, RegistrationForm, RenewalForm, Section, type FormResult } from "~/components/agents/AgentForms";
+import { ApplicationSteps, DocumentList, LicenseBadge, LicenseDates, RegistrationForm, RenewalForm, Section, type FormResult } from "~/modules/organizations/components/AgentForms";
 import { Notice } from "~/kernel";
 import { getT } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { isStaffRole } from "~/kernel/shared";
-import { agentAnswerSchema, agentApplicationSchema, agentIssueCodes, licenseRenewalSchema, renewalAnswerSchema } from "~/shared/schemas/agents";
+import { agentAnswerSchema, agentApplicationSchema, agentIssueCodes, licenseRenewalSchema, renewalAnswerSchema } from "~/modules/organizations/schemas/agents";
 import { langParamsSchema } from "~/kernel/shared";
 import {
   AGENT_HEADERS,
@@ -15,7 +15,7 @@ import {
   readMultipart,
   submitRegistration,
   submitRenewal,
-} from "~/utils/agents.server";
+} from "~/modules/organizations/agents.server";
 import { requireUser } from "~/kernel/index.server";
 import { auditContext } from "~/kernel/index.server";
 import { formatDay } from "~/kernel";

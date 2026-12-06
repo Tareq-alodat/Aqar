@@ -8,7 +8,7 @@ import type { AccessIdentity } from "../kernel";
 import type { QuickLoginStaging } from "../services/devQuickLoginService";
 import type { AuthCookies } from "../kernel";
 import type { AuthService, RequestMeta, Session } from "../kernel";
-import type { AgentDeps } from "../services/agentService";
+import type { AgentDeps } from "../modules/organizations";
 import type { SubmissionDeps } from "../services/submissionService";
 import type { ViewConfig } from "../services/viewService";
 

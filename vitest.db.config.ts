@@ -16,9 +16,10 @@ export default defineConfig({
     globalSetup: ["./server/db/test/globalSetup.ts"],
     // Private documents written by the tests (and the test seed) never land in the dev folder.
     env: { PRIVATE_UPLOAD_DIR: path.join(tmpdir(), "aqar-test-private-uploads") },
-    // One database, so files run one at a time — across projects too (one worker).
+    // One database, so files run one at a time — across projects too (one worker). `TEST_MAX_WORKERS` (opt-in,
+    // `npm run test:db:lowmem`) can only lower it further on a machine short of memory; CI keeps the default.
     fileParallelism: false,
-    maxWorkers: 1,
+    maxWorkers: Math.min(1, Number(process.env.TEST_MAX_WORKERS) || 1),
     // One project per module (docs/architecture/modules.md §6.2): `npm run test:db -- --project listings`.
     projects: testProjects("db").map((p) => ({ extends: true, test: { name: p.name, include: p.include } })),
     testTimeout: 60_000,

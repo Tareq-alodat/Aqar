@@ -7,8 +7,8 @@ import { PhoneField } from "~/kernel/phone";
 import type { TFunction } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { AGENT_DOCUMENT_LIMITS, type AgentDocumentKind, type AgentRequestField, type ApplicantType } from "~/kernel/shared";
-import type { LicenseStatus } from "~/shared/license";
-import { AGENT_ERROR_CODES } from "~/shared/schemas/agents";
+import type { LicenseStatus } from "~/modules/organizations/license";
+import { AGENT_ERROR_CODES } from "~/modules/organizations/schemas/agents";
 import { formatDay } from "~/kernel";
 
 /** Translated text for an agent error code (unknown codes → the generic form error). */

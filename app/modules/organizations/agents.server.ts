@@ -1,6 +1,6 @@
 import { data } from "react-router";
 import { AGENT_DOCUMENT_KINDS, AGENT_UPLOAD_REQUEST_MAX_BYTES, type AgentDocumentKind } from "~/kernel/shared";
-import type { UploadedFile } from "../../server/services/agentService";
+import type { UploadedFile } from "../../../server/modules/organizations";
 
 /**
  * Agent registration and licence pages (SPEC §3, milestone 7c). Route modules reach the server
@@ -15,7 +15,7 @@ export {
   submitRenewal,
   type MyAgentStatus,
   type OfficeAreaGroup,
-} from "../../server/services/agentService";
+} from "../../../server/modules/organizations";
 export {
   agentQueueCounts,
   approveAgentApplication,
@@ -27,7 +27,7 @@ export {
   requestAgentInfo,
   viewApplicationPhone,
   type AgentQueue,
-} from "../../server/services/agentReviewService";
+} from "../../../server/modules/organizations";
 
 /** The applicant's own data: never cached or indexed. */
 export const AGENT_HEADERS = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" };

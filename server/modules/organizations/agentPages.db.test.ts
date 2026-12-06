@@ -3,12 +3,12 @@ import type { Knex } from "knex";
 import { RateLimiterMemory } from "rate-limiter-flexible";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addDays, todayIn } from "../app/shared/license";
-import { createServer, type AqarServer } from "./app/createServer";
-import { DEV_PASSWORD, seed, TEST_SEED } from "./db/seeds/01_dev_data";
-import { createTestDb } from "./db/test/testDb";
-import { env, requireSecrets } from "./kernel/env";
-import { createLimiters } from "./kernel/services/rateLimitService";
+import { addDays, todayIn } from "../../../app/modules/organizations/license";
+import { createServer, type AqarServer } from "../../app/createServer";
+import { DEV_PASSWORD, seed, TEST_SEED } from "../../db/seeds/01_dev_data";
+import { createTestDb } from "../../db/test/testDb";
+import { env, requireSecrets } from "../../kernel/env";
+import { createLimiters } from "../../kernel/services/rateLimitService";
 
 /**
  * Milestone 7c pages, server-rendered through the real dev setup: the applicant's registration

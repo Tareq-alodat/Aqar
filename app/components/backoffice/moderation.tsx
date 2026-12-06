@@ -1,4 +1,4 @@
-import { BadgeAlert, AlertTriangle, Clock, MapPinOff, MessageSquareWarning, RotateCcw, Shapes, Fingerprint } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import type { ReactNode } from "react";
 import { useT } from "~/kernel";
 import type { ListingStatus } from "~/kernel/shared";
@@ -22,25 +22,8 @@ export function StatusBadge({ status }: { status: ListingStatus }) {
   );
 }
 
-export function Flag({ icon, tone = "warn", children }: { icon: "location" | "contact" | "overdue" | "resubmitted" | "license" | "type" | "identifier"; tone?: "warn" | "info"; children: ReactNode }) {
-  const Icon = { location: MapPinOff, contact: MessageSquareWarning, overdue: Clock, resubmitted: RotateCcw, license: BadgeAlert, type: Shapes, identifier: Fingerprint }[icon];
-  return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${
-        tone === "warn" ? "border-error/40 bg-error/10 text-error-text" : "border-border bg-background text-foreground"
-      }`}
-    >
-      <Icon aria-hidden="true" className="size-3.5" />
-      {children}
-    </span>
-  );
-}
-
-/** Waiting time as hours under two days, then days. */
-export function Waiting({ hours }: { hours: number }) {
-  const t = useT();
-  return <>{hours < 48 ? t("moderation.queue.waitingHours", { count: hours }) : t("moderation.queue.waitingDays", { count: Math.floor(hours / 24) })}</>;
-}
+// `Flag` and `Waiting` are the kernel's back-office UI kit (used by the agents queue too); re-exported for this module.
+export { Flag, Waiting } from "~/kernel";
 
 /** Text with detected contact details highlighted (SPEC §8.1); the reviewer sees the text as written. */
 export function HighlightedText({ text, spans }: { text: string; spans: Array<{ start: number; end: number }> | undefined }) {

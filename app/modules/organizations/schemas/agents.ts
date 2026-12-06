@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { AGENT_REQUEST_FIELDS, APPLICANT_TYPES, MODERATION_REASON_MAX } from "../../kernel/shared";
-import { toWesternDigits } from "../../kernel/shared";
-import { phoneCountrySchema, withPhone } from "../../kernel/shared";
+import { AGENT_REQUEST_FIELDS, APPLICANT_TYPES, MODERATION_REASON_MAX } from "../../../kernel/shared";
+import { toWesternDigits } from "../../../kernel/shared";
+import { phoneCountrySchema, withPhone } from "../../../kernel/shared";
 
 /**
  * Agent registration and office licence renewal (SPEC §3, milestone 7c), shared by

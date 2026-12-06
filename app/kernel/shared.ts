@@ -16,6 +16,7 @@ export * from "./shared/normalizeText";
 export * from "./shared/phone";
 export * from "./shared/phoneDemo";
 export * from "./shared/polyline";
+export * from "./shared/schemas/backoffice";
 export * from "./shared/schemas/phone";
 export * from "./shared/schemas/routeParams";
 export * from "./shared/schemas/theme";

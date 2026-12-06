@@ -31,3 +31,6 @@ Thumbs.db
 # Playwright (npm run test:e2e)
 playwright-report/
 test-results/
+
+# Local command logs (long test/build output)
+tmp/
