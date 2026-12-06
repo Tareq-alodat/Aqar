@@ -23,7 +23,7 @@ import {
 import { typeConfig, type ApartmentStyle, type LandZoning } from "../../app/shared/propertyTypes";
 import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
 import type { Secrets } from "../kernel";
-import { getCountryAddressFields, getCountrySubmissionInfo, isCountryActive } from "../kernel";
+import { allQueries, getCountryAddressFields, getCountrySubmissionInfo, isCountryActive } from "../kernel";
 import { listAssignable } from "../kernel";
 import { AssignmentError, assignOnSubmit } from "./assignmentService";
 import { listingCommissionRate } from "./commissionService";
@@ -400,11 +400,12 @@ function toView(
 export async function buildView(db: Knex, row: DraftRow): Promise<DraftView> {
   const fields = await getCountryAddressFields(db, row.country_code);
   const schemes = await identifierSchemes(db, fields);
-  const [path, idRows, images] = await Promise.all([
-    row.admin_area_id ? getAreaPath(db, row.admin_area_id) : Promise.resolve([]),
-    db("property_identifiers").where({ property_id: row.id }).select("scheme", "value", "parts", "needs_dls_numbers"),
-    db("property_images").where({ property_id: row.id }).orderBy("order_index").select("id", "url", "thumbnail_url", "width", "height"),
-  ]);
+  // Called with a transaction too (staff edits, resubmission): one connection, so the queries run in turn there.
+  const [path, idRows, images] = await allQueries(db, [
+    () => (row.admin_area_id ? getAreaPath(db, row.admin_area_id) : Promise.resolve([])),
+    () => db("property_identifiers").where({ property_id: row.id }).select("scheme", "value", "parts", "needs_dls_numbers"),
+    () => db("property_images").where({ property_id: row.id }).orderBy("order_index").select("id", "url", "thumbnail_url", "width", "height"),
+  ] as const);
   const identifiers: DraftView["identifiers"] = {};
   const needingDls: string[] = [];
   for (const r of idRows as Array<{ scheme: string; value: string; parts: Record<string, string> | null; needs_dls_numbers: boolean }>) {

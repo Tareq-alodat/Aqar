@@ -8,6 +8,7 @@ export * from "./api/health";
 export * from "./appEnv";
 export * from "./db/devTruncate";
 export * from "./db/knex";
+export * from "./db/queries";
 export * from "./env";
 export * from "./launchChecks";
 export * from "./middleware/authenticate";
