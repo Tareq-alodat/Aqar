@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "AQAR",
+    "name": "Aqarest",
     "tagline": "Find your property on the map"
   },
   "countries": {
@@ -16,7 +16,7 @@
     "switchLanguageLabel": "التبديل إلى العربية",
     "switchToLight": "Switch to light theme",
     "switchToDark": "Switch to dark theme",
-    "logoAlt": "AQAR – شركة الذكاء العقاري"
+    "logoAlt": "Aqarest – شركة الذكاء العقاري"
   },
   "map": {
     "title": "Map search",
@@ -67,7 +67,7 @@
       "monthly": "/mo",
       "yearly": "/yr"
     },
-    "nearUnavailable": "AQAR isn't available where you are yet — currently in: {countries}",
+    "nearUnavailable": "Aqarest isn't available where you are yet — currently in: {countries}",
     "countryMap": "Open the {country} map",
     "nearClearedByArea": "Near me is off: you chose an area.",
     "areaClearedByNear": "The area filter was removed: searching near you.",
@@ -307,7 +307,7 @@
       "title": "Contact",
       "call": "Call",
       "whatsapp": "WhatsApp",
-      "proxyNote": "This is Aqar's number for this listing; we put you in touch with the owner.",
+      "proxyNote": "This is Aqarest's number for this listing; we put you in touch with the owner.",
       "message": "Hello, I'm interested in this property: {title}\n{url}",
       "unavailable": "Contact is not available for this listing."
     },
@@ -532,12 +532,12 @@
         "country_inactive": "Listings can't be submitted in this country at the moment."
       },
       "supervisor": "Supervisor for this listing",
-      "supervisorHint": "AQAR's supervisor for the area reviews your listing and handles every enquiry for it. You can choose one, or leave it to us.",
+      "supervisorHint": "Aqarest's supervisor for the area reviews your listing and handles every enquiry for it. You can choose one, or leave it to us.",
       "supervisorReturned": "Your listing stays with its supervisor. You can change to another supervisor once.",
       "supervisorAuto": "Choose for me (recommended)",
       "supervisorCurrent": "Current supervisor",
       "supervisorKept": "Your listing stays with its current supervisor (the one change has been used).",
-      "commissionRate": "Commission if the property is sold or rented through AQAR: {rate} of the final price (of the annual rent for rentals), plus general sales tax where applicable. This rate is stored with your listing."
+      "commissionRate": "Commission if the property is sold or rented through Aqarest: {rate} of the final price (of the annual rent for rentals), plus general sales tax where applicable. This rate is stored with your listing."
     }
   },
   "terms": {
@@ -557,12 +557,14 @@
     "addShort": "Add"
   },
   "brand": {
-    "company": "شركة الذكاء العقاري – Aqar Intelligence"
+    "company": "شركة الذكاء العقاري – Aqar Intelligence",
+    "logoCompany": "شركة الذكاء العقاري",
+    "logoDescriptor": "Real Estate Intelligence"
   },
   "footer": {
     "label": "Site information",
     "rights": "© {year} {company}. All rights reserved.",
-    "operatedBy": "AQAR is operated by {company}.",
+    "operatedBy": "Aqarest is operated by {company}.",
     "map": "Map search",
     "terms": "Commission terms"
   },
@@ -627,7 +629,7 @@
     },
     "supervisors": {
       "heading": "Supervisors",
-      "intro": "AQAR employees who review and handle listings in their areas. Their work mobile is the public contact on their listings.",
+      "intro": "Aqarest employees who review and handle listings in their areas. Their work mobile is the public contact on their listings.",
       "add": "Add supervisor",
       "empty": "No supervisors yet.",
       "name": "Name",
@@ -652,7 +654,7 @@
       "name": "Full name",
       "email": "Email",
       "emailHint": "Used to sign in. Must not belong to an existing account.",
-      "workPhone": "Work mobile (AQAR number)",
+      "workPhone": "Work mobile (Aqarest number)",
       "workPhoneHint": "Shown publicly on this supervisor's listings, for example 079 000 0101.",
       "phoneCountry": "Phone country",
       "whatsapp": "This number has WhatsApp",
@@ -991,7 +993,7 @@
       "agent_application_answered": "The applicant answered: “{title}”",
       "license_expiring": "The office licence of “{title}” expires on {expiresOn}",
       "license_grace": "The office licence of “{title}” expired on {expiresOn}: you can submit listings until {graceUntil}",
-      "listing_edited_by_staff": "AQAR edited your listing “{title}”",
+      "listing_edited_by_staff": "Aqarest edited your listing “{title}”",
       "price_proposal": "A new price is proposed for your listing “{title}”",
       "price_proposal_accepted": "The lister accepted the proposed price for “{title}”",
       "price_proposal_declined": "The lister declined the proposed price for “{title}”"
@@ -1366,7 +1368,7 @@
       "withdrawn": "Withdrawn"
     },
     "lister": {
-      "heading": "A price proposal from AQAR",
+      "heading": "A price proposal from Aqarest",
       "current": "Current price",
       "proposed": "Proposed price",
       "reason": "Reason",

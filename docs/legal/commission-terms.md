@@ -1,4 +1,4 @@
-# شروط الإدراج والعمولة — منصة عقار (AQAR)
+# شروط الإدراج والعمولة — منصة Aqarest
 **الإصدار:** 2026-12-v1  
 **الجهة المشغِّلة:** شركة الذكاء العقاري (Aqar Intelligence)  
 **النص العربي هو المعتمد عند أي اختلاف مع الترجمة الإنجليزية.**
@@ -6,7 +6,7 @@
 ---
 
 ## ١. التعريفات
-- **المنصة:** موقع وتطبيقات "عقار / AQAR" التي تديرها شركة الذكاء العقاري ("الشركة").
+- **المنصة:** موقع وتطبيقات "Aqarest" التي تديرها شركة الذكاء العقاري ("الشركة").
 - **المُعلِن:** كل من يُدرج عقاراً على المنصة، سواء كان مالكاً أو وسيطاً/شركة عقارية مرخّصة تعمل نيابةً عن المالك.
 - **العميل:** كل شخص يستفسر عن عقار مُدرج أو يطلب معاينته أو يقدّم عرضاً عليه من خلال المنصة أو عبر مشرفها.
 - **المشرف:** موظف لدى الشركة يتولى مراجعة الإعلانات والتواصل مع العملاء وإدارة العروض والصفقات ضمن منطقته.
@@ -60,10 +60,10 @@
 ---
 ---
 
-# Listing & Commission Terms — AQAR
+# Listing & Commission Terms — Aqarest
 **Version:** 2026-12-v1 · **Operator:** شركة الذكاء العقاري (Aqar Intelligence) · *The Arabic text prevails in case of any difference.*
 
-1. **Definitions.** *Platform*: the AQAR website and apps operated by Aqar Intelligence ("the Company"). *Lister*: anyone who lists a property — an owner, or a licensed agent/company acting for the owner. *Client*: anyone who enquires about, requests a viewing of, or makes an offer on a listed property through the Platform or its supervisor. *Supervisor*: a Company employee who reviews listings and handles client communication, offers and deals in their area. *Deal*: a sale or lease concluded between the lister (or owner) and a client introduced by the Platform. *Final price*: the actual agreed price; for leases, the annual rent.
+1. **Definitions.** *Platform*: the Aqarest website and apps operated by Aqar Intelligence ("the Company"). *Lister*: anyone who lists a property — an owner, or a licensed agent/company acting for the owner. *Client*: anyone who enquires about, requests a viewing of, or makes an offer on a listed property through the Platform or its supervisor. *Supervisor*: a Company employee who reviews listings and handles client communication, offers and deals in their area. *Deal*: a sale or lease concluded between the lister (or owner) and a client introduced by the Platform. *Final price*: the actual agreed price; for leases, the annual rent.
 2. **Acceptance.** Submitting a listing for review means the lister has read and accepted these terms; the accepted version and time are stored with each listing.
 3. **Role of the Platform.** The Platform provides real-estate marketing and brokerage services (publishing, enquiries, viewings, offers and negotiation through the supervisor). It is **not a party** to the sale or lease contract and does not guarantee completion, title or condition; the parties verify these through the official Department of Lands and Survey procedures. All client communication goes through the supervisor; clients' details are not given to listers.
 4. **Lister obligations.** (1) Be the owner or legally authorised to market the property and prove it on request. (2) Keep listing data and photos accurate and up to date. (3) **No phone numbers, emails, links or social handles in listing text or photos**; the Platform may mask them or return the listing for changes. (4) Notify the Platform of any deal with a Platform-introduced client, and its final price, within 7 days, with supporting evidence. (5) Not contact Platform-introduced clients to conclude a deal outside the Platform.

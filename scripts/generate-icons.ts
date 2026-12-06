@@ -1,5 +1,7 @@
 /**
- * Generates the site icons from public/brand/aqar-favicon.svg (SPEC §14):
+ * Generates the site icons from the Aqarest mark (SPEC §14; docs/design/2026-12-redesign/logo): the 16 px
+ * variant (public/brand/aqarest-favicon-16.svg: no dot, roof stroke 5) for 16 px, the full mark
+ * (public/brand/aqarest-mark.svg) for every larger size. Rendered with sharp (Apache-2.0):
  *   public/favicon.ico          16, 32, 48 px (PNG images inside an ICO container)
  *   public/apple-touch-icon.png 180 px, opaque (iOS ignores transparency)
  *   public/icon-192.png, icon-512.png
@@ -10,10 +12,11 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
-import { BRAND, BRAND_ICONS } from "../app/kernel/shared";
+import { BRAND, BRAND_LOGOS } from "../app/kernel/shared";
 
 const PUBLIC = path.resolve(import.meta.dirname, "..", "public");
-const SOURCE = path.join(PUBLIC, "brand", "aqar-favicon.svg");
+const SMALL = path.join(PUBLIC, "brand", "aqarest-favicon-16.svg");
+const MARK = path.join(PUBLIC, "brand", "aqarest-mark.svg");
 
 /** Renders the SVG at `size` px. `background` flattens transparent corners (apple-touch-icon). */
 async function png(svg: Buffer, size: number, background?: string): Promise<Buffer> {
@@ -48,9 +51,9 @@ export function buildIco(images: Array<{ size: number; data: Buffer }>): Buffer 
 }
 
 async function main() {
-  const svg = await readFile(SOURCE);
+  const [small, svg] = await Promise.all([readFile(SMALL), readFile(MARK)]);
   const icoSizes = [16, 32, 48];
-  const ico = buildIco(await Promise.all(icoSizes.map(async (size) => ({ size, data: await png(svg, size) }))));
+  const ico = buildIco(await Promise.all(icoSizes.map(async (size) => ({ size, data: await png(size === 16 ? small : svg, size) }))));
   await writeFile(path.join(PUBLIC, "favicon.ico"), ico);
   await writeFile(path.join(PUBLIC, "apple-touch-icon.png"), await png(svg, 180, BRAND.background));
   await writeFile(path.join(PUBLIC, "icon-192.png"), await png(svg, 192));
@@ -67,7 +70,7 @@ async function main() {
     background_color: BRAND.background,
     theme_color: BRAND.themeColor.light,
     icons: [
-      { src: BRAND_ICONS.svg, sizes: "any", type: "image/svg+xml" },
+      { src: BRAND_LOGOS.mark, sizes: "any", type: "image/svg+xml" },
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
     ],

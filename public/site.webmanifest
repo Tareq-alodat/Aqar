@@ -1,16 +1,16 @@
 {
-  "name": "AQAR",
-  "short_name": "AQAR",
+  "name": "Aqarest",
+  "short_name": "Aqarest",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f7f4ef",
+  "background_color": "#f4f6f7",
   "theme_color": "#154e75",
   "icons": [
     {
-      "src": "/brand/aqar-favicon.svg",
+      "src": "/brand/aqarest-mark.svg",
       "sizes": "any",
       "type": "image/svg+xml"
     },

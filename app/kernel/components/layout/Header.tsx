@@ -7,12 +7,13 @@ import { isStaffRole, LISTER_ROLES } from "~/kernel/shared/constants";
 import { DEFAULT_COUNTRY } from "~/kernel/shared/countries";
 import { canonicalSearch, switchLocalePath } from "~/kernel/shared/locales";
 import { countrySlugSchema } from "~/kernel/shared/schemas/routeParams";
+import { HeaderLockup } from "./Brand";
 import { headerControl } from "./headerStyles";
 import { UserMenu } from "./UserMenu";
 
 /**
- * Site header (SPEC §14, design v2): navy bar (`header` token) with the
- * light-on-dark logo in both languages (the mark only below 400 px), the
+ * Site header (SPEC §14): navy bar (`header` token) with the Aqarest header
+ * lockup in both languages (the mark only below 400 px), the
  * country as a translucent chip, and the amber "Add listing" button.
  */
 export function Header() {
@@ -32,14 +33,14 @@ export function Header() {
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center md:h-16 justify-between gap-3 bg-header px-3 text-on-header shadow-sm sm:px-5">
       <div className="flex min-w-0 items-center gap-3">
-        {/* Only one image is displayed at a time, so screen readers read one alt text. */}
+        {/* The lockup's images are decorative; the link is named once. */}
         <Link
           to={`/${locale}/${DEFAULT_COUNTRY}/map`}
           title={t("header.home")}
+          aria-label={t("header.logoAlt")}
           className="flex shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-header"
         >
-          <img src="/brand/aqar-logo-dark.svg" alt={t("header.logoAlt")} width={275} height={116} className="h-10 w-auto max-[399px]:hidden md:h-12" />
-          <img src="/brand/aqar-mark-dark.svg" alt={t("header.logoAlt")} width={120} height={120} className="hidden size-10 max-[399px]:block" />
+          <HeaderLockup />
         </Link>
         {country.success && (
           <span

@@ -40,7 +40,7 @@ describe("LocalDiskStorage", () => {
     writeFileSync(outside, "keep");
     await storage.deleteUrl("/uploads/../" + path.basename(outside));
     await storage.deleteUrl("https://example.com/uploads/listings/8/x.webp");
-    await storage.deleteUrl("/brand/aqar-logo.svg");
+    await storage.deleteUrl("/brand/aqarest-mark.svg");
     expect(existsSync(outside)).toBe(true);
     rmSync(outside);
   });

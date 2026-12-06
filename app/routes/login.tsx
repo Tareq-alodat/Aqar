@@ -68,6 +68,7 @@ export default function LoginPage() {
   return (
     <div className="flex flex-1 flex-col">
       <AuthCard
+        brand
         heading={t("auth.login.heading")}
         error={authErrorText(t, result?.error)}
         footer={

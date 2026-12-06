@@ -176,6 +176,7 @@ export const TABLE_OWNERS: ReadonlyMap<string, ModuleName> = new Map(
 export const TESTS: Record<Area, string[]> = {
   kernel: [
     "app/kernel/i18n/translate.test.ts",
+    "app/kernel/i18n/brandName.test.ts",
     "app/kernel/components/backoffice/parts.test.ts",
     "app/kernel/notifications/describe.test.ts",
     "app/kernel/shared/geo.test.ts",
