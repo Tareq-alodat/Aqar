@@ -52,6 +52,9 @@ jobs:
 
       - run: npm run typecheck
       - run: npm run lint
+      # The cloud SessionStart hook (docs/dev/cloud-sessions.md); shellcheck is preinstalled on GitHub's Ubuntu runners.
+      - name: Shellcheck (cloud session hook)
+        run: shellcheck scripts/cloud/*.sh
       # Module boundaries (docs/architecture/modules.md §5): counts may only go down until the last M-arch move.
       - run: npm run check:architecture
       - run: npm test
