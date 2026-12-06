@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { maskPhone } from "../../kernel/shared/phone";
 import {
   detailsStepSchema,
   hasAtMostDecimals,
@@ -153,15 +152,5 @@ describe("hasAtMostDecimals", () => {
     // Floating-point noise (0.30000000000000004) is not a third decimal.
     expect(hasAtMostDecimals(0.1 + 0.2, 2)).toBe(true);
     expect(hasAtMostDecimals(0.3, 2)).toBe(true);
-  });
-});
-
-describe("maskPhone", () => {
-  it("keeps only the prefix and the last two digits", () => {
-    expect(maskPhone("+962791234567", "+962")).toBe("+962 •••••••67");
-    expect(maskPhone("+96265000001", "+962")).toBe("+962 ••••••01");
-    const masked = maskPhone("+962791234567", "+962");
-    expect(masked).not.toContain("79123");
-    expect(maskPhone("+96550001234", "+962")).toBe("+ •••••••••34");
   });
 });

@@ -61,6 +61,7 @@ const STATUS: Record<SubmissionError["code"], number> = {
   supervisor_change_used: 409,
   agent_approval_pending: 403,
   license_expired: 403,
+  country_inactive: 409,
 };
 
 const lister = (res: Response): Lister => {

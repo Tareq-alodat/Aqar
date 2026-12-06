@@ -3,7 +3,7 @@ import { useId, useMemo, useState, type ReactNode, type SelectHTMLAttributes, ty
 import { TextField } from "~/kernel/components/ui/TextField";
 import type { TFunction } from "~/kernel/i18n";
 import { useLocale, useT } from "~/kernel/i18n/useT";
-import { PHONE_COUNTRIES } from "../../shared/phone";
+import type { PhoneField } from "~/kernel/components/ui/PhoneField";
 
 /**
  * Translated text for a back-office error code; a code without its own text gets the generic form error. The
@@ -111,8 +111,21 @@ export interface ProfileValues {
   titleEn: string;
 }
 
-/** Supervisor profile inputs (create and edit). The email is only editable on create. */
-export function SupervisorProfileFields({ values, fields, withEmail }: { values: ProfileValues; fields?: Record<string, string> | undefined; withEmail: boolean }) {
+/**
+ * Supervisor profile inputs (create and edit). The email is only editable on create. The page passes the phone
+ * field (`~/kernel/phone`), so the phone metadata loads only there, not with the rest of the kernel.
+ */
+export function SupervisorProfileFields({
+  values,
+  fields,
+  withEmail,
+  PhoneInput,
+}: {
+  values: ProfileValues;
+  fields?: Record<string, string> | undefined;
+  withEmail: boolean;
+  PhoneInput: typeof PhoneField;
+}) {
   const t = useT();
   const err = (k: string) => backofficeErrorText(t, fields?.[k]);
   return (
@@ -131,25 +144,16 @@ export function SupervisorProfileFields({ values, fields, withEmail }: { values:
           autoComplete="off"
         />
       )}
-      <TextField
+      <PhoneInput
         label={t("backoffice.form.workPhone")}
         name="workPhone"
-        type="tel"
-        dir="ltr"
+        defaultCountry={values.phoneCountry}
         required
-        maxLength={32}
         defaultValue={values.workPhone}
         hint={t("backoffice.form.workPhoneHint")}
-        error={err("workPhone")}
+        error={err("workPhone") ?? err("phoneCountry")}
         autoComplete="off"
       />
-      <SelectField label={t("backoffice.form.phoneCountry")} name="phoneCountry" defaultValue={values.phoneCountry}>
-        {PHONE_COUNTRIES.map((c) => (
-          <option key={c} value={c}>
-            {t(`countries.${c.toLowerCase()}`)}
-          </option>
-        ))}
-      </SelectField>
       <label className="flex items-center gap-2 text-sm sm:col-span-2">
         <input type="checkbox" name="whatsapp" defaultChecked={values.whatsapp} className="size-4 accent-primary" />
         {t("backoffice.form.whatsapp")}

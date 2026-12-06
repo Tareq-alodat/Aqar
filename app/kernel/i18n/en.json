@@ -208,7 +208,7 @@
       "haveAccount": "Already have an account?",
       "loginLink": "Log in",
       "passwordHint": "At least {min} characters.",
-      "phoneHint": "Optional. For example 079 123 4567 or 06 512 3456. You'll need it to submit a listing.",
+      "phoneHint": "Optional. Any country: pick its phone code, for example +962 and 079 123 4567. You will need it to submit a listing.",
       "asAgent": "I'm a real-estate agent or brokerage",
       "asAgentHint": "You'll register your office next. You can list once it is approved."
     },
@@ -224,13 +224,18 @@
       "password_too_short": "The password must be at least {min} characters.",
       "password_too_long": "The password must be at most {max} characters.",
       "password_required": "Enter your password.",
-      "phone_invalid": "Enter a valid phone number, for example 079 123 4567.",
+      "phone_invalid": "Enter a valid mobile number for the chosen phone country.",
       "email_taken": "An account with this email already exists.",
       "invalid_credentials": "The email or password is incorrect.",
       "account_suspended": "This account is suspended. Please contact us.",
       "rate_limited": "Too many attempts. Please wait a minute and try again.",
       "generic": "Something went wrong. Please try again."
     }
+  },
+  "phone": {
+    "country": "Phone country",
+    "search": "Search for a country or code",
+    "noMatch": "No country matches"
   },
   "detail": {
     "breadcrumb": "Location",
@@ -514,7 +519,7 @@
       "errors": {
         "terms_required": "Accept the commission terms to submit.",
         "phone_required": "Enter a phone number.",
-        "phone_invalid": "Enter a valid phone number, for example 079 123 4567.",
+        "phone_invalid": "Enter a valid mobile number for the chosen phone country.",
         "incomplete": "Some required information is missing (see the list above).",
         "submission_rate_limited": "You've reached today's limit of {max} submissions. Try again within 24 hours.",
         "terms_outdated": "The commission terms have changed. Reload the page to accept the current version.",
@@ -523,7 +528,8 @@
         "supervisor_change_used": "You have already changed the supervisor for this listing once.",
         "generic": "Couldn't submit. Try again.",
         "agent_approval_pending": "You can submit listings once your agent registration is approved.",
-        "license_expired": "Your office licence is past its grace period: renew it first."
+        "license_expired": "Your office licence is past its grace period: renew it first.",
+        "country_inactive": "Listings can't be submitted in this country at the moment."
       },
       "supervisor": "Supervisor for this listing",
       "supervisorHint": "AQAR's supervisor for the area reviews your listing and handles every enquiry for it. You can choose one, or leave it to us.",
@@ -648,7 +654,7 @@
       "emailHint": "Used to sign in. Must not belong to an existing account.",
       "workPhone": "Work mobile (AQAR number)",
       "workPhoneHint": "Shown publicly on this supervisor's listings, for example 079 000 0101.",
-      "phoneCountry": "Country of the number",
+      "phoneCountry": "Phone country",
       "whatsapp": "This number has WhatsApp",
       "titleAr": "Job title (Arabic)",
       "titleEn": "Job title (English)",
@@ -1018,7 +1024,7 @@
       "commercial_registration_invalid": "Enter the registration number as registered (letters, digits, / or -).",
       "commercial_registration_required": "A company office needs its commercial registration number.",
       "date_invalid": "Enter a valid date.",
-      "phone_invalid": "Enter a valid Jordanian mobile number.",
+      "phone_invalid": "Enter a valid mobile number for the chosen phone country.",
       "area_invalid": "Choose the area where the office is.",
       "license_expiry_past": "This licence has already expired. Renew it with the Department of Lands and Survey first.",
       "license_expiry_not_later": "The renewed licence must expire later than the current one.",

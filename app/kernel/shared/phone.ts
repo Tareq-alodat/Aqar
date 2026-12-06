@@ -1,58 +1,32 @@
+import { getCountries, getCountryCallingCode, isSupportedCountry, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js/mobile";
 import { toWesternDigits } from "./digits";
-
-interface PhoneRule {
-  /** Must equal `countries.phone_prefix` (a database test checks this). */
-  prefix: `+${string}`;
-  /**
-   * Local formats people type. Each pattern captures the national number
-   * (without the trunk `0`) that follows the prefix in E.164.
-   */
-  local: readonly RegExp[];
-  /**
-   * When set, numbers with this country's prefix must match one of these
-   * national-number patterns, however they were typed. Countries without it
-   * accept any E.164 number with their prefix.
-   */
-  national?: readonly RegExp[];
-}
-
-const JO_MOBILE = String.raw`7[789]\d{7}`; // 077 / 078 / 079
-const JO_LANDLINE = String.raw`[2356]\d{7}`; // 02 / 03 / 05 / 06
-
-/** Phone formats per country (SPEC §8). */
-export const PHONE_RULES = {
-  JO: {
-    prefix: "+962",
-    // 07[789]XXXXXXX, the same without the leading 0, or a landline 0[2356]XXXXXXX (leading 0 required).
-    local: [new RegExp(`^0?(${JO_MOBILE})$`), new RegExp(`^0(${JO_LANDLINE})$`)],
-    national: [new RegExp(`^${JO_MOBILE}$`), new RegExp(`^${JO_LANDLINE}$`)],
-  },
-  KW: { prefix: "+965", local: [/^([1-9]\d{7})$/] }, // XXXXXXXX (no trunk prefix)
-  SA: { prefix: "+966", local: [/^0?(5\d{8})$/] }, // 05XXXXXXXX or 5XXXXXXXX
-  AE: { prefix: "+971", local: [/^0?(5\d{8})$/] }, // 05XXXXXXXX or 5XXXXXXXX
-} as const satisfies Record<string, PhoneRule>;
-
-export type PhoneCountry = keyof typeof PHONE_RULES;
-
-/** The countries with phone rules (e.g. the work-phone country select). */
-export const PHONE_COUNTRIES = Object.keys(PHONE_RULES) as [PhoneCountry, ...PhoneCountry[]];
+import { demoPhonesOnlyActive, isDemoPhone } from "./phoneDemo";
 
 /**
- * Demo phone range (staging and the seed): +962 79 000 0000 – +962 79 000 9999, written 079 000 XXXX.
- * Every seeded phone (supervisors, contact numbers, listers, applicants) is in it. Jordan publishes no
- * fictitious-number range, so this block is a convention, not a guarantee: staging also disables the
- * call and WhatsApp buttons (docs/deploy/staging.md).
+ * Phone numbers (SPEC §8, §13). A phone can be from any country: its "phone country" (the dialling code the
+ * user picks, defaulting to the market) is separate from the markets (`countries.is_active`), so a buyer or
+ * lister with a Kuwaiti, British or American mobile can register, enquire and list in Jordan.
+ *
+ * Validation: libphonenumber-js with its mobile metadata — a number is accepted when it is a valid mobile for
+ * its country. Jordan keeps its stricter rules on top: mobiles 077/078/079 and landlines 02/03/05/06 only
+ * (landlines are accepted for Jordan, as before). Everything is stored, hashed and compared as E.164.
  */
-export const DEMO_PHONE_PREFIX = "+96279000";
-export const DEMO_PHONE = /^\+96279000\d{4}$/;
-export const isDemoPhone = (e164: string): boolean => DEMO_PHONE.test(e164);
 
-/** Staging: only demo numbers are accepted anywhere (set once at startup on the server, from the root loader in the browser). */
-let demoPhonesOnly = false;
-export function setDemoPhonesOnly(on: boolean): void {
-  demoPhonesOnly = on;
-}
-export const demoPhonesOnlyActive = (): boolean => demoPhonesOnly;
+export type PhoneCountry = CountryCode;
+/** ISO 3166 codes of every phone country (the "Phone country" selector). */
+export const phoneCountries = (): readonly PhoneCountry[] => getCountries();
+
+export const isPhoneCountry = (code: unknown): code is PhoneCountry => typeof code === "string" && isSupportedCountry(code);
+
+/** The international dialling code of a phone country, e.g. `+962` (must equal `countries.phone_prefix` for the markets). */
+export const callingCode = (country: PhoneCountry): `+${string}` => `+${getCountryCallingCode(country)}`;
+
+const JO_PREFIX = "+962";
+// Mobiles 077 / 078 / 079 (7[789] + 7 digits); landlines 02 / 03 / 05 / 06 ([2356] + 7 digits).
+/** Jordan's local formats: 07[789]XXXXXXX, the same without the leading 0, or a landline 0[2356]XXXXXXX (leading 0 required). */
+const JO_LOCAL = [/^0?(7[789]\d{7})$/, /^0([2356]\d{7})$/];
+/** Every +962 number, however it was typed, must be one of these. */
+const JO_NATIONAL = [/^7[789]\d{7}$/, /^[2356]\d{7}$/];
 
 /** Canonical stored/hashed form: `+` and 8–15 digits, no leading zero. */
 export const E164 = /^\+[1-9]\d{7,14}$/;
@@ -60,55 +34,65 @@ export const E164 = /^\+[1-9]\d{7,14}$/;
 /** Spaces, dashes, brackets, dots and the bidi marks that come with pasted Arabic text. */
 const SEPARATORS = /[\s\-().‎‏‪-‮⁦-⁩]/g;
 
-function matchLocal(rule: PhoneRule, digits: string): string | null {
-  for (const pattern of rule.local) {
-    const m = pattern.exec(digits);
-    if (m?.[1]) return m[1];
-  }
-  return null;
-}
+const invalid = () => new Error("Invalid phone number");
 
 /**
- * Normalizes a phone number typed for a listing/user in `countryCode` to
- * E.164. Accepts the country's local formats (see PHONE_RULES) and
- * international input with `+` or `00` (any country). A trunk `0` typed after
- * the country's own code (`+962 0791234567`) is dropped. Arabic-Indic and
- * Persian digits are converted. Throws without echoing the input, so the
- * number never ends up in logs.
+ * Normalizes a phone number typed with the phone country `phoneCountry` to E.164. A number typed with `+` or
+ * `00` is international and may be from any country, whatever was picked. Local formats follow the phone
+ * country (a trunk `0` typed after a country code, `+962 0791234567`, is dropped). Arabic-Indic and Persian
+ * digits are converted; letters and extensions are refused. Throws without echoing the input, so the number
+ * never ends up in logs.
  */
-export function normalizePhone(input: string, countryCode: string): string {
-  const rule: PhoneRule | undefined = PHONE_RULES[countryCode as PhoneCountry];
-  if (!rule) throw new Error(`No phone rules for country "${countryCode}"`);
+export function normalizePhone(input: string, phoneCountry: string): string {
+  const country = phoneCountry.toUpperCase();
+  if (!isPhoneCountry(country)) throw new Error(`No phone rules for country "${phoneCountry}"`);
 
   let phone = toWesternDigits(input).replace(SEPARATORS, "");
   if (phone.startsWith("00")) phone = `+${phone.slice(2)}`;
+  if (!/^\+?\d+$/.test(phone)) throw invalid();
 
-  if (!phone.startsWith("+")) {
-    const national = matchLocal(rule, phone);
-    if (!national) throw new Error("Invalid phone number");
-    phone = rule.prefix + national;
-  } else if (phone.startsWith(`${rule.prefix}0`)) {
-    const national = matchLocal(rule, phone.slice(rule.prefix.length));
-    if (national) phone = rule.prefix + national;
+  if (!phone.startsWith("+") && country === "JO") {
+    const national = JO_LOCAL.map((p) => p.exec(phone)?.[1]).find(Boolean);
+    if (!national) throw invalid();
+    phone = JO_PREFIX + national;
   }
 
-  if (!E164.test(phone)) throw new Error("Invalid phone number");
-  if (rule.national && phone.startsWith(rule.prefix)) {
-    const national = phone.slice(rule.prefix.length);
-    if (!rule.national.some((p) => p.test(national))) throw new Error("Invalid phone number");
+  const parsed = parsePhoneNumberFromString(phone, country);
+  if (!parsed) throw invalid();
+  const e164 = parsed.number;
+  if (!E164.test(e164)) throw invalid();
+  if (e164.startsWith(JO_PREFIX)) {
+    // Jordan: our own rules (mobiles 077/078/079 and landlines), stricter than a plain "valid mobile".
+    if (!JO_NATIONAL.some((p) => p.test(e164.slice(JO_PREFIX.length)))) throw invalid();
+  } else if (!parsed.isValid()) {
+    throw invalid();
   }
   // Staging: no real number is ever stored or shown (docs/deploy/staging.md).
-  if (demoPhonesOnly && !isDemoPhone(phone)) throw new Error("Invalid phone number");
-  return phone;
+  if (demoPhonesOnlyActive() && !isDemoPhone(e164)) throw invalid();
+  return e164;
 }
 
+/** `normalizePhone` as a check (forms and schemas): true when the number is accepted. */
+export function isValidPhone(input: string, phoneCountry: string): boolean {
+  try {
+    normalizePhone(input, phoneCountry);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The phone country of a stored E.164 number (to preselect it when editing), or undefined. */
+export const phoneCountryOf = (e164: string): PhoneCountry | undefined => parsePhoneNumberFromString(e164)?.country;
+
 /**
- * Masked form of an E.164 number for showing a lister their own phone
- * without sending it to the page (CLAUDE.md rule 1; milestone 6 decision):
- * the country prefix and the last two digits, e.g. "+962 •••••••67".
+ * Masked form of an E.164 number for showing a lister their own phone without sending it to the page
+ * (CLAUDE.md rule 1; milestone 6 decision): the dialling code and the last two digits, e.g. "+962 •••••••67"
+ * or "+44 ••••••••23".
  */
-export function maskPhone(e164: string, prefix: string): string {
-  const national = e164.startsWith(prefix) ? e164.slice(prefix.length) : e164.replace(/^\+/, "");
-  const shown = national.slice(-2);
-  return `${e164.startsWith(prefix) ? prefix : "+"} ${"•".repeat(Math.max(0, national.length - 2))}${shown}`;
+export function maskPhone(e164: string): string {
+  const code = parsePhoneNumberFromString(e164)?.countryCallingCode;
+  const prefix = code ? `+${code}` : "+";
+  const national = e164.slice(code ? prefix.length : 1);
+  return `${prefix} ${"•".repeat(Math.max(0, national.length - 2))}${national.slice(-2)}`;
 }

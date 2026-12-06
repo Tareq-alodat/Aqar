@@ -1,6 +1,7 @@
 import { data, Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { AuthCard, authErrorText, SubmitButton } from "~/components/auth/AuthCard";
 import { TextField } from "~/kernel";
+import { PhoneField } from "~/kernel/phone";
 import { getT } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { DEFAULT_COUNTRY, toCountryCode } from "~/kernel/shared";
@@ -40,7 +41,7 @@ export function loader({ params, request, context }: Route.LoaderArgs) {
 interface ActionResult {
   error?: AuthErrorCode;
   fields?: Record<string, AuthErrorCode>;
-  values: { name: string; email: string; phone: string; asAgent: boolean };
+  values: { name: string; email: string; phone: string; phoneCountry: string; asAgent: boolean };
 }
 
 export async function action({ params, request, context }: Route.ActionArgs) {
@@ -54,16 +55,18 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     name: String(form.get("name") ?? "").slice(0, 80),
     email: String(form.get("email") ?? "").slice(0, 254),
     phone: String(form.get("phone") ?? "").slice(0, 32),
+    phoneCountry: String(form.get("phoneCountry") ?? "").slice(0, 2),
     asAgent: form.get("asAgent") === "on",
   };
 
-  // Phase 1: registration is for Jordan (phone rules of the active country).
+  // The market the visitor registers from (phase 1: Jordan). The phone may be from any country (its phone country).
   const countryCode = toCountryCode(DEFAULT_COUNTRY);
   const input = registerSchema(countryCode).safeParse({
     name: form.get("name"),
     email: form.get("email"),
     password: form.get("password"),
     phone: form.get("phone") ?? undefined,
+    phoneCountry: form.get("phoneCountry") ?? undefined,
     asAgent: form.get("asAgent") ?? undefined,
   });
   if (!input.success) {
@@ -140,16 +143,13 @@ export default function RegisterPage() {
           hint={t("auth.register.passwordHint", { min: PASSWORD_MIN })}
           error={fieldError("password")}
         />
-        <TextField
+        <PhoneField
           label={t("auth.fields.phone")}
           name="phone"
-          type="tel"
-          dir="ltr"
-          inputMode="tel"
-          autoComplete="tel"
+          defaultCountry={result?.values.phoneCountry || toCountryCode(DEFAULT_COUNTRY)}
           defaultValue={result?.values.phone}
           hint={t("auth.register.phoneHint")}
-          error={fieldError("phone")}
+          error={fieldError("phone") ?? fieldError("phoneCountry")}
         />
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" name="asAgent" defaultChecked={result?.values.asAgent} className="mt-0.5 size-4 accent-primary" />

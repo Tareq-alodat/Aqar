@@ -1,3 +1,5 @@
+import { PhoneField } from "~/kernel/phone";
+import { phoneCountryOf } from "~/kernel/shared";
 import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
 import {
   backofficeErrorText,
@@ -155,7 +157,7 @@ export default function SupervisorPage() {
   const values: ProfileValues = profile?.values ?? {
     name: s.name,
     workPhone: s.workPhone,
-    phoneCountry: "JO",
+    phoneCountry: phoneCountryOf(s.workPhone) ?? "JO",
     whatsapp: s.whatsapp,
     titleAr: s.titleAr ?? "",
     titleEn: s.titleEn ?? "",
@@ -185,7 +187,7 @@ export default function SupervisorPage() {
           <input type="hidden" name="intent" value="profile" />
           {profile?.ok && <Notice tone="success">{t("backoffice.form.saved")}</Notice>}
           {profile && !profile.ok && <Notice tone="error">{backofficeErrorText(t, "invalid_input")}</Notice>}
-          <SupervisorProfileFields key={profile?.ok ? "saved" : "edit"} values={values} fields={profile?.fields} withEmail={false} />
+          <SupervisorProfileFields key={profile?.ok ? "saved" : "edit"} values={values} fields={profile?.fields} withEmail={false} PhoneInput={PhoneField} />
           <PrimaryButton busy={busyIntent === "profile"}>{t("backoffice.form.save")}</PrimaryButton>
         </Form>
       </Card>

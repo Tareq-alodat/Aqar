@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useLocale, useT } from "~/kernel";
+import { PhoneField } from "~/kernel/phone";
 import { OFFERS_VISIBILITIES, type OffersVisibility } from "~/kernel/shared";
 import { ltrIsolate } from "~/kernel/shared";
 import type { DraftView, MissingField, WizardStep } from "~/shared/schemas/listingForm";
@@ -35,6 +36,8 @@ export function StepReview({
   const locale = useLocale();
   const [useOther, setUseOther] = useState(!data.maskedPhone);
   const [phone, setPhone] = useState("");
+  // The phone may be from any country; its phone country defaults to the listing's market.
+  const [phoneCountry, setPhoneCountry] = useState<string>(data.country.code);
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +80,7 @@ export function StepReview({
       await submitDraft(draft.id, {
         acceptTerms: true,
         termsVersion: data.terms.version,
-        ...(useOther ? { phone: phone.trim() } : {}),
+        ...(useOther ? { phone: phone.trim(), phoneCountry } : {}),
         ...(supervisorId ? { supervisorId: Number(supervisorId) } : {}),
       });
       // The number typed here is not kept in the page after submitting.
@@ -98,6 +101,7 @@ export function StepReview({
         "supervisor_change_used",
         "agent_approval_pending",
         "license_expired",
+        "country_inactive",
       ];
       setError(t(`wizard.review.errors.${known.includes(code) ? code : "generic"}`, { max: data.limits.submissionsPerDay }));
     } finally {
@@ -217,11 +221,16 @@ export function StepReview({
           <p className="text-sm">{t("wizard.review.noProfilePhone")}</p>
         )}
         {useOther && (
-          <div className="mt-3 flex flex-col gap-1.5 sm:max-w-xs">
-            <label htmlFor="review-phone-input" className="text-sm font-medium">
-              {t("wizard.review.newPhone")}
-            </label>
-            <input id="review-phone-input" type="tel" dir="ltr" autoComplete="tel" value={phone} maxLength={40} onChange={(e) => setPhone(e.target.value)} className={`${field} text-start`} />
+          <div className="mt-3 sm:max-w-sm">
+            <PhoneField
+              label={t("wizard.review.newPhone")}
+              name="phone"
+              defaultCountry={data.country.code}
+              value={phone}
+              onValueChange={setPhone}
+              country={phoneCountry}
+              onCountryChange={setPhoneCountry}
+            />
           </div>
         )}
       </section>

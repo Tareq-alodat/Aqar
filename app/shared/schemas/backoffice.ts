@@ -2,7 +2,7 @@ import { z } from "zod";
 import { MODERATION_REASON_MAX, RETURN_FIELD_KEYS } from "../../kernel/shared";
 import { PROPERTY_TYPES } from "~/shared/propertyTypes";
 import { LAND_ZONINGS } from "../propertyTypes";
-import { normalizePhone, PHONE_COUNTRIES, type PhoneCountry } from "../../kernel/shared";
+import { phoneCountrySchema, withPhone } from "../../kernel/shared";
 import { emailSchema, PASSWORD_MAX, PASSWORD_MIN } from "./auth";
 
 /**
@@ -91,9 +91,6 @@ export const BACKOFFICE_ERROR_STATUS: Record<BackofficeErrorCode, number> = {
   needs_dls_numbers: 409,
 };
 
-/** The countries a work phone can be from (the kernel's phone rules). */
-export { PHONE_COUNTRIES };
-
 const emptyToNull = (v: unknown) => (typeof v === "string" && v.trim() === "" ? null : v);
 /** HTML checkboxes send "on" (or nothing); JSON sends booleans. */
 const checkbox = z.preprocess((v) => v === true || v === "on" || v === "true", z.boolean());
@@ -104,29 +101,20 @@ const titleSchema = z.preprocess(emptyToNull, z.string({ error: "title_invalid" 
 /** A non-empty reason (required for reassigning and deactivating; stored in the audit log). */
 export const reasonSchema = z.string({ error: "reason_required" }).trim().min(1, { error: "reason_required" }).max(500, { error: "reason_required" });
 
-/** Supervisor profile fields; the work mobile is normalized to E.164 for `phoneCountry`. */
+/** Supervisor profile fields; the work mobile (any country) is normalized to E.164 with `phoneCountry`. */
 const profileShape = {
   name: nameSchema,
   workPhone: z.string({ error: "phone_invalid" }).max(32, { error: "phone_invalid" }),
-  phoneCountry: z.enum(PHONE_COUNTRIES).default("JO"),
+  phoneCountry: phoneCountrySchema("JO"),
   whatsapp: checkbox.default(false),
   titleAr: titleSchema.default(null),
   titleEn: titleSchema.default(null),
 };
 
-const withE164 = <T extends { workPhone: string; phoneCountry: PhoneCountry }>(v: T, ctx: z.RefinementCtx) => {
-  try {
-    return { ...v, workPhone: normalizePhone(v.workPhone, v.phoneCountry) };
-  } catch {
-    ctx.addIssue({ code: "custom", path: ["workPhone"], message: "phone_invalid" });
-    return z.NEVER;
-  }
-};
-
-export const supervisorCreateSchema = z.object({ ...profileShape, email: emailSchema }).transform(withE164);
+export const supervisorCreateSchema = withPhone(z.object({ ...profileShape, email: emailSchema }), "workPhone", "phoneCountry");
 export type SupervisorCreateInput = z.infer<typeof supervisorCreateSchema>;
 
-export const supervisorUpdateSchema = z.object(profileShape).transform(withE164);
+export const supervisorUpdateSchema = withPhone(z.object(profileShape), "workPhone", "phoneCountry");
 export type SupervisorUpdateInput = z.infer<typeof supervisorUpdateSchema>;
 
 const idSchema = z.coerce.number({ error: "invalid_input" }).int({ error: "invalid_input" }).positive({ error: "invalid_input" }).max(2_147_483_647, { error: "invalid_input" });

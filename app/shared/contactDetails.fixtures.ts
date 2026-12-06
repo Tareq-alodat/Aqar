@@ -13,6 +13,22 @@ export const CONTACT_FIXTURES: Array<{ text: string; kind: string; detail: strin
   { text: "office (06) 555-1234", kind: "phone", detail: "06) 555-1234" },
   { text: "٠٧٩ ١٢٣ ٤٥٦٧ واتس", kind: "phone", detail: "٠٧٩ ١٢٣ ٤٥٦٧" },
   { text: "79-123-4567", kind: "phone", detail: "79-123-4567" },
+  // Gulf numbers: local formats and with the country code.
+  { text: "للتواصل 9876 5432 الكويت", kind: "phone", detail: "9876 5432" },
+  { text: "Kuwait mobile 51234567", kind: "phone", detail: "51234567" },
+  { text: "اتصل ٩٨٧٦٥٤٣٢", kind: "phone", detail: "٩٨٧٦٥٤٣٢" },
+  { text: "+965 5123 4567", kind: "phone", detail: "+965 5123 4567" },
+  { text: "Qatar 3312 3456", kind: "phone", detail: "3312 3456" },
+  { text: "جوال 0512345678", kind: "phone", detail: "0512345678" },
+  { text: "+966 51 234 5678 فقط", kind: "phone", detail: "+966 51 234 5678" },
+  { text: "دبي 050 123 4567", kind: "phone", detail: "050 123 4567" },
+  { text: "tel +971-50-123-4567", kind: "phone", detail: "+971-50-123-4567" },
+  // United Kingdom and United States.
+  { text: "UK 07911 123456", kind: "phone", detail: "07911 123456" },
+  { text: "call +44 7911 123456 now", kind: "phone", detail: "+44 7911 123456" },
+  { text: "US (415) 555-2671", kind: "phone", detail: "415) 555-2671" },
+  { text: "+1 415-555-2671", kind: "phone", detail: "+1 415-555-2671" },
+  { text: "001 415 555 2671", kind: "phone", detail: "001 415 555 2671" },
   // Emails and links.
   { text: "mail ahmad.k+homes@gmail.com now", kind: "email", detail: "ahmad.k+homes@gmail.com" },
   { text: "AHMAD@Example.JO", kind: "email", detail: "AHMAD@Example.JO" },
@@ -50,4 +66,8 @@ export const CLEAN_TEXTS = [
   "حجر نفيس وتصميم فيسيح",
   "شقة طابقية مع كراج وحديقة",
   "Close to Mecca St. and the 7th circle",
+  "السعر 4500-5000 دينار شهريًا",
+  "ينتهي الترخيص 31.12.2026",
+  "Price 950,000 KWD, 3 4 bedroom options",
+  "مساحة 2500 م، 4 غرف و 3 حمامات",
 ];

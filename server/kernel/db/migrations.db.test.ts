@@ -2,7 +2,7 @@ import type { Knex } from "knex";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as C from "../../../app/kernel/shared/constants";
 import * as T from "../../../app/shared/propertyTypes";
-import { PHONE_RULES } from "../../../app/kernel/shared/phone";
+import { callingCode, isPhoneCountry } from "../../../app/kernel/shared/phone";
 import { createTestDb } from "../../db/test/testDb";
 import { truncateForDev } from "./devTruncate";
 
@@ -112,12 +112,13 @@ describe("CHECK constraints match the kernel constants and the listings taxonomy
 });
 
 describe("phones", () => {
-  it("has phone rules for every country, with the same prefix as countries.phone_prefix", async () => {
-    const rows = await db("countries").orderBy("code").select("code", "phone_prefix");
+  it("every market's countries.phone_prefix is its international dialling code", async () => {
+    const rows = (await db("countries").orderBy("code").select("code", "phone_prefix")) as Array<{ code: string; phone_prefix: string }>;
     expect(rows.length).toBeGreaterThan(0);
-    expect(Object.fromEntries(rows.map((r) => [r.code, r.phone_prefix]))).toEqual(
-      Object.fromEntries(Object.entries(PHONE_RULES).map(([code, rule]) => [code, rule.prefix])),
-    );
+    for (const r of rows) {
+      expect(isPhoneCountry(r.code.trim())).toBe(true);
+      expect(r.phone_prefix).toBe(callingCode(r.code.trim() as "JO"));
+    }
   });
 
   it.each([
