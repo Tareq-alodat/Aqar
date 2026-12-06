@@ -442,6 +442,19 @@ describe("office licence: grace period, block, renewal, reminders (SPEC §3, §2
   });
 });
 
+describe("offices' licences list (back office)", () => {
+  it("staff only, private and paged; a bad page is a 400 with the field", async () => {
+    const res = await request(app).get("/api/v1/backoffice/licenses").set("Cookie", admin);
+    expect(res.status).toBe(200);
+    expect(res.headers["cache-control"]).toBe("private, no-store");
+    expect(Array.isArray(res.body.items)).toBe(true);
+    expect((await request(app).get("/api/v1/backoffice/licenses?page=0").set("Cookie", admin)).body).toEqual({ error: "invalid_input", fields: { page: "invalid_input" } });
+    expect((await request(app).get("/api/v1/backoffice/licenses").set("Cookie", await login("owner1@aqar.test"))).status).toBe(403);
+    expect((await request(app).get("/api/v1/backoffice/licenses")).status).toBe(401);
+    expect((await request(app).get("/api/v1/backoffice/licenses/extra").set("Cookie", admin)).body).toEqual({ error: "not_found" });
+  });
+});
+
 describe("privacy of public output", () => {
   it("licence and registration numbers, document keys and office phones never appear in public listing responses", async () => {
     const listing = await db("properties").where({ owner_id: ids.agent1, status: "published" }).first("id");
