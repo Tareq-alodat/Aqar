@@ -1,7 +1,7 @@
 import { BadgeCheck, Building2, User } from "lucide-react";
 import { data, Link, useLoaderData } from "react-router";
 import { LicenseBadge, LicenseDates } from "~/modules/organizations/components/AgentForms";
-import { Flag, Waiting } from "~/components/backoffice/moderation";
+import { Flag, Waiting } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { agentQueueQuerySchema } from "~/modules/organizations/schemas/agents";
 import { agentQueueCounts, listAgentQueue, listCompanyLicenses, type AgentQueue } from "~/modules/organizations/agents.server";

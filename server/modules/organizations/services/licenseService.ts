@@ -1,5 +1,5 @@
 import type { Knex } from "knex";
-import { canSubmitWithLicense, DEFAULT_LICENSE_GRACE_DAYS, licenseReminderDue, licenseStatus, todayIn, type LicenseStatus } from "../../../../app/modules/organizations/license";
+import { canSubmitWithLicense, DEFAULT_LICENSE_GRACE_DAYS, licenseReminderDue, licenseStatus, todayIn, type LicenseStatus } from "../../../../app/modules/organizations/shared";
 import { notify } from "../../../kernel";
 
 /**

@@ -12,8 +12,8 @@ import {
   type AgentRequestField,
   type ApplicantType,
 } from "../../../../app/kernel/shared";
-import { licenseStatus, todayIn, type LicenseStatus } from "../../../../app/modules/organizations/license";
-import type { AgentApproveInput, AgentRequestInfoInput } from "../../../../app/modules/organizations/schemas/agents";
+import { licenseStatus, todayIn, type LicenseStatus } from "../../../../app/modules/organizations/shared";
+import type { AgentApproveInput, AgentRequestInfoInput } from "../../../../app/modules/organizations/shared";
 import type { Secrets } from "../../../kernel";
 import { activeDocuments, AgentError, APP_COLUMNS, applicationFingerprints, RENEWAL_REQUEST_FIELDS, type AgentContext, type AgentDeps } from "./agentService";
 import { recordAudit, recordStatusChange } from "../../../kernel";

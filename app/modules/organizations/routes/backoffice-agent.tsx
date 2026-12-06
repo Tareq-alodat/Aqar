@@ -5,7 +5,7 @@ import { agentErrorText, LicenseBadge, LicenseDates } from "~/modules/organizati
 import { Card, Notice, PrimaryButton, SelectField, TextAreaField } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { agentApproveSchema, agentIssueCodes, agentRejectSchema, agentRequestInfoSchema } from "~/modules/organizations/schemas/agents";
-import { reassignSchema } from "~/shared/schemas/backoffice";
+import { reassignSchema } from "~/kernel/shared";
 import {
   AgentError,
   approveAgentApplication,

@@ -1,10 +1,10 @@
 import type { Knex } from "knex";
 import { DEV_ACCOUNT_DOMAIN, roleRank, type QuickLoginFact, type QuickLoginUser } from "../../app/shared/devQuickLogin";
-import { todayIn } from "../../app/modules/organizations/license";
+import { todayIn } from "../../app/modules/organizations/shared";
 import type { Role } from "../../app/kernel/shared";
 import { recordAudit } from "../kernel";
 import type { AuthService, AuthSuccess, RequestMeta } from "../kernel";
-import { companyLicense } from "../modules/organizations/services/licenseService";
+import { companyLicense } from "../modules/organizations";
 import { supervisorAvailability } from "../kernel";
 import { hashIp } from "../kernel";
 

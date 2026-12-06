@@ -10,7 +10,7 @@ import {
   licenseRenewalSchema,
   renewalAnswerSchema,
   type AgentErrorCode,
-} from "../../../app/modules/organizations/schemas/agents";
+} from "../../../app/modules/organizations/shared";
 import { requestMeta } from "../../kernel";
 import { requireAuth } from "../../kernel";
 import { AgentError, answerApplication, getMyAgentStatus, submitRegistration, submitRenewal, type AgentDeps, type UploadedFile } from "./services/agentService";

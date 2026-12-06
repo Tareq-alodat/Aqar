@@ -2,7 +2,7 @@ import type { Knex } from "knex";
 import { OPEN_LISTING_STATUSES } from "../../app/kernel/shared";
 import { AUTO_REASONS, LISTING_COLUMNS, setAssignee, type ListingRow } from "./assignmentService";
 import { recordAudit } from "../kernel";
-import { runLicenseReminders } from "../modules/organizations/services/licenseService";
+import { runLicenseReminders } from "../modules/organizations";
 import { notify } from "../kernel";
 import { canBeAssigned, findAssignee, isAreaInScope, LEAVE_TIME_ZONE, supervisorAvailability, type Actor, type Availability } from "../kernel";
 

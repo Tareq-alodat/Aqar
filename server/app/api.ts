@@ -6,8 +6,7 @@ import type { Limiters } from "../kernel";
 import type { SubmissionDeps } from "../services/submissionService";
 import type { ViewConfig } from "../services/viewService";
 import { apiPasswordGate } from "../kernel";
-import type { AgentDeps } from "../modules/organizations/services/agentService";
-import { agentsRouter } from "../modules/organizations/api";
+import { agentsBackofficeRouter, agentsRouter, type AgentDeps } from "../modules/organizations";
 import { authRouter, type AuthApiDeps } from "../api/auth";
 import { backofficeRouter, type BackofficeDeps } from "../api/backoffice";
 import { devQuickLoginRouter, type DevQuickLoginDeps } from "../api/devQuickLogin";
@@ -57,6 +56,11 @@ export function createApiRouter(deps: ApiDeps): Router {
   if (deps.db && deps.views) api.use(listingRouter({ db: deps.db, views: deps.views, limiters: deps.limiters }));
   if (deps.submission) api.use(myListingsRouter({ ...deps.submission, limiters: deps.limiters }));
   if (deps.agents && deps.backoffice) api.use(agentsRouter({ ...deps.agents, limiters: deps.limiters, ipHashSecret: deps.backoffice.ipHashSecret }));
+  // Agent registrations and licences: the organizations module's part of the back office, before the rest.
+  if (deps.backoffice?.agents) {
+    const { db, ipHashSecret, phoneSecrets, agents } = deps.backoffice;
+    api.use("/backoffice", agentsBackofficeRouter({ db, ipHashSecret, phoneSecrets, agents }));
+  }
   if (deps.backoffice) api.use("/backoffice", backofficeRouter({ ...deps.backoffice, submission: deps.backoffice.submission ?? deps.submission }));
 
   api.use((_req, res) => {

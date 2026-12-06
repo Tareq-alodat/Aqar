@@ -12,8 +12,8 @@ import {
   type ApplicantType,
   type Role,
 } from "../../../../app/kernel/shared";
-import { todayIn, type LicenseStatus } from "../../../../app/modules/organizations/license";
-import type { AgentAnswerInput, AgentApplicationInput, AgentErrorCode, LicenseRenewalInput, RenewalAnswerInput } from "../../../../app/modules/organizations/schemas/agents";
+import { todayIn, type LicenseStatus } from "../../../../app/modules/organizations/shared";
+import type { AgentAnswerInput, AgentApplicationInput, AgentErrorCode, LicenseRenewalInput, RenewalAnswerInput } from "../../../../app/modules/organizations/shared";
 import type { Secrets } from "../../../kernel";
 import { recordAudit, recordStatusChange } from "../../../kernel";
 import { protectPhone } from "../../../kernel";

@@ -3,13 +3,13 @@ import { RETURN_FIELD_KEYS, type ListingStatus, type ListingType, type RentPerio
 import { type PropertyType } from "../../app/shared/propertyTypes";
 import { detectContacts, type ContactKind } from "../../app/shared/contactDetails";
 import type { AddressVisibility } from "../../app/kernel/shared";
-import { needsRenewalConfirmation, type LicenseState, type LicenseStatus } from "../../app/modules/organizations/license";
+import { needsRenewalConfirmation, type LicenseState, type LicenseStatus } from "../../app/modules/organizations/shared";
 import type { DraftView } from "../../app/shared/schemas/listingForm";
 import type { Secrets } from "../kernel";
 import { recordAudit, recordStatusChange } from "../kernel";
 import { getCountryAddressFields } from "../kernel";
 import { decrypt } from "../kernel";
-import { companyLicenses, type CompanyLicense } from "../modules/organizations/services/licenseService";
+import { companyLicenses, type CompanyLicense } from "../modules/organizations";
 import { notify } from "../kernel";
 import { isOwnListing, listAssignable, whereListingInScope, type Actor, type AssignableSupervisor } from "../kernel";
 import { clearedForType, CONTACT_TEXT_FIELDS, fieldFingerprints, listingViewById, type ContactTextField } from "./submissionService";
