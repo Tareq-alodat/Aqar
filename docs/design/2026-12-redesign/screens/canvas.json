@@ -1,0 +1,235 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "BackOffice-AR-Dark.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "title": "Back office review queue · AR · dark",
+      "w": 1440,
+      "x": 1520,
+      "y": 13980
+    },
+    "BackOffice-AR-Light.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "title": "Back office review queue · AR · light",
+      "w": 1440,
+      "x": 0,
+      "y": 13980
+    },
+    "Directions.dc.html": {
+      "expand": "fill",
+      "h": 6700,
+      "title": "2 · Three palette directions",
+      "w": 1280,
+      "x": 1360,
+      "y": 300
+    },
+    "Listing-AR-Dark.dc.html": {
+      "expand": "fill",
+      "h": 1900,
+      "title": "Listing page · AR · dark",
+      "w": 1440,
+      "x": 1520,
+      "y": 10060
+    },
+    "Listing-AR-Light.dc.html": {
+      "expand": "fill",
+      "h": 1900,
+      "title": "Listing page · AR · light",
+      "w": 1440,
+      "x": 0,
+      "y": 10060
+    },
+    "Login-AR-Dark.dc.html": {
+      "expand": "fill",
+      "h": 960,
+      "title": "Login · AR · dark",
+      "w": 1440,
+      "x": 3040,
+      "y": 12380
+    },
+    "Login-AR-Light.dc.html": {
+      "expand": "fill",
+      "h": 960,
+      "title": "Login + test quick-login · AR · light",
+      "w": 1440,
+      "x": 1520,
+      "y": 12380
+    },
+    "Logo.dc.html": {
+      "expand": "fill",
+      "h": 2700,
+      "title": "4 · Aqarest logo",
+      "w": 1280,
+      "x": 4080,
+      "y": 300
+    },
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 2500,
+      "title": "1 · Palette assessment",
+      "w": 1280,
+      "x": 0,
+      "y": 300
+    },
+    "Map-AR-Dark.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "title": "Map search · Arabic RTL · dark",
+      "w": 1440,
+      "x": 1520,
+      "y": 7420
+    },
+    "Map-AR-Light.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "title": "Map search · Arabic RTL · light",
+      "w": 1440,
+      "x": 0,
+      "y": 7420
+    },
+    "Map-EN-Light.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "title": "Map search · English LTR · light",
+      "w": 1440,
+      "x": 3040,
+      "y": 7420
+    },
+    "Mobile-AR-Dark.dc.html": {
+      "h": 844,
+      "title": "Map mobile · AR · dark",
+      "w": 390,
+      "x": 470,
+      "y": 8740
+    },
+    "Mobile-AR-Light.dc.html": {
+      "h": 844,
+      "title": "Map mobile · AR · light",
+      "w": 390,
+      "x": 0,
+      "y": 8740
+    },
+    "State-Empty-AR.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "title": "Empty state · no results · AR",
+      "w": 1440,
+      "x": 940,
+      "y": 8740
+    },
+    "State-Error-AR-Dark.dc.html": {
+      "h": 844,
+      "title": "Error state · mobile · AR · dark",
+      "w": 390,
+      "x": 2930,
+      "y": 8740
+    },
+    "State-Error-AR.dc.html": {
+      "h": 844,
+      "title": "Error state · mobile · AR",
+      "w": 390,
+      "x": 2460,
+      "y": 8740
+    },
+    "System.dc.html": {
+      "expand": "fill",
+      "h": 5200,
+      "title": "3 · Design system summary",
+      "w": 1280,
+      "x": 2720,
+      "y": 300
+    },
+    "Wizard-AR-Light.dc.html": {
+      "expand": "fill",
+      "h": 1180,
+      "title": "Submit listing · step 2 details · AR",
+      "w": 1440,
+      "x": 0,
+      "y": 12380
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-06T14:30:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "n1": {
+      "kind": "title1",
+      "maxW": 4000,
+      "text": "AQAR redesign · 1 Assessment · 2 Directions · 3 Design system",
+      "w": 240,
+      "x": 0,
+      "y": 40
+    },
+    "n2": {
+      "kind": "title1",
+      "maxW": 4480,
+      "text": "Map search (desktop): Arabic light, Arabic dark, English LTR",
+      "w": 240,
+      "x": 0,
+      "y": 7160
+    },
+    "n3": {
+      "kind": "title1",
+      "maxW": 3320,
+      "text": "Mobile map, empty state and error states",
+      "w": 240,
+      "x": 0,
+      "y": 8480
+    },
+    "n4": {
+      "kind": "title1",
+      "maxW": 2960,
+      "text": "Listing page",
+      "w": 240,
+      "x": 0,
+      "y": 9800
+    },
+    "n5": {
+      "kind": "title1",
+      "maxW": 4480,
+      "text": "Submit-listing wizard and login",
+      "w": 240,
+      "x": 0,
+      "y": 12120
+    },
+    "n6": {
+      "kind": "title1",
+      "maxW": 2960,
+      "text": "Back-office review queue",
+      "w": 240,
+      "x": 0,
+      "y": 13720
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Directions.dc.html",
+    "System.dc.html",
+    "Map-AR-Light.dc.html",
+    "Map-AR-Dark.dc.html",
+    "Map-EN-Light.dc.html",
+    "Mobile-AR-Light.dc.html",
+    "Mobile-AR-Dark.dc.html",
+    "State-Empty-AR.dc.html",
+    "State-Error-AR.dc.html",
+    "State-Error-AR-Dark.dc.html",
+    "Listing-AR-Light.dc.html",
+    "Listing-AR-Dark.dc.html",
+    "Wizard-AR-Light.dc.html",
+    "Login-AR-Light.dc.html",
+    "Login-AR-Dark.dc.html",
+    "BackOffice-AR-Light.dc.html",
+    "BackOffice-AR-Dark.dc.html",
+    "Logo.dc.html"
+  ],
+  "pages": [],
+  "title": "AQAR — Visual redesign (Direction B)"
+}
