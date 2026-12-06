@@ -111,7 +111,7 @@ export function PhoneCountrySelect({ name = "phoneCountry", value, onChange, des
           setActive(0);
           setOpen((o) => !o);
         }}
-        className="flex h-full items-center gap-1 rounded-lg border border-muted bg-background px-2 py-2 text-foreground outline-none focus:border-primary-text focus:ring-1 focus:ring-primary-text"
+        className="flex h-full items-center gap-1 rounded-lg border border-input-border bg-background px-2 py-2 text-foreground outline-none focus:border-ring focus:ring-1 focus:ring-ring"
       >
         <span dir="ltr" className="tabular-nums">
           {callingCode(value)}
@@ -223,8 +223,8 @@ export function PhoneField({ label, name, countryName = "phoneCountry", defaultC
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           {...(value !== undefined ? { value, onChange: (e) => onValueChange?.(e.target.value) } : { defaultValue })}
-          className={`min-w-0 flex-1 rounded-lg border bg-background px-3 py-2 text-start text-foreground outline-none focus:border-primary-text focus:ring-1 focus:ring-primary-text ${
-            error ? "border-error-text" : "border-muted"
+          className={`min-w-0 flex-1 rounded-lg border bg-background px-3 py-2 text-start text-foreground outline-none focus:border-ring focus:ring-1 focus:ring-ring ${
+            error ? "border-error-text" : "border-input-border"
           }`}
         />
       </div>

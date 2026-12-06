@@ -9,7 +9,7 @@ import type { ListingType } from "~/kernel/shared/constants";
 
 export const PIN_PREFIX = "aqar-pin-";
 
-/** Theme token per listing type (SPEC §14, design v2): sale burgundy, rent blue, exchange amber. */
+/** Theme token per listing type (SPEC §14, Direction B): sale petrol (primary), rent indigo (secondary), exchange amber (accent). */
 const TYPE_TOKENS: Record<ListingType, string> = {
   sale: "--color-sale",
   rent: "--color-rent",
@@ -96,13 +96,14 @@ export function makePinImage(id: string): PinImage | null {
     ctx.fillStyle = token("--color-accent");
     ctx.fill();
   }
-  // White outline (2 px) with a soft shadow; stronger for the hovered/selected pin.
+  // Outline (2 px) with a soft shadow; stronger for the hovered/selected pin. Amber (exchange) pins take an ink
+  // outline, so amber never meets the basemap or white without an edge (SPEC §14).
   ctx.save();
-  ctx.shadowColor = variant === "active" ? "rgba(16, 24, 40, 0.38)" : "rgba(16, 24, 40, 0.25)";
+  ctx.shadowColor = variant === "active" ? "rgba(16, 32, 43, 0.38)" : "rgba(16, 32, 43, 0.25)";
   ctx.shadowBlur = variant === "active" ? 5 : 3;
   ctx.shadowOffsetY = 1;
   callout(ctx, 0);
-  ctx.fillStyle = token("--color-pin-outline");
+  ctx.fillStyle = token(type === "exchange" ? "--color-ink" : "--color-pin-outline");
   ctx.fill();
   ctx.restore();
   // The coloured callout inside the outline.
@@ -124,9 +125,9 @@ export function makePinImage(id: string): PinImage | null {
   };
 }
 
-/** Label colour per listing type: white on sale and rent, dark ink on the amber exchange pin. */
+/** Label colour per listing type: the `on-*` token of its fill (on-primary, on-secondary, on-accent). */
 export function pinTextColor(): ExpressionSpecification {
-  return ["match", ["get", "listing_type"], "exchange", token("--color-on-accent"), token("--color-on-primary")];
+  return ["match", ["get", "listing_type"], "exchange", token("--color-on-accent"), "rent", token("--color-on-secondary"), token("--color-on-primary")];
 }
 
 export function themeColor(
@@ -142,7 +143,9 @@ export function themeColor(
     | "--color-accent"
     | "--color-sale"
     | "--color-map-water"
-    | "--color-map-green",
+    | "--color-map-green"
+    | "--color-cluster"
+    | "--color-on-cluster",
 ): string {
   return token(name);
 }

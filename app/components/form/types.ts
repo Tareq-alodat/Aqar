@@ -52,7 +52,7 @@ export interface WizardData {
 }
 
 /** Shared control styles (theme tokens; form-control borders in `muted`, CLAUDE.md). */
-export const field = "w-full rounded-lg border border-muted bg-background px-3 py-2 text-foreground placeholder:text-muted focus:border-primary-text focus:outline-none focus:ring-1 focus:ring-primary-text";
+export const field = "w-full rounded-lg border border-input-border bg-background px-3 py-2 text-foreground placeholder:text-muted focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring";
 export const card = "rounded-2xl border border-border bg-surface p-4 sm:p-5";
 export const primaryButton = "rounded-lg bg-primary px-4 py-2 font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60";
 export const secondaryButton = "rounded-lg border border-muted px-4 py-2 font-medium hover:bg-card disabled:opacity-60";

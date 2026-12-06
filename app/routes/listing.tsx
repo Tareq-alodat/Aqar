@@ -101,7 +101,7 @@ export default function ListingPage() {
               currency={listing.currency}
               decimals={listing.currencyDecimals}
               rentPeriod={listing.rentPeriod}
-              className="text-2xl font-bold text-primary-text"
+              className="text-2xl font-bold text-foreground tabular-nums"
             />
             {listing.pricePerSqm !== null && listing.rentPeriod === null && (
               <p className="text-sm text-muted">

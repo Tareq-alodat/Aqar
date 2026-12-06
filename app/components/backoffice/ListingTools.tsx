@@ -39,7 +39,7 @@ export interface IdentifierItem {
 
 type Result = { intent: string; ok: boolean; error?: string; fields?: Record<string, string> } | undefined;
 
-const field = "w-full rounded-lg border border-muted bg-background px-3 py-2 text-foreground focus:border-primary-text focus:outline-none focus:ring-1 focus:ring-primary-text";
+const field = "w-full rounded-lg border border-input-border bg-background px-3 py-2 text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring";
 
 /** Warnings for the top of the review screen. */
 export function identifierWarnings(items: IdentifierItem[]): Array<"duplicate" | "area" | "pin" | "needsDls"> {

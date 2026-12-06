@@ -248,7 +248,7 @@ export default function SupervisorPage() {
               max={100000}
               required
               defaultValue={s.availability.maxOpenListings}
-              className="rounded-lg border border-muted bg-background px-3 py-2 text-foreground"
+              className="rounded-lg border border-input-border bg-background px-3 py-2 text-foreground"
             />
           </div>
           <PrimaryButton busy={busyIntent === "capacity"}>{t("backoffice.form.save")}</PrimaryButton>

@@ -74,8 +74,8 @@ function ownPaint(levels: AreaLevelInfo[]): Record<string, Record<string, unknow
   const fg = themeColor("--color-foreground");
   const muted = themeColor("--color-muted");
   const primary = themeColor("--color-primary");
-  const primaryHover = themeColor("--color-primary-hover");
-  const white = themeColor("--color-on-primary");
+  const cluster = themeColor("--color-cluster");
+  const onCluster = themeColor("--color-on-cluster");
   const bg = themeColor("--color-background");
   const paint: Record<string, Record<string, unknown>> = {};
   levels.forEach((lv, i) => {
@@ -94,10 +94,11 @@ function ownPaint(levels: AreaLevelInfo[]): Record<string, Record<string, unknow
   paint[`${OWN}selected-line`] = { "line-color": primary, "line-width": 2 };
   paint[`${OWN}poly-fill`] = { "fill-color": primary, "fill-opacity": 0.08 };
   paint[`${OWN}poly-line`] = { "line-color": primary, "line-width": 2 };
-  // Clusters: primary colour, white count and halo, slightly darker on hover.
-  paint[`${OWN}cluster-halo`] = { "circle-color": primary, "circle-opacity": 0.18 };
-  paint[`${OWN}clusters`] = { "circle-color": hoverCase(primaryHover, primary), "circle-stroke-color": white };
-  paint[`${OWN}cluster-count`] = { "text-color": white };
+  // Clusters are neutral (SPEC §14): `cluster` disc and halo, `on-cluster` count and ring; never a type colour.
+  // Hover strengthens the halo instead of changing the colour.
+  paint[`${OWN}cluster-halo`] = { "circle-color": cluster, "circle-opacity": hoverCase(0.3, 0.18) };
+  paint[`${OWN}clusters`] = { "circle-color": cluster, "circle-stroke-color": onCluster };
+  paint[`${OWN}cluster-count`] = { "text-color": onCluster };
   paint[`${OWN}pins`] = { "text-color": pinTextColor() };
   paint[`${OWN}pin-active`] = { "text-color": pinTextColor() };
   return paint;

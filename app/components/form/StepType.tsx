@@ -43,7 +43,7 @@ export function TypeChoices({ value, onChange }: { value?: Partial<TypeStep>; on
   };
 
   const option = (checked: boolean) =>
-    `flex cursor-pointer items-center justify-center rounded-xl border px-3 py-3 text-center text-sm font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-text ${
+    `flex cursor-pointer items-center justify-center rounded-xl border px-3 py-3 text-center text-sm font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${
       checked ? "border-primary bg-primary text-on-primary" : "border-muted/60 bg-background hover:border-foreground"
     }`;
 

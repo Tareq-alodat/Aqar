@@ -303,7 +303,7 @@ function Amenities({ draft, onSave }: { draft: DraftView; onSave: (v: DetailsSte
       <legend className="mb-2 text-sm font-medium">{t("wizard.details.amenities")}</legend>
       <div className="flex flex-wrap gap-2">
         {BOOL_KEYS.filter((k) => hasField(draft.propertyType, k)).map((k) => (
-          <label key={k} className={`${choice(bools[k])} cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-text`}>
+          <label key={k} className={`${choice(bools[k])} cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring`}>
             <input
               id={`details-feature-${k}`}
               name={k}
@@ -321,7 +321,7 @@ function Amenities({ draft, onSave }: { draft: DraftView; onSave: (v: DetailsSte
         {(hasField(draft.propertyType, "amenities") ? AMENITY_TAGS : []).map((tag) => {
           const on = tags.includes(tag);
           return (
-            <label key={tag} className={`${choice(on)} cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-text`}>
+            <label key={tag} className={`${choice(on)} cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring`}>
               <input
                 id={`details-amenity-${tag}`}
                 name="amenities"

@@ -64,7 +64,7 @@ export function SelectField({ label, children, ...rest }: { label: string; child
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
-      <select id={id} className="rounded-lg border border-muted bg-background px-3 py-2 text-foreground" {...rest}>
+      <select id={id} className="rounded-lg border border-input-border bg-background px-3 py-2 text-foreground" {...rest}>
         {children}
       </select>
     </div>
@@ -84,7 +84,7 @@ export function TextAreaField({ label, hint, error, ...rest }: { label: string; 
         rows={2}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={`rounded-lg border bg-background px-3 py-2 text-foreground ${error ? "border-error-text" : "border-muted"}`}
+        className={`rounded-lg border bg-background px-3 py-2 text-foreground ${error ? "border-error-text" : "border-input-border"}`}
         {...rest}
       />
       {hint && (

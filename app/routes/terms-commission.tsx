@@ -51,7 +51,7 @@ export default function CommissionTermsPage() {
         {t("terms.commission.arabicPrevails")}
       </p>
       {draft && (
-        <p role="note" className="rounded-xl border border-warning bg-warning px-4 py-3 text-sm font-medium text-on-accent">
+        <p role="note" className="rounded-xl border border-warning bg-accent-tint px-4 py-3 text-sm font-medium text-foreground">
           {t("terms.commission.draftBanner")}
         </p>
       )}

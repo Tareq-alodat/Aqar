@@ -15,7 +15,7 @@ export function Footer() {
   const locale = useLocale();
   const company = t("brand.company");
   const legal = useRootData()?.company;
-  const link = "rounded transition-colors duration-150 hover:text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text";
+  const link = "rounded transition-colors duration-150 hover:text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   return (
     <footer aria-label={t("footer.label")} className="border-t border-border bg-surface">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">

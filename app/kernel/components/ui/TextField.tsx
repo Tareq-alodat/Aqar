@@ -24,8 +24,8 @@ export function TextField({ label, hint, error, className, ...input }: TextField
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={`rounded-lg border bg-background px-3 py-2 text-foreground outline-none focus:border-primary-text focus:ring-1 focus:ring-primary-text ${
-          error ? "border-error-text" : "border-muted"
+        className={`rounded-lg border bg-background px-3 py-2 text-foreground outline-none focus:border-ring focus:ring-1 focus:ring-ring ${
+          error ? "border-error-text" : "border-input-border"
         } ${className ?? ""}`}
         {...input}
       />

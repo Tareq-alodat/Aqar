@@ -25,7 +25,7 @@ const BATH_OPTIONS = [1, 2, 3, 4];
 export const chip = (on: boolean, size: "md" | "sm" = "md") =>
   `rounded-full border ${size === "sm" ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-sm"} transition-colors ${on ? "border-primary bg-primary text-on-primary hover:bg-primary-hover" : "border-muted/60 bg-background hover:border-foreground"}`;
 // Form fields: border in `muted` so the control boundary reaches 3:1 (WCAG 1.4.11).
-const field = "rounded-lg border border-muted bg-background px-2.5 py-1.5 text-sm placeholder:text-muted";
+const field = "rounded-lg border border-input-border bg-background px-2.5 py-1.5 text-sm placeholder:text-muted";
 
 /** Number box applied on blur or Enter (no request per keystroke). */
 function NumberBox({ label, name, value, onCommit }: { label: string; name: string; value: number | undefined; onCommit(v: number | undefined): void }) {
