@@ -96,7 +96,10 @@ export interface BuildingCard {
 
 export interface ListingsResult {
   items: ListingCard[];
+  /** Matching listings (units): the count header. */
   total: number;
+  /** Cards over all pages (a building with 2+ matching units is one card): the paging. */
+  cards: number;
   page: number;
   pageSize: number;
 }
@@ -419,7 +422,7 @@ export async function searchListings(
     )
     .toSQL();
   const order = `${ranked ? "rank DESC, " : ""}${MATCH_ORDER[sort]}, id DESC`;
-  const page_ = await db.raw<{ rows: Array<{ id: number; gid: string | null; n: number | null }> }>(
+  const page_ = await db.raw<{ rows: Array<{ id: number; gid: string | null; n: number | null; cards: number }> }>(
     `WITH m AS (${matches.sql}),
      b AS (SELECT location_group_id AS gid, count(*)::int AS n FROM m WHERE location_group_id IS NOT NULL GROUP BY 1 HAVING count(*) >= 2),
      r AS (
@@ -427,11 +430,13 @@ export async function searchListings(
               row_number() OVER (PARTITION BY coalesce(b.gid::text, 'l' || m.id) ORDER BY ${order}) AS rn
          FROM m LEFT JOIN b ON b.gid = m.location_group_id
      )
-     SELECT id, gid, n FROM r WHERE rn = 1 ORDER BY ${order} LIMIT ? OFFSET ?`,
+     SELECT id, gid, n, count(*) OVER ()::int AS cards FROM r WHERE rn = 1 ORDER BY ${order} LIMIT ? OFFSET ?`,
     [...matches.bindings, PAGE_SIZE, (page - 1) * PAGE_SIZE],
   );
   const entries = page_.rows;
-  if (!entries.length) return { total, page, pageSize: PAGE_SIZE, items: [] };
+  // Past the last page there are no rows to carry the card count: count the cards on their own.
+  const cards = entries[0]?.cards ?? (total === 0 ? 0 : await countCards(db, matches));
+  if (!entries.length) return { total, cards, page, pageSize: PAGE_SIZE, items: [] };
 
   const buildings = await buildingCards(db, matches, entries.filter((e) => e.gid).map((e) => e.gid!));
   // The card rows: the page's entries and, for building cards, the cheapest matching unit (its photo).
@@ -452,7 +457,16 @@ export async function searchListings(
     const { cheapestId, ...rest } = b;
     return { ...card, building: { ...rest, groupId: e.gid!, count: Number(e.n), thumbnailUrl: byId.get(cheapestId)?.thumbnail_url ?? null } };
   });
-  return { total, page, pageSize: PAGE_SIZE, items };
+  return { total, cards, page, pageSize: PAGE_SIZE, items };
+}
+
+/** Cards for these matches: one per listing, one per building with 2+ matching units. */
+async function countCards(db: Knex, matches: Knex.Sql): Promise<number> {
+  const r = await db.raw<{ rows: Array<{ n: number }> }>(
+    `WITH m AS (${matches.sql}) SELECT count(DISTINCT coalesce(location_group_id::text, 'l' || id))::int AS n FROM m`,
+    matches.bindings,
+  );
+  return Number(r.rows[0]?.n ?? 0);
 }
 
 /** The list's sort (SPEC §5.4), on the matching rows (the `m` CTE in searchListings); ties: newest id first. */
