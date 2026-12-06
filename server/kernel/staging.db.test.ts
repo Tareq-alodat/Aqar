@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWK } from "jose";
@@ -195,7 +195,14 @@ describe("configuration guards", () => {
   });
 
   it("a staging build never starts as production and vice versa (build/build-mode.json)", async () => {
-    // The test checkout has no build here, or a production one from CI: production with a missing/other marker, or staging with a production marker, is refused.
-    await expect(createServer({ ...base, db, isProduction: true, appEnv: "staging", staging })).rejects.toThrow(/build/);
+    // Its own build folders, never the checkout's last build (which may be either mode).
+    const buildWith = (mode: string | null) => {
+      const dir = mkdtempSync(path.join(tmpdir(), "aqar-build-"));
+      if (mode) writeFileSync(path.join(dir, "build-mode.json"), JSON.stringify({ mode }));
+      return dir;
+    };
+    await expect(createServer({ ...base, db, isProduction: true, appEnv: "staging", staging, buildDir: buildWith(null) })).rejects.toThrow(/build-mode\.json is missing/);
+    await expect(createServer({ ...base, db, isProduction: true, appEnv: "staging", staging, buildDir: buildWith("production") })).rejects.toThrow(/production build but APP_ENV is staging/);
+    await expect(createServer({ ...base, db, isProduction: true, appEnv: "production", buildDir: buildWith("staging") })).rejects.toThrow(/staging build but APP_ENV is production/);
   });
 });

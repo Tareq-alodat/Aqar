@@ -200,6 +200,7 @@ export const TESTS: Record<Area, string[]> = {
     "server/kernel/services/storageService.test.ts",
     "server/kernel/services/tokenService.test.ts",
     "server/kernel/db/migrations.db.test.ts",
+    "server/kernel/db/queries.db.test.ts",
     "server/kernel/services/imageService.test.ts",
     "server/kernel/staging.test.ts",
     "server/kernel/staging.db.test.ts",

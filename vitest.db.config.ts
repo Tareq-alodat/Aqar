@@ -14,6 +14,8 @@ export default defineConfig({
     exclude: ["node_modules", "build", ".claude/**"],
     environment: "node",
     globalSetup: ["./server/db/test/globalSetup.ts"],
+    // A query sent on a busy connection (pg's "already executing a query" warning) fails the test.
+    setupFiles: ["./server/db/test/failOnConcurrentQueries.ts"],
     // Private documents written by the tests (and the test seed) never land in the dev folder.
     env: { PRIVATE_UPLOAD_DIR: path.join(tmpdir(), "aqar-test-private-uploads") },
     // One database, so files run one at a time — across projects too (one worker). `TEST_MAX_WORKERS` (opt-in,

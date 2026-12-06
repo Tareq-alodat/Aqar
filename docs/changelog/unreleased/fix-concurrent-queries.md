@@ -1,0 +1,5 @@
+## Fix concurrent queries on one DB connection; build-mode test isolation (2026-12-06)
+
+- `buildView` (submission service) ran three queries with `Promise.all` and is also called inside transactions (staff edits, resubmission): pg warned "Calling client.query() when the client is already executing a query" (deprecated, removed in pg 9). New kernel helper `allQueries(db, [() => q1, () => q2])`: in turn inside a transaction, in parallel on the pool.
+- DB tests now fail when a query is sent on a busy connection (`server/db/test/failOnConcurrentQueries.ts`, a setup file of `vitest.db.config.ts`): pg's warning event and the same check on every query, with the SQL and the stack. Regression tests in `server/kernel/db/queries.db.test.ts`.
+- `staging.db.test.ts` read the checkout's real `build/build-mode.json` and failed after a local `npm run build:staging`. `createServer` takes `buildDir` (default `build/`, production unchanged); the test uses its own temp folders and checks all three refusals.
