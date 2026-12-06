@@ -54,6 +54,8 @@ export interface ServerOptions {
   staging?: StagingConfig;
   /** Access JWT verifier (tests pass one with local keys); default: the team's public keys. */
   accessVerifier?: AccessVerifier;
+  /** The production build's folder (default `build`); tests pass their own, never the checkout's last build. */
+  buildDir?: string;
 }
 
 export interface AqarServer {
@@ -61,15 +63,13 @@ export interface AqarServer {
   close(): Promise<void>;
 }
 
-const BUILD_PATH = path.resolve("build/server/index.js");
-const BUILD_MODE_PATH = path.resolve("build/build-mode.json");
 
 /** The build the server loads must match the deployment: `npm run build` for production, `npm run build:staging` for staging. */
-function assertBuildMode(appEnv: AppEnv) {
+function assertBuildMode(appEnv: AppEnv, buildDir: string) {
   if (appEnv === "development") return;
   let mode: unknown;
   try {
-    mode = (JSON.parse(readFileSync(BUILD_MODE_PATH, "utf8")) as { mode?: unknown }).mode;
+    mode = (JSON.parse(readFileSync(path.join(buildDir, "build-mode.json"), "utf8")) as { mode?: unknown }).mode;
   } catch {
     throw new Error("Refusing to start: build/build-mode.json is missing (run npm run build or npm run build:staging).");
   }
@@ -196,11 +196,12 @@ export async function createServer(o: ServerOptions): Promise<AqarServer> {
   const pageAuth = authenticate(auth, cookies);
 
   if (o.isProduction) {
-    app.use("/assets", express.static("build/client/assets", { immutable: true, maxAge: "1y" }));
-    app.use(express.static("build/client", { maxAge: "1h" }));
+    const buildDir = path.resolve(o.buildDir ?? "build");
+    app.use("/assets", express.static(path.join(buildDir, "client/assets"), { immutable: true, maxAge: "1y" }));
+    app.use(express.static(path.join(buildDir, "client"), { maxAge: "1h" }));
     // A staging build never runs as production, nor a production build as staging (build/build-mode.json, vite.config.ts).
-    assertBuildMode(appEnv);
-    const build = (await import(pathToFileURL(BUILD_PATH).href)) as ServerBuild;
+    assertBuildMode(appEnv, buildDir);
+    const build = (await import(pathToFileURL(path.join(buildDir, "server/index.js")).href)) as ServerBuild;
     app.use(pageAuth, pageActionGate, createRequestHandler({ build, getLoadContext }));
     return { app, close: async () => {} };
   }
