@@ -65,7 +65,7 @@ Areas, boundaries, address fields, the pin → area lookup; nearby places later.
 Taxonomy, the submit wizard, the listing page, images, identifiers and the DLS parcel, views, the public contact.
 
 - **Today:** (s) `listingService.ts`, `submissionService.ts`, `identifierService.ts`, `dlsService.ts`, `viewService.ts`, `contactService.ts`, `api/listing.ts`, `api/myListings.ts`; (a) `routes/listing.tsx`, `listing-new.tsx`, `listing-edit.tsx`, `components/form/*`, `components/listing/*`, `shared/propertyTypes.ts`, `contactDetails.ts`, `listingUrl.ts`, `schemas/listingForm.ts`, `schemas/address.ts`, `utils/listing.server.ts`, `utils/submission.server.ts`. 34 files (with `imageService.ts`, which moves to the kernel).
-- **Tables:** `properties`, `property_images`, `property_identifiers`, `property_identifier_dls_checks`, `price_history`, `property_views`, `saved_properties`, `contact_numbers`.
+- **Tables:** `properties`, `property_images`, `property_identifiers`, `property_identifier_dls_checks`, `price_history`, `property_views`, `saved_properties`, `contact_numbers`, `location_groups` (buildings, SPEC §4.3; `buildingService.ts`).
 - **Later:** 7g (contact-number settings), 8 (My Listings, archive, primary language, machine-translated flags, followed listings), 12b (`finishing`, `view`), 14 (image fingerprints).
 
 ### 1.5 search & map
@@ -147,7 +147,7 @@ Migrations stay in `server/db/migrations/` (one Knex directory keeps the global 
 | kernel | `countries`, `audit_log`, `status_history`, `notifications`, `refresh_tokens`, `supervisor_scopes`, `feature_flags` |
 | identity | `users` |
 | geo | `admin_areas`, `address_fields`, `country_address_fields` |
-| listings | `properties`, `property_images`, `property_identifiers`, `property_identifier_dls_checks`, `price_history`, `property_views`, `saved_properties`, `contact_numbers` |
+| listings | `properties`, `property_images`, `property_identifiers`, `property_identifier_dls_checks`, `price_history`, `property_views`, `saved_properties`, `contact_numbers`, `location_groups` |
 | moderation & supervisors | `supervisor_profiles`, `supervisor_leaves`, `listing_price_proposals` |
 | organizations & licences | `agent_applications`, `agent_application_documents`, `companies` (→ `organizations`, 7h) |
 | intelligence | `listing_indicator_snapshots` |

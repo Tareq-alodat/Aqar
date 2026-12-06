@@ -22,7 +22,7 @@ Map-based real estate website for Jordan and the Gulf, Arabic-first (RTL) with E
 | Organizations | Every agent belongs to an **organization**: a real-estate company or office; an unlicensed broker is an organization of one. Members are owner, org admin, agent or assistant. The organization is the lister for terms, consent, commission, invoices, licence checks and subscriptions; the submitting member is recorded for audit (§3.1, milestone 7h). |
 | Supervisors | Every listing is **assigned to the supervisor whose scope contains its area**; all communication with interested users goes through that supervisor. Listers never receive buyers' contact details (§3, §8); the one exception is the introduction notice (buyer's first name and family initial with the reference number, §22.3). |
 | Offers | **Phase 1**, through the supervisor; minimum offer per country (default 80 % of the listed price). The public sees only the number of approved offers and the highest approved amount — never names. Replaces the owner-chosen `offers_visibility` (§21). |
-| Location privacy | **Every listing is shown publicly as an approximate area** (~300 m), for all property types (no owner choice). The owner places the exact pin; the supervisor shares the exact location and map link with the client when a viewing is confirmed (§22). |
+| Location privacy | **Every listing is shown publicly as an approximate area** (a 150 m circle; the public point is 50–100 m from the pin), for all property types (no owner choice). Units in one building share one public point and one map pin (§4.3). The owner places the exact pin; the supervisor shares the exact location and map link with the client when a viewing is confirmed (§22). |
 | Dev environment | VS Code + Claude Code, PostgreSQL/PostGIS via Docker, `.env` for secrets |
 | Software & services | **All software is free / open source; only hosting is paid.** No paid third-party services or APIs, with three approved exceptions, each behind a feature flag (§32) and off until its contract or approval: the payment provider's fees (eFAWATEERcom, §34), WhatsApp Business messages (Meta's per-message pricing, §33) and, after launch, an optional LLM with a monthly cost cap that switches it off (§37). |
 | Feature flags | Own table, read from memory, no external service (§32). New features are off in production and on in development until enabled. Flags never control security settings. Flags are not entitlements: who may use a paid feature is decided by packages and subscriptions (§38). |
@@ -297,6 +297,8 @@ Visitors (not logged in) can browse the map, view listings, call the listing's s
 
 **Purpose and consent (milestone 10b, §19.4):** `listing_purpose ENUM[sale, annual_lease, investment_lease, short_term_rent, exchange]` (sets `listing_type`; short-term = daily, weekly or monthly under a year), for companies and brokers `declared_commission_kind ENUM[percent, amount]` + `declared_commission_value`, the consent record in `listing_consents` (terms version, the commission rule and its version, the expected amount shown, time, user), and `hidden_reason` (e.g. `subscription_expired`, §19.3). From terms v3 (§19) these replace the single `commission_rate`, which v1 listings keep.
 
+**Building (§4.3):** `location_group_id uuid FK nullable` → `location_groups` (units only; a published unit always has one).
+
 **Organization (milestone 7h, §3.1):** `organization_id FK nullable` (null for private owners): the lister for terms, consent, commission, invoices, licence checks and subscriptions. `owner_id` is the member who created or now holds the listing.
 
 **Prices:** the asking price is `price`; the accepted offer amount and the final price live on the deal (§23) and are never written back over the asking price. Every asking-price event (publish, price change, close) is also written to `listing_indicator_snapshots` (§28.7).
@@ -342,7 +344,18 @@ Built in 7b-2 (`availabilityService`; availability rules in `scopeService`): the
 
 ### 4.3 Location privacy
 
-- **Every public listing shows an approximate area, for all property types**; there is no owner choice. `display_point` = `point` offset by a random bearing/distance of 150–300 m, **computed once when the pin is saved and stored**. Never recompute per request (averaging repeated random offsets would reveal the true point). The detail page shows a ~300 m circle, never a pin.
+- **Every public listing shows an approximate area, for all property types**; there is no owner choice. `display_point` = `point` offset by a random bearing/distance of **50–100 m**, **computed once when the pin is saved and stored**. Never recompute per request (averaging repeated random offsets would reveal the true point). The detail page shows a **150 m** circle, never a pin.
+- **Buildings (`location_groups`, owned by the listings module).** Units in the same building share one public point, so the map shows **one building** for them ("apartments in one building", §5.2).
+  - **Which listings form buildings:** only unit types (`PROPERTY_TYPE_CONFIG[type].unit`: apartment, hotel apartment, shop, office, clinic, showroom). Other types are never grouped.
+  - **Same building:** the **same parcel key** in the country's parcel scheme, ignoring the apartment/unit number (§2.4, Jordan `jo_land_parcel`). Otherwise, the nearest existing building in the **same country** whose anchor is within **15 m**. Different countries never merge.
+  - **Data:** `location_groups (id uuid, country_code, anchor_point geography (the first unit's true point: internal, never public), display_point geography, created_at)`, with GIST indexes, and `properties.location_group_id`. `properties.display_point` always equals its building's.
+  - **Assignment** happens whenever a unit's true point, type or parcel identifier is saved (wizard steps, resubmission, staff edits), in the caller's transaction:
+    - join the building and copy its public point; or
+    - found a new one, whose public point is computed once (50–100 m, crypto randomness) and **never recomputed**.
+  - **Moves and retypes:** a unit that moves to another building changes group. A unit retyped to a non-unit type leaves with a fresh public point of its own. **Groups are never deleted.**
+  - **The leak this removes:** with a random offset per unit, averaging the public points of a building's units approached the true point, the same risk as per-request offsets.
+  - **Config:** the 15 m threshold, the 50–100 m range and the parcel scheme per country are one constant, `LOCATION_PRIVACY` in `server/services/buildingService.ts`.
+  - **Existing rows:** migration `20261210000100_location_groups` built the buildings and recomputed every public point once. There was no production data, so this was acceptable.
 - `point` is **never** returned by any public endpoint or loader. Public code reads only `display_point`.
 - **Who sees the exact pin:** the listing's owner/agent (in the editing flow), the supervisor of the listing's area (in scope), and the super_admin — always `Cache-Control: private, no-store`. Financiers see it for listings in requests addressed to them [P2, §25].
 - **Sharing with a client:** the supervisor shares the exact location (pin and map link) and the `exact_only` address fields with a client **when a viewing is confirmed** (§22). The share is recorded on the appointment (who, when) and in the audit trail; the client sees it on their own viewing page only.
@@ -363,6 +376,15 @@ Up to 20 per listing; **at least 1 photo is required to submit, except for land*
 
 ### 5.2 Behaviour
 - **Search as I move the map** (toggle, default on): on `moveend`, debounce 300 ms, query by current bbox; when off, a "Search this area" button appears. Points are fetched for the view padded by 25 % on each side and cached in the browser: while the view stays inside that area with the same filters (zooming in, small pans), nothing is refetched; a truncated response is never reused. A 429 shows a gentle message and retries after `Retry-After`. **Pins drawn = what the list counts:** only the pins inside the last executed search's box are drawn (the padded cache is for fetching only), with search-as-I-move on or off; the box is rounded to 5 decimals like the request. With search-as-I-move off, after the map moves the prompt **"النتائج للمنطقة السابقة — ابحث في هذه المنطقة" / "Results are for the previous area — search this area"** shows (it is the "Search this area" button) until the user searches.
+- **Buildings (§4.3).** A building with **2+ matching units** is **one building pin**:
+  - **Label:** a building glyph with the count and the lowest price, e.g. "3 شقق · من 85K" / "3 apartments · from 85K". The noun is "شقق / apartments" when all are apartments or hotel apartments, the unit type's own noun when there is one other type ("2 مكاتب" / "2 offices"), and "وحدات / units" when mixed. Arabic plurals come from i18n by `Intl.PluralRules("ar")`.
+  - **Style:** the listing type's style when all matching units share it, else neutral (card fill, `ink` outline). Shape, glyph and label carry the meaning, not colour, and the touch target is ≥ 44 px.
+  - **Preview:** clicking the pin opens the building preview (the bottom sheet's place on mobile): "عمارة في <area> · 3 شقق معروضة" / "Building in <area> · 3 apartments listed". It has one row per unit (floor, "الأرضي" for 0; bedrooms; m²; price in ink, tabular; a type tag with icon + label), each linking to its listing.
+  - **Clusters** sum units (`clusterProperties: { units: ["+", ["get", "units"]] }`, a single listing counts 1) and show that count.
+  - **Results list:** the building is **one building card**: "3 شقق في عمارة واحدة · <area>", "من 85K", and the photo of the cheapest matching unit. It expands in place to the unit rows and is **placed by its best unit under the chosen sort**. Hovering it highlights the building pin.
+  - **Counts and paging:** the count header still counts units; pages hold cards.
+  - A building with a single matching unit shows as a normal listing pin and card.
+  - UI-2 restyles these (§14.10).
 - **Draw to search:** polygon tool (terra-draw). Active polygon replaces bbox filtering; "Clear area" button restores it.
 - **URL holds state:** `/ar/jo/map?lat=31.95&lng=35.91&z=12&type=sale&cat=apartment&minPrice=50000&maxPrice=150000&beds=2,3&poly=<encoded>`. Any view is shareable and restorable on refresh.
 - **Country switcher** in header flies the map to the country's default center and resets currency.
@@ -377,10 +399,16 @@ Up to 20 per listing; **at least 1 photo is required to submit, except for land*
 Listing type, **property group** (chips) and **property types** within the group (multi-select), price range, area range, bedrooms (multi), bathrooms (min), amenities (pool, parking, garden, elevator, furnished), max property age, governorate/city. Added later, each in the shared search schema and behind its feature flag (§32): **"visited"** (listings with a current visit badge, milestone 9, §22.4), **nearby places** (a school, mosque, hospital or supermarket within a chosen distance, milestone 12c, §35; hidden or with a warning where coverage is weak) and the **removable chips** that natural-language search extracts (milestone 4c, §36). Sort (list only): newest, price ↑, price ↓, most viewed, price per m² ↑.
 
 ### 5.4 API
-- `GET /api/v1/map/points?country=JO&bbox=minLng,minLat,maxLng,maxLat&<filters>` → GeoJSON `FeatureCollection` of `display_point`s with minimal properties `{id, price, currency, listing_type, rent_period, property_type}` (`rent_period` for the "450/mo" label), ordered by `published_at` desc then `id` desc. Cap 3,000 features; if exceeded return `truncated: true` and the client shows "zoom in to see all". **Rate limit: 60/min per IP, separate from (not counted in) the general 100/min.**
+- `GET /api/v1/map/points?country=JO&bbox=minLng,minLat,maxLng,maxLat&<filters>` → GeoJSON `FeatureCollection` of `display_point`s with minimal properties `{id, price, currency, listing_type, rent_period, property_type}` (`rent_period` for the "450/mo" label; plus `group_id` for a unit that is the only match in its building), ordered by `published_at` desc then `id` desc. **Buildings (§4.3):** one feature per building with 2+ matching published units, at its public point, with `{group_id, count (matching units), unit_types, listing_types, min_price, currency, rent_period (only when every matching unit is for rent with the same period)}` and no numeric id. Never `point` or the building's anchor. Cap 3,000 features (a building counts once); if exceeded return `truncated: true` and the client shows "zoom in to see all". **Rate limit: 60/min per IP, separate from (not counted in) the general 100/min.**
 - `GET /api/v1/areas/tree?country=JO` → area levels with their `map_min_zoom` and the first two levels' areas with bounds (jump-to dropdowns). `GET /api/v1/areas/outlines?country=JO&level=` → that level's boundaries simplified for display (cached; label point and bounds per area). `GET /api/v1/areas/at?country=JO&lng=&lat=&z=` → address path at a point for a zoom.
 - Search state (URL, page loader and API share one Zod schema, `app/shared/schemas/mapSearch.ts`): `type, g` (property group), `pt` (property types, list; types outside `g` are dropped; links with the old `cat=` are read and rewritten as `g`/`pt`), `minPrice, maxPrice, minArea, maxArea, beds` (list; `5` = 5+), `baths` (min), `amen` (`pool, parking, garden, elevator, furnished`), `maxAge, area` (governorate/city id, includes everything inside), `sort, page`, and `poly` (encoded polyline, ≤ 100 corners, must not cross itself).
 - `POST /api/v1/map/points` with `{ polygon: GeoJSON, ...filters }` for draw-to-search.
+- `GET /api/v1/map/groups/:groupId?<the same filters>&lang=` → a building's matching published units, used by the building preview, the building card and the listing page's section:
+  - **Response:** `{groupId, areaName, units: [{id, slug, propertyType, listingType, price, currency, rentPeriod, floorNumber, bedrooms, bathrooms, areaSqm, thumbnailUrl}], total, page, pageSize}`.
+  - **Order and paging:** by floor (unknown last), then price; 20 per page.
+  - **Limits:** the same rate-limit bucket as `/map/points`.
+  - **404** when the building has no published unit, or its country is not active.
+- `GET /api/v1/listings` cards: a building with 2+ matching units is **one card** (with `building: {groupId, count, unitTypes, minPrice, rentPeriod, thumbnailUrl}`), placed by its best unit under the sort. `total` counts units; `cards` counts cards for the paging.
 - `GET /api/v1/listings?country=JO&bbox=...|polygon=...&<filters>&sort=&page=&pageSize=20` → result cards (cover thumb, title, price, type, property type, area name, beds, baths, area_sqm).
 - Spatial predicates: the map view `bbox` is a **flat lng/lat rectangle**, `display_point::geometry && ST_MakeEnvelope(..., 4326)`. That is the rectangle the map shows and the client counts pins in; a geography envelope has great-circle edges and disagreed with the pins on wide views. Drawn areas use `ST_Covers(polygon, display_point)`. Only `status = 'published'`.
 
@@ -519,6 +547,8 @@ One back office for both roles; **supervisors see only their scope**, the super_
 ## 10. Property detail page
 
 Gallery (thumbnail strip + lightbox), title, price (+ price per m²; optional **≈ conversion** into the visitor's display currency, §24), property type and listing type badges, breadcrumb from the admin area hierarchy (country › governorate › city › area) plus the `public` address fields (§4.3), features grid, amenity chips, description, map (approximate circle — never a pin), **contact: the supervisor's work mobile** (call / WhatsApp, §8), favorite toggle, share (copy link + WhatsApp share), view count, owner/agent card (first name only for individual owners; name, company + verified badge for agents — **no phone**), similar listings (same property type and listing type, nearest 4 within 5 km via `ST_DWithin`, else same city).
+
+**Other units in this building** (§4.3): "شقق أخرى معروضة في نفس العمارة" / "Other apartments listed in this building" ("وحدات أخرى…" / "Other units…" when the types are mixed). At most 6 rows (this listing excluded), each with floor, bedrooms, m², price and type tag, linking to its page, plus "show all on the map" with the total. The approximate-area circle is 150 m.
 
 Added by the business model v2:
 - **Send an enquiry** and **request a viewing** (logged-in users; §22).
@@ -802,6 +832,7 @@ Implemented **after M-arch, before 7g**, one PR per phase. Each PR has before/af
   - **Map interactions:** one preview card instead of popups; card ↔ pin hover sync (120 ms); draw-area and "search as I move" in one centred pill; the legend collapsed; the province as a breadcrumb; "No paid ranking" as one calm line; a 2 px progress line.
   - **Mobile:** the bottom sheet (peek 96, half 352, full; 280 ms spring).
   - **States and basemap:** empty and error states as designed; a custom MapLibre style from the `map-*` tokens on OpenFreeMap tiles.
+  - **Buildings** (§4.3, §5.2): restyle the building pin, the building preview and the building card to the design (built functionally with the buildings change).
 - **UI-3 Listing, wizard and login:**
   - the price indicator (icon + text + 3-bar confidence; the marker animates once);
   - the "زارها مندوب Aqarest / Visited by an Aqarest supervisor" badge (§22.4);
