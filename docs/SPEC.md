@@ -305,7 +305,7 @@ Visitors (not logged in) can browse the map, view listings, call the listing's s
 
 **Risk flags (milestone 7e-risk):** staff-only checks on a listing live in `listing_risk_flags` (§31); `needs_location_review` and `needs_type_review` move there (§31.2).
 
-**System:** `status`, `status_reason` (rejection or return reason; replaces `rejection_reason`), `is_featured`, `featured_requested_at`, `view_count`, `slug`, `published_at`, `created_at`, `updated_at`, `needs_location_review bool`, `close_reason ENUM[via_aqar, elsewhere, unavailable] nullable` and `closed_at` (why and when a published/reserved listing was taken off the market, §4.2).
+**System:** `status`, `status_reason` (rejection or return reason; replaces `rejection_reason`), `view_count`, `slug`, `published_at`, `created_at`, `updated_at`, `needs_location_review bool`, `close_reason ENUM[via_aqar, elsewhere, unavailable] nullable` and `closed_at` (why and when a published/reserved listing was taken off the market, §4.2).
 
 ### 4.2 Status (single vocabulary — use these exact values everywhere)
 
@@ -369,7 +369,7 @@ Up to 20 per listing; **at least 1 photo is required to submit, except for land*
 - **Jump to location = area filter:** choosing a governorate/city in the jump dropdowns, the "only in" area select of the filters, or an area suggestion in the search bar (§5.6) sets the **area filter** (`area=<admin_area id>` in the URL) **and** fits the map to the area's bounds. While an area is set, the list, the count and the pins include only listings whose `admin_area` is that area or a descendant — listings outside it are hidden even inside the viewport; with "search as I move" on, results = area ∩ viewport. The area shows as a removable chip next to the search bar ("الزرقاء ×"); removing it clears `area=` and returns to viewport results. The URL is the single source of truth: the dropdowns, the filters' area select and the chip all reflect `area=` ("All governorates" clears it, "All cities" keeps only the governorate). The selected area's outline stays highlighted (primary, 2 px, 8 % fill). A link with `area=` and no map position opens fitted to the area. Clicking an area outline on the map stays zoom-only (no filter), so drill-down browsing still works. No external geocoding API in phase 1.
 - **Drill-down:** area outlines and labels appear by level as the user zooms in (each level's `map_min_zoom`, §2.3) — cities first, then neighbourhoods. The full address path of the area in view (country › governorate › city › area) is shown and updates while drilling down: it is the path of the deepest area containing the map centre among the levels visible at the current zoom; each part zooms back out to that area. Clicking an area zooms to it. **Breadcrumb loading:** the newest map move wins (older requests are aborted, and a late reply is ignored); a 429 from `/areas/at` retries after `Retry-After`; during that wait and on any other error only the country is shown, never a stale area.
 - **Basemap & credit:** OpenFreeMap `positron` (light, default theme) and `dark` — both muted so the pins stand out, with water and green areas softly tinted (§14); switching theme swaps the basemap. "© OpenStreetMap contributors" (linked to the OSM copyright page) is always visible next to OpenFreeMap's own credit, never collapsed.
-- **Pins:** price label in short form (`85K`, `1.2M`, `450/mo`) on a callout with a pointer tail, colour by listing type — sale `#A32A44`, rent `#1D6A9E` (white labels), exchange `#F2A93B` (dark ink) (§14) — white 2px outline and soft shadow; the hovered pin grows slightly; featured listings get an amber ring.
+- **Pins:** price label in short form (`85K`, `1.2M`, `450/mo`) on a callout with a pointer tail, in the listing-type colours and shapes of §14.3 (`type-sale`, `type-rent`, `type-exchange`; labels in the matching `on-*` token) with a 2px outline (`ink` on amber) and a soft shadow; every listing gets the same pin, and only the hovered/selected pin grows slightly and is drawn on top.
 - **Clustering:** MapLibre GeoJSON source with `cluster: true`; cluster bubbles in the primary colour with a white count and halo, sized by count, darker on hover; click zooms in.
 - Result count always visible ("124 عقار في هذه المنطقة").
 
@@ -377,7 +377,7 @@ Up to 20 per listing; **at least 1 photo is required to submit, except for land*
 Listing type, **property group** (chips) and **property types** within the group (multi-select), price range, area range, bedrooms (multi), bathrooms (min), amenities (pool, parking, garden, elevator, furnished), max property age, governorate/city. Added later, each in the shared search schema and behind its feature flag (§32): **"visited"** (listings with a current visit badge, milestone 9, §22.4), **nearby places** (a school, mosque, hospital or supermarket within a chosen distance, milestone 12c, §35; hidden or with a warning where coverage is weak) and the **removable chips** that natural-language search extracts (milestone 4c, §36). Sort (list only): newest, price ↑, price ↓, most viewed, price per m² ↑.
 
 ### 5.4 API
-- `GET /api/v1/map/points?country=JO&bbox=minLng,minLat,maxLng,maxLat&<filters>` → GeoJSON `FeatureCollection` of `display_point`s with minimal properties `{id, price, currency, listing_type, rent_period, property_type, is_featured}` (`rent_period` for the "450/mo" label). Cap 3,000 features; if exceeded return `truncated: true` and the client shows "zoom in to see all". **Rate limit: 60/min per IP, separate from (not counted in) the general 100/min.**
+- `GET /api/v1/map/points?country=JO&bbox=minLng,minLat,maxLng,maxLat&<filters>` → GeoJSON `FeatureCollection` of `display_point`s with minimal properties `{id, price, currency, listing_type, rent_period, property_type}` (`rent_period` for the "450/mo" label), ordered by `published_at` desc then `id` desc. Cap 3,000 features; if exceeded return `truncated: true` and the client shows "zoom in to see all". **Rate limit: 60/min per IP, separate from (not counted in) the general 100/min.**
 - `GET /api/v1/areas/tree?country=JO` → area levels with their `map_min_zoom` and the first two levels' areas with bounds (jump-to dropdowns). `GET /api/v1/areas/outlines?country=JO&level=` → that level's boundaries simplified for display (cached; label point and bounds per area). `GET /api/v1/areas/at?country=JO&lng=&lat=&z=` → address path at a point for a zoom.
 - Search state (URL, page loader and API share one Zod schema, `app/shared/schemas/mapSearch.ts`): `type, g` (property group), `pt` (property types, list; types outside `g` are dropped; links with the old `cat=` are read and rewritten as `g`/`pt`), `minPrice, maxPrice, minArea, maxArea, beds` (list; `5` = 5+), `baths` (min), `amen` (`pool, parking, garden, elevator, furnished`), `maxAge, area` (governorate/city id, includes everything inside), `sort, page`, and `poly` (encoded polyline, ≤ 100 corners, must not cross itself).
 - `POST /api/v1/map/points` with `{ polygon: GeoJSON, ...filters }` for draw-to-search.
@@ -569,8 +569,8 @@ Offers moved into phase 1 (§21). Larger later-phase items are in §27 (and fina
 - **Interest:** "أبدي اهتمامك" once per user per listing (`property_interests` table); owner sees count.
 - **Real-time notifications:** live updates over socket.io (room `user:{id}`) and new comment/reply triggers. Phase 1 already has the in-app bell and history (milestone 7b), the channel layer, saved searches and alerts (milestone 8, §33) and email (milestone 15).
 - **Price history** (`price_history` table, written from phase 1 on so history exists).
-- **Analytics charts**, boundary editor (super_admin), featured-listing billing, Gulf country activation. (Nearby places are phase 1, milestone 12c, §35, with no place markers on the map; price insights are the §28.2 indicators, milestone 12b; heat maps are milestone 12d, §28.10.)
-- **Home / discovery page:** featured carousel, category shortcuts, recently viewed and nearby listings, all linking into the map.
+- **Analytics charts**, boundary editor (super_admin), Gulf country activation. (Nearby places are phase 1, milestone 12c, §35, with no place markers on the map; price insights are the §28.2 indicators, milestone 12b; heat maps are milestone 12d, §28.10.)
+- **Home / discovery page:** recently published listings (newest first, the same rules for everyone), category shortcuts, recently viewed and nearby listings, all linking into the map.
 - **Bulk upload for agents:** CSV import with a validation report; listings are created as `pending`.
 - **Follow agents/companies:** followers are notified of new listings.
 - **Broadcasts** by the super_admin, targeted by role, country/city and category.
@@ -725,7 +725,7 @@ Offers moved into phase 1 (§21). Larger later-phase items are in §27 (and fina
 - **No ribbons, stars, gold, glows or larger cards for any listing.** No "featured" styling and no paid ranking: no package, subscription or entitlement changes search ranking, pin prominence or visibility (§38.5).
 - **The verified badge is identical for every reviewed listing**, so it can never read as a paid upgrade.
 - **Listing types are told apart by shape, icon and label**, with colour as a third cue.
-- **Still in the code until UI-1 / UI-2:** the amber ring on featured pins and the "مميّز / Featured" card badge (from `is_featured`, §4.1). They contradict this rule and are removed by UI-1 (cards) and UI-2 (pins). Whether `is_featured` itself stays is decided then.
+- **Featured listings: removed (neutrality PR).** The `is_featured` flag, its ordering of the map points, the pins drawn on top, the amber pin ring and the "مميّز / Featured" badge are gone (migration `20261209000100_drop_featured`).
 
 ### 14.5 Accessibility
 - WCAG AA:
@@ -1957,6 +1957,7 @@ Paid packages give a user or an organization **entitlements**: the right to use 
 
 ### 38.5 Neutrality (unchanged rule)
 - **No feature, package or subscription may change search ranking, pin prominence or a listing's visibility to the public.**
+- **There is no featured, promoted, boosted or sponsored listing state of any kind; ordering is by the user's chosen sort only.** `server/services/neutrality.test.ts` fails if such a field appears in the search or listing DTOs or is used to order results.
 - The only visibility effect is the lister's own short-term listings being hidden when their package lapses or is over its limit (§19.3). That is a missing payment, not a ranking.
 - **A test fails if an entitlement key, or the entitlement service, is used in the search and ranking code** (the search & map module, and the listing order of the map and list).
 
