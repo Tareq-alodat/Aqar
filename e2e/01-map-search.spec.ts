@@ -62,13 +62,13 @@ test("near me: outside the active countries, and near and an area exclude each o
   await context.grantPermissions(["geolocation"]);
   const nearMe = page.locator("button:visible", { hasText: /^Near me$/ }).first();
 
-  // In Kuwait (not active): no near, and a message naming where AQAR is available.
+  // In Kuwait (not active): no near, and a message naming where Aqarest is available.
   await context.setGeolocation({ longitude: 48.039, latitude: 29.34 });
   await page.goto("/en/jo/map");
   await waitForMap(page);
   await nearMe.click();
   const message = page.getByTestId("near-unavailable");
-  await expect(message).toContainText("AQAR isn't available where you are yet — currently in: Jordan");
+  await expect(message).toContainText("Aqarest isn't available where you are yet — currently in: Jordan");
   await expect(message.getByRole("link", { name: "Open the Jordan map" })).toBeVisible();
   expect(new URL(page.url()).searchParams.get("near")).toBeNull();
 
@@ -77,7 +77,7 @@ test("near me: outside the active countries, and near and an area exclude each o
   const errors: string[] = [];
   page.on("console", (m) => void (m.type() === "error" && errors.push(m.text())));
   await page.goto("/ar/jo/map?near=48.039,29.34");
-  await expect(page.getByTestId("near-unavailable")).toContainText("عقار غير متاح في موقعك بعد — المتاح حالياً: الأردن");
+  await expect(page.getByTestId("near-unavailable")).toContainText("\u2068Aqarest\u2069 غير متاح في موقعك بعد — المتاح حالياً: الأردن");
   await expect.poll(() => new URL(page.url()).searchParams.get("near")).toBeNull();
   await page.waitForLoadState("networkidle").catch(() => undefined);
   expect(errors).toEqual([]);
