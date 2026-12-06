@@ -1,6 +1,6 @@
 # AQAR modules — modular monolith plan (milestone M-arch)
 
-**Status: approved (decisions in §8). Moves in progress, one PR at a time (§7). Done: 0a (tooling), 0b-1 (server kernel `server/kernel/` with its entry, composition root `server/app/`), 0b-2 (app kernel `app/kernel/` with its entries `index.ts` / `shared.ts` / `index.server.ts` / `map.ts` (plus `phone.ts`, the phone field, added with the phone-countries fix), `RootData`, the notification-kind registry; kernel-imports-module 0).** SPEC §15 summarises it; §18 schedules M-arch first.
+**Status: approved (decisions in §8). Moves in progress, one PR at a time (§7). Done: 0a (tooling), 0b-1 (server kernel `server/kernel/` with its entry, composition root `server/app/`), 0b-2 (app kernel `app/kernel/` with its entries `index.ts` / `shared.ts` / `index.server.ts` / `map.ts` (plus `phone.ts`, the phone field, added with the phone-countries fix), `RootData`, the notification-kind registry; kernel-imports-module 0), 1 (intelligence: `server/modules/intelligence/` with its entry and the snapshot tests).** SPEC §15 summarises it; §18 schedules M-arch first.
 
 **Goal:** one server and one database, split into **modules with strict boundaries**, so that a change in one module can't break another and each module is tested on its own. No microservices, no second database, no message broker: the same Express process, the same PostgreSQL, the same deployment (SPEC §0).
 
@@ -128,7 +128,7 @@ Offers, deals and stages, commission rules, collections, subscriptions, the term
 
 Snapshots, baselines, reference deals, indicators, methodology, heat-map data.
 
-- **Today:** migration `…_listing_indicator_snapshots` (#34; trigger only, no service yet); `docs/intelligence/*.csv`.
+- **Today:** `server/modules/intelligence/index.ts` (the entry, nothing exported yet) and `indicatorSnapshots.db.test.ts`; migration `…_listing_indicator_snapshots` (#34; trigger only, no service yet; migrations stay in the kernel's folder); `docs/intelligence/*.csv` (data for 12b).
 - **Tables:** `listing_indicator_snapshots`; later `area_indicator_snapshots`, `market_baselines`, `market_series`, `market_transactions`, `market_transaction_batches`, `partner_offices`.
 - **Later:** 12a, 12b, 12d.
 

@@ -1,0 +1,4 @@
+## M-arch move 1: intelligence; legal settings per country in the spec (2026-12-06)
+
+- **Spec (docs only):** each country's legal settings (legal name ar/en, CR number, tax number, sales-tax registration, DLS/real-estate licence number, country-specific items) are stored per country in the database, edited only by the super_admin with a reason, audited, with history. In milestone 7g Jordan's `COMPANY_*` env values are copied once by a migration and the variables are removed; the launch guard and the country readiness checklist check every active country's record; the footer and invoices read them per country (SPEC §2.1, §19.6, §20, 7g).
+- **Module move (no behaviour change):** the intelligence module gets its folder and entry, `server/modules/intelligence/index.ts` (nothing exported yet), and its test `indicatorSnapshots.db.test.ts` moves there (codemod). The module map lists the folder and the entry. Architecture counts unchanged (intelligence had none).

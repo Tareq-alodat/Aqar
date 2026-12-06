@@ -141,7 +141,7 @@ export const AREAS: Array<[Area, ModuleDef]> = [
       tables: ["properties", "property_images", "property_identifiers", "property_identifier_dls_checks", "price_history", "property_views", "saved_properties", "contact_numbers"],
     },
   ],
-  ["intelligence", { paths: [], entries: [], tables: ["listing_indicator_snapshots"] }],
+  ["intelligence", { paths: [re("^(server|app)/modules/intelligence/")], entries: ["server/modules/intelligence/index.ts"], tables: ["listing_indicator_snapshots"] }],
   ["content", { paths: [re("^app/routes/(terms-commission|home|lang-home)\\.tsx$"), re("^app/components/legal/(?!CompanyLegalDetails)"), re("^app/shared/legal/")], entries: [], tables: [] }],
   ["risk", { paths: [], entries: [], tables: [] }],
   ["enquiries", { paths: [], entries: [], tables: [] }],
