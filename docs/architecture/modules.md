@@ -1,4 +1,4 @@
-# AQAR modules — modular monolith plan (milestone M-arch)
+# Aqarest modules — modular monolith plan (milestone M-arch)
 
 **Status: approved (decisions in §8). Moves in progress, one PR at a time (§7). Done: 0a (tooling), 0b-1 (server kernel `server/kernel/` with its entry, composition root `server/app/`), 0b-2 (app kernel `app/kernel/` with its entries `index.ts` / `shared.ts` / `index.server.ts` / `map.ts` (plus `phone.ts`, the phone field, added with the phone-countries fix), `RootData`, the notification-kind registry; kernel-imports-module 0), 1 (intelligence: `server/modules/intelligence/` with its entry and the snapshot tests), 2 (organizations & licences: today's agents files in `server/modules/organizations/` and `app/modules/organizations/`, entries `index.ts` / `shared.ts` / `index.server.ts`, its own back-office router).** SPEC §15 summarises it; §18 schedules M-arch first.
 
