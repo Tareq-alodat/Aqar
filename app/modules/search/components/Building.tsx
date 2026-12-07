@@ -6,7 +6,7 @@ import type { ListingType } from "~/kernel/shared";
 import type { SearchFilters } from "~/modules/search/schemas/mapSearch";
 import { useMapUi } from "~/modules/search/mapUiStore";
 import { fetchBuilding } from "./api";
-import { buildingCount, floorLabel } from "./buildingLabel";
+import { buildingCount, buildingPinLabel, floorLabel } from "./buildingLabel";
 import type { BuildingUnit, BuildingView, ListingCard } from "./types";
 
 /**
@@ -133,55 +133,62 @@ export function BuildingPreview({ filters, q, currencyDecimals }: { filters: Sea
 }
 
 /**
- * A building in the results list (2+ matching units): "3 شقق في عمارة واحدة · عبدون", "من 85K" and the photo of the
- * cheapest matching unit. It expands in place to the unit rows; hovering it highlights the building pin.
+ * A building in the results list (2+ matching units, SPEC §5.4): the same size, photo and layout as every other
+ * result card, and a stack look (a second outline behind it, offset toward the inline end) plus a small badge
+ * "3 شقق · من 85K" as its only difference. Collapsed until the user opens it; the unit rows then show below the
+ * card in place. Hovering it highlights the building pin.
  */
 export function BuildingCard({ item, filters, q, currencyDecimals, active }: { item: ListingCard; filters: SearchFilters; q: string | undefined; currencyDecimals: number; active: boolean }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
   const b = item.building!;
+  const open = useMapUi((s) => s.expandedGroupId === b.groupId);
+  const toggleExpanded = useMapUi((s) => s.toggleExpanded);
   const result = useBuildingUnits(open ? b.groupId : null, filters, q);
   const setHoveredGroup = useMapUi((s) => s.setHoveredGroup);
   const title = t("building.cardTitle", { units: buildingCount(t, b.count, b.unitTypes) });
   return (
-    <article
-      data-group-id={b.groupId}
-      onMouseEnter={() => setHoveredGroup(b.groupId)}
-      onMouseLeave={() => setHoveredGroup(null)}
-      className={`flex flex-col overflow-hidden rounded-xl border bg-card shadow-card transition-shadow duration-150 hover:shadow-card-hover ${active ? "border-primary-text ring-1 ring-primary-text" : "border-border"}`}
-    >
-      <div className="relative aspect-[4/3] w-full bg-surface">
-        {b.thumbnailUrl ? (
-          <img src={b.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
-        ) : (
-          <div className="flex size-full items-center justify-center text-muted">
-            <Building2 aria-hidden="true" className="size-14" strokeWidth={1.5} />
-          </div>
-        )}
-        <span className="absolute end-2 top-2 flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs font-semibold text-foreground shadow-sm">
-          <Building2 aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
-          {buildingCount(t, b.count, b.unitTypes)}
-        </span>
-      </div>
-      <div className="flex flex-col gap-1 p-3">
-        {b.minPrice !== null && <p className="text-lg font-bold text-foreground tabular-nums">{t("building.from", { price: shortPrice(b.minPrice, b.rentPeriod, t) })}</p>}
-        <h3 className="text-sm font-semibold">{title}</h3>
-        {item.areaName && <p className="text-xs text-muted">{item.areaName}</p>}
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
-          className="mt-1 flex items-center gap-1 self-start rounded text-sm font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {open ? <ChevronUp aria-hidden="true" className="size-4" /> : <ChevronDown aria-hidden="true" className="size-4" />}
-          {open ? t("building.hideUnits") : t("building.showUnits")}
-        </button>
-        {open && (
-          <div className="flex flex-col">
-            <UnitsBody result={result} currencyDecimals={currencyDecimals} />
-          </div>
-        )}
-      </div>
-    </article>
+    <div data-building-card className="relative isolate">
+      {/* The stack layer: the card's own box shifted a few pixels toward the inline end and down (logical: it mirrors in /ar). */}
+      <span aria-hidden="true" data-building-stack className="absolute -bottom-1.5 -end-1.5 start-1.5 top-1.5 -z-10 rounded-xl border border-border bg-card" />
+      <article
+        data-group-id={b.groupId}
+        onMouseEnter={() => setHoveredGroup(b.groupId)}
+        onMouseLeave={() => setHoveredGroup(null)}
+        className={`group relative flex flex-col overflow-hidden rounded-xl border bg-card shadow-card transition duration-200 hover:shadow-card-hover ${active ? "border-primary-text ring-1 ring-primary-text" : "border-border"}`}
+      >
+        <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-surface">
+          {b.thumbnailUrl ? (
+            <img src={b.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
+          ) : (
+            <div className="flex size-full items-center justify-center text-muted">
+              <Building2 aria-hidden="true" className="size-14" strokeWidth={1.5} />
+            </div>
+          )}
+          <span className="absolute end-2 top-2 flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs font-semibold text-foreground shadow-sm">
+            <Building2 aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
+            {buildingPinLabel(t, b.count, b.unitTypes, b.minPrice, b.rentPeriod)}
+          </span>
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-1 p-3">
+          <p className="text-lg font-bold text-foreground tabular-nums">{b.minPrice !== null ? t("building.from", { price: shortPrice(b.minPrice, b.rentPeriod, t) }) : "\u00a0"}</p>
+          <h3 className="line-clamp-2 text-sm font-semibold">{title}</h3>
+          <p className="truncate text-xs text-muted">{item.areaName ?? "\u00a0"}</p>
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => toggleExpanded(b.groupId)}
+            className="mt-1 flex items-center gap-1 self-start rounded text-xs font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {open ? <ChevronUp aria-hidden="true" className="size-4" /> : <ChevronDown aria-hidden="true" className="size-4" />}
+            {open ? t("building.hideUnits") : t("building.showUnits")}
+          </button>
+        </div>
+      </article>
+      {open && (
+        <div data-building-units-panel className="mt-3 flex flex-col rounded-xl border border-border bg-card p-1">
+          <UnitsBody result={result} currencyDecimals={currencyDecimals} />
+        </div>
+      )}
+    </div>
   );
 }

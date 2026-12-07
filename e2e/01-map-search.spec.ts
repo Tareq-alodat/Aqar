@@ -122,3 +122,23 @@ test("near me: outside the active countries, and near and an area exclude each o
   await page.waitForURL((u) => !u.searchParams.has("minPrice"));
   expect(new URL(page.url()).searchParams.get("near")).toBe("35.91,31.95");
 });
+
+test("building card: the size of a normal card, collapsed, opens only on its toggle", async ({ page }) => {
+  await page.goto("/ar/jo/map");
+  await waitForMap(page);
+  const building = page.locator("article[data-group-id]:visible").first();
+  const single = page.locator("article[data-listing-id]:visible").first();
+  await building.scrollIntoViewIfNeeded();
+  // Collapsed by default, and the same width and photo size as a single listing's card.
+  await expect(page.locator("[data-building-units]:visible")).toHaveCount(0);
+  const [b, s] = [await building.boundingBox(), await single.boundingBox()];
+  expect(Math.abs(b!.width - s!.width)).toBeLessThan(2);
+  const [bi, si] = [await building.locator("div.aspect-\\[4\\/3\\]").boundingBox(), await single.locator("div.aspect-\\[4\\/3\\]").boundingBox()];
+  expect(Math.abs(bi!.height - si!.height)).toBeLessThan(2);
+  // The toggle opens the unit rows below the card in place; a second click closes them.
+  const toggle = building.getByRole("button", { expanded: false });
+  await toggle.click();
+  await expect(page.locator("[data-building-units]:visible")).toHaveCount(1);
+  await building.getByRole("button", { expanded: true }).click();
+  await expect(page.locator("[data-building-units]:visible")).toHaveCount(0);
+});
