@@ -2,6 +2,7 @@ import type { Knex } from "knex";
 import { OPEN_LISTING_STATUSES } from "../../../../app/kernel/shared";
 import { AUTO_REASONS, LISTING_COLUMNS, setAssignee, type ListingRow } from "./assignmentService";
 import { recordAudit } from "../../../kernel";
+import { markOverdueReassigned, markReviewReminded } from "../../listings";
 import { runLicenseReminders } from "../../organizations";
 import { notify } from "../../../kernel";
 import { canBeAssigned, findAssignee, isAreaInScope, LEAVE_TIME_ZONE, supervisorAvailability, type Actor, type Availability } from "../../../kernel";
@@ -300,15 +301,14 @@ export async function runAvailabilityJob(db: Knex): Promise<JobResult> {
     }
 
     // 2. Reminders at 1× the deadline.
-    const due = (
-      await trx.raw<{ rows: Array<{ id: number; assigned_supervisor_id: number | null; title_ar: string | null; title_en: string | null }> }>(
-        `UPDATE properties p SET review_reminded_at = now()
-           FROM countries c
-          WHERE c.code = p.country_code AND p.status = 'pending' AND p.review_reminded_at IS NULL
-            AND p.review_started_at <= now() - make_interval(hours => c.review_deadline_hours)
-          RETURNING p.id, p.assigned_supervisor_id, p.title_ar, p.title_en`,
-      )
-    ).rows;
+    const dueIds = (await trx("properties as p")
+      .join("countries as c", "c.code", "p.country_code")
+      .where("p.status", "pending")
+      .whereNull("p.review_reminded_at")
+      .whereRaw("p.review_started_at <= now() - make_interval(hours => c.review_deadline_hours)")
+      .orderBy("p.id")
+      .pluck("p.id")) as number[];
+    const due = await markReviewReminded(trx, dueIds);
     if (due.length) {
       const admins = (await trx("users").where({ role: "super_admin", status: "active" }).pluck("id")) as number[];
       for (const l of due) {
@@ -339,7 +339,7 @@ export async function runAvailabilityJob(db: Knex): Promise<JobResult> {
         result.reassigned++;
         if (to !== null) await notify(trx, to, "review_reassigned", { type: "listing", id: row.id }, { listingId: row.id, titleAr: row.title_ar, titleEn: row.title_en });
       }
-      await trx("properties").where({ id: row.id }).update({ overdue_reassigned_at: trx.fn.now() });
+      await markOverdueReassigned(trx, row.id);
     }
 
     // 4. Office licence reminders (SPEC §3, §26): every 2 days from 7 days before expiry to the end of the grace period.
