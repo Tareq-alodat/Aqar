@@ -254,6 +254,7 @@ export const TESTS: Record<Area, string[]> = {
     "eslint-rules/no-physical-direction.test.ts",
     "eslint-rules/table-ownership.test.ts",
     "scripts/architecture/check.test.ts",
+    "scripts/cloud/sessionStart.test.ts",
     "scripts/changelog.test.ts",
     "scripts/generate-icons.test.ts",
     "scripts/serverOnly.test.ts",

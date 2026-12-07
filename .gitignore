@@ -26,7 +26,10 @@ npm-debug.log*
 Thumbs.db
 
 # Claude Code worktrees
-.claude/worktrees/
+# Claude Code: only the shared project settings (.claude/settings.json, the cloud SessionStart hook) are
+# committed; local settings, worktrees and other local files stay out.
+.claude/*
+!.claude/settings.json
 
 # Playwright (npm run test:e2e)
 playwright-report/
