@@ -2101,4 +2101,9 @@ The 2026-12 market review compared Aqarest with other property sites. Its outcom
 | Item | Reason |
 |---|---|
 | Featured, promoted, boosted or sponsored listings, and any paid ranking or pin prominence | breaks the neutrality rule (§14.4, §38.5); guarded by `server/services/neutrality.test.ts` |
-| A paid routing, directions or map API for travel times | §0: all software free and open source; routing is self-hosted instead (§35.1) |
+| Paid placement of agents or offices on maps or in search results | the same neutrality rule: no payment changes ranking, pin prominence or visibility |
+| Third-party ad banners on listing pages and the map | the product is free of ads and of paid third-party services (§0) |
+| Selling or sharing users' contact data as leads | privacy and trust (CLAUDE.md rules 1 and 2, §8); contact details are never shared outside the supervisor service |
+| Paid routing or geocoding APIs | free and open-source software only (§0); routing is self-hosted instead (§35.1) |
+| Automatic price valuations shown as a fact | Aqarest shows real data (the asking-price history and trend, §28.2, milestone 12b) and ranges labelled "reference estimate, not an official valuation", never a single guessed price presented as the value |
+| The exact address or point of a unit on the map for listings of type "unit" | breaks the building privacy rule (§4.3): units in one building share the building's approximate point |
