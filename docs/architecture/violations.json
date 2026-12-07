@@ -1,5 +1,5 @@
 {
-  "note": "Counts may only go down (npm run check:architecture -- --update). See docs/architecture/modules.md §5.",
+  "note": "The allow-list of known violations; it may only shrink (npm run check:architecture -- --update refuses to add). See docs/architecture/modules.md §5.",
   "counts": {
     "deep-import": {
       "moderation": 1,
@@ -17,6 +17,74 @@
     },
     "module-cycle": {
       "all": 1
+    }
+  },
+  "allowed": {
+    "deep-import": {
+      "app/modules/moderation/routes/backoffice-listing.tsx -> app/modules/listings/components/form/PinMap.tsx [listings]": 1,
+      "app/root.tsx -> app/app.css [kernel]": 1
+    },
+    "kernel-imports-module": {},
+    "server-imports-app": {},
+    "table-ownership": {
+      "server/kernel/services/authService.ts users [identity]": 9,
+      "server/kernel/services/scopeService.ts admin_areas [geo]": 8,
+      "server/kernel/services/scopeService.ts supervisor_profiles [moderation]": 5,
+      "server/kernel/services/scopeService.ts users [identity]": 4,
+      "server/kernel/services/scopeService.ts properties [listings]": 3,
+      "server/kernel/services/scopeService.ts supervisor_leaves [moderation]": 2,
+      "server/kernel/services/scopeService.ts agent_applications [organizations]": 1,
+      "server/modules/identity/services/devQuickLoginService.ts supervisor_profiles [moderation]": 1,
+      "server/modules/identity/services/devQuickLoginService.ts supervisor_scopes [kernel]": 1,
+      "server/modules/identity/services/devQuickLoginService.ts admin_areas [geo]": 1,
+      "server/modules/identity/services/devQuickLoginService.ts supervisor_leaves [moderation]": 1,
+      "server/modules/identity/services/devQuickLoginService.ts properties [listings]": 1,
+      "server/modules/identity/services/devQuickLoginService.ts agent_applications [organizations]": 1,
+      "server/modules/listings/services/contactService.ts admin_areas [geo]": 2,
+      "server/modules/listings/services/dlsService.ts countries [kernel]": 3,
+      "server/modules/listings/services/dlsService.ts users [identity]": 1,
+      "server/modules/listings/services/identifierService.ts address_fields [geo]": 1,
+      "server/modules/listings/services/listingService.ts admin_areas [geo]": 6,
+      "server/modules/listings/services/listingService.ts countries [kernel]": 1,
+      "server/modules/listings/services/listingService.ts users [identity]": 1,
+      "server/modules/listings/services/listingService.ts companies [organizations]": 1,
+      "server/modules/listings/services/submissionService.ts users [identity]": 3,
+      "server/modules/listings/services/submissionService.ts admin_areas [geo]": 1,
+      "server/modules/moderation/services/assignmentService.ts properties [listings]": 5,
+      "server/modules/moderation/services/availabilityService.ts users [identity]": 6,
+      "server/modules/moderation/services/availabilityService.ts supervisor_scopes [kernel]": 1,
+      "server/modules/moderation/services/availabilityService.ts properties [listings]": 4,
+      "server/modules/moderation/services/availabilityService.ts countries [kernel]": 3,
+      "server/modules/moderation/services/moderationService.ts status_history [kernel]": 3,
+      "server/modules/moderation/services/moderationService.ts properties [listings]": 6,
+      "server/modules/moderation/services/moderationService.ts users [identity]": 9,
+      "server/modules/moderation/services/moderationService.ts countries [kernel]": 2,
+      "server/modules/moderation/services/moderationService.ts admin_areas [geo]": 1,
+      "server/modules/moderation/services/moderationService.ts property_images [listings]": 1,
+      "server/modules/moderation/services/moderationService.ts companies [organizations]": 1,
+      "server/modules/moderation/services/moderationService.ts audit_log [kernel]": 1,
+      "server/modules/moderation/services/staffEditService.ts properties [listings]": 5,
+      "server/modules/moderation/services/staffEditService.ts countries [kernel]": 1,
+      "server/modules/moderation/services/supervisorService.ts users [identity]": 5,
+      "server/modules/moderation/services/supervisorService.ts supervisor_scopes [kernel]": 4,
+      "server/modules/moderation/services/supervisorService.ts admin_areas [geo]": 4,
+      "server/modules/moderation/services/supervisorService.ts countries [kernel]": 1,
+      "server/modules/organizations/services/agentReviewService.ts users [identity]": 11,
+      "server/modules/organizations/services/agentReviewService.ts admin_areas [geo]": 5,
+      "server/modules/organizations/services/agentReviewService.ts status_history [kernel]": 1,
+      "server/modules/organizations/services/agentReviewService.ts audit_log [kernel]": 1,
+      "server/modules/organizations/services/agentReviewService.ts countries [kernel]": 1,
+      "server/modules/organizations/services/agentService.ts admin_areas [geo]": 3,
+      "server/modules/organizations/services/agentService.ts users [identity]": 4,
+      "server/modules/organizations/services/licenseService.ts admin_areas [geo]": 1,
+      "server/modules/organizations/services/licenseService.ts countries [kernel]": 2,
+      "server/modules/organizations/services/licenseService.ts users [identity]": 3,
+      "server/modules/search/services/searchService.ts admin_areas [geo]": 3,
+      "server/modules/search/services/searchService.ts properties [listings]": 3,
+      "server/modules/search/services/searchService.ts property_images [listings]": 1
+    },
+    "module-cycle": {
+      "listings <-> moderation <-> search": 1
     }
   }
 }

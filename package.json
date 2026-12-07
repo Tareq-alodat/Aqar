@@ -27,6 +27,7 @@
     "seed:fixture": "tsx scripts/build-seed-fixture.ts",
     "changelog:collect": "tsx scripts/changelog-collect.ts",
     "check:architecture": "tsx scripts/architecture/check.ts",
+    "check:architecture:bites": "tsx scripts/architecture/bite.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

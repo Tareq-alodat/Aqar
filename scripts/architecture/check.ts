@@ -1,10 +1,16 @@
 /**
- * `npm run check:architecture` (docs/architecture/modules.md §5): the module rules, counted per module and
- * compared with docs/architecture/violations.json. A count may go down, never up; CI fails on any increase.
- * After the last move PR every count is 0 and `--strict` makes any violation an error.
+ * `npm run check:architecture` (docs/architecture/modules.md §5): the module rules, compared with the allow-list
+ * docs/architecture/violations.json. It exits 1 (CI fails) on
+ *   - any violation that is not in the allow-list (`allowed`: one entry per import edge, per file+table use, per
+ *     module cycle), so fixing one violation never makes room for a new one elsewhere;
+ *   - any count above the allow-list in any module section (`counts`);
+ *   - a test file that is in no module's list or in several.
+ * Deep imports and module cycles are hard errors against the allow-list; a new kernel → module import is never
+ * allowed (the list holds none). A count may go down, never up. When the list is empty (`--strict`) any violation
+ * is an error and the file can be deleted.
  *
- *   npm run check:architecture                  # report + compare with the baseline (CI)
- *   npm run check:architecture -- --update      # write the current counts as the new baseline (only lower)
+ *   npm run check:architecture                  # report + compare with the allow-list (CI)
+ *   npm run check:architecture -- --update      # write the current violations as the new allow-list (only lower)
  *   npm run check:architecture -- --strict      # every rule is an error (after the last move)
  *   npm run check:architecture -- --graph       # the module graph as Mermaid
  *   npm run check:architecture -- --details     # every violation, file by file
@@ -22,6 +28,8 @@ import { findTableUses, tableRulesApply } from "./tables";
 export const CATEGORIES = ["deep-import", "kernel-imports-module", "server-imports-app", "table-ownership", "module-cycle"] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type Counts = Record<Category, Record<string, number>>;
+/** One entry per violation, without line numbers: `file table [owner]`, `from -> to [module]`, `a <-> b <-> c`. */
+export type Allowed = Record<Category, Record<string, number>>;
 
 export interface Edge {
   from: string;
@@ -31,6 +39,8 @@ export interface Edge {
 export interface Analysis {
   counts: Counts;
   details: Record<Category, string[]>;
+  /** The violations by identity (see `Allowed`), with how many times each occurs. */
+  keys: Allowed;
   /** module → module import counts (cross-module only; composition and tooling left out). */
   graph: Map<string, number>;
 }
@@ -83,9 +93,11 @@ function cycles(graph: Map<string, number>): string[][] {
 export function analyze(edges: Edge[], tableUses: Array<{ file: string; table: string; line: number }>): Analysis {
   const counts = Object.fromEntries(CATEGORIES.map((c) => [c, {}])) as Counts;
   const details = Object.fromEntries(CATEGORIES.map((c) => [c, [] as string[]])) as Record<Category, string[]>;
-  const add = (c: Category, area: string, detail: string) => {
+  const keys = Object.fromEntries(CATEGORIES.map((c) => [c, {}])) as Allowed;
+  const add = (c: Category, area: string, detail: string, key = detail) => {
     counts[c][area] = (counts[c][area] ?? 0) + 1;
     details[c].push(detail);
+    keys[c][key] = (keys[c][key] ?? 0) + 1;
   };
   const graph = new Map<string, number>();
 
@@ -111,9 +123,9 @@ export function analyze(edges: Edge[], tableUses: Array<{ file: string; table: s
     const area = areaOf(u.file);
     const owner = TABLE_OWNERS.get(u.table);
     if (!area || !owner || area === "tooling" || area === owner) continue;
-    add("table-ownership", area, `${u.file}:${u.line} ${u.table} [${owner}]`);
+    add("table-ownership", area, `${u.file}:${u.line} ${u.table} [${owner}]`, `${u.file} ${u.table} [${owner}]`);
   }
-  return { counts, details, graph };
+  return { counts, details, keys, graph };
 }
 
 /** Every test file is in exactly one TESTS list, and every listed file exists. */
@@ -144,7 +156,20 @@ export function regressions(current: Counts, baseline: Partial<Counts>): string[
   return out;
 }
 
+/** Violations that are not in the allow-list, or occur more often than it allows (a new import edge, a new table use, a new or bigger cycle). */
+export function newViolations(current: Allowed, allowed: Partial<Allowed> | undefined): string[] {
+  const out: string[] = [];
+  for (const c of CATEGORIES) {
+    for (const [key, n] of Object.entries(current[c])) {
+      const ok = allowed?.[c]?.[key] ?? 0;
+      if (n > ok) out.push(`new ${c}: ${key}${ok ? ` (${n} uses, ${ok} allowed)` : ""}`);
+    }
+  }
+  return out;
+}
+
 const BASELINE = path.join("docs", "architecture", "violations.json");
+const NOTE = "The allow-list of known violations; it may only shrink (npm run check:architecture -- --update refuses to add). See docs/architecture/modules.md §5.";
 
 async function edgesFromCruise(): Promise<Edge[]> {
   const result: IReporterOutput = await cruise(
@@ -201,29 +226,32 @@ async function main() {
     if (args.has("--details")) for (const d of analysis.details[c]) console.log(`    ${d}`);
   }
 
-  let baseline: Partial<Counts> = existsSync(BASELINE) ? (JSON.parse(readFileSync(BASELINE, "utf8")) as { counts: Partial<Counts> }).counts : {};
+  const stored = existsSync(BASELINE) ? (JSON.parse(readFileSync(BASELINE, "utf8")) as { counts?: Partial<Counts>; allowed?: Partial<Allowed> }) : {};
+  let baseline: Partial<Counts> = stored.counts ?? {};
+  let allowed: Partial<Allowed> | undefined = stored.allowed;
   if (args.has("--update")) {
-    const up = regressions(analysis.counts, baseline);
+    const up = [...regressions(analysis.counts, baseline), ...newViolations(analysis.keys, allowed)];
     if (up.length && existsSync(BASELINE) && !args.has("--allow-increase")) {
-      console.error(`Refusing to raise the baseline:\n  ${up.join("\n  ")}`);
+      console.error(`Refusing to raise the allow-list:\n  ${up.join("\n  ")}`);
       process.exit(1);
     }
-    writeFileSync(BASELINE, `${JSON.stringify({ note: "Counts may only go down (npm run check:architecture -- --update). See docs/architecture/modules.md §5.", counts: analysis.counts }, null, 2)}\n`);
-    console.log(`Baseline written: ${BASELINE}`);
+    writeFileSync(BASELINE, `${JSON.stringify({ note: NOTE, counts: analysis.counts, allowed: analysis.keys }, null, 2)}\n`);
+    console.log(`Allow-list written: ${BASELINE}`);
     baseline = analysis.counts;
+    allowed = analysis.keys;
   }
 
   const failures = [...testProblems];
   if (args.has("--strict")) {
     for (const c of CATEGORIES) for (const [a, n] of Object.entries(analysis.counts[c])) if (n > 0) failures.push(`${c} / ${a}: ${n}`);
   } else {
-    failures.push(...regressions(analysis.counts, baseline));
+    failures.push(...regressions(analysis.counts, baseline), ...newViolations(analysis.keys, allowed));
   }
   if (failures.length) {
     console.error(`\nArchitecture check failed:\n  ${failures.join("\n  ")}`);
     process.exit(1);
   }
-  console.log(args.has("--strict") ? "\nNo violations." : "\nNo count above the baseline (warnings only until the last move PR).");
+  console.log(args.has("--strict") ? "\nNo violations." : "\nNo violation outside the allow-list and no count above it.");
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyze, regressions, testAssignmentProblems, type Counts } from "./check";
+import { analyze, newViolations, regressions, testAssignmentProblems, type Counts, type Edge } from "./check";
 import { areaOf, testProjects, TESTS } from "./moduleMap";
 
 /** The architecture rules (docs/architecture/modules.md §3, §5) on hand-made edges. */
@@ -94,5 +94,48 @@ describe("baseline", () => {
     const all = Object.values(TESTS).flat();
     expect(testAssignmentProblems(all)).toEqual([]);
     expect(testAssignmentProblems([...all, "server/new.test.ts"])).toEqual(["test not in any module's list (scripts/architecture/moduleMap.ts TESTS): server/new.test.ts"]);
+  });
+});
+
+describe("allow-list", () => {
+  const edge = { from: "server/modules/moderation/services/moderationService.ts", to: "server/modules/listings/services/listingService.ts" };
+  const use = { file: "server/modules/search/services/searchService.ts", table: "properties", line: 3 };
+
+  it("accepts exactly the violations it lists, whatever their line numbers", () => {
+    const a = analyze([edge], [use]);
+    expect(newViolations(a.keys, a.keys)).toEqual([]);
+    const moved = analyze([edge], [{ ...use, line: 99 }]);
+    expect(newViolations(moved.keys, a.keys)).toEqual([]);
+  });
+
+  it("fails on a new violation even when the count stays the same (one fixed, another added)", () => {
+    const allowed = analyze([edge], []);
+    const swapped = analyze([{ from: "server/modules/search/services/searchService.ts", to: "server/modules/listings/services/listingService.ts" }], []);
+    expect(swapped.counts["deep-import"]).toEqual({ search: 1 });
+    expect(regressions(swapped.counts, { "deep-import": { moderation: 1, search: 1 } } as never)).toEqual([]);
+    expect(newViolations(swapped.keys, allowed.keys)).toEqual([expect.stringContaining("new deep-import: server/modules/search/services/searchService.ts")]);
+  });
+
+  it("fails on a new table-ownership site, and on one more use in a listed file and table", () => {
+    const allowed = analyze([], [use]);
+    expect(newViolations(analyze([], [use, { ...use, file: "server/modules/search/services/other.ts" }]).keys, allowed.keys)).toHaveLength(1);
+    expect(newViolations(analyze([], [use, { ...use, line: 8 }]).keys, allowed.keys)).toEqual([expect.stringContaining("(2 uses, 1 allowed)")]);
+  });
+
+  it("fails on a new kernel → module import and on a cycle that grows or appears", () => {
+    expect(newViolations(analyze([{ from: "server/kernel/services/auditService.ts", to: "server/modules/search/index.ts" }], []).keys, undefined)).toEqual([expect.stringContaining("new kernel-imports-module")]);
+    const two = (extra: Edge[]) => analyze([{ from: "server/modules/search/a.ts", to: "server/modules/listings/index.ts" }, { from: "server/modules/listings/b.ts", to: "server/modules/search/index.ts" }, ...extra], []);
+    const allowed = two([]);
+    expect(allowed.counts["module-cycle"]).toEqual({ all: 1 });
+    expect(newViolations(allowed.keys, allowed.keys)).toEqual([]);
+    const grown = two([{ from: "server/modules/identity/c.ts", to: "server/modules/search/index.ts" }, { from: "server/modules/listings/d.ts", to: "server/modules/identity/index.ts" }]);
+    expect(grown.counts["module-cycle"]).toEqual({ all: 1 }); // the count alone would not notice
+    expect(newViolations(grown.keys, allowed.keys).filter((m) => m.startsWith("new module-cycle"))).toHaveLength(1);
+  });
+
+  it("an empty or missing allow-list allows nothing", () => {
+    const a = analyze([edge], [use]);
+    expect(newViolations(a.keys, undefined)).toHaveLength(2);
+    expect(newViolations(a.keys, {})).toHaveLength(2);
   });
 });
