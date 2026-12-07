@@ -285,6 +285,12 @@ Visitors (not logged in) can browse the map, view listings, call the listing's s
 
 **Features:** `area_sqm`, `bedrooms`, `bathrooms`, `floors`, `floor_number`, `age_years`, `parking`, `garden`, `pool`, `elevator`, `furnished ENUM[yes, no, partial]`, `amenities text[]` (from a fixed tag list in i18n), and from milestone 12b the optional `finishing ENUM[super_deluxe, deluxe, standard, unfinished]` (exactly the values of the reference deals, §28.9, so the two data sets match) and `view` (a fixed list in i18n); both feed the value-range factors (§28.2). Which of them a listing has depends on its type (above).
 
+**Tenure, service charge and availability (market review; tenure and service charge come with 7g, `available_from` with 12e):** all optional, never required, and each type has them only where `app/shared/propertyTypes.ts` says so (like the other detail fields).
+- `tenure ENUM[freehold, leasehold, usufruct, other]` and, for `leasehold` / `usufruct`, `lease_years_remaining int nullable` (the wording and which values a country offers are per-country settings with the address fields, §2.3; a country that does not use a value hides it).
+- `service_charge numeric(14,3) nullable` with `service_charge_period ENUM[monthly, yearly]` (building maintenance, common areas, parking). **The currency is the listing's country currency** (CLAUDE.md rule 5), never an input; shown with the country's decimal count. It is a **description of a cost, not a price**: it never enters the asking price, the price per m², the indicators (§28) or the commission (§19).
+- `available_from date nullable` (milestone 12e, "coming soon", below).
+- All three are **public** listing fields (§10), edited by the lister in the wizard's details step, editable by staff like the other fields (§9, audited), and are **text-free** (no contact-masking question arises). They are **not search filters** in phase 1.
+
 **Location:** `point geography(Point,4326)` (true pin), `display_point geography(Point,4326)`, `location_precision` (no longer a user setting: always `approximate`, enforced by a CHECK; the column stays for compatibility), `admin_area_id FK`, `address jsonb` (typed address fields per §2.3; replaces `street_ar/en`), `country_code FK`. Unit identifiers live in `property_identifiers` (§2.4).
 
 **Contact:** `owner_phone_encrypted` (AES-256-GCM, pre-filled from the user's profile phone, editable per listing). The public contact is the **assigned supervisor's work mobile**; `contact_numbers` rows (including `scope = 'property'`) are the fallback (§8).
@@ -364,6 +370,7 @@ Built in 7b-2 (`availabilityService`; availability rules in `scopeService`): the
 ### 4.4 Images
 Up to 20 per listing; **at least 1 photo is required to submit, except for land** (optional, with a warning when there are none); first = cover; drag-and-drop reorder; jpg/png/webp, max 10 MB each; client-side resize before upload; server converts to WebP + thumbnail.
 `property_images (id, property_id FK, url, thumbnail_url, width, height, order_index, uploaded_at)` — cover = `order_index = 0`.
+**Floor plans (UI-3):** a lister may add up to **3 floor-plan images** per listing (same formats, size limit and pipeline as photos). They are stored in the same table with `kind ENUM[photo, floor_plan] DEFAULT 'photo'`, are **not counted in the 20-photo limit**, never become the cover and are **not** part of "at least 1 photo to submit". Staff review them with the photos; a plan that shows contact details is handled like any listing content (§8.1). Public output never includes a floor plan's original file name or metadata (images are re-encoded to WebP).
 
 ---
 
@@ -396,7 +403,7 @@ Up to 20 per listing; **at least 1 photo is required to submit, except for land*
 - Result count always visible ("124 عقار في هذه المنطقة").
 
 ### 5.3 Filters
-Listing type, **property group** (chips) and **property types** within the group (multi-select), price range, area range, bedrooms (multi), bathrooms (min), amenities (pool, parking, garden, elevator, furnished), max property age, governorate/city. Added later, each in the shared search schema and behind its feature flag (§32): **"visited"** (listings with a current visit badge, milestone 9, §22.4), **nearby places** (a school, mosque, hospital or supermarket within a chosen distance, milestone 12c, §35; hidden or with a warning where coverage is weak) and the **removable chips** that natural-language search extracts (milestone 4c, §36). Sort (list only): newest, price ↑, price ↓, most viewed, price per m² ↑.
+Listing type, **property group** (chips) and **property types** within the group (multi-select), price range, area range, bedrooms (multi), bathrooms (min), amenities (pool, parking, garden, elevator, furnished), max property age, governorate/city. Added later, each in the shared search schema and behind its feature flag (§32): **"visited"** (listings with a current visit badge, milestone 9, §22.4), **nearby places** (a school, mosque, hospital or supermarket within a chosen distance, milestone 12c, §35; hidden or with a warning where coverage is weak) and the **removable chips** that natural-language search extracts (milestone 4c, §36). Sort (list only): newest, price ↑, price ↓, most viewed, price per m² ↑. **From the market review (UI-2, §5.7):** a **price per m² range** (`ppm2Min`, `ppm2Max`) and a **price change** filter (`pc=reduced`, `pcDays=7|30|90`: listings whose asking price was lowered in the period), both in the shared search schema.
 
 ### 5.4 API
 - `GET /api/v1/map/points?country=JO&bbox=minLng,minLat,maxLng,maxLat&<filters>` → GeoJSON `FeatureCollection` of `display_point`s with minimal properties `{id, price, currency, listing_type, rent_period, property_type}` (`rent_period` for the "450/mo" label; plus `group_id` for a unit that is the only match in its building), ordered by `published_at` desc then `id` desc. **Buildings (§4.3):** one feature per building with 2+ matching published units, at its public point, with `{group_id, count (matching units), unit_types, listing_types, min_price, currency, rent_period (only when every matching unit is for rent with the same period)}`. `min_price` is the lowest **sale** price when any matching unit is for sale, else the lowest rent when every matching unit is for rent with the same period, else null: a sale price and a monthly rent are never compared and no numeric id. Never `point` or the building's anchor. Cap 3,000 features (a building counts once); if exceeded return `truncated: true` and the client shows "zoom in to see all". **Rate limit: 60/min per IP, separate from (not counted in) the general 100/min.**
@@ -435,6 +442,21 @@ GIST on `properties.display_point` and on `(display_point::geometry)` (the map v
 - **Constraint:** PostgreSQL only (built-in full-text search + `pg_trgm`); no Elasticsearch or other search server, and no paid search API.
 
 ---
+
+### 5.7 Additions from the market review (milestone UI-2 unless stated)
+Each item below keeps the neutrality rule (§14.4, §38.5): **results are ordered only by the user's chosen sort**, and none of these features reads a package, subscription or entitlement. Items that need data or code from a later milestone are **designed in UI-2 and hidden until that milestone ships** (no dead buttons, §32).
+- **Save search:** a "Save this search" button in the filter bar saves the current map state (the shared schema, §5.4) as a saved search (§33.1). A visitor who is not logged in is sent to login and returns to the same state. **Built in UI-2 as the entry point; hidden until milestone 8** provides saved searches (the `alerts` flag, §32.4).
+- **"How we order" page** (public content module, both languages): explains that the list is ordered **only by the sort the user chose** (newest, price, most viewed, price per m², best match), that no payment, package or subscription changes the order, pin size or visibility, and how "best match" is computed (§5.6). Linked from the calm "No paid ranking" line of the map (§14.10) and from the footer. Static text in i18n; no data.
+- **Day headers:** when the sort is **newest**, the list groups cards under day headers ("اليوم" / "أمس" / the date; "Today" / "Yesterday" / the date) from `published_at`, in the user's time zone setting or the country's. No header for other sorts. Western digits.
+- **Price per m² and price-change filters:** the two filters added in §5.3.
+  - Price per m² is `price / area_sqm` for listings that have both; listings without an area are excluded only while the filter is set. A land or exchange listing follows the same rule as the existing price-per-m² sort.
+  - **Price change** reads `price_history` (written from phase 1, §12), **not** the staff-only indicator snapshots (§28.7). A card shows "السعر انخفض" / "Price reduced" with the date and the percentage **only when the drop is 2 % or more** (the same threshold as the alert, §33.1) and only for a listing on the market. It never changes the order.
+- **Expand-map button (desktop):** collapses the list pane so the map fills the width and restores it. The choice is remembered in the browser (a UI preference, not in the URL and not sent to the server); it never changes the search.
+- **Layers control:** one control for what is drawn over the basemap: **area outlines and names** (on by default, §5.2 drill-down) and, from milestone 12d, the **heat-map layers** (§28.10). Milestone 12d adds its layers to this control; until then it holds only the outlines toggle and is hidden if it would have one entry. **No satellite layer in phase 1:** there is no free tile source that fits §0.
+- **Zoom-dependent dots:** at every zoom the map shows **clusters, dots or price pins by what fits**, with the same rule for every listing: clusters while a cluster is needed, then **dots** (same size and shape for all listings of a type, no price label) until zoom 15, and from zoom 15 **price pins for about 40 listings at most, the rest dots**. Dots grow slightly with zoom. Which listings get a label is decided by position in the view (nearest the centre first), never by any attribute of the listing or lister. Dots keep the type's shape and colour cue (§14.3), the touch target stays ≥ 44 px, and the pin count and the list count still agree (§5.2).
+- **Closed-prices tab (list pane; flag `closed_prices`, hidden until milestone 12b):** next to "Available", a tab showing **aggregated closed prices** for the area in view: the count, the median price per m² and the period, from **verified final prices of completed deals** (§23) and **approved reference deals** (§28.9) only.
+  - **Aggregates only:** never an individual deal, price, address or point. A figure appears only with **at least 5 deals from at least 2 offices (or 5 verified final prices) in the last 12 months** for that area and type (§28.2); otherwise the tab shows "insufficient data" (no number).
+  - Labelled "based on N completed deals — updated <date>" and "reference estimate, not an official valuation" (§28.2); never called "market price".
 
 ## 6. SEO pages
 
@@ -529,6 +551,7 @@ One back office for both roles; **supervisors see only their scope**, the super_
 - **Enquiries & viewings** (§22), **offers** (§21), **deals** (§23): queues and detail screens per scope; introduction records (§22.3), viewing feedback (§22.2), visit requests and the visit checklist (§22.4), deal stages with checklists and stalled-deal reminders (§23.1).
 - **Reference deals** (milestone 12a, §28.9): partner offices, the printable form, batch entry, scan and Excel upload, two-step approval.
 - **Nearby places** (milestone 12c, §35): coverage report per area; supervisors add a missing place (marked manual).
+- **Listing reports** (UI-3, §10): the reports of a published listing appear on its review screen and in a "Reported listings" queue of the assigned supervisor (scope-filtered like every queue); each has a reason, an optional note and the reporter's account (or "visitor"). The supervisor marks it **handled** (with a note) or **dismissed**, and may edit the listing, return it or archive it as for any listing. The reporter's identity is **staff only**; the lister sees only that "a user reported a problem" with the reason category, never who (CLAUDE.md rule 1).
 - **Commissions & collections** (§19): due / overdue / partially paid / paid / waived; record payments with proof (supervisor); confirm payments, approve waivers, downward corrections, refunds and cancellations (super_admin); printable invoice; supervisor earnings. Invoices and online payments (milestone 9b, §34): the unified invoice list, payment notifications and the daily reconciliation report.
 - **Follow-up list:** archived listings that had enquiries (archive reason, enquiry count, last status), so the supervisor can check whether a deal went through Aqarest and open one (§23).
 - **Settings (super_admin):** per country — address fields (§2.3), contact numbers (§8), minimum offer %, cancellation fee %, payment due period, display currencies (§24); social channels (§30); deal-stage checklists and stalled-deal delays (§23.1); alert limits (§33); WhatsApp message templates (§33.3); remote-viewing fee (§22.2); visit cap and badge validity (§22.4); intelligence thresholds (§28.2); ownership-cost figures (§6.1). Feature flags have their own screen (§32), and brokers are switched by the `brokers` flag (§19.1). All audited.
@@ -561,6 +584,13 @@ Added by the later milestones (each behind its feature flag, §32):
 - **Indicators** (milestone 12b, §28.2): the estimated value range with its confidence badge (linking to the methodology), the basis line and, at high or medium confidence, the neutral classification "ضمن النطاق / أقل من النطاق / أعلى من النطاق".
 - **Nearby places** (milestone 12c, §35): rounded straight-line distances per category, with no map markers.
 - **Follow this listing** (milestone 8, §33).
+- **From the market review (UI-3):**
+  - **Photo counter** on the gallery ("3 / 12", Western digits), counting photos only (not floor plans).
+  - **Floor-plan tab** next to the photos when the listing has plans (§4.4): the same viewer, the plan's own counter.
+  - **Report an error** ("أبلغ عن خطأ" / "Report a problem with this listing"): reasons **wrong price, wrong details, no longer available, wrong location, other** with an optional note (max 500 characters, masked like listing text where it is shown to staff, §8.1). A logged-in user or a visitor may report; visitors are rate-limited by IP hash and one report per user per listing per day. Table `listing_reports (id, property_id FK, reason, note, reporter_user_id FK nullable, reporter_ip_hash, status ENUM[open, handled, dismissed], handled_by FK, handled_at, handled_note, created_at)`; a report **never changes the listing by itself**. It notifies the assigned supervisor (§9), is audited when handled, and its reporter is never shown to the lister. Flag `listing_reports` (§32.4).
+  - **Area links:** each part of the breadcrumb and each `public` address area links to the map on that area (`area=`, §5.2) and, from milestone 13, to the area page (§6.1).
+  - **Tenure and service charge** (7g, §4.1) in the features grid when the listing has them, with the service charge's period and "≈ conversion" rules of §24.
+  - **Watch listing:** the button of the **followed listing** (§33.1): **one feature**, one table (`saved_properties` with price alerts on), named "watch" in the interface. Designed in UI-3, **hidden until milestone 8**.
 
 View counting: at most once per visitor per listing per 24 h (cookie/IP hash).
 
@@ -582,7 +612,7 @@ Tabs:
 - **Settings:** name, email, phone, password, language, theme, display currency (§24), time zone (for viewing times and reminders, §22.2); data export and account deletion from milestone 15 (§20).
 
 - **Agent dashboard:** portfolio summary; status pipeline (pending / returned / published / reserved / sold / rented counts); views over time per listing (from `property_views`, per day); enquiry, viewing and offer counts per listing.
-- **Owner statistics:** views, enquiry and offer counts per listing over time.
+- **Owner statistics:** views, enquiry and offer counts per listing over time; **from milestone 12e** the fuller **lister statistics** (§18, 12e).
 - **Both (listers):** the aggregated number of saved searches that match each listing (milestone 8, §33), and from milestone 9 the **aggregated viewing-feedback report** per listing (counts per answer; no names and no free text, §22.2).
 - Agents: the organization's profile page with logo, listings map, verified badge (§3.1).
 
@@ -598,7 +628,7 @@ Offers moved into phase 1 (§21). Larger later-phase items are in §27 (and fina
 - **Comments:** threaded, likes (`comment_likes` table), delete own; supervisors (in scope) and the super_admin delete any.
 - **Interest:** "أبدي اهتمامك" once per user per listing (`property_interests` table); owner sees count.
 - **Real-time notifications:** live updates over socket.io (room `user:{id}`) and new comment/reply triggers. Phase 1 already has the in-app bell and history (milestone 7b), the channel layer, saved searches and alerts (milestone 8, §33) and email (milestone 15).
-- **Price history** (`price_history` table, written from phase 1 on so history exists).
+- **Price history** (`price_history` table, written from phase 1 on so history exists). Its **public display** (the listing's asking-price history and the price-reduced label) is phase 1: the label in UI-2 (§5.7) and the history chart in milestone 12b (§28.2).
 - **Analytics charts**, boundary editor (super_admin), Gulf country activation. (Nearby places are phase 1, milestone 12c, §35, with no place markers on the map; price insights are the §28.2 indicators, milestone 12b; heat maps are milestone 12d, §28.10.)
 - **Home / discovery page:** recently published listings (newest first, the same rules for everyone), category shortcuts, recently viewed and nearby listings, all linking into the map.
 - **Bulk upload for agents:** CSV import with a validation report; listings are created as `pending`.
@@ -825,7 +855,8 @@ Implemented **after M-arch, before 7g**, one PR per phase. Each PR has before/af
   - spacing, radii and shadows;
   - the comfortable (public) and compact (back office) densities;
   - lucide 1.75, mirroring only directional icons in RTL;
-  - logical properties and reduced motion.
+  - logical properties and reduced motion;
+  - **the white-space rule** (§14.11).
 - **UI-2 Map, desktop and mobile:**
   - **Filters and list:** a one-row filter bar (type, price, beds, category + "More filters"); the list pane at 468 px with horizontal cards.
   - **Pins and clusters:** the new pin shapes with a compact price label (119K); the selected pin 1.15× with a ring halo and always on top; visited pins at 72 %; neutral clusters at 36 / 44 / 58 px; pins above zoom 15; about 40 labelled pins at most, the rest dots.
@@ -833,18 +864,27 @@ Implemented **after M-arch, before 7g**, one PR per phase. Each PR has before/af
   - **Mobile:** the bottom sheet (peek 96, half 352, full; 280 ms spring).
   - **States and basemap:** empty and error states as designed; a custom MapLibre style from the `map-*` tokens on OpenFreeMap tiles.
   - **Buildings** (§4.3, §5.2): restyle the building pin, the building preview and the building card to the design (built functionally with the buildings change).
+  - **From the market review** (§5.7): **save search** (entry point; hidden until milestone 8); the **"How we order" page**; **day headers** under the newest sort; **price-per-m² and price-change filters**; the **expand-map button**; the **layers control**; **zoom-dependent dots**; the **closed-prices tab** (hidden until milestone 12b).
 - **UI-3 Listing, wizard and login:**
   - the price indicator (icon + text + 3-bar confidence; the marker animates once);
   - the "زارها مندوب Aqarest / Visited by an Aqarest supervisor" badge (§22.4);
   - the test quick-login list styled as designed. It stays impossible in production: the gates and `check:client` remain.
+  - **From the market review** (§10, §4.1, §4.4): the **photo counter**, the **floor-plan tab** (with the optional floor-plan upload in the wizard), **report an error** (with its table and the supervisor's queue), **area links**, and the slot for **tenure and service charge** (the fields themselves come with 7g) and the **watch listing** button (hidden until milestone 8).
 - **UI-4 Back-office queue:** compact density (52 px rows, 40 px as an option) and calm status styling.
 - **Constraints for every phase:**
   - no `.env` or secrets committed;
   - free products only;
-  - no paid ranking and no "featured" styling;
+  - no paid ranking and no "featured", "promoted", "boosted" or "sponsored" state or styling;
   - Western digits;
   - full RTL / LTR;
   - the light theme by default.
+
+### 14.11 The white-space rule (UI-1)
+- **Space is part of the design, not leftover.** Every gap comes from the spacing scale of §14.2 (4 px base: 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64); no ad-hoc pixel values.
+- **Cards and rows breathe:** the §14.2 values are the minimum (card gap 10–12, component padding 12–16, section gap 20–24, page gutters 24 / 16 on mobile), never tightened to fit more on screen; a filter bar or toolbar never packs more than one row of controls on desktop.
+- **One primary thing per view:** one primary button, one selected state, one emphasised figure per card (the price). Secondary information is lighter, never louder.
+- **Dense screens are the exception, by role:** the back office uses the compact density of §14.10 deliberately; the public map and pages use the comfortable one.
+- **Same space in both directions:** spacing uses logical properties only (CLAUDE.md rule 7), so `/ar` and `/en` have the same rhythm.
 
 ---
 
@@ -953,7 +993,7 @@ Done: 1–6, 4b, 7a (supervisor model), 7b (moderation), 7b-2 (supervisor availa
 
 **Staging server** (done before STEP 7, `docs/deploy/staging.md`): `APP_ENV`, the staging build mode, the Cloudflare Access gate, the staging quick login, the tester safety rules (§0) and the `deploy/` scripts. It is not a milestone: it is the test copy every later milestone deploys to on merge.
 
-**Build order from here:** M-arch (the module moves) → **UI-1 → UI-2 → UI-3 → UI-4** (the approved redesign, §14.10) → 7g (incl. country activation) → 7h → 7f-flags → 7e-risk → 12a → 8 → 9 → 9b → 9c → 10b → 10 → 11 → 11b → 12 → 12b → 12c → 4c → 12d → 13 → 13b → 14 → 15 → 16. The numbers are names, not the order. A feature a milestone depends on but that comes later in the order is added by that later milestone (e.g. offers start an introduction in 10, §22.3).
+**Build order from here:** M-arch (the module moves) → **UI-1 → UI-2 → UI-3 → UI-4** (the approved redesign, §14.10) → 7g (incl. country activation) → 7h → 7f-flags → 7e-risk → 12a → 8 → 9 → 9b → 9c → 10b → 10 → 11 → 11b → 12 → 12b → 12c → 4c → 12d → 12e → 13 → 13b → 14 → 15 → 16. The numbers are names, not the order. A feature a milestone depends on but that comes later in the order is added by that later milestone (e.g. offers start an introduction in 10, §22.3).
 
 **Where this order meets a later milestone** (each handled by the later one, as above):
 - **7g → 10b:** the readiness item "commission rules" (§2.1) can't be met before 10b, so no new country is activated before 10b. Jordan stays active, and deactivation works from 7g.
@@ -999,13 +1039,19 @@ Done: 1–6, 4b, 7a (supervisor model), 7b (moderation), 7b-2 (supervisor availa
 
 12. **Listing page extras:** display currency conversion with stored rates (§24) and the financing calculator (§25).
 
-**12b. Aqar Intelligence baseline & phase-1 indicators** (after 12 and 12a): `market_baselines` and its versioned CSV import (area matching, governorate aliases, the parent mapping in §28.1, report of rows still unmatched), super_admin editing (audited); optional **`finishing`** (the four values of §4.1) and **`view`** fields on the listing form (wizard step and edit, both languages; used by the value-range factors); `market_series` seeded from its CSV and updated monthly; per-listing indicators (the asking-price index, estimated value range v0, confidence levels with the basis line, the neutral classification, estimated monthly mortgage payment) on the listing page, result cards and in the submit wizard, with the "reference estimate" label and the friendly notice above +25 %; the rules version stored with each indicator; the approved reference deals as final prices (§28.1–28.3, §28.9); the full **indicator history** (the remaining snapshot columns, `area_indicator_snapshots`, the monthly job, §28.7); the published **methodology** page (§28.8); the later risk flags (§31.2); the monthly summary for followed areas (§33).
+**12b. Aqar Intelligence baseline & phase-1 indicators** (after 12 and 12a): `market_baselines` and its versioned CSV import (area matching, governorate aliases, the parent mapping in §28.1, report of rows still unmatched), super_admin editing (audited); optional **`finishing`** (the four values of §4.1) and **`view`** fields on the listing form (wizard step and edit, both languages; used by the value-range factors); `market_series` seeded from its CSV and updated monthly; per-listing indicators (the asking-price index, estimated value range v0, confidence levels with the basis line, the neutral classification, estimated monthly mortgage payment) on the listing page, result cards and in the submit wizard, with the "reference estimate" label and the friendly notice above +25 %; the rules version stored with each indicator; the approved reference deals as final prices (§28.1–28.3, §28.9); the full **indicator history** (the remaining snapshot columns, `area_indicator_snapshots`, the monthly job, §28.7); the published **methodology** page (§28.8); the later risk flags (§31.2); the monthly summary for followed areas (§33). **From the market review:** the **price history and trend** (§28.2): the listing's asking-price history chart (from `price_history`) and the area's asking-price trend (from `area_indicator_snapshots`), with the public minimums and labels of §28.2, flag `price_trend`; and it turns on the **closed-prices tab** (§5.7, flag `closed_prices`) once the data thresholds are met.
 
-**12c. Nearby places** (§35): the OpenStreetMap places import for Jordan, counts and nearest place per listing and category (on publish, pin move and monthly, from the exact point), rounded public distances with no direction and no markers, coverage report per area, places added by supervisors, the search filter for schools, mosques, hospitals and supermarkets.
+**12c. Nearby places** (§35): the OpenStreetMap places import for Jordan, counts and nearest place per listing and category (on publish, pin move and monthly, from the exact point), rounded public distances with no direction and no markers, coverage report per area, places added by supervisors, the search filter for schools, mosques, hospitals and supermarkets. **From the market review:** **distances and travel time** (§35.1): rounded travel-time bands to the nearest places and from a visitor's chosen destination, with **self-hosted routing** (OpenStreetMap data on the same VPS, no external routing service), flag `travel_times`.
 
 **4c. Natural-language search** (after 12c, §36): the rule-based parser in the existing search box (prices, rooms, purpose and rent period, areas, types, nearby places, features, dialect words), removable chips, the 200-sentence test set with measured accuracy, the fair-use limit.
 
-**12d. Heat maps** (after 12a and 12b, §28.10): optional map layers (price per m², supply, time on market) coloured by our area polygons, "insufficient data" in grey, confidence, count and date shown.
+**12d. Heat maps** (after 12a and 12b, §28.10): optional map layers (price per m², supply, time on market) coloured by our area polygons, "insufficient data" in grey, confidence, count and date shown; they are added to the map's layers control (§5.7).
+
+**12e. Listing and buyer extras from the market review** (after 12d, before 13; each behind its own flag, §32):
+- **Similar listings, improved:** replaces the milestone 5 rule (nearest same type and listing type within 5 km, then same city) with a transparent score on **public fields only**: same type and listing type, price within ±25 %, area within ±30 %, same bedrooms ±1, nearest first. Excludes the listing and the other units of its building (§10 shows those separately). The order is by that score, then newest; **it never uses a package, a visit badge or any paid signal** (a test guards it, like the search code).
+- **Cost calculator** (flag `cost_calculator`; extends the §25 calculator on the listing page): for a sale, the buyer's one-off costs: **registration / transfer fee, stamp duty or tax where the country has one, the valuation or survey fee if set, and the agent's fee if the country's setting says the buyer pays it**; for an annual rental, the deposit and the usual one-off charges. Every rate is a **per-country setting with an effective date** edited by the super_admin with a reason (audited), **never a constant in code**; Aqarest's own commission rules (§19.2) are not part of it. The result is labelled "estimate, not legal or tax advice" with the setting's date, and runs in the browser, nothing stored.
+- **Coming soon** (flag `coming_soon`): a lister may set **`available_from`** (§4.1) on a listing that **has been approved like any other**. While the date is in the future the card and page carry a plain "متاح من <date>" / "Available from <date>" label. **It is not a status** (the status vocabulary of §4.2 and CLAUDE.md rule 4 is unchanged) and not a pre-publication teaser: the listing is published, reviewed and contactable as usual. **No early access, no priority and no ordering effect**; a past date shows nothing.
+- **Lister statistics** (extends §11's owner statistics; free): per listing, over time, **views, saves/follows (aggregated count only), enquiries, viewings and offers (counts only)**, the days since publication, and the asking-price change history; for an organization, the roll-up for its owner and admins (§3.1; not for assistants). **Never a buyer's name or contact** (CLAUDE.md rule 1) and never the staff-only signals (risk flags, enquiry quality band, §31). Any later paid extension goes through the entitlement service (§38) and never changes ranking.
 
 13. **SEO and market hub:** area pages, meta/JSON-LD, hreflang, sitemap, robots (§6); the area hub pages, calculators and buying guides (§6.1).
 
@@ -1412,6 +1458,7 @@ One **fixed list** (in config, extended only by a code change) for enquiries los
 - **[P3] Configurable workflow, SLA and permission engines** (built on `status_history`, §26).
 - **[P3] Native mobile apps** (iOS/Android), after launch, on the same `/api/v1`.
 - **After launch: LLM features** (§37) — natural-language search layer 2 (§36), the paid **AI advisor** and the free **listing assistant**.
+- **[Deferred] AI restyling of listing photos** (virtual staging, redecorating): not in phase 1 or at launch; see §37.4.
 - **After launch: WhatsApp live** — the channel prepared in milestone 8 is turned on per country after Meta approves the templates (§33.3).
 
 ---
@@ -1490,6 +1537,9 @@ Before the platform has its own data, each area and type gets a **reference base
 - **Estimated monthly mortgage payment:**
   - **Defaults:** 20 % down payment and the **current average bank rate**. The rate is a per-country setting kept by the super_admin, informed by the market series (§28.3), and shown with its date.
   - **Editable by the visitor:** it uses the same calculator as §25 (in the browser, nothing stored).
+- **History and trend (milestone 12b, flag `price_trend`):**
+  - **The listing's price history:** a small chart and list of the listing's own asking-price changes (date, amount, % change) from `price_history`, shown on the listing page only for a listing on the market, with the "asking price" label. Not the staff-only indicator snapshots (§28.7).
+  - **The area trend:** the asking-price index of the listing's area and type over the last 12 months from `area_indicator_snapshots` (monthly points), one line, with the confidence, count and date of the latest point. **A point or the whole chart is hidden** below the public minimum (3 listings; area pages 5, §28.7) or at `insufficient` confidence; it is never drawn as zero or interpolated across a gap. Wording "asking-price index" only (never "market price"), with "reference estimate, not an official valuation".
 - **Later indicators** appear **automatically once their data thresholds are met** (each threshold is a constant in code): rental yield, payback years, area trend, demand, expected time to sell, negotiation gap, price vs replacement cost and market timing. **An indicator is never shown without enough data:** it is hidden, not shown as zero or as a guess.
 - **Labelling:** every figure is labelled **"reference estimate, not an official valuation"** (i18n, both languages).
 - **Rules version:** every computed indicator stores the **rules version** it was computed with (`INTELLIGENCE_RULES_VERSION`, the same version as the published methodology, §28.8).
@@ -1804,6 +1854,15 @@ Staff-only warnings on a **listing**. They complement the deal-level AML/CFT `co
 | `brokers` | country | off; **moved** from the planned `countries.brokers_enabled`, which was never built (§19.1) |
 | `remote_viewing_fee` | country | off until `payments_live` (§19.8) |
 | `payments_live` | global / environment | off until the eFAWATEERcom contract is signed (§34) |
+| `closed_prices` | country | off until 12b data meets the §5.7 thresholds |
+| `price_trend` | country | off until 12b is reviewed (§28.2) |
+| `listing_reports` | global | off until supervisors are ready to handle reports (§9, §10) |
+| `travel_times` | country | off until the routing service and its coverage are checked (§35.1) |
+| `cost_calculator` | country | off until the country's cost rates are set and reviewed (12e) |
+| `coming_soon` | global | off until 12e is reviewed |
+| `similar_listings_v2` | global | off until 12e is reviewed |
+
+The purely visual changes of UI-1 … UI-4 and the static "How we order" page (§5.7) have no flag, like the redesign itself. A feature that shows data or accepts input has one, off in production.
 
 ---
 
@@ -1815,6 +1874,7 @@ Staff-only warnings on a **listing**. They complement the deal-level AML/CFT `co
 - **Followed listings** are favorites (`saved_properties`, §11) with **price alerts on** (`saved_properties.price_alerts bool`). **Saving stays unlimited**, as today; the cap of **50** applies only to saved listings with price alerts on.
 - **Alerts** (flag `alerts`): a **new listing matching** a saved search, and a **price drop of 2 % or more** on a followed listing or a saved-search match. Frequency **instant, daily or weekly**; **default daily** (digests by the in-process job). **Instant** needs the `instant_alerts` entitlement from milestone 9c (§38); daily and weekly stay free. Milestone 8 builds instant for everyone. When 9c ships, instant alerts of users without the entitlement fall back to daily, and the users are told.
 - **The lister's dashboard** shows the **aggregated count** of saved searches matching each listing — never who.
+- **"Watch listing"** is the interface name of a **followed listing**: the same feature and the same table (UI-3 designs the button, §10; milestone 8 turns it on).
 - **Statistics:** saved searches are used **only aggregated and anonymous** (stated in the privacy policy).
 - **Monthly area summary** for followed areas comes with milestone 12b (§28.7).
 
@@ -1861,6 +1921,14 @@ Staff-only warnings on a **listing**. They complement the deal-level AML/CFT `co
 - **Search filter from the start** for schools, mosques, hospitals and supermarkets (§5.3).
 - **Licence:** ODbL attribution ("© OpenStreetMap contributors") and the share-alike questions (§29.6).
 
+### 35.1 Distances and travel time (milestone 12c; flag `travel_times`)
+- **Self-hosted routing, free and open source:** a routing engine (**OSRM or Valhalla**, chosen in a short spike at the start of 12c by memory and build time on the VPS) runs **on the same VPS, bound to localhost**, on the same OpenStreetMap extract of the country as the places (§35). **No external routing, directions or map service**, at search time or ever (§0); the data is refreshed with the places import. Car and walking only; no public transport.
+- **Per listing and category:** the road distance and travel time to the **nearest place** of each category (§35), computed with the places, **from the exact point** (CLAUDE.md rule 2), so the stored values are **staff-only**.
+- **Public output is rounded, like the straight-line distances:** travel time in **bands of 5 minutes** ("أقل من 5 دقائق" / "under 5 min", "about 10 min" …), road distance in the bands of §35, **no route geometry, no direction, no place names or markers**; labelled "estimated, by car / on foot" and "source: OpenStreetMap, may be incomplete". Hidden or with a warning where the routing coverage is weak.
+- **"Travel time to a place I choose"** (listing page): the visitor picks a destination on the map or by area name; the time is computed **from the listing's `display_point`** (already public), **never from the true point**, so that repeated queries cannot reveal it. The answer is a rounded band, nothing is stored or logged with the destination, and requests are rate-limited per IP (§13).
+- **Staff** see the exact values and the route's length on the review screen.
+- **Failure:** if the routing service is down or slow, the section is simply hidden; the page never waits for it.
+
 ---
 
 ## 36. Natural-language search (milestone 4c, after 12c)
@@ -1904,6 +1972,13 @@ Called **only when the rule-based parser fails on an important part** of the que
 - **Never invents values**: a field it cannot read stays empty.
 - **Free, with a daily limit** per lister.
 - **Prepared in milestone 8:** the primary language with the other optional, the `*_machine_translated` flags, and the review step showing which fields the assistant filled (§4.1, §7).
+
+### 37.4 AI restyling of listing photos (deferred, not planned for phase 1)
+Virtual staging or redecorating a listing's photos with an image model is **deferred**, with no milestone:
+- it needs an **image-generation provider**, a recurring cost beyond the one approved LLM exception (§0), and storage of generated images;
+- a restyled photo **misrepresents the property** unless clearly marked, which is a trust and consumer-protection risk for a platform whose value is honest listings (§28.2, §29.6).
+
+If it is ever built, it needs a contract, a lawyer review (§29.6) and these rules: the **original photo is always the one shown first**; any generated image carries a visible "AI-generated" label; it is off by default and behind a flag; it never changes ranking, review or the supervisor's visit; and it follows the common rules above (cost cap, no personal data to the provider).
 
 ---
 
@@ -1999,3 +2074,31 @@ Paid packages give a user or an organization **entitlements**: the right to use 
   - My subscription (§11) and the back-office screens (§9);
   - the neutrality test.
 - **Lawyer review:** complimentary subscriptions (§29.6).
+
+---
+
+## 39. Market review: adopted, deferred and rejected
+
+The 2026-12 market review compared Aqarest with other property sites. Its outcome is below; every adopted item keeps §14.4 and §38.5 (**no featured, promoted, boosted or sponsored state, and no paid ranking**) and the brand rule (**"Aqarest" in Latin letters in both languages**, §14.1).
+
+**Adopted** (details in the section named):
+| Item | Where |
+|---|---|
+| White-space rule | UI-1, §14.11 |
+| Save search, "How we order", day headers, price-per-m² and price-change filters, expand-map button, layers control, zoom-dependent dots, closed-prices tab | UI-2, §5.7 |
+| Photo counter, floor-plan tab, report an error, area links, watch listing | UI-3, §10, §4.4 |
+| Tenure and service charge | 7g, §4.1 |
+| Price history and trend | 12b, §28.2 |
+| Distances and travel time with self-hosted routing | 12c, §35.1 |
+| Similar listings (improved), cost calculator, coming soon, lister statistics | 12e, §18 |
+
+**Deferred:**
+| Item | Reason |
+|---|---|
+| AI restyling of listing photos | extra paid provider and misrepresentation risk; §37.4 |
+
+**Rejected:**
+| Item | Reason |
+|---|---|
+| Featured, promoted, boosted or sponsored listings, and any paid ranking or pin prominence | breaks the neutrality rule (§14.4, §38.5); guarded by `server/services/neutrality.test.ts` |
+| A paid routing, directions or map API for travel times | §0: all software free and open source; routing is self-hosted instead (§35.1) |
