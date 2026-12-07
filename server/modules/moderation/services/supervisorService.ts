@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto";
 import type { Knex } from "knex";
 import { DEFAULT_COUNTRY, toCountryCode } from "../../../../app/kernel/shared";
-import type { ScopesInput, SupervisorCreateInput, SupervisorUpdateInput } from "../../../../app/modules/moderation/schemas/backoffice";
+import type { ScopesInput, SupervisorCreateInput, SupervisorUpdateInput } from "../../../../app/modules/moderation/shared";
 import { assignQueuedInScopeOf, AUTO_REASONS, openListingCount, reassignOpenListingsOf } from "./assignmentService";
 import { recordAudit } from "../../../kernel";
 import { supervisorStatus, type SupervisorStatus } from "./availabilityService";

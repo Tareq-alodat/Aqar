@@ -1,10 +1,10 @@
 import type { Knex } from "knex";
 import { RETURN_FIELD_KEYS, type ListingStatus, type ListingType, type RentPeriod, type ReturnField, type Role } from "../../../../app/kernel/shared";
-import { type PropertyType } from "../../../../app/shared/propertyTypes";
-import { detectContacts, type ContactKind } from "../../../../app/shared/contactDetails";
+import { type PropertyType } from "../../../../app/modules/listings/shared";
+import { detectContacts, type ContactKind } from "../../../../app/modules/listings/shared";
 import type { AddressVisibility } from "../../../../app/kernel/shared";
 import { needsRenewalConfirmation, type LicenseState, type LicenseStatus } from "../../../../app/modules/organizations/shared";
-import type { DraftView } from "../../../../app/shared/schemas/listingForm";
+import type { DraftView } from "../../../../app/modules/listings/shared";
 import type { Secrets } from "../../../kernel";
 import { recordAudit, recordStatusChange } from "../../../kernel";
 import { getCountryAddressFields } from "../../geo";
@@ -12,11 +12,11 @@ import { decrypt } from "../../../kernel";
 import { companyLicenses, type CompanyLicense } from "../../organizations";
 import { notify } from "../../../kernel";
 import { isOwnListing, listAssignable, whereListingInScope, type Actor, type AssignableSupervisor } from "../../../kernel";
-import { clearedForType, CONTACT_TEXT_FIELDS, fieldFingerprints, listingViewById, type ContactTextField } from "../../../services/submissionService";
-import { allowedRentPeriods, typeConfig, type LandZoning } from "../../../../app/shared/propertyTypes";
+import { clearedForType, CONTACT_TEXT_FIELDS, fieldFingerprints, listingViewById, type ContactTextField } from "../../listings";
+import { allowedRentPeriods, typeConfig, type LandZoning } from "../../../../app/modules/listings/shared";
 import { STAFF_EDIT_STATUSES, staffBlock } from "./staffAccess";
-import { DLS_WARNING_SQL, DUPLICATE_IDENTIFIER_SQL, identifierReview, NEEDS_DLS_NUMBERS_SQL, type IdentifierReview } from "../../../services/dlsService";
-import { getIdentifierScheme } from "../../../services/identifierService";
+import { DLS_WARNING_SQL, DUPLICATE_IDENTIFIER_SQL, identifierReview, NEEDS_DLS_NUMBERS_SQL, type IdentifierReview } from "../../listings";
+import { getIdentifierScheme } from "../../listings";
 import type { Furnished } from "../../../../app/kernel/shared";
 
 /**

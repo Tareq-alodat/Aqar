@@ -1,11 +1,11 @@
 import type { Knex } from "knex";
 import type { ListingType, RentPeriod } from "../../app/kernel/shared";
-import type { PropertyType } from "../../app/shared/propertyTypes";
+import type { PropertyType } from "../../app/modules/listings/shared";
 import type { BBox } from "../../app/kernel/shared";
 import type { Locale } from "../../app/kernel/shared";
-import { maskContacts } from "../../app/shared/contactDetails";
+import { maskContacts } from "../../app/modules/listings/shared";
 import type { LngLatPair } from "../../app/kernel/shared";
-import { extractTypeWords } from "../../app/shared/propertyTypes";
+import { extractTypeWords } from "../../app/modules/listings/shared";
 import { BEDS_OR_MORE, PAGE_SIZE, parseMapSearch, POINTS_CAP, searchTypes, type LngLat, type SearchFilters, type Sort } from "../../app/shared/schemas/mapSearch";
 
 /**

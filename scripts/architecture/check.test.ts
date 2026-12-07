@@ -33,10 +33,10 @@ describe("rules", () => {
   it("counts deep imports against the importing module, and kernel → module separately", () => {
     const a = analyze(
       [
-        { from: "server/modules/moderation/services/moderationService.ts", to: "server/services/listingService.ts" }, // moderation → listings internals
+        { from: "server/modules/moderation/services/moderationService.ts", to: "server/modules/listings/services/listingService.ts" }, // moderation → listings internals
         { from: "server/services/searchService.ts", to: "server/kernel/services/auditService.ts" }, // search → kernel internals
         { from: "server/kernel/services/auditService.ts", to: "server/services/searchService.ts" }, // kernel → module
-        { from: "server/services/listingService.ts", to: "server/services/submissionService.ts" }, // same module
+        { from: "server/modules/listings/services/listingService.ts", to: "server/modules/listings/services/submissionService.ts" }, // same module
         { from: "scripts/x.ts", to: "server/services/searchService.ts" }, // tooling: outside the rules
       ],
       [],
@@ -48,9 +48,9 @@ describe("rules", () => {
   it("flags server code importing app files other than a module's shared entry or the kernel's shared folder", () => {
     const a = analyze(
       [
-        { from: "server/services/listingService.ts", to: "app/shared/propertyTypes.ts" },
-        { from: "server/services/listingService.ts", to: "app/modules/listings/shared.ts" },
-        { from: "server/services/listingService.ts", to: "app/kernel/shared/geo.ts" },
+        { from: "server/modules/listings/services/listingService.ts", to: "app/modules/listings/propertyTypes.ts" },
+        { from: "server/modules/listings/services/listingService.ts", to: "app/modules/listings/shared.ts" },
+        { from: "server/modules/listings/services/listingService.ts", to: "app/kernel/shared/geo.ts" },
       ],
       [],
     );
@@ -60,9 +60,9 @@ describe("rules", () => {
   it("finds module cycles (one group per strongly connected set)", () => {
     const a = analyze(
       [
-        { from: "server/modules/moderation/services/moderationService.ts", to: "server/services/listingService.ts" },
-        { from: "server/services/listingService.ts", to: "server/modules/moderation/services/assignmentService.ts" },
-        { from: "server/services/searchService.ts", to: "server/services/listingService.ts" },
+        { from: "server/modules/moderation/services/moderationService.ts", to: "server/modules/listings/services/listingService.ts" },
+        { from: "server/modules/listings/services/listingService.ts", to: "server/modules/moderation/services/assignmentService.ts" },
+        { from: "server/services/searchService.ts", to: "server/modules/listings/services/listingService.ts" },
       ],
       [],
     );
@@ -74,7 +74,7 @@ describe("rules", () => {
       [],
       [
         { file: "server/services/searchService.ts", table: "properties", line: 3 },
-        { file: "server/services/listingService.ts", table: "properties", line: 4 },
+        { file: "server/modules/listings/services/listingService.ts", table: "properties", line: 4 },
         { file: "server/kernel/services/scopeService.ts", table: "agent_applications", line: 9 },
       ],
     );

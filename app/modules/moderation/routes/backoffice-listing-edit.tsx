@@ -1,18 +1,18 @@
 import { useRef, useState } from "react";
 import { data, Link, useLoaderData } from "react-router";
 import { Notice } from "~/kernel";
-import type { FieldErrors } from "~/components/form/api";
-import { StepDetails } from "~/components/form/StepDetails";
-import { StepLocation } from "~/components/form/StepLocation";
-import { StepPhotos, type PhotoApi } from "~/components/form/StepPhotos";
-import { TypeChoices } from "~/components/form/StepType";
-import { card, primaryButton } from "~/components/form/types";
+import type { FieldErrors } from "~/modules/listings";
+import { StepDetails } from "~/modules/listings";
+import { StepLocation } from "~/modules/listings";
+import { StepPhotos, type PhotoApi } from "~/modules/listings";
+import { TypeChoices } from "~/modules/listings";
+import { card, primaryButton } from "~/modules/listings";
 import { useLocale, useT } from "~/kernel";
-import type { DetailsStep, DraftView, LocationStep, TypeStep } from "~/shared/schemas/listingForm";
+import type { DetailsStep, DraftView, LocationStep, TypeStep } from "~/modules/listings/shared";
 import { langParamsSchema } from "~/kernel/shared";
 import { BACKOFFICE_HEADERS, idParam, requireStaff } from "~/kernel/index.server";
 import { getReview, ModerationError } from "~/modules/moderation/backofficeServices.server";
-import { wizardFormData } from "~/utils/submission.server";
+import { wizardFormData } from "~/modules/listings/index.server";
 import type { Route } from "./+types/backoffice-listing-edit";
 
 export function headers() {

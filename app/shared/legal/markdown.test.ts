@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { COMMISSION_TERMS_VERSION, isDraftTermsVersion } from "../terms";
+import { COMMISSION_TERMS_VERSION, isDraftTermsVersion } from "../../modules/deals/shared";
 import { commissionTermsDocument } from "./commissionTerms";
 import { documentVersion, parseBilingualDocument, parseInline, parseLegalMarkdown, plainText, type Block } from "./markdown";
 

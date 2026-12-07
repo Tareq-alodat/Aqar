@@ -1,4 +1,4 @@
-import type { PropertyType } from "../../app/shared/propertyTypes";
+import type { PropertyType } from "../../app/modules/listings/shared";
 
 /**
  * Colourful placeholder "photos" for the development seed (design v2): a soft

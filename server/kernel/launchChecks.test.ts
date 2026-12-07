@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { CompanyLegal } from "../../app/kernel/shared/companyLegal";
-import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
+import { COMMISSION_TERMS_VERSION } from "../../app/modules/deals/shared";
 import { companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning, type Env } from "./env";
 import { assertLaunchReady, COMPANY_LEGAL_ENV, launchProblems } from "./launchChecks";
-import { CommissionRateError, listingCommissionRate, validateCommissionRate } from "../services/commissionService";
+import { CommissionRateError, listingCommissionRate, validateCommissionRate } from "../modules/deals";
 
 const company: CompanyLegal = {
   nameAr: "شركة الذكاء العقاري",

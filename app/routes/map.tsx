@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { data, useLoaderData, useNavigate } from "react-router";
 import { MobileNav } from "~/kernel";
-import { ListingCard } from "~/components/listing/ListingCard";
+import { ListingCard } from "~/modules/listings";
 import { BottomSheet, SHEET_PEEK_PX } from "~/components/map/BottomSheet";
 import { BuildingPreview } from "~/components/map/Building";
 import { SlidersHorizontal } from "lucide-react";

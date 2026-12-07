@@ -15,7 +15,7 @@ import type { Knex } from "knex";
  * fresh 50–100 m point. `updated_at` is left untouched.
  *
  * Frozen here (migrations never import app code): the unit types and the parcel scheme as of this migration.
- * The live rules are `server/services/buildingService.ts` (with `LOCATION_PRIVACY`).
+ * The live rules are `server/modules/listings/services/buildingService.ts` (with `LOCATION_PRIVACY`).
  */
 
 const UNIT_TYPES = ["apartment", "hotel_apartment", "shop", "office", "clinic", "showroom"];

@@ -7,7 +7,7 @@ import { env } from "../../../server/kernel";
  */
 export { AssignmentError, reassignListing } from "../../../server/modules/moderation/services/assignmentService";
 export { AvailabilityError, backupCandidates, listLeaves, setMaxOpenListings, supervisorStatus } from "../../../server/modules/moderation/services/availabilityService";
-export { DlsError, recordDlsCheck } from "../../../server/services/dlsService";
+export { DlsError, recordDlsCheck } from "../../../server/modules/listings";
 export { listCountrySettings, SettingsError, updateCountrySettings } from "../../../server/kernel";
 export { listingProposals, proposePrice, staffRemoveImage, staffReorderImages, staffSave, StaffEditError } from "../../../server/modules/moderation/services/staffEditService";
 export {

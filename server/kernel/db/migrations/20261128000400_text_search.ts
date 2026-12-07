@@ -21,7 +21,7 @@ import type { Knex } from "knex";
  */
 
 /**
- * Snapshot of `contactPatternsForSql()` (app/shared/contactDetails.ts) at the time of this migration —
+ * Snapshot of `contactPatternsForSql()` (app/modules/listings/contactDetails.ts) at the time of this migration —
  * migrations stay frozen. server/db/textSearch.db.test.ts checks the SQL function against the current detector.
  */
 const CONTACT_PATTERNS: string[] = [

@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
-import { hasContactDetails } from "../../../../app/shared/contactDetails";
+import { hasContactDetails } from "../../../../app/modules/listings/shared";
 import { LocalDiskStorage } from "../../../kernel";
-import { allowedRentPeriods, hasField, typeConfig } from "../../../../app/shared/propertyTypes";
+import { allowedRentPeriods, hasField, typeConfig } from "../../../../app/modules/listings/shared";
 import { generateListing, KIND_TYPE, loadFixture, SALE_PER_SQM, tierFor, TIERS, type Kind, type Tier } from "./fixtureListings";
 import { choose, createPhotoSource, fits, REUSE_DISTANCE_M, slotQueries, type Candidate } from "./photos";
 

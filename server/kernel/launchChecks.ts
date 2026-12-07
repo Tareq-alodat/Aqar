@@ -19,7 +19,7 @@ export const COMPANY_LEGAL_ENV: Record<keyof CompanyLegal, string> = {
 export interface LaunchInput {
   termsVersion: string;
   /**
-   * The active terms version is a draft. Decided by the deals module's rule (app/shared/terms.ts
+   * The active terms version is a draft. Decided by the deals module's rule (app/modules/deals/terms.ts
    * `isDraftTermsVersion`) in the composition root: the kernel imports no module (docs/architecture/modules.md §3.3).
    */
   termsIsDraft: boolean;

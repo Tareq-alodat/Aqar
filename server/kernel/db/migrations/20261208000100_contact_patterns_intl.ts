@@ -2,7 +2,7 @@ import type { Knex } from "knex";
 
 /**
  * Phones from every country (SPEC §8.1, §13): `aqar_strip_contacts` also removes the Gulf's 8-digit local mobiles
- * (9876 5432) from the search index, like the TypeScript detector (app/shared/contactDetails.ts). The function is
+ * (9876 5432) from the search index, like the TypeScript detector (app/modules/listings/contactDetails.ts). The function is
  * replaced with the current patterns and every listing's search columns are rebuilt (updated_at untouched).
  * Down restores the patterns of migration 20261128000400_text_search.
  */

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { LISTING_TYPES, type ListingType } from "../../kernel/shared";
-import { PROPERTY_TYPES, type PropertyType } from "~/shared/propertyTypes";
-import { groupOf, PROPERTY_GROUPS, type PropertyGroup } from "../propertyTypes";
+import { PROPERTY_TYPES, type PropertyType } from "~/modules/listings/shared";
+import { groupOf, PROPERTY_GROUPS, type PropertyGroup } from "../../modules/listings/shared";
 import { SITE_COUNTRIES, toCountryCode } from "../../kernel/shared";
 import type { BBox } from "../../kernel/shared";
 import { decodePolyline, encodePolyline, type LngLatPair } from "../../kernel/shared";

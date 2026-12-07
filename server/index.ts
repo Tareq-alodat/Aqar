@@ -1,6 +1,6 @@
 import { createServer } from "./app/createServer";
 import { getDb } from "./kernel";
-import { COMMISSION_TERMS_VERSION, isDraftTermsVersion } from "../app/shared/terms";
+import { COMMISSION_TERMS_VERSION, isDraftTermsVersion } from "../app/modules/deals/shared";
 import { appEnv, companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning, env, isProduction, requireAuthSecrets, requireSecrets, stagingConfig } from "./kernel";
 import { assertLaunchReady, assertStagingReady, productionEnvProblems } from "./kernel";
 import { startAvailabilityScheduler } from "./modules/moderation";

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { RETURN_FIELD_KEYS, RETURN_FIELDS } from "../../../../app/kernel/shared/constants";
-import { approveSchema, rejectSchema, returnSchema } from "../../../../app/modules/moderation/schemas/backoffice";
-import { WIZARD_STEPS, type DraftView } from "../../../../app/shared/schemas/listingForm";
-import { contactFindings, fieldFingerprints } from "../../../services/submissionService";
+import { approveSchema, rejectSchema, returnSchema } from "../../../../app/modules/moderation/shared";
+import { WIZARD_STEPS, type DraftView } from "../../../../app/modules/listings/shared";
+import { contactFindings, fieldFingerprints } from "../../listings";
 
 /** Milestone 7b: return fields, fingerprints for "requested fields changed", contact findings, decision input. */
 

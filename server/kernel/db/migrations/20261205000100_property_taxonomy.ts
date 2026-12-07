@@ -1,7 +1,7 @@
 import type { Knex } from "knex";
 
 /**
- * Property taxonomy (SPEC §4.1): group → type for the Jordanian market (`app/shared/propertyTypes.ts`).
+ * Property taxonomy (SPEC §4.1): group → type for the Jordanian market (`app/modules/listings/propertyTypes.ts`).
  * - `properties.category` → `property_type` (19 types; the group is derived in code, not stored).
  * - `land_zoning` (land only; required at submission), `apartment_style` (apartments only),
  *   `land_area_sqm` (types built on their own plot), `needs_type_review` (migrated rows the

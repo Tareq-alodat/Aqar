@@ -23,13 +23,13 @@ import {
   dlsCheckSchema,
   priceProposalSchema,
   type CountrySettingsInput as CountrySettingsForm,
-} from "../../../app/modules/moderation/schemas/backoffice";
+} from "../../../app/modules/moderation/shared";
 import type { Secrets } from "../../kernel";
 import type { AgentDeps } from "../organizations";
 import { requestMeta } from "../../kernel";
 import { AssignmentError, reassignListing } from "./services/assignmentService";
 import { approveListing, bulkApprove, correctListingType, getReview, listQueue, ModerationError, rejectListing, returnListing, viewListerPhone } from "./services/moderationService";
-import { DlsError, recordDlsCheck } from "../../services/dlsService";
+import { DlsError, recordDlsCheck } from "../listings";
 import { listCountrySettings, SettingsError, updateCountrySettings, type CountrySettingsInput } from "../../kernel";
 
 /** The settings form (this module's schema) and the kernel's settings service have exactly the same keys. */
@@ -37,8 +37,8 @@ type SameKeys<A, B> = [keyof A] extends [keyof B] ? ([keyof B] extends [keyof A]
 const settingsKeysMatch: SameKeys<CountrySettingsForm, CountrySettingsInput> = true;
 void settingsKeysMatch;
 import { listingProposals, proposePrice, staffRemoveImage, staffReorderImages, staffSave, StaffEditError } from "./services/staffEditService";
-import type { SubmissionDeps } from "../../services/submissionService";
-import { reorderSchema, staffSaveSchema } from "../../../app/shared/schemas/listingForm";
+import type { SubmissionDeps } from "../listings";
+import { reorderSchema, staffSaveSchema } from "../../../app/modules/listings/shared";
 import {
   AvailabilityError,
   backupCandidates,
