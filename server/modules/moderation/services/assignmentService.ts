@@ -1,6 +1,6 @@
 import type { Knex } from "knex";
 import { OPEN_LISTING_STATUSES, type ListingStatus } from "../../../../app/kernel/shared";
-import { recordAudit } from "../../../kernel";
+import { DomainEventRejected, recordAudit, type DomainEvents } from "../../../kernel";
 import { setListingAssignee } from "../../listings";
 import { canBeAssigned, findAssignee, isAreaInScope, type Actor } from "../../../kernel";
 
@@ -113,6 +113,20 @@ export async function assignOnSubmit(
     reason: opts.resubmit ? AUTO_REASONS.resubmitted : AUTO_REASONS.submitted,
   });
   return to;
+}
+
+/**
+ * The handler of `listing.submitted` (kernel `events.ts`, registered in the composition root): assigns the listing
+ * in the submitter's transaction. A refused choice of supervisor is reported as `DomainEventRejected` with the
+ * same code, which `submitDraft` maps to its own error, so the whole submit rolls back.
+ */
+export async function onListingSubmitted(trx: Knex.Transaction, event: DomainEvents["listing.submitted"]): Promise<void> {
+  try {
+    await assignOnSubmit(trx, event.listingId, { listerId: event.listerId, chosen: event.chosenSupervisorId, resubmit: event.resubmit });
+  } catch (error) {
+    if (error instanceof AssignmentError && (error.code === "supervisor_unavailable" || error.code === "supervisor_change_used")) throw new DomainEventRejected(error.code);
+    throw error;
+  }
 }
 
 /**

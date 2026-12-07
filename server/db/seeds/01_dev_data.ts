@@ -10,8 +10,8 @@ import { getIdentifierScheme, normalizeIdentifier, type IdentifierInput } from "
 import { LOCATION_PRIVACY, syncLocationGroup } from "../../modules/listings";
 import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../modules/geo";
 import { hashPassword } from "../../kernel";
-import { registerStaffDirectory, staffDirectory } from "../../kernel";
-import { moderationStaffDirectory } from "../../modules/moderation";
+import { registerEventHandler, registerStaffDirectory, staffDirectory } from "../../kernel";
+import { moderationStaffDirectory, onListingSubmitted } from "../../modules/moderation";
 import { fieldFingerprints, listingViewById } from "../../modules/listings";
 import { LocalDiskStorage } from "../../kernel";
 import { submitRegistration } from "../../modules/organizations";
@@ -123,6 +123,7 @@ const SEED_CACHE_DIR = path.resolve(".seed-cache");
 export async function seed(knex: Knex, options: SeedOptions = defaultOptions()): Promise<void> {
   // Scripts and tests that seed without createServer: the assignment below needs the supervisor directory.
   registerStaffDirectory(moderationStaffDirectory);
+  registerEventHandler("listing.submitted", onListingSubmitted);
   // Keyed on APP_ENV (server/kernel/appEnv.ts): staging (NODE_ENV=production, APP_ENV=staging) uses the demo seed.
   if (currentAppEnv() === "production") {
     throw new Error("Refusing to seed: APP_ENV is production. Seed data and credentials are development and staging only.");

@@ -10,6 +10,7 @@ export * from "./db/devTruncate";
 export * from "./db/knex";
 export * from "./db/queries";
 export * from "./env";
+export * from "./events";
 export * from "./launchChecks";
 export * from "./middleware/authenticate";
 export * from "./middleware/originCheck";
