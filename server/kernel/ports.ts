@@ -1,4 +1,5 @@
 import type { Knex } from "knex";
+import type { AssignableSupervisor, Availability } from "./services/scopeService";
 
 /**
  * Ports: what the kernel (and modules that must not import another module) need from a module that implements
@@ -7,23 +8,6 @@ import type { Knex } from "knex";
  */
 
 type Db = Knex | Knex.Transaction;
-
-/** A supervisor a listing or application can go to, as listers and the reassign picker see them: name and title only (no personal data). */
-export interface AssignableSupervisor {
-  id: number;
-  name: string;
-  titleAr: string | null;
-  titleEn: string | null;
-}
-
-export interface Availability {
-  onLeave: boolean;
-  /** Last day of the current leave (YYYY-MM-DD), when on leave. */
-  leaveUntil: string | null;
-  atCapacity: boolean;
-  openListings: number;
-  maxOpenListings: number;
-}
 
 /** What is being assigned: a listing (SPEC §4.2) or an agent application for an office (SPEC §3). */
 export type AssignmentTarget =

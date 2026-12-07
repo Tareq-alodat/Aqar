@@ -2,8 +2,7 @@ import type { Knex } from "knex";
 import { OPEN_LISTING_STATUSES, type ListingStatus } from "../../../../app/kernel/shared";
 import { recordAudit } from "../../../kernel";
 import { setListingAssignee } from "../../listings";
-import { isAreaInScope, type Actor } from "../../../kernel";
-import { canBeAssigned, findAssignee } from "./staffDirectory";
+import { canBeAssigned, findAssignee, isAreaInScope, type Actor } from "../../../kernel";
 
 /**
  * Listing assignment (SPEC §4.2): every submitted listing goes to the

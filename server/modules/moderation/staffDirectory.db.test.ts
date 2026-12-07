@@ -2,9 +2,18 @@ import type { Knex } from "knex";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seed, TEST_SEED } from "../../db/seeds/01_dev_data";
 import { createTestDb } from "../../db/test/testDb";
-import { getStaffAccess, staffDirectory } from "../../kernel";
+import {
+  canBeAssigned,
+  canTakeApplication,
+  findAreaAssignee,
+  findAssignee,
+  getStaffAccess,
+  listApplicationAssignees,
+  listAssignable,
+  staffDirectory,
+  supervisorAvailability,
+} from "../../kernel";
 import { resolveContactNumber } from "../listings";
-import { canBeAssigned, canTakeApplication, findAreaAssignee, findAssignee, listApplicationAssignees, listAssignable, supervisorAvailability } from "./services/staffDirectory";
 
 /**
  * The StaffDirectory port (server/kernel/ports.ts) as registered for the DB tests: each method answers exactly like
