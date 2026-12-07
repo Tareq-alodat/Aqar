@@ -55,8 +55,11 @@ jobs:
       # The cloud SessionStart hook (docs/dev/cloud-sessions.md); shellcheck is preinstalled on GitHub's Ubuntu runners.
       - name: Shellcheck (cloud session hook)
         run: shellcheck scripts/cloud/*.sh
-      # Module boundaries (docs/architecture/modules.md §5): counts may only go down until the last M-arch move.
+      # Module boundaries (docs/architecture/modules.md §5): fails on any violation outside docs/architecture/violations.json
+      # and on any count above it; the allow-list may only shrink.
       - run: npm run check:architecture
+      # Proves the check bites: temporary bad imports must fail it (nothing is left behind).
+      - run: npm run check:architecture:bites
       - run: npm test
       - name: Database tests (migrations, boundary import, seeds)
         run: npm run test:db
