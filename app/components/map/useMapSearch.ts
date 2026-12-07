@@ -7,8 +7,9 @@ import { useMapUi } from "~/store/mapUiStore";
 import { shortPrice } from "~/kernel";
 import { fetchListings, fetchPathAt, fetchPoints, HttpError, RateLimitedError, type PointsResponse, type RequestArea } from "./api";
 import { createPathLoader } from "./areaPathLoader";
-import { canReuse, countInView, padBBox, pinsDisagree, pinsToDraw, roundBBox, searchBBoxAfterMove, type PointsCacheEntry } from "./pointsCache";
-import type { AreaSummary, ListingsPage, MapPoints, ViewChange } from "./types";
+import { canReuse, countInView, countUnits, padBBox, pinsDisagree, pinsToDraw, roundBBox, searchBBoxAfterMove, type PointsCacheEntry } from "./pointsCache";
+import { buildingPinLabel, buildingStyle } from "./buildingLabel";
+import { isBuildingPoint, type AreaSummary, type ListingsPage, type MapPoints, type ViewChange } from "./types";
 
 const DEBOUNCE_MS = 300;
 const WORLD: BBox = [-180, -85, 180, 85];
@@ -259,15 +260,22 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
   const points: MapPoints = useMemo(
     () => ({
       type: "FeatureCollection",
-      features: pinsToDraw(cache, scope, searchBBox).map((f) => ({
-        ...f,
-        properties: { ...f.properties, label: shortPrice(f.properties.price, f.properties.rent_period, t) },
-      })),
+      features: pinsToDraw(cache, scope, searchBBox).map((f) => {
+        const p = f.properties;
+        // A building with 2+ matching units is one pin ("3 شقق · من 85K"); clusters sum `units` (SPEC §5.4).
+        if (isBuildingPoint(p)) {
+          return {
+            ...f,
+            properties: { ...p, units: p.count, style: buildingStyle(p.listing_types), label: buildingPinLabel(t, p.count, p.unit_types, p.min_price, p.rent_period) },
+          };
+        }
+        return { ...f, properties: { ...p, units: 1, label: shortPrice(p.price, p.rent_period, t) } };
+      }),
     }),
     [cache, scope, searchBBox, t],
   );
 
-  const visibleCount = cache && searchBBox && scope === "view" ? countInView(cache.features, searchBBox) : (cache?.features.length ?? null);
+  const visibleCount = cache && searchBBox && scope === "view" ? countInView(cache.features, searchBBox) : (cache ? countUnits(cache.features) : null);
 
   return {
     scope,

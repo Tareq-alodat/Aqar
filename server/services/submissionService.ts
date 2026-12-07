@@ -32,8 +32,12 @@ import { decrypt, protectPhone } from "../kernel";
 import { getIdentifierScheme, IdentifierError, normalizeIdentifier, type IdentifierInput, type IdentifierScheme } from "./identifierService";
 import { processImage } from "../kernel";
 import { listingSubmitBlock } from "../modules/organizations";
-import { computeDisplayPoint, findAdminAreaForPoint, getAreaPath } from "./locationService";
+import { offsetPointSql, syncLocationGroup } from "./buildingService";
+import { findAdminAreaForPoint, getAreaPath } from "./locationService";
 import type { Storage } from "../kernel";
+
+/** A unit inside a building (SPEC §4.1, §4.3): apartments, hotel apartments, shops, offices, clinics, showrooms. */
+export const isUnitType = (type: string): boolean => Boolean(typeConfig(type as PropertyType)?.unit);
 
 /**
  * Submit wizard (SPEC §7): drafts owned by one lister, saved step by step,
@@ -593,6 +597,8 @@ async function saveType(trx: Knex, row: DraftRow, data: TypeStep) {
       rent_period: data.rentPeriod,
       ...(data.propertyType !== row.property_type ? clearedForType(data.propertyType) : {}),
     });
+  // A unit retyped to a non-unit type leaves its building (and the reverse joins one), SPEC §4.3.
+  if (data.propertyType !== row.property_type) await syncLocationGroup(trx, row.id);
 }
 
 async function saveLocation(trx: Knex, row: DraftRow, data: LocationStep, errors: FieldErrors) {
@@ -611,13 +617,14 @@ async function saveLocation(trx: Knex, row: DraftRow, data: LocationStep, errors
       } else {
         // Every listing is public as an approximate area (milestone 6 decision): the public point is
         // computed once per pin move and stored (SPEC §4.3), never per request.
-        const display = computeDisplayPoint(point);
+        const pointSql = "ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography";
+        const display = offsetPointSql(pointSql);
         Object.assign(update, {
           admin_area_id: match.areaId,
           needs_location_review: match.needsLocationReview,
           location_precision: "approximate",
           point: trx.raw("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", [point.lng, point.lat]),
-          display_point: trx.raw("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", [display.lng, display.lat]),
+          display_point: trx.raw(display.sql, [point.lng, point.lat, ...display.bindings]),
         });
       }
     }
@@ -681,6 +688,8 @@ async function saveLocation(trx: Knex, row: DraftRow, data: LocationStep, errors
   }
 
   if (Object.keys(update).length) await trx("properties").where({ id: row.id }).update(update);
+  // Units share their building's public point (SPEC §4.3): after the pin or the parcel identifier changed.
+  await syncLocationGroup(trx, row.id);
 }
 
 async function saveDetails(trx: Knex, row: DraftRow, data: DetailsStep, errors: FieldErrors) {

@@ -6,8 +6,8 @@ import { themeColor } from "~/kernel/map";
 import { circleRing } from "~/kernel/shared";
 import type { Locale } from "~/kernel/shared";
 
-/** Radius of the approximate-location circle (SPEC §4.3: the display point is 150–300 m from the true pin). */
-export const APPROXIMATE_CIRCLE_M = 300;
+/** Radius of the approximate-location circle (SPEC §4.3: the public point is 50–100 m from the true pin, so 150 m covers it). */
+export const APPROXIMATE_CIRCLE_M = 150;
 
 export interface DetailMapProps {
   lng: number;
@@ -20,7 +20,7 @@ export interface DetailMapProps {
 
 /**
  * Listing location (SPEC §10): every listing is public as an approximate area
- * (milestone 6 decision), so this draws a ~300 m circle around the stored
+ * (milestone 6 decision), so this draws a 150 m circle around the stored
  * display point and no pin. Uses the public display point only. Scroll-zoom is
  * off so the page scrolls normally.
  */

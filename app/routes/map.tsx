@@ -3,6 +3,7 @@ import { data, useLoaderData, useNavigate } from "react-router";
 import { MobileNav } from "~/kernel";
 import { ListingCard } from "~/components/listing/ListingCard";
 import { BottomSheet, SHEET_PEEK_PX } from "~/components/map/BottomSheet";
+import { BuildingPreview } from "~/components/map/Building";
 import { SlidersHorizontal } from "lucide-react";
 import { chip, FilterPanel } from "~/components/map/FilterPanel";
 import { LISTING_TYPES } from "~/kernel/shared";
@@ -10,7 +11,8 @@ import { fetchCountryAt } from "~/components/map/api";
 import { AreaChip, AreaPath, JumpTo, MapToolbar, MapToolsMenu, NearUnavailable, Notice } from "~/components/map/MapChrome";
 import { ResultsList } from "~/components/map/ResultsList";
 import { NearMe, SearchBox } from "~/components/map/SearchBar";
-import type { AreaSuggestion, AreaSummary, ListingCard as Card, ViewChange } from "~/components/map/types";
+import { countUnits } from "~/components/map/pointsCache";
+import { isBuildingPoint, type AreaSuggestion, type AreaSummary, type ListingCard as Card, type ViewChange } from "~/components/map/types";
 import { useMapSearch } from "~/components/map/useMapSearch";
 import { useSelectedArea } from "~/components/map/useSelectedArea";
 import { useMapUrlState } from "~/hooks/useMapUrlState";
@@ -82,10 +84,12 @@ export default function MapPage() {
 
   const hoveredId = useMapUi((s) => s.hoveredId);
   const selectedId = useMapUi((s) => s.selectedId);
+  const hoveredGroupId = useMapUi((s) => s.hoveredGroupId);
+  const selectedGroupId = useMapUi((s) => s.selectedGroupId);
   const drawing = useMapUi((s) => s.drawing);
   const fit = useMapUi((s) => s.fit);
   const filtersOpen = useMapUi((s) => s.filtersOpen);
-  const { setHovered, select, setDrawing, setFiltersOpen, fitTo, setNotice } = useMapUi.getState();
+  const { setHovered, select, setHoveredGroup, selectGroup, setDrawing, setFiltersOpen, fitTo, setNotice } = useMapUi.getState();
   const navigate = useNavigate();
 
   // "Near me" outside every active country (SPEC §5.6): a message with the countries where AQAR is available.
@@ -251,7 +255,8 @@ export default function MapPage() {
     if (selectedId === null) return null;
     const fromList = search.listings.items.find((i) => i.id === selectedId);
     if (fromList) return fromList;
-    const p = search.points.features.find((f) => f.id === selectedId)?.properties;
+    const feature = search.points.features.find((f) => f.id === selectedId);
+    const p = feature && !isBuildingPoint(feature.properties) ? feature.properties : null;
     if (!p) return null;
     return {
       id: p.id,
@@ -280,6 +285,8 @@ export default function MapPage() {
       hasQuery={Boolean(state.q)}
       searching={search.scope === "country" || search.scope === "near"}
       currencyDecimals={data.currencyDecimals}
+      filters={state.filters}
+      q={state.q}
       error={search.listingsError}
       onRetry={search.retryListings}
       narrowing={narrowing.map((n) => n.key)}
@@ -355,7 +362,7 @@ export default function MapPage() {
         {/* Pins drawn and the results total, for the dev hydration check (both are public counts). */}
         <div
           className="relative min-h-0 overflow-hidden bg-card"
-          data-map-pins={search.points.features.length}
+          data-map-pins={countUnits(search.points.features)}
           data-map-total={search.listingsLoading || search.listingsError ? undefined : search.total}
           data-map-truncated={search.truncated || undefined}
         >
@@ -373,12 +380,15 @@ export default function MapPage() {
                 padding={mapPadding}
                 selectedArea={selectedArea.area ? { id: selectedArea.area.id, level: selectedArea.area.level } : null}
                 activeId={hoveredId ?? selectedId}
+                activeGroupId={hoveredGroupId ?? selectedGroupId}
                 drawing={drawing}
                 fit={fit}
                 controlLabels={controlLabels}
                 onViewChange={onViewChange}
                 onPinClick={select}
                 onPinHover={setHovered}
+                onBuildingClick={selectGroup}
+                onBuildingHover={setHoveredGroup}
                 onDrawFinish={onDrawFinish}
               />
             </Suspense>
@@ -426,6 +436,11 @@ export default function MapPage() {
           <div className="pointer-events-none absolute inset-x-3 bottom-24 z-10 lg:bottom-10">
             {nearUnavailable && <NearUnavailable countries={data.activeCountries} onDismiss={() => setNearUnavailable(false)} />}
             <Notice />
+          </div>
+
+          {/* A building pin's preview (SPEC §4.3): above the sheet on mobile, at the map's bottom start on desktop. */}
+          <div className="pointer-events-none absolute inset-x-3 bottom-24 z-30 flex lg:inset-x-auto lg:bottom-10 lg:start-3">
+            <BuildingPreview filters={state.filters} q={state.q} currencyDecimals={data.currencyDecimals} />
           </div>
 
           {/* Mobile: mini card for a clicked pin, above the sheet. */}

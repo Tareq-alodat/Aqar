@@ -2,11 +2,12 @@ import { currentAppEnv } from "../../kernel";
 import path from "node:path";
 import type { Knex } from "knex";
 import { AMENITY_TAGS, type ListingStatus, type ListingType, type ReturnField } from "../../../app/kernel/shared";
-import { type PropertyType } from "../../../app/shared/propertyTypes";
+import { PROPERTY_TYPE_CONFIG, type PropertyType } from "../../../app/shared/propertyTypes";
 import { COMMISSION_TERMS_VERSION } from "../../../app/shared/terms";
 import { env, requireSecrets } from "../../kernel";
 import { protectPhone } from "../../kernel";
 import { getIdentifierScheme, normalizeIdentifier, type IdentifierInput } from "../../services/identifierService";
+import { LOCATION_PRIVACY, syncLocationGroup } from "../../services/buildingService";
 import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../services/locationService";
 import { hashPassword } from "../../kernel";
 import { findAssignee } from "../../kernel";
@@ -99,6 +100,11 @@ export interface SeedOptions {
   fixtureListings: boolean;
   /** "auto": real photos (Pixabay → Openverse → placeholders); "placeholder": local SVGs only, no network. */
   photos: PhotoMode;
+  /**
+   * Three demo buildings in Abdoun (SPEC §4.3): 3 apartments (sale and rent, floors 1, 2 and 4), 2 offices and
+   * 1 apartment. On for `npm run db:seed` and the e2e journeys; off for the database tests (stable counts).
+   */
+  buildings?: boolean;
 }
 
 /** For the database tests: the 45 scenario listings only, placeholder photos, no network. */
@@ -107,7 +113,7 @@ export const TEST_SEED: SeedOptions = { fixtureListings: false, photos: "placeho
 /** `npm run db:seed`: everything; photos from the network unless SEED_PHOTOS=placeholder (never inside tests). */
 function defaultOptions(): SeedOptions {
   const offline = Boolean(process.env.VITEST) || env.SEED_PHOTOS === "placeholder";
-  return { fixtureListings: true, photos: offline ? "placeholder" : "auto" };
+  return { fixtureListings: true, photos: offline ? "placeholder" : "auto", buildings: true };
 }
 
 /** Gitignored download cache and credits (photos are never committed). */
@@ -166,6 +172,8 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     "property_identifiers",
     "contact_numbers",
     "properties",
+    // Buildings are never deleted by the app (SPEC §4.3); a dev/test reseed starts from none.
+    "location_groups",
     "refresh_tokens",
     "users",
     "companies",
@@ -311,7 +319,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     const match = await findAdminAreaForPoint(knex, "JO", point);
     const area = match ? areas.find((a) => a.id === match.areaId) : undefined;
     // Every listing is public as an approximate area (milestone 6 decision).
-    const display = computeDisplayPoint(point, random);
+    const display = computeDisplayPoint(point, LOCATION_PRIVACY.offset, random);
     const [catAr, catEn] = CATEGORY_NAMES[p.propertyType];
     const [typeAr, typeEn] = TYPE_NAMES[p.type];
     const placeAr = area?.name_ar ?? p.area.name_ar;
@@ -423,6 +431,79 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     const fixtureIds = await seedFixtureListings(knex, { owners, agents, secrets, phone, photos });
     ids.push(...fixtureIds);
     lap(`${fixtureIds.length} fixture listings`);
+  }
+
+  // ── Demo buildings (SPEC §4.3): several units at one address, shown as one building pin ─
+  if (options.buildings) {
+    const b = rng(20261210);
+    const base = await realisticPoint(knex, { id: abdoun.id, level: abdoun.level, nameAr: abdoun.name_ar }, "apartment", b, 9000);
+    const sites = [base, destination(base, 0.9, 420), destination(base, 2.6, 650)];
+    const units: Array<{ site: number; type: "apartment" | "office"; listing: ListingType; floor: number; price: number; beds: number | null; area: number }> = [
+      { site: 0, type: "apartment", listing: "sale", floor: 1, price: 85_000, beds: 2, area: 110 },
+      { site: 0, type: "apartment", listing: "rent", floor: 2, price: 450, beds: 3, area: 135 },
+      { site: 0, type: "apartment", listing: "sale", floor: 4, price: 118_000, beds: 3, area: 150 },
+      { site: 1, type: "office", listing: "rent", floor: 3, price: 600, beds: null, area: 90 },
+      { site: 1, type: "office", listing: "rent", floor: 5, price: 750, beds: null, area: 120 },
+      { site: 2, type: "apartment", listing: "sale", floor: 2, price: 96_000, beds: 2, area: 120 },
+    ];
+    for (const [n, u] of units.entries()) {
+      // Within a few metres of each other: one building (the 15 m rule), whatever the parcel.
+      const point = destination(sites[u.site]!, b() * 2 * Math.PI, b() * 4);
+      const match = await findAdminAreaForPoint(knex, "JO", point);
+      const display = computeDisplayPoint(point, LOCATION_PRIVACY.offset, b);
+      const ownerId = n < 3 ? owners[n % 3]! : agents[n % 2]!;
+      const nameAr = u.type === "office" ? "مكتب" : "شقة";
+      const nameEn = u.type === "office" ? "Office" : "Apartment";
+      const [typeAr, typeEn] = TYPE_NAMES[u.listing];
+      const ownerPhone = protectPhone(phone(), "JO", secrets);
+      const publishedAt = knex.raw(`now() - interval '${10 + n} hours'`);
+      const [row] = await knex("properties")
+        .insert({
+          owner_id: ownerId,
+          country_code: "JO",
+          admin_area_id: match?.areaId ?? abdoun.id,
+          needs_location_review: false,
+          title_ar: `${nameAr} ${typeAr} في ${abdoun.name_ar} — الطابق ${u.floor}`,
+          title_en: `${nameEn} ${typeEn} in ${abdoun.name_en} — floor ${u.floor}`,
+          description_ar: `${nameAr} ${typeAr} في عمارة واحدة مع وحدات أخرى معروضة. بيانات تجريبية للتطوير.`,
+          description_en: `${nameEn} ${typeEn} in a building with other listed units. Development sample data.`,
+          property_type: u.type,
+          listing_type: u.listing,
+          rent_period: u.listing === "rent" ? (u.type === "office" ? "yearly" : "monthly") : null,
+          price: u.price,
+          area_sqm: u.area,
+          bedrooms: u.beds,
+          bathrooms: u.beds === null ? null : Math.max(1, u.beds - 1),
+          floor_number: u.floor,
+          age_years: 8,
+          parking: true,
+          elevator: true,
+          furnished: u.type === "office" ? null : "no",
+          point: knex.raw("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", [point.lng, point.lat]),
+          display_point: knex.raw("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", [display.lng, display.lat]),
+          location_precision: "approximate",
+          address: JSON.stringify({ street: "شارع عبدون الرئيسي", building_number: String(30 + u.site), apartment_number: String(u.floor * 10 + 1) }),
+          amenities: [],
+          owner_phone_encrypted: ownerPhone.encrypted,
+          owner_phone_hash: ownerPhone.hash,
+          status: "published",
+          view_count: 20 + n * 7,
+          slug: `${u.type}-${u.listing}-abdoun-building-${u.site + 1}-floor-${u.floor}`,
+          published_at: publishedAt,
+          commission_payer_type: agents.includes(ownerId) ? "agent" : "owner",
+          commission_terms_version: COMMISSION_TERMS_VERSION,
+          commission_rate: 0.01,
+          commission_terms_accepted_at: publishedAt,
+        })
+        .returning("id");
+      ids.push(row.id);
+      const list = await photos.placeholders(row.id, u.type, 3);
+      await knex("property_images").insert(
+        list.map((ph, k) => ({ property_id: row.id, url: ph.url, thumbnail_url: ph.thumbnailUrl, width: ph.width, height: ph.height, order_index: k })),
+      );
+      await knex("price_history").insert({ property_id: row.id, price: u.price, currency: "JOD", changed_by: ownerId });
+    }
+    lap(`${units.length} listings in 3 demo buildings`);
   }
 
   // ── Assignment (SPEC §4.2): every submitted listing goes to its area's supervisor ─
@@ -590,6 +671,15 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     })
     .returning("id");
   await user("agent.grace@aqar.test", "يوسف القاسم", "agent", graceCompany.id);
+
+  // ── Buildings (SPEC §4.3), after the parcel identifiers: every unit with a pin joins its building (same parcel, else
+  // within 15 m) and takes the building's public point ─
+  {
+    const groupRandom = rng(20261211);
+    const unitTypes = (Object.keys(PROPERTY_TYPE_CONFIG) as PropertyType[]).filter((t) => PROPERTY_TYPE_CONFIG[t].unit);
+    const unitIds: number[] = await knex("properties").whereNotNull("point").whereIn("property_type", unitTypes).orderByRaw("published_at NULLS LAST, id").pluck("id");
+    for (const id of unitIds) await syncLocationGroup(knex, id, groupRandom);
+  }
 
   const userCount = Number((await knex("users").count<{ count: string }[]>("id as count"))[0]!.count);
   await photos.writeCredits();

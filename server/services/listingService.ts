@@ -9,7 +9,7 @@ import { publicAddress } from "../../app/shared/schemas/address";
 import { getCountryAddressFields } from "../kernel";
 import { resolveContactNumber, type ContactNumber } from "./contactService";
 import { getStaffAccess, isAreaInScope } from "../kernel";
-import { selectCards, toCard, type CardRow, type ListingCard } from "./searchService";
+import { applyFilters, filtersFromQuery, selectCards, toCard, type CardRow, type ListingCard } from "./searchService";
 
 /**
  * Listing detail (SPEC §10). One public serializer for the page loader and
@@ -73,6 +73,11 @@ export interface ListingDetail {
   };
   /** Proxy number; only while the listing is open to enquiries (`published`, `reserved`). */
   contact: ContactNumber | null;
+  /**
+   * Other published units listed in the same building (SPEC §4.3, §10): at most 6 rows, this listing excluded,
+   * with the total for the "show all on the map" link. Null when the listing is not in a building with others.
+   */
+  building: { groupId: string; total: number; units: BuildingUnit[] } | null;
 }
 
 /**
@@ -135,6 +140,7 @@ interface DetailRow {
   view_count: number;
   published_at: Date | null;
   location_precision: LocationPrecision;
+  location_group_id: string | null;
   address: Record<string, unknown>;
   lng: number | null;
   lat: number | null;
@@ -236,6 +242,7 @@ export async function getListingDetail(
       "p.view_count",
       "p.published_at",
       "p.location_precision",
+      "p.location_group_id",
       "p.address",
       db.raw("ST_X(p.display_point::geometry) AS lng"),
       db.raw("ST_Y(p.display_point::geometry) AS lat"),
@@ -270,6 +277,10 @@ export async function getListingDetail(
       : Promise.resolve(null),
   ]);
   const visible = publicAddress(fields, row.address ?? {});
+  const others =
+    row.location_group_id && row.status === "published"
+      ? await buildingUnits(db, row.location_group_id, {}, locale, { excludeId: row.id, limit: BUILDING_SECTION_MAX })
+      : null;
   const price = num(row.price);
   const areaSqm = num(row.area_sqm);
 
@@ -326,6 +337,7 @@ export async function getListingDetail(
             : null,
       },
       contact,
+      building: others && others.total > 0 ? { groupId: others.groupId, total: others.total, units: others.units } : null,
     },
   };
 }
@@ -396,4 +408,99 @@ export async function saveListing(db: Knex, userId: number, propertyId: number):
 
 export async function unsaveListing(db: Knex, userId: number, propertyId: number): Promise<void> {
   await db("saved_properties").where({ user_id: userId, property_id: propertyId }).delete();
+}
+
+// ── Buildings (SPEC §4.3, §5.4): the published units listed in one building ──────────────────────────
+
+/** Rows in the listing page's "other units in this building" section. */
+export const BUILDING_SECTION_MAX = 6;
+
+/** Units per page of a building (the preview, the expanded card). */
+export const BUILDING_PAGE_SIZE = 20;
+
+export interface BuildingUnit {
+  id: number;
+  slug: string | null;
+  propertyType: PropertyType;
+  listingType: ListingType;
+  price: number | null;
+  currency: string;
+  rentPeriod: RentPeriod | null;
+  floorNumber: number | null;
+  bedrooms: number | null;
+  bathrooms: number | null;
+  areaSqm: number | null;
+  thumbnailUrl: string | null;
+}
+
+export interface BuildingView {
+  groupId: string;
+  /** The building's area (neighbourhood) name in the page language. */
+  areaName: string | null;
+  units: BuildingUnit[];
+  /** Matching units (all pages). */
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export class BuildingQueryError extends Error {
+  constructor(readonly fields: string[]) {
+    super("invalid building query");
+  }
+}
+
+/**
+ * The published units of a building that match the map's filters and text (`query`, as for /map/points), sorted by floor
+ * (unknown floors last), then price, paged above BUILDING_PAGE_SIZE. Null when the building has no published unit
+ * (404). Public fields only: never `point`, the anchor, the address or the lister.
+ */
+export async function buildingUnits(
+  db: Knex,
+  groupId: string,
+  query: Record<string, unknown>,
+  locale: Locale,
+  opts: { excludeId?: number; limit?: number } = {},
+): Promise<BuildingView | null> {
+  const { filters, text, invalid } = filtersFromQuery(query);
+  if (invalid.length) throw new BuildingQueryError(invalid);
+  const page = Math.max(1, Math.min(1000, Number(query.page) || 1));
+  const country = await db("properties").where({ location_group_id: groupId, status: "published" }).first("country_code");
+  if (!country) return null;
+
+  const base = applyFilters(db("properties as p"), country.country_code as string, filters, text).where("p.location_group_id", groupId);
+  if (opts.excludeId !== undefined) base.whereNot("p.id", opts.excludeId);
+  const total = Number((await base.clone().count({ n: "*" }).first())?.n ?? 0);
+  const size = opts.limit ?? BUILDING_PAGE_SIZE;
+  const rows = (await selectCards(db, base.clone())
+    .select("p.floor_number")
+    .orderByRaw("p.floor_number ASC NULLS LAST, p.price ASC NULLS LAST, p.id")
+    .limit(size)
+    .offset((page - 1) * size)) as Array<CardRow & { floor_number: number | null }>;
+  // The area name from any published unit (all are in the same building), also when no unit matches.
+  const named = rows[0] ?? ((await selectCards(db, db("properties as p").where({ "p.location_group_id": groupId, "p.status": "published" })).first()) as CardRow);
+  return {
+    groupId,
+    areaName: toCard(named, locale).areaName,
+    total,
+    page,
+    pageSize: size,
+    units: rows.map((r) => {
+      const c = toCard(r, locale);
+      return {
+        id: c.id,
+        slug: c.slug,
+        propertyType: c.propertyType,
+        listingType: c.listingType,
+        price: c.price,
+        currency: c.currency,
+        rentPeriod: c.rentPeriod,
+        floorNumber: r.floor_number ?? null,
+        bedrooms: c.bedrooms,
+        bathrooms: c.bathrooms,
+        areaSqm: c.areaSqm,
+        thumbnailUrl: c.thumbnailUrl,
+      };
+    }),
+  };
 }

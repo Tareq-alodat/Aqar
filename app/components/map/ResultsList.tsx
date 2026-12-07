@@ -4,6 +4,8 @@ import { ListingCard } from "~/components/listing/ListingCard";
 import { useT } from "~/kernel";
 import { SORTS, type NarrowingFilter, type Sort } from "~/shared/schemas/mapSearch";
 import { useMapUi } from "~/store/mapUiStore";
+import type { SearchFilters } from "~/shared/schemas/mapSearch";
+import { BuildingCard } from "./Building";
 import type { ListingsPage } from "./types";
 
 interface ResultsListProps {
@@ -17,6 +19,9 @@ interface ResultsListProps {
   /** Text search over the country or "near me": the count and empty state do not speak of "this area". */
   searching: boolean;
   currencyDecimals: number;
+  /** The map's filters and text: a building card's units match them too. */
+  filters: SearchFilters;
+  q: string | undefined;
   /** The list request failed: an error with a retry instead of the cards or "no results". */
   error?: boolean;
   onRetry?(): void;
@@ -38,6 +43,8 @@ export function ResultsList({
   hasQuery,
   searching,
   currencyDecimals,
+  filters,
+  q,
   error,
   onRetry,
   narrowing,
@@ -50,7 +57,10 @@ export function ResultsList({
   const hoveredId = useMapUi((s) => s.hoveredId);
   const selectedId = useMapUi((s) => s.selectedId);
   const setHovered = useMapUi((s) => s.setHovered);
-  const pages = Math.max(1, Math.ceil(listings.total / listings.pageSize));
+  const hoveredGroupId = useMapUi((s) => s.hoveredGroupId);
+  const selectedGroupId = useMapUi((s) => s.selectedGroupId);
+  // Pages hold cards (a building is one card); the count header counts units.
+  const pages = Math.max(1, Math.ceil((listings.cards ?? listings.total) / listings.pageSize));
   const sortId = useId();
 
   // A pin was clicked: bring its card into view.
@@ -135,13 +145,19 @@ export function ResultsList({
         ) : (
           <ul className="grid grid-cols-2 gap-3">
             {listings.items.map((item) => (
-              <li key={item.id}>
-                <ListingCard
-                  item={item}
-                  currencyDecimals={currencyDecimals}
-                  active={item.id === hoveredId || item.id === selectedId}
-                  onHover={setHovered}
-                />
+              <li key={item.building ? `b-${item.building.groupId}` : item.id} className={item.building ? "col-span-2" : undefined}>
+                {item.building ? (
+                  // A building with 2+ matching units: one card, placed by its best unit (SPEC §5.4).
+                  <BuildingCard
+                    item={item}
+                    filters={filters}
+                    q={q}
+                    currencyDecimals={currencyDecimals}
+                    active={item.building.groupId === hoveredGroupId || item.building.groupId === selectedGroupId}
+                  />
+                ) : (
+                  <ListingCard item={item} currencyDecimals={currencyDecimals} active={item.id === hoveredId || item.id === selectedId} onHover={setHovered} />
+                )}
               </li>
             ))}
           </ul>

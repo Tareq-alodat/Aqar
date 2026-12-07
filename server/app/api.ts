@@ -39,7 +39,11 @@ export interface ApiDeps extends HealthDeps {
  * /map/points (60/min), /areas/suggest (120/min), /areas/at (120/min) and the listing view beacon (30/min).
  */
 const hasOwnLimit = (req: Request) =>
-  req.path === "/map/points" || req.path === "/areas/suggest" || req.path === "/areas/at" || /^\/listings\/[^/]+\/view$/.test(req.path);
+  req.path === "/map/points" ||
+  req.path.startsWith("/map/groups/") ||
+  req.path === "/areas/suggest" ||
+  req.path === "/areas/at" ||
+  /^\/listings\/[^/]+\/view$/.test(req.path);
 
 /** REST API mounted at /api/v1. */
 export function createApiRouter(deps: ApiDeps): Router {

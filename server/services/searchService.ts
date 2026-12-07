@@ -6,7 +6,7 @@ import type { Locale } from "../../app/kernel/shared";
 import { maskContacts } from "../../app/shared/contactDetails";
 import type { LngLatPair } from "../../app/kernel/shared";
 import { extractTypeWords } from "../../app/shared/propertyTypes";
-import { BEDS_OR_MORE, PAGE_SIZE, POINTS_CAP, searchTypes, type LngLat, type SearchFilters, type Sort } from "../../app/shared/schemas/mapSearch";
+import { BEDS_OR_MORE, PAGE_SIZE, parseMapSearch, POINTS_CAP, searchTypes, type LngLat, type SearchFilters, type Sort } from "../../app/shared/schemas/mapSearch";
 
 /**
  * Map search (SPEC §5.4) and text search (§5.6). Public: published listings
@@ -23,6 +23,7 @@ export type SearchArea =
   /** The whole country (text search without an area). */
   | { kind: "country" };
 
+/** One listing (alone, or the only matching unit of its building: then with `group_id`). */
 export interface PointProperties {
   id: number;
   price: number | null;
@@ -30,16 +31,34 @@ export interface PointProperties {
   listing_type: ListingType;
   rent_period: RentPeriod | null;
   property_type: PropertyType;
+  group_id?: string;
 }
+
+/** A building with two or more matching units (SPEC §4.3, §5.4): one pin for all of them. */
+export interface BuildingPointProperties {
+  group_id: string;
+  /** Matching published units. */
+  count: number;
+  unit_types: PropertyType[];
+  listing_types: ListingType[];
+  /**
+   * "From" price: the lowest sale price when any matching unit is for sale; else the lowest rent when every matching
+   * unit is for rent with the same period; else null (a sale price and a monthly rent are never compared).
+   */
+  min_price: number | null;
+  currency: string;
+  /** Only when every matching unit is for rent with the same period. */
+  rent_period: RentPeriod | null;
+}
+
+export type PointFeature =
+  | { type: "Feature"; id: number; geometry: { type: "Point"; coordinates: [number, number] }; properties: PointProperties }
+  | { type: "Feature"; geometry: { type: "Point"; coordinates: [number, number] }; properties: BuildingPointProperties };
 
 export interface PointsResult {
   type: "FeatureCollection";
-  features: Array<{
-    type: "Feature";
-    id: number;
-    geometry: { type: "Point"; coordinates: [number, number] };
-    properties: PointProperties;
-  }>;
+  /** At most POINTS_CAP features (a building counts once). */
+  features: PointFeature[];
   truncated: boolean;
   /** Bounds of all matches (not only the first POINTS_CAP) for text searches; null when nothing matches. */
   bbox?: BBox | null;
@@ -60,11 +79,30 @@ export interface ListingCard {
   bathrooms: number | null;
   areaSqm: number | null;
   thumbnailUrl: string | null;
+  /**
+   * Set when this card stands for a building with 2+ matching units (SPEC §5.4): the card is placed at its best
+   * unit under the chosen sort (the fields above are that unit's), and expands to the units (/map/groups/:id).
+   */
+  building?: BuildingCard;
+}
+
+export interface BuildingCard {
+  groupId: string;
+  /** Matching units in the building. */
+  count: number;
+  unitTypes: PropertyType[];
+  /** "From" price (as the building pin's min_price), and the photo of the cheapest matching unit. */
+  minPrice: number | null;
+  rentPeriod: RentPeriod | null;
+  thumbnailUrl: string | null;
 }
 
 export interface ListingsResult {
   items: ListingCard[];
+  /** Matching listings (units): the count header. */
   total: number;
+  /** Cards over all pages (a building with 2+ matching units is one card): the paging. */
+  cards: number;
   page: number;
   pageSize: number;
 }
@@ -146,7 +184,10 @@ function applySearch(q: Knex.QueryBuilder, countryCode: string, area: SearchArea
     const [minLng, minLat, maxLng, maxLat] = area.bbox;
     // A flat lng/lat rectangle, like the map view and the client's pin count (countInView): a geography
     // envelope has great-circle edges, so on wide views it disagreed with the pins near the edges.
-    q.whereRaw("(p.display_point::geometry) && ST_MakeEnvelope(?, ?, ?, ?, 4326)", [minLng, minLat, maxLng, maxLat]);
+    // ST_Intersects, not a bare `&&`: `&&` compares float4 bounding boxes, so a point a few µ° outside the box
+    // was counted by the list but not drawn by the client's exact filter (pointsCache.pinsToDraw). It still uses
+    // the planar GIST index (properties_display_point_geom_gist).
+    q.whereRaw("ST_Intersects(p.display_point::geometry, ST_MakeEnvelope(?, ?, ?, ?, 4326))", [minLng, minLat, maxLng, maxLat]);
   } else if (area.kind === "polygon") {
     q.whereRaw("ST_Covers(ST_SetSRID(ST_GeomFromGeoJSON(?), 4326)::geography, p.display_point)", [polygonJson(area.ring)]);
   } else if (area.kind === "near") {
@@ -192,16 +233,36 @@ function applySearch(q: Knex.QueryBuilder, countryCode: string, area: SearchArea
   return q;
 }
 
+/** The map's filters and text from a query string (same schema as /map/points), for the building endpoint. */
+export function filtersFromQuery(query: Record<string, unknown>): { filters: SearchFilters; text: string | undefined; invalid: string[] } {
+  const { state, invalid } = parseMapSearch(query as Parameters<typeof parseMapSearch>[0]);
+  return { filters: state.filters, text: state.q, invalid };
+}
+
+/**
+ * The map's filters and text (no area) on the caller's query of `properties as p` in one country, published only:
+ * a building's units match the same search as its pin (type words in the text become a type filter, §5.6).
+ */
+export function applyFilters(q: Knex.QueryBuilder, countryCode: string, rawFilters: SearchFilters, rawText?: string): Knex.QueryBuilder {
+  const { filters, text } = splitTypeWords(rawFilters, rawText);
+  return applySearch(q, countryCode, { kind: "country" }, filters, text);
+}
+
 const num = (v: string | number | null): number | null => (v === null ? null : Number(v));
 
-/** Raw rows (numeric columns arrive as strings from pg). */
+/** Raw rows (numeric columns arrive as strings from pg): a listing, or a building with 2+ matching units. */
 interface PointRow {
-  id: number;
+  kind: "listing" | "building";
+  id: number | null;
+  group_id: string | null;
+  n: number | null;
   price: string | null;
   currency: string;
-  listing_type: ListingType;
+  listing_type: ListingType | null;
   rent_period: RentPeriod | null;
-  property_type: PropertyType;
+  property_type: PropertyType | null;
+  unit_types: PropertyType[] | null;
+  listing_types: ListingType[] | null;
   lng: number;
   lat: number;
 }
@@ -244,7 +305,9 @@ export async function searchPoints(
         ),
       )
     : null;
-  const pointsQuery = applySearch(db("properties as p"), countryCode, area, filters, text)
+  // The matching listings; units of a building with 2+ matches become one building feature at the building's
+  // public point (the same point its units have). Order: newest first (a building by its newest match).
+  const matches = applySearch(db("properties as p"), countryCode, area, filters, text)
     .select(
       "p.id",
       "p.price",
@@ -252,52 +315,89 @@ export async function searchPoints(
       "p.listing_type",
       "p.rent_period",
       "p.property_type",
+      "p.location_group_id",
+      "p.published_at",
       db.raw("ST_X(p.display_point::geometry) AS lng"),
       db.raw("ST_Y(p.display_point::geometry) AS lat"),
     )
-    .orderBy([
-      { column: "p.published_at", order: "desc" },
-      { column: "p.id", order: "desc" },
-    ])
-    .limit(POINTS_CAP + 1);
-  const [rows, ext] = (await Promise.all([pointsQuery, bboxQuery])) as [
-    PointRow[],
+    .toSQL();
+  const pointsQuery = db.raw<{ rows: PointRow[] }>(
+    `WITH m AS (${matches.sql}),
+     b AS (
+       SELECT location_group_id AS gid, count(*)::int AS n, coalesce(min(price) FILTER (WHERE listing_type = 'sale'),
+                       CASE WHEN bool_and(listing_type = 'rent' AND rent_period IS NOT NULL) AND count(DISTINCT rent_period) = 1
+                            THEN min(price) END) AS min_price, min(currency) AS currency,
+              array_agg(DISTINCT property_type ORDER BY property_type) AS unit_types,
+              array_agg(DISTINCT listing_type ORDER BY listing_type) AS listing_types,
+              CASE WHEN bool_and(listing_type = 'rent' AND rent_period IS NOT NULL) AND count(DISTINCT rent_period) = 1
+                   THEN min(rent_period) END AS rent_period,
+              max(published_at) AS published_at, max(id) AS max_id,
+              -- Units always carry their building's public point (buildingService), so any unit's point is the building's.
+              min(lng) AS lng, min(lat) AS lat
+         FROM m WHERE location_group_id IS NOT NULL
+        GROUP BY location_group_id HAVING count(*) >= 2
+     )
+     SELECT * FROM (
+       SELECT 'listing' AS kind, m.id, m.location_group_id AS group_id, NULL::int AS n, m.price, m.currency,
+              m.listing_type, m.rent_period, m.property_type, NULL::text[] AS unit_types, NULL::text[] AS listing_types,
+              m.published_at, m.id AS order_id, m.lng, m.lat
+         FROM m WHERE m.location_group_id IS NULL OR m.location_group_id NOT IN (SELECT gid FROM b)
+       UNION ALL
+       SELECT 'building', NULL, b.gid, b.n, b.min_price, b.currency, NULL, b.rent_period, NULL, b.unit_types, b.listing_types,
+              b.published_at, b.max_id, b.lng, b.lat
+         FROM b
+     ) f
+     ORDER BY published_at DESC NULLS LAST, order_id DESC
+     LIMIT ?`,
+    [...matches.bindings, POINTS_CAP + 1],
+  );
+  const [result, ext] = (await Promise.all([pointsQuery, bboxQuery])) as [
+    { rows: PointRow[] },
     { min_lng: number | null; min_lat: number | null; max_lng: number | null; max_lat: number | null } | null | undefined,
   ];
+  const rows = result.rows;
 
   const truncated = rows.length > POINTS_CAP;
   const round5 = (v: number | null) => Number(Number(v).toFixed(5));
+  const geometry = (r: PointRow) => ({ type: "Point" as const, coordinates: [Number(Number(r.lng).toFixed(6)), Number(Number(r.lat).toFixed(6))] as [number, number] });
   return {
     type: "FeatureCollection",
     truncated,
     ...(text
       ? { bbox: ext && ext.min_lng !== null ? ([round5(ext.min_lng), round5(ext.min_lat), round5(ext.max_lng), round5(ext.max_lat)] as BBox) : null }
       : {}),
-    features: rows.slice(0, POINTS_CAP).map((r) => ({
-      type: "Feature" as const,
-      id: r.id as number,
-      geometry: { type: "Point" as const, coordinates: [Number(Number(r.lng).toFixed(6)), Number(Number(r.lat).toFixed(6))] },
-      properties: {
-        id: r.id as number,
-        price: num(r.price),
-        currency: (r.currency as string).trim(),
-        listing_type: r.listing_type as ListingType,
-        rent_period: (r.rent_period as RentPeriod | null) ?? null,
-        property_type: r.property_type as PropertyType,
-      },
-    })),
+    features: rows.slice(0, POINTS_CAP).map((r): PointFeature =>
+      r.kind === "building"
+        ? {
+            type: "Feature",
+            geometry: geometry(r),
+            properties: {
+              group_id: r.group_id!,
+              count: Number(r.n),
+              unit_types: r.unit_types ?? [],
+              listing_types: r.listing_types ?? [],
+              min_price: num(r.price),
+              currency: r.currency.trim(),
+              rent_period: r.rent_period ?? null,
+            },
+          }
+        : {
+            type: "Feature",
+            id: r.id!,
+            geometry: geometry(r),
+            properties: {
+              id: r.id!,
+              price: num(r.price),
+              currency: r.currency.trim(),
+              listing_type: r.listing_type!,
+              rent_period: r.rent_period ?? null,
+              property_type: r.property_type!,
+              ...(r.group_id ? { group_id: r.group_id } : {}),
+            },
+          },
+    ),
   };
 }
-
-const ORDER: Record<Sort, Array<{ column: string; order: "asc" | "desc"; nulls?: "first" | "last" } | string>> = {
-  newest: [{ column: "p.published_at", order: "desc" }],
-  price_asc: [{ column: "p.price", order: "asc", nulls: "last" }],
-  price_desc: [{ column: "p.price", order: "desc", nulls: "last" }],
-  views: [{ column: "p.view_count", order: "desc" }],
-  ppsqm_asc: [{ column: "price_per_sqm", order: "asc", nulls: "last" }],
-  // Text searches: see RANK_SQL (best match first, then newest); without a query, newest.
-  relevance: [{ column: "p.published_at", order: "desc" }],
-};
 
 /** Result cards for the list (title and area name in `locale`, falling back to the other language). */
 export async function searchListings(
@@ -312,17 +412,112 @@ export async function searchListings(
 ): Promise<ListingsResult> {
   const { filters: typed, text } = splitTypeWords(filters, rawText);
   const base = applySearch(db("properties as p"), countryCode, area, typed, text);
+  // The count header counts units (a building card stands for several).
   const countRow = await base.clone().count({ n: "*" }).first();
   const total = Number(countRow?.n ?? 0);
 
-  const cards = selectCards(db, base);
-  if (text && sort === "relevance") cards.orderByRaw(`${RANK_SQL} DESC`);
-  const rows: CardRow[] = await cards
-    .orderBy([...ORDER[sort], { column: "p.id", order: "desc" }])
-    .limit(PAGE_SIZE)
-    .offset((page - 1) * PAGE_SIZE);
+  // One entry per listing, and one per building with 2+ matching units, placed at its best unit under the sort.
+  const ranked = text && sort === "relevance";
+  const matches = base
+    .clone()
+    .select(
+      "p.id",
+      "p.location_group_id",
+      "p.published_at",
+      "p.price",
+      "p.view_count",
+      "p.property_type",
+      "p.listing_type",
+      "p.rent_period",
+      db.raw("CASE WHEN p.area_sqm > 0 THEN p.price / p.area_sqm END AS price_per_sqm"),
+      ...(ranked ? [db.raw(`${RANK_SQL} AS rank`)] : []),
+    )
+    .toSQL();
+  const order = `${ranked ? "rank DESC, " : ""}${MATCH_ORDER[sort]}, id DESC`;
+  const page_ = await db.raw<{ rows: Array<{ id: number; gid: string | null; n: number | null; cards: number }> }>(
+    `WITH m AS (${matches.sql}),
+     b AS (SELECT location_group_id AS gid, count(*)::int AS n FROM m WHERE location_group_id IS NOT NULL GROUP BY 1 HAVING count(*) >= 2),
+     r AS (
+       SELECT m.*, b.gid, b.n,
+              row_number() OVER (PARTITION BY coalesce(b.gid::text, 'l' || m.id) ORDER BY ${order}) AS rn
+         FROM m LEFT JOIN b ON b.gid = m.location_group_id
+     )
+     SELECT id, gid, n, count(*) OVER ()::int AS cards FROM r WHERE rn = 1 ORDER BY ${order} LIMIT ? OFFSET ?`,
+    [...matches.bindings, PAGE_SIZE, (page - 1) * PAGE_SIZE],
+  );
+  const entries = page_.rows;
+  // Past the last page there are no rows to carry the card count: count the cards on their own.
+  const cards = entries[0]?.cards ?? (total === 0 ? 0 : await countCards(db, matches));
+  if (!entries.length) return { total, cards, page, pageSize: PAGE_SIZE, items: [] };
 
-  return { total, page, pageSize: PAGE_SIZE, items: rows.map((r) => toCard(r, locale)) };
+  const buildings = await buildingCards(db, matches, entries.filter((e) => e.gid).map((e) => e.gid!));
+  // The card rows: the page's entries and, for building cards, the cheapest matching unit (its photo).
+  const cheapest = [...buildings.values()].map((b) => b.cheapestId);
+  const rows: CardRow[] = await selectCards(
+    db,
+    base
+      .clone()
+      .clearSelect()
+      .clearOrder()
+      .whereIn("p.id", [...entries.map((e) => e.id), ...cheapest]),
+  );
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const items = entries.map((e) => {
+    const card = toCard(byId.get(e.id)!, locale);
+    const b = e.gid ? buildings.get(e.gid) : undefined;
+    if (!b) return card;
+    const { cheapestId, ...rest } = b;
+    return { ...card, building: { ...rest, groupId: e.gid!, count: Number(e.n), thumbnailUrl: byId.get(cheapestId)?.thumbnail_url ?? null } };
+  });
+  return { total, cards, page, pageSize: PAGE_SIZE, items };
+}
+
+/** Cards for these matches: one per listing, one per building with 2+ matching units. */
+async function countCards(db: Knex, matches: Knex.Sql): Promise<number> {
+  const r = await db.raw<{ rows: Array<{ n: number }> }>(
+    `WITH m AS (${matches.sql}) SELECT count(DISTINCT coalesce(location_group_id::text, 'l' || id))::int AS n FROM m`,
+    matches.bindings,
+  );
+  return Number(r.rows[0]?.n ?? 0);
+}
+
+/** The list's sort (SPEC §5.4), on the matching rows (the `m` CTE in searchListings); ties: newest id first. */
+const MATCH_ORDER: Record<Sort, string> = {
+  newest: "published_at DESC",
+  price_asc: "price ASC NULLS LAST",
+  price_desc: "price DESC NULLS LAST",
+  views: "view_count DESC",
+  ppsqm_asc: "price_per_sqm ASC NULLS LAST",
+  relevance: "published_at DESC",
+};
+
+/** For building cards: the matching unit types, the lowest price, the rent period and the cheapest matching unit. */
+async function buildingCards(
+  db: Knex,
+  matches: Knex.Sql,
+  groupIds: string[],
+): Promise<Map<string, Omit<BuildingCard, "groupId" | "count" | "thumbnailUrl"> & { cheapestId: number }>> {
+  if (!groupIds.length) return new Map();
+  const r = await db.raw<{
+    rows: Array<{ gid: string; unit_types: PropertyType[]; min_price: string | null; rent_period: RentPeriod | null; cheapest_id: number }>;
+  }>(
+    `WITH m AS (${matches.sql})
+     SELECT location_group_id AS gid,
+            array_agg(DISTINCT property_type ORDER BY property_type) AS unit_types,
+            coalesce(min(price) FILTER (WHERE listing_type = 'sale'),
+                       CASE WHEN bool_and(listing_type = 'rent' AND rent_period IS NOT NULL) AND count(DISTINCT rent_period) = 1
+                            THEN min(price) END) AS min_price,
+            CASE WHEN bool_and(listing_type = 'rent' AND rent_period IS NOT NULL) AND count(DISTINCT rent_period) = 1
+                 THEN min(rent_period) END AS rent_period,
+            (array_agg(id ORDER BY listing_type <> 'sale', price ASC NULLS LAST, id))[1] AS cheapest_id
+       FROM m
+      WHERE location_group_id = ANY(?::uuid[])
+      GROUP BY location_group_id`,
+    [...matches.bindings, groupIds],
+  );
+  return new Map(
+    r.rows.map((row) => [row.gid, { unitTypes: row.unit_types, minPrice: num(row.min_price), rentPeriod: row.rent_period ?? null, cheapestId: row.cheapest_id }]),
+  );
 }
 
 /**

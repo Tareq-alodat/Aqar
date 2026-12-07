@@ -1,27 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { APPROXIMATE_MAX_M, APPROXIMATE_MIN_M, computeDisplayPoint, destination, distanceMeters } from "./locationService";
+import { LOCATION_PRIVACY } from "./buildingService";
+import { computeDisplayPoint, destination, distanceMeters } from "./locationService";
+
+/** The public offset (SPEC §4.3): 50–100 m. */
+const RANGE = LOCATION_PRIVACY.offset;
 
 const abdoun = { lng: 35.8792, lat: 31.9451 };
 
 describe("computeDisplayPoint", () => {
-  it("never returns the true point: always moves it 150–300 m", () => {
+  it("never returns the true point: always moves it 50–100 m", () => {
     for (let i = 0; i < 500; i++) {
-      const moved = computeDisplayPoint(abdoun);
+      const moved = computeDisplayPoint(abdoun, RANGE);
       const d = distanceMeters(abdoun, moved);
-      expect(d).toBeGreaterThanOrEqual(APPROXIMATE_MIN_M - 0.5);
-      expect(d).toBeLessThanOrEqual(APPROXIMATE_MAX_M + 0.5);
+      expect(d).toBeGreaterThanOrEqual(RANGE.minM - 0.5);
+      expect(d).toBeLessThanOrEqual(RANGE.maxM + 0.5);
     }
   });
 
   it("uses the bounds of the random range", () => {
-    expect(distanceMeters(abdoun, computeDisplayPoint(abdoun, () => 0))).toBeCloseTo(150, 0);
-    expect(distanceMeters(abdoun, computeDisplayPoint(abdoun, () => 0.999999))).toBeCloseTo(300, 0);
+    expect(distanceMeters(abdoun, computeDisplayPoint(abdoun, RANGE, () => 0))).toBeCloseTo(50, 0);
+    expect(distanceMeters(abdoun, computeDisplayPoint(abdoun, RANGE, () => 0.999999))).toBeCloseTo(100, 0);
   });
 
   it("spreads directions (not always the same bearing)", () => {
     const bearings = new Set(
       Array.from({ length: 50 }, () => {
-        const p = computeDisplayPoint(abdoun);
+        const p = computeDisplayPoint(abdoun, RANGE);
         return `${Math.sign(p.lng - abdoun.lng)}${Math.sign(p.lat - abdoun.lat)}`;
       }),
     );

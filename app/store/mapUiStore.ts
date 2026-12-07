@@ -12,6 +12,9 @@ export type NoticeKind = "rate_limited" | "load_error" | "draw_invalid" | "geo_d
 interface MapUiState {
   hoveredId: number | null;
   selectedId: number | null;
+  /** A building (2+ matching units, SPEC §4.3): hovered (card ↔ pin) and opened (the building preview). */
+  hoveredGroupId: string | null;
+  selectedGroupId: string | null;
   sheet: SheetSnap;
   drawing: boolean;
   searchAsMove: boolean;
@@ -21,6 +24,9 @@ interface MapUiState {
   fit: { bbox: BBox; key: number } | undefined;
   setHovered(id: number | null): void;
   select(id: number | null): void;
+  setHoveredGroup(id: string | null): void;
+  /** Opens a building's preview (closes a selected listing, and the reverse). */
+  selectGroup(id: string | null): void;
   setSheet(s: SheetSnap): void;
   setDrawing(on: boolean): void;
   setSearchAsMove(on: boolean): void;
@@ -32,6 +38,8 @@ interface MapUiState {
 export const useMapUi = create<MapUiState>((set) => ({
   hoveredId: null,
   selectedId: null,
+  hoveredGroupId: null,
+  selectedGroupId: null,
   sheet: "peek",
   drawing: false,
   searchAsMove: true,
@@ -39,7 +47,9 @@ export const useMapUi = create<MapUiState>((set) => ({
   notice: null,
   fit: undefined,
   setHovered: (hoveredId) => set({ hoveredId }),
-  select: (selectedId) => set({ selectedId }),
+  select: (selectedId) => set(selectedId === null ? { selectedId } : { selectedId, selectedGroupId: null }),
+  setHoveredGroup: (hoveredGroupId) => set({ hoveredGroupId }),
+  selectGroup: (selectedGroupId) => set(selectedGroupId === null ? { selectedGroupId } : { selectedGroupId, selectedId: null }),
   setSheet: (sheet) => set({ sheet }),
   setDrawing: (drawing) => set({ drawing }),
   setSearchAsMove: (searchAsMove) => set({ searchAsMove }),

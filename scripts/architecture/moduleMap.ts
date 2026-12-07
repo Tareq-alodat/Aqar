@@ -124,7 +124,7 @@ export const AREAS: Array<[Area, ModuleDef]> = [
     "listings",
     {
       paths: [
-        re("^server/services/(listingService|submissionService|identifierService|dlsService|viewService|contactService)\\.ts$"),
+        re("^server/services/(listingService|submissionService|identifierService|dlsService|viewService|contactService|buildingService)\\.ts$"),
         re("^server/api/(listing|myListings)\\.ts$"),
         re("^app/routes/listing(-new|-edit)?\\.tsx$"),
         re("^app/components/(form|listing)/"),
@@ -132,7 +132,7 @@ export const AREAS: Array<[Area, ModuleDef]> = [
         re("^app/shared/(propertyTypes|contactDetails|contactDetails\\.fixtures|listingUrl|schemas/listingForm|schemas/address)\\.ts$"),
       ],
       entries: [],
-      tables: ["properties", "property_images", "property_identifiers", "property_identifier_dls_checks", "price_history", "property_views", "saved_properties", "contact_numbers"],
+      tables: ["properties", "property_images", "property_identifiers", "property_identifier_dls_checks", "price_history", "property_views", "saved_properties", "contact_numbers", "location_groups"],
     },
   ],
   ["intelligence", { paths: [re("^(server|app)/modules/intelligence/")], entries: ["server/modules/intelligence/index.ts"], tables: ["listing_indicator_snapshots"] }],
@@ -217,6 +217,7 @@ export const TESTS: Record<Area, string[]> = {
     "server/api/listing.db.test.ts",
     "server/api/myListings.db.test.ts",
     "server/listingPage.db.test.ts",
+    "server/services/buildings.db.test.ts",
     "server/services/identifierService.test.ts",
     "server/services/listingService.test.ts",
     "server/services/viewService.test.ts",
@@ -224,6 +225,7 @@ export const TESTS: Record<Area, string[]> = {
   search: [
     "app/components/map/MapChrome.test.ts",
     "app/components/map/areaPathLoader.test.ts",
+    "app/components/map/buildingLabel.test.ts",
     "app/components/map/mapClient.test.ts",
     "app/shared/schemas/mapSearch.test.ts",
     "server/api/mapBreadcrumbPins.db.test.ts",

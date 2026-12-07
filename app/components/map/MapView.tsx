@@ -15,7 +15,7 @@ import type { BBox } from "~/kernel/shared";
 import type { Locale } from "~/kernel/shared";
 import type { LngLatPair } from "~/kernel/shared";
 import { ATTRIBUTION, controlPosition, isTouchOnly, OWN, transformStyle, type BasemapTint } from "../../kernel/map";
-import { makePinImage, PIN_IMAGE_EXPRESSION, PIN_TIP_OFFSET_PX, pinTextColor, themeColor } from "../../kernel/map";
+import { BUILDING_IMAGE_EXPRESSION, buildingTextColor, makeBuildingImage, makePinImage, PIN_IMAGE_EXPRESSION, PIN_TIP_OFFSET_PX, pinTextColor, themeColor } from "../../kernel/map";
 import type { AreaLevelInfo, MapPoints, ViewChange } from "./types";
 
 export interface MapViewProps {
@@ -33,6 +33,8 @@ export interface MapViewProps {
   selectedArea?: { id: number; level: string } | null;
   /** Pin to emphasise (hovered card or selected pin). */
   activeId: number | null;
+  /** Building pin to emphasise (hovered building card or the open building). */
+  activeGroupId: string | null;
   drawing: boolean;
   /** Fit the map to these bounds when `key` changes (jump-to, breadcrumb). */
   fit?: { bbox: BBox; key: number };
@@ -41,6 +43,9 @@ export interface MapViewProps {
   onViewChange(view: ViewChange): void;
   onPinClick(id: number): void;
   onPinHover(id: number | null): void;
+  /** A building pin (2+ matching units, SPEC §4.3): opens the building preview. */
+  onBuildingClick(groupId: string): void;
+  onBuildingHover(groupId: string | null): void;
   onDrawFinish(ring: LngLatPair[]): void;
 }
 
@@ -100,6 +105,8 @@ function ownPaint(levels: AreaLevelInfo[]): Record<string, Record<string, unknow
   paint[`${OWN}clusters`] = { "circle-color": cluster, "circle-stroke-color": onCluster };
   paint[`${OWN}cluster-count`] = { "text-color": onCluster };
   paint[`${OWN}pins`] = { "text-color": pinTextColor() };
+  paint[`${OWN}buildings`] = { "text-color": buildingTextColor() };
+  paint[`${OWN}building-active`] = { "text-color": buildingTextColor() };
   paint[`${OWN}pin-active`] = { "text-color": pinTextColor() };
   return paint;
 }
@@ -111,8 +118,12 @@ function applyOwnPaint(map: MapLibreMap, levels: AreaLevelInfo[]) {
   }
 }
 
-/** Cluster size grows with the number of listings. */
-const CLUSTER_RADIUS: ExpressionSpecification = ["step", ["get", "point_count"], 17, 10, 21, 50, 26, 200, 32];
+/** Cluster size grows with the number of listings it holds (a building counts its units). */
+const CLUSTER_RADIUS: ExpressionSpecification = ["step", ["get", "units"], 17, 10, 21, 50, 26, 200, 32];
+/** Not a cluster, not a building: a listing's price pin. */
+const IS_LISTING: FilterSpecification = ["all", ["!", ["has", "point_count"]], ["!", ["has", "count"]]];
+/** A building with 2+ matching units (it has `count`). */
+const IS_BUILDING: FilterSpecification = ["all", ["!", ["has", "point_count"]], ["has", "count"]];
 
 /** Adds our sources/layers (once per style; style swaps carry them over via transformStyle). */
 function addOwnLayers(map: MapLibreMap, levels: AreaLevelInfo[], locale: Locale) {
@@ -163,7 +174,15 @@ function addOwnLayers(map: MapLibreMap, levels: AreaLevelInfo[], locale: Locale)
     });
   });
 
-  map.addSource(SRC_POINTS, { type: "geojson", data: EMPTY, cluster: true, clusterRadius: 48, clusterMaxZoom: 14 });
+  // Clusters sum the listings they hold: a building pin counts its matching units (`units`), a listing 1.
+  map.addSource(SRC_POINTS, {
+    type: "geojson",
+    data: EMPTY,
+    cluster: true,
+    clusterRadius: 48,
+    clusterMaxZoom: 14,
+    clusterProperties: { units: ["+", ["get", "units"]] },
+  });
   map.addLayer({
     id: `${OWN}cluster-halo`,
     type: "circle",
@@ -183,7 +202,7 @@ function addOwnLayers(map: MapLibreMap, levels: AreaLevelInfo[], locale: Locale)
     type: "symbol",
     source: SRC_POINTS,
     filter: ["has", "point_count"],
-    layout: { "text-field": ["get", "point_count_abbreviated"], "text-font": FONT, "text-size": 13, "text-allow-overlap": true },
+    layout: { "text-field": ["to-string", ["get", "units"]], "text-font": FONT, "text-size": 13, "text-allow-overlap": true },
     paint: paint[`${OWN}cluster-count`],
   });
   // Callout pins: the text box sits inside the pill; lifting it by the tail's height puts the tail's tip on the listing.
@@ -202,9 +221,30 @@ function addOwnLayers(map: MapLibreMap, levels: AreaLevelInfo[], locale: Locale)
     id: `${OWN}pins`,
     type: "symbol",
     source: SRC_POINTS,
-    filter: ["!", ["has", "point_count"]],
+    filter: IS_LISTING,
     layout: pinLayout(13),
     paint: paint[`${OWN}pins`],
+  });
+  // Buildings: an invisible 22 px-radius disc under the pin keeps the touch target at least 44 px.
+  map.addLayer({
+    id: `${OWN}building-hit`,
+    type: "circle",
+    source: SRC_POINTS,
+    filter: IS_BUILDING,
+    paint: { "circle-radius": 22, "circle-opacity": 0, "circle-translate": [0, -18] },
+  });
+  const buildingLayout = (size: number) => ({
+    ...pinLayout(size),
+    "icon-image": BUILDING_IMAGE_EXPRESSION as unknown as ExpressionSpecification,
+    "icon-text-fit-padding": [2, 4, 2, 4] as [number, number, number, number],
+  });
+  map.addLayer({
+    id: `${OWN}buildings`,
+    type: "symbol",
+    source: SRC_POINTS,
+    filter: IS_BUILDING,
+    layout: buildingLayout(13),
+    paint: paint[`${OWN}buildings`],
   });
   // The hovered/selected pin, drawn on top, slightly larger with a stronger shadow
   // (feature-state cannot change layout images or sizes).
@@ -219,6 +259,14 @@ function addOwnLayers(map: MapLibreMap, levels: AreaLevelInfo[], locale: Locale)
       "icon-text-fit-padding": [1, 2, 1, 2],
     },
     paint: paint[`${OWN}pin-active`],
+  });
+  map.addLayer({
+    id: `${OWN}building-active`,
+    type: "symbol",
+    source: SRC_POINTS,
+    filter: ["==", ["get", "group_id"], ""],
+    layout: { ...buildingLayout(14.5), "icon-image": ["concat", "aqar-building-", ["get", "style"], "-active"] },
+    paint: paint[`${OWN}building-active`],
   });
 }
 
@@ -265,7 +313,7 @@ export default function MapView(props: MapViewProps) {
     // Pin images are drawn on demand; MapLibre awaits the resolver for every tile that needs one
     // (the older `styleimagemissing` event only served the first tile).
     map.setMissingStyleImageResolver((id) => {
-      const pin = makePinImage(id);
+      const pin = makePinImage(id) ?? makeBuildingImage(id);
       if (pin && !map.hasImage(id)) map.addImage(id, pin.data, pin.options);
     });
 
@@ -332,6 +380,22 @@ export default function MapView(props: MapViewProps) {
         latest.current.onPinHover(null);
       });
     }
+    // Buildings: the preview opens on click (the pin or its 44 px touch disc).
+    const groupOf = (e: MapLayerMouseEvent) => String(e.features?.[0]?.properties?.group_id ?? "");
+    for (const layer of [`${OWN}buildings`, `${OWN}building-active`, `${OWN}building-hit`]) {
+      map.on("click", layer, (e) => {
+        const id = groupOf(e);
+        if (id) latest.current.onBuildingClick(id);
+      });
+      map.on("mouseenter", layer, (e) => {
+        map.getCanvas().style.cursor = "pointer";
+        latest.current.onBuildingHover(groupOf(e) || null);
+      });
+      map.on("mouseleave", layer, () => {
+        map.getCanvas().style.cursor = "";
+        latest.current.onBuildingHover(null);
+      });
+    }
     // Clusters: pointer cursor and a slightly darker colour on hover.
     let hoveredCluster: number | null = null;
     const clusterHover = (id: number | null) => {
@@ -368,7 +432,7 @@ export default function MapView(props: MapViewProps) {
       map.on("mouseleave", layer, clearHover);
       map.on("click", layer, (e) => {
         if (latest.current.drawing) return;
-        const onPin = map.queryRenderedFeatures(e.point, { layers: [`${OWN}pins`, `${OWN}pin-active`, `${OWN}clusters`] });
+        const onPin = map.queryRenderedFeatures(e.point, { layers: [`${OWN}pins`, `${OWN}pin-active`, `${OWN}clusters`, `${OWN}buildings`, `${OWN}building-active`, `${OWN}building-hit`] });
         if (onPin.length) return;
         const raw = e.features?.[0]?.properties?.bbox;
         const bbox = typeof raw === "string" ? (JSON.parse(raw) as BBox) : (raw as BBox | undefined);
@@ -390,7 +454,7 @@ export default function MapView(props: MapViewProps) {
   useEffect(() => {
     const map = mapRef.current;
     if (map?.getSource(SRC_POINTS)) syncData(map, props);
-  }, [props.points, props.polygon, props.activeId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [props.points, props.polygon, props.activeId, props.activeGroupId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Selected-area outline (`area=`).
   useEffect(() => {
@@ -462,8 +526,10 @@ function syncData(map: MapLibreMap, p: MapViewProps) {
   (map.getSource(SRC_POLY) as GeoJSONSource | undefined)?.setData(
     (p.polygon ? { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [p.polygon] } } : EMPTY) as never,
   );
-  const filter: FilterSpecification = ["all", ["!", ["has", "point_count"]], ["==", ["get", "id"], p.activeId ?? -1]];
+  const filter = ["all", IS_LISTING, ["==", ["get", "id"], p.activeId ?? -1]] as unknown as FilterSpecification;
   if (map.getLayer(`${OWN}pin-active`)) map.setFilter(`${OWN}pin-active`, filter);
+  const building = ["all", IS_BUILDING, ["==", ["get", "group_id"], p.activeGroupId ?? ""]] as unknown as FilterSpecification;
+  if (map.getLayer(`${OWN}building-active`)) map.setFilter(`${OWN}building-active`, building);
 }
 
 type OutlineFC = { type: "FeatureCollection"; features: Array<{ id?: number; properties: { id: number; label: [number, number] } & Record<string, unknown> }> };

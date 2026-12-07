@@ -14,6 +14,25 @@ import { createLimiters } from "../kernel/services/rateLimitService";
 import { createApiRouter } from "../app/api";
 
 const JORDAN = "34.9,29.1,39.4,33.4";
+
+type Feature = { id?: number; geometry: { coordinates: [number, number] }; properties: Record<string, unknown> & { count?: number; group_id?: string } };
+/** Listings a points response stands for: a building feature counts its matching units (SPEC §5.4). */
+const unitCount = (fs: Feature[]) => fs.reduce((n, f) => n + (f.properties.count ?? 1), 0);
+/** The listings behind the features: a building feature expands to its matching units (/map/groups with the same search). */
+async function unitFeatures(fs: Feature[], qs: string): Promise<Array<{ id: number; properties: Record<string, unknown> }>> {
+  const out: Array<{ id: number; properties: Record<string, unknown> }> = [];
+  for (const f of fs) {
+    if (!f.properties.count) {
+      out.push({ id: f.id!, properties: f.properties });
+      continue;
+    }
+    const res = await request(app).get(`/api/v1/map/groups/${f.properties.group_id}?${qs}&lang=en`);
+    expect(res.status, `${qs}: ${JSON.stringify(res.body)}`).toBe(200);
+    const units = res.body.units as Array<Record<string, unknown>>;
+    for (const u of units) out.push({ id: u.id as number, properties: { listing_type: u.listingType, property_type: u.propertyType, price: u.price } });
+  }
+  return out;
+}
 let db: Knex;
 let app: express.Express;
 
@@ -21,7 +40,7 @@ function buildApp() {
   const a = express();
   a.use(
     "/api/v1",
-    createApiRouter({ isProduction: true, checkDatabase: vi.fn().mockResolvedValue("ok" as const), limiters: createLimiters(), db }),
+    createApiRouter({ isProduction: true, checkDatabase: vi.fn().mockResolvedValue("ok" as const), limiters: createLimiters(), db, views: { secret: Buffer.alloc(32, 1), secure: false } }),
   );
   return a;
 }
@@ -52,10 +71,18 @@ describe("GET /api/v1/map/points", () => {
     const res = await request(app).get(`/api/v1/map/points?country=JO&bbox=${JORDAN}`);
     expect(res.status).toBe(200);
     const published = await db("properties").where({ status: "published" }).count({ n: "*" }).first();
-    expect(res.body.features).toHaveLength(Number(published!.n));
+    // A building (2+ units, SPEC §4.3) is one feature counting its units.
+    expect(unitCount(res.body.features)).toBe(Number(published!.n));
+    expect(res.body.features.some((f: Feature) => f.properties.count)).toBe(true);
     expect(res.body.truncated).toBe(false);
     for (const f of res.body.features) {
-      expect(Object.keys(f.properties).sort()).toEqual(["currency", "id", "listing_type", "price", "property_type", "rent_period"]);
+      if (f.properties.count) {
+        expect(Object.keys(f.properties).sort()).toEqual(["count", "currency", "group_id", "listing_types", "min_price", "rent_period", "unit_types"]);
+        continue;
+      }
+      // A unit carries its building's id (SPEC §4.3); nothing else is added.
+      const keys = Object.keys(f.properties).filter((k) => k !== "group_id").sort();
+      expect(keys).toEqual(["currency", "id", "listing_type", "price", "property_type", "rent_period"]);
     }
   });
 
@@ -63,17 +90,18 @@ describe("GET /api/v1/map/points", () => {
     const res = await request(app).get(`/api/v1/map/points?country=JO&bbox=${JORDAN}`);
     const rows = await db("properties")
       .where({ status: "published", location_precision: "approximate" })
-      .select("id", db.raw("ST_X(display_point::geometry) AS dx"), db.raw("ST_X(point::geometry) AS px"));
+      .select("id", "location_group_id", db.raw("ST_X(display_point::geometry) AS dx"), db.raw("ST_X(point::geometry) AS px"));
     expect(rows.length).toBeGreaterThan(0);
     for (const r of rows) {
-      const f = res.body.features.find((x: { id: number }) => x.id === r.id);
+      // A listing's own feature, or its building's (the building's point is its units' public point).
+      const f = res.body.features.find((x: Feature) => x.id === r.id) ?? res.body.features.find((x: Feature) => x.properties.count && x.properties.group_id === r.location_group_id);
       expect(f.geometry.coordinates[0]).toBeCloseTo(Number(r.dx), 6);
       expect(Math.abs(f.geometry.coordinates[0] - Number(r.px))).toBeGreaterThan(1e-7);
     }
   });
 
   it("applies filters", async () => {
-    const get = async (qs: string) => (await request(app).get(`/api/v1/map/points?country=JO&bbox=${JORDAN}&${qs}`)).body.features;
+    const get = async (qs: string) => unitFeatures((await request(app).get(`/api/v1/map/points?country=JO&bbox=${JORDAN}&${qs}`)).body.features, qs);
     const ids = (fs: Array<{ id: number }>) => fs.map((f) => f.id);
 
     for (const f of await get("type=rent")) expect(f.properties.listing_type).toBe("rent");
@@ -147,14 +175,15 @@ describe("POST /api/v1/map/points (draw to search)", () => {
 
 describe("GET /api/v1/listings", () => {
   it("pages result cards with a total matching the map", async () => {
-    const points = (await request(app).get(`/api/v1/map/points?country=JO&bbox=${JORDAN}`)).body.features.length;
+    const features = (await request(app).get(`/api/v1/map/points?country=JO&bbox=${JORDAN}`)).body.features as Feature[];
     const p1 = await request(app).get(`/api/v1/listings?country=JO&bbox=${JORDAN}&lang=ar`);
     expect(p1.status).toBe(200);
-    expect(p1.body).toMatchObject({ total: points, page: 1, pageSize: 20 });
+    // total counts listings (units); cards count the cards over all pages: a building is one card (SPEC §5.4).
+    expect(p1.body).toMatchObject({ total: unitCount(features), cards: features.length, page: 1, pageSize: 20 });
     expect(p1.body.items).toHaveLength(20);
-    const p3 = await request(app).get(`/api/v1/listings?country=JO&bbox=${JORDAN}&page=3`);
-    expect(p3.body.items).toHaveLength(points - 40);
-    expect(Object.keys(p1.body.items[0]).sort()).toEqual(
+    const p2 = await request(app).get(`/api/v1/listings?country=JO&bbox=${JORDAN}&page=2`);
+    expect(p2.body.items).toHaveLength(features.length - 20);
+    expect(Object.keys(p1.body.items.find((i: { building?: unknown }) => !i.building)).sort()).toEqual(
       ["areaName", "areaSqm", "bathrooms", "bedrooms", "currency", "id", "listingType", "price", "propertyType", "rentPeriod", "slug", "thumbnailUrl", "title"].sort(),
     );
     expect(JSON.stringify(p1.body)).not.toMatch(/phone|"point"|address|identifier/i);
@@ -334,7 +363,7 @@ describe("pins and list agree for the same search (map/list sync)", () => {
       expect(points.status, st).toBe(200);
       expect(list.status, st).toBe(200);
       expect(points.body.truncated).toBe(false);
-      expect(points.body.features.length, st).toBe(list.body.total);
+      expect(unitCount(points.body.features), st).toBe(list.body.total);
     }
     // A drawn polygon: POST points vs poly= in the list.
     const abdoun = await area("area", "عبدون");
@@ -343,7 +372,7 @@ describe("pins and list agree for the same search (map/list sync)", () => {
     const points = await request(app).post("/api/v1/map/points").send({ country: "JO", polygon: { type: "Polygon", coordinates: [ring] }, filters: {} });
     expect(points.status).toBe(200);
     const list = await request(app).get(`/api/v1/listings?country=JO&poly=${encodeURIComponent(poly)}`);
-    expect(points.body.features.length).toBe(list.body.total);
+    expect(unitCount(points.body.features)).toBe(list.body.total);
   });
 });
 

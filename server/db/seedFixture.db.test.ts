@@ -44,22 +44,22 @@ describe("dev seed with the fixture listings", () => {
     expect(seconds).toBeLessThan(120);
   });
 
-  it("places every listing in its fixture area (pin → deepest area) with a public point 150–300 m away", async () => {
+  it("places every listing in its fixture area (pin → deepest area) with a public point 50–100 m away (its building's, for units)", async () => {
     const r = await db.raw<{ rows: Array<{ id: number; path: string; d: number; review: boolean }> }>(
       `WITH RECURSIVE up AS (
          SELECT p.id AS pid, a.id, a.parent_id, a.name_ar, 0 AS depth FROM properties p JOIN admin_areas a ON a.id = p.admin_area_id WHERE p.id > ${SCENARIO}
          UNION ALL
          SELECT up.pid, a.id, a.parent_id, a.name_ar, up.depth + 1 FROM up JOIN admin_areas a ON a.id = up.parent_id)
        SELECT p.id, (SELECT string_agg(name_ar, ' / ' ORDER BY depth DESC) FROM up WHERE up.pid = p.id) AS path,
-              ST_Distance(p.point, p.display_point) AS d, p.needs_location_review AS review
-         FROM properties p WHERE p.id > ${SCENARIO} ORDER BY p.id`,
+              coalesce(ST_Distance(g.anchor_point, g.display_point), ST_Distance(p.point, p.display_point)) AS d, p.needs_location_review AS review
+         FROM properties p LEFT JOIN location_groups g ON g.id = p.location_group_id WHERE p.id > ${SCENARIO} ORDER BY p.id`,
     );
     expect(r.rows).toHaveLength(fixture.length);
     r.rows.forEach((row, i) => {
       // The pin's deepest area is the fixture area or below it.
       expect(`${row.path} /`.startsWith(`${fixture[i]!.area} /`), `${fixture[i]!.id}: ${row.path} vs ${fixture[i]!.area}`).toBe(true);
-      expect(row.d).toBeGreaterThanOrEqual(149);
-      expect(row.d).toBeLessThanOrEqual(301);
+      expect(row.d).toBeGreaterThanOrEqual(49);
+      expect(row.d).toBeLessThanOrEqual(101);
       expect(row.review).toBe(false);
     });
   });

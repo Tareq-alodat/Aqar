@@ -23,21 +23,50 @@ export interface AreaSuggestion extends AreaSummary {
   parents: Array<{ nameAr: string; nameEn: string }>;
 }
 
-export interface PointFeature {
-  type: "Feature";
+/** One listing: alone, or the only matching unit of its building (then with `group_id`). */
+export interface ListingPointProperties {
   id: number;
-  geometry: { type: "Point"; coordinates: [number, number] };
-  properties: {
-    id: number;
-    price: number | null;
-    currency: string;
-    listing_type: ListingType;
-    rent_period: RentPeriod | null;
-    property_type: PropertyType;
-    /** Pin text, added on the client ("85K", "450/mo"). */
-    label?: string;
-  };
+  price: number | null;
+  currency: string;
+  listing_type: ListingType;
+  rent_period: RentPeriod | null;
+  property_type: PropertyType;
+  group_id?: string;
+  /** Pin text, added on the client ("85K", "450/mo"). */
+  label?: string;
+  /** Listings this feature stands for (1), summed by the clusters. Added on the client. */
+  units?: number;
 }
+
+/** A building with two or more matching units (SPEC §4.3, §5.4). */
+export interface BuildingPointProperties {
+  group_id: string;
+  count: number;
+  unit_types: PropertyType[];
+  listing_types: ListingType[];
+  min_price: number | null;
+  currency: string;
+  rent_period: RentPeriod | null;
+  /** Pin text, added on the client ("3 شقق · من 85K"). */
+  label?: string;
+  /** = count, summed by the clusters. Added on the client. */
+  units?: number;
+  /** Pin style: the listing type when all matching units share it, else neutral. Added on the client. */
+  style?: ListingType | "neutral";
+}
+
+export type PointFeature = {
+  type: "Feature";
+  /** Listings only (buildings have no numeric id). */
+  id?: number;
+  geometry: { type: "Point"; coordinates: [number, number] };
+  properties: ListingPointProperties | BuildingPointProperties;
+};
+
+export const isBuildingPoint = (p: PointFeature["properties"]): p is BuildingPointProperties => "count" in p;
+
+/** Listings a feature stands for: a building's matching units, else 1. */
+export const unitsOf = (f: PointFeature): number => (isBuildingPoint(f.properties) ? f.properties.count : 1);
 
 export interface MapPoints {
   type: "FeatureCollection";
@@ -59,11 +88,41 @@ export interface ListingCard {
   bathrooms: number | null;
   areaSqm: number | null;
   thumbnailUrl: string | null;
+  /** A building card (2+ matching units, SPEC §5.4): this card's fields are its best unit's. */
+  building?: { groupId: string; count: number; unitTypes: PropertyType[]; minPrice: number | null; rentPeriod: RentPeriod | null; thumbnailUrl: string | null };
+}
+
+/** The units of a building (/api/v1/map/groups/:groupId). */
+export interface BuildingUnit {
+  id: number;
+  slug: string | null;
+  propertyType: PropertyType;
+  listingType: ListingType;
+  price: number | null;
+  currency: string;
+  rentPeriod: RentPeriod | null;
+  floorNumber: number | null;
+  bedrooms: number | null;
+  bathrooms: number | null;
+  areaSqm: number | null;
+  thumbnailUrl: string | null;
+}
+
+export interface BuildingView {
+  groupId: string;
+  areaName: string | null;
+  units: BuildingUnit[];
+  total: number;
+  page: number;
+  pageSize: number;
 }
 
 export interface ListingsPage {
   items: ListingCard[];
+  /** Matching listings (units). */
   total: number;
+  /** Cards over all pages (a building with 2+ matching units is one card). */
+  cards?: number;
   page: number;
   pageSize: number;
 }
