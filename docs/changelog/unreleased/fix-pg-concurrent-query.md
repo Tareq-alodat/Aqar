@@ -1,0 +1,3 @@
+## The DB test run no longer prints pg's "already executing a query" warning (2026-12-07)
+
+Internal; no runtime change. The warning came from one test, not from production code: `server/kernel/db/queries.db.test.ts` ("the check sees the bug") starts `Promise.all` on a transaction on purpose, to show what `allQueries` prevents, and really sent queries on the busy connection. The test now counts a query that finds its connection busy and holds it back until the connection is idle, so the same case is still shown without sending a query on a busy connection (pg 9 makes that an error). The workaround that cleared the setup guard's state is gone.
