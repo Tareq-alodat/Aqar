@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { phoneCountrySchema, withPhone, type PhoneCountry } from "../../kernel/shared";
+import { phoneCountrySchema, withPhone, type PhoneCountry } from "../../../kernel/shared";
 
 /**
  * Auth input (SPEC §13). Error messages are codes; the UI translates them
@@ -92,3 +92,19 @@ export function fieldErrors(error: z.ZodError): Record<string, AuthErrorCode> {
 
 /** What pages may know about the signed-in user: the kernel's session type (app/kernel/shared/session.ts). */
 export type { ClientUser } from "~/kernel/shared";
+
+/** Changing the password on the account page and `POST /api/v1/auth/password` (SPEC §13). */
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string({ error: "password_required" }).min(1, { error: "password_required" }).max(PASSWORD_MAX, { error: "password_too_long" }),
+    newPassword: z
+      .string({ error: "password_too_short" })
+      .min(PASSWORD_MIN, { error: "password_too_short" })
+      .max(PASSWORD_MAX, { error: "password_too_long" }),
+    confirmPassword: z.string({ error: "password_mismatch" }),
+  })
+  .superRefine((v, ctx) => {
+    if (v.newPassword !== v.confirmPassword) ctx.addIssue({ code: "custom", path: ["confirmPassword"], message: "password_mismatch" });
+    else if (v.newPassword === v.currentPassword) ctx.addIssue({ code: "custom", path: ["newPassword"], message: "password_unchanged" });
+  });
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

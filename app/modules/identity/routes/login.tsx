@@ -1,14 +1,14 @@
 import { data, Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
-import { AuthCard, authErrorText, SubmitButton } from "~/components/auth/AuthCard";
-import { DevQuickLoginPanel } from "~/components/dev/DevQuickLoginPanel";
+import { AuthCard, authErrorText, SubmitButton } from "~/modules/identity/components/AuthCard";
+import { DevQuickLoginPanel } from "~/modules/identity/components/DevQuickLoginPanel";
 import { TextField } from "~/kernel";
 import { getT } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { safeNextPath } from "~/kernel/shared";
-import { AUTH_ERROR_STATUS, fieldErrors, loginSchema, type AuthErrorCode } from "~/shared/schemas/auth";
+import { AUTH_ERROR_STATUS, fieldErrors, loginSchema, type AuthErrorCode } from "~/modules/identity/schemas/auth";
 import { langParamsSchema } from "~/kernel/shared";
 import { cookieHeaders, homePath } from "~/kernel/index.server";
-import { quickLoginUsers } from "~/utils/devQuickLogin.server";
+import { quickLoginUsers } from "~/modules/identity/devQuickLogin.server";
 import type { Route } from "./+types/login";
 
 export function meta({ params }: Route.MetaArgs) {

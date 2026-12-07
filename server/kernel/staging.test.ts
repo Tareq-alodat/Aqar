@@ -7,7 +7,7 @@ import { demoPhonesOnlyActive, isDemoPhone, setDemoPhonesOnly } from "../../app/
 import { resolveAppEnv } from "./appEnv";
 import { devQuickLoginEnabled, stagingConfig, type Env } from "./env";
 import { stagingProblems } from "./launchChecks";
-import { stagingCaller } from "../services/devQuickLoginService";
+import { stagingCaller } from "../modules/identity";
 import { StorageQuotaError, UploadQuota, withQuota } from "./services/uploadQuota";
 
 /** Staging (docs/deploy/staging.md): APP_ENV, the staging start-up checks, the quick-login caller, demo phones, the upload quota. */

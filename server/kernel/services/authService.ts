@@ -22,7 +22,7 @@ import {
 
 /**
  * Authentication (SPEC §3, §13): registration, login, session resolution with
- * refresh-token rotation, logout. Used by the API (`server/api/auth.ts`) and
+ * refresh-token rotation, logout. Used by the API (`server/modules/identity/api/auth.ts`) and
  * the page actions (through the load context), so both share the same rules
  * and rate limits. Never logs or returns passwords, hashes, tokens or phones.
  */
@@ -57,8 +57,8 @@ export interface RequestMeta {
 
 /**
  * The kernel's own input and error types (docs/architecture/modules.md §3.3: the kernel imports no module).
- * Identity's Zod schemas (app/shared/schemas/auth.ts) produce values of these shapes, and its error-code list
- * includes these codes; TypeScript checks both where identity calls the service (server/api/auth.ts, the
+ * Identity's Zod schemas (app/modules/identity/schemas/auth.ts) produce values of these shapes, and its error-code list
+ * includes these codes; TypeScript checks both where identity calls the service (server/modules/identity/api/auth.ts, the
  * login/register pages).
  */
 export type SessionErrorCode = "invalid_credentials" | "account_suspended" | "rate_limited" | "email_taken";
@@ -434,7 +434,7 @@ export function createAuthService(deps: AuthDeps) {
     /**
      * Dev quick login (development only, SPEC §20): a normal session (same cookies and session
      * policy) for an active user, without a password. Refuses unless the service was created with
-     * `devQuickLogin: true`; callers check the account (server/services/devQuickLoginService.ts).
+     * `devQuickLogin: true`; callers check the account (server/modules/identity/services/devQuickLoginService.ts).
      */
     async startDevSession(userId: number, meta: RequestMeta): Promise<AuthSuccess | null> {
       if (deps.devQuickLogin !== true) throw new Error("dev quick login is disabled");

@@ -4,16 +4,16 @@ import type { Knex } from "knex";
 import { RateLimiterMemory } from "rate-limiter-flexible";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import type { QuickLoginFact, QuickLoginUser } from "../../app/shared/devQuickLogin";
-import { createServer, type AqarServer } from "../app/createServer";
-import { DEV_PASSWORD, seed, TEST_SEED } from "../db/seeds/01_dev_data";
-import { createTestDb } from "../db/test/testDb";
-import { requireSecrets } from "../kernel/env";
-import { createAuthCookies } from "../kernel/services/authCookies";
-import { createAuthService } from "../kernel/services/authService";
+import type { QuickLoginFact, QuickLoginUser } from "../../../../app/modules/identity/shared";
+import { createServer, type AqarServer } from "../../../app/createServer";
+import { DEV_PASSWORD, seed, TEST_SEED } from "../../../db/seeds/01_dev_data";
+import { createTestDb } from "../../../db/test/testDb";
+import { requireSecrets } from "../../../kernel/env";
+import { createAuthCookies } from "../../../kernel/services/authCookies";
+import { createAuthService } from "../../../kernel/services/authService";
 import { listQuickLoginUsers } from "../services/devQuickLoginService";
-import { createLimiters } from "../kernel/services/rateLimitService";
-import { createApiRouter } from "../app/api";
+import { createLimiters } from "../../../kernel/services/rateLimitService";
+import { createApiRouter } from "../../../app/api";
 
 /**
  * Dev quick login (development only, SPEC §20): the endpoint exists only when enabled (404

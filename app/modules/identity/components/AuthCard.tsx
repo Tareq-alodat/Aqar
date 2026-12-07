@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { StackedLockup, type TFunction } from "~/kernel";
-import { PASSWORD_MAX, PASSWORD_MIN, type AuthErrorCode } from "~/shared/schemas/auth";
+import { PASSWORD_MAX, PASSWORD_MIN, type AuthErrorCode } from "~/modules/identity/schemas/auth";
 
 /** Translated text for an auth error code. */
 export function authErrorText(t: TFunction, code: AuthErrorCode | undefined): string | undefined {

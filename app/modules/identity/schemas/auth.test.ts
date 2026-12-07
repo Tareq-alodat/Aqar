@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fieldErrors, loginSchema, registerSchema } from "./auth";
+import { issueCodes } from "~/kernel/shared";
+import { changePasswordSchema, fieldErrors, loginSchema, registerSchema } from "./auth";
 
 const register = registerSchema("JO");
 
@@ -61,5 +62,15 @@ describe("auth schemas", () => {
     const r = register.safeParse({ name: "Sami", email: "s@e.com", password: "x".repeat(129) });
     expect(r.success).toBe(false);
     if (!r.success) expect(fieldErrors(r.error).password).toBe("password_too_long");
+  });
+
+  it("change password: confirmation must match and the new one must differ", () => {
+    const mismatch = changePasswordSchema.safeParse({ currentPassword: "old-pass", newPassword: "new-password", confirmPassword: "other" });
+    expect(!mismatch.success && issueCodes(mismatch.error)).toEqual({ confirmPassword: "password_mismatch" });
+    const same = changePasswordSchema.safeParse({ currentPassword: "same-password", newPassword: "same-password", confirmPassword: "same-password" });
+    expect(!same.success && issueCodes(same.error)).toEqual({ newPassword: "password_unchanged" });
+    const short = changePasswordSchema.safeParse({ currentPassword: "x", newPassword: "short", confirmPassword: "short" });
+    expect(!short.success && issueCodes(short.error).newPassword).toBe("password_too_short");
+    expect(changePasswordSchema.safeParse({ currentPassword: "x", newPassword: "long-enough", confirmPassword: "long-enough" }).success).toBe(true);
   });
 });

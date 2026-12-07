@@ -1,6 +1,6 @@
 import type { AppLoadContext } from "react-router";
-import type { QuickLoginUser } from "~/shared/devQuickLogin";
-import { listQuickLoginUsers, stagingCaller } from "../../server/services/devQuickLoginService";
+import type { QuickLoginUser } from "~/modules/identity/devQuickLogin";
+import { listQuickLoginUsers, stagingCaller } from "../../../server/modules/identity/services/devQuickLoginService";
 
 /**
  * The seeded accounts for the login page's quick-login panel, or null when it is off (always in production).

@@ -1,11 +1,12 @@
 import { data, Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
-import { AuthCard, authErrorText, SubmitButton } from "~/components/auth/AuthCard";
+import { AuthCard, authErrorText, SubmitButton } from "~/modules/identity/components/AuthCard";
 import { TextField } from "~/kernel";
 import { getT } from "~/kernel";
 import { useT } from "~/kernel";
 import { isStaffRole } from "~/kernel/shared";
-import { PASSWORD_MIN, AUTH_ERROR_STATUS, type AuthErrorCode } from "~/shared/schemas/auth";
-import { changePasswordSchema, issueCodes } from "~/modules/moderation/shared";
+import { PASSWORD_MIN, AUTH_ERROR_STATUS, type AuthErrorCode } from "~/modules/identity/schemas/auth";
+import { issueCodes } from "~/kernel/shared";
+import { changePasswordSchema } from "../schemas/auth";
 import { langParamsSchema } from "~/kernel/shared";
 import { homePath, requireUser } from "~/kernel/index.server";
 import type { Route } from "./+types/account-password";
