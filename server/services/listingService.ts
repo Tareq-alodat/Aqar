@@ -6,7 +6,7 @@ import type { ApartmentStyle, LandZoning } from "../../app/shared/propertyTypes"
 import type { BBox } from "../../app/kernel/shared";
 import type { Locale } from "../../app/kernel/shared";
 import { publicAddress } from "../../app/shared/schemas/address";
-import { getCountryAddressFields } from "../kernel";
+import { getCountryAddressFields } from "../modules/geo";
 import { resolveContactNumber, type ContactNumber } from "./contactService";
 import { getStaffAccess, isAreaInScope } from "../kernel";
 import { applyFilters, filtersFromQuery, selectCards, toCard, type CardRow, type ListingCard } from "./searchService";

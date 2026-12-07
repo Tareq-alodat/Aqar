@@ -1,8 +1,8 @@
 import type { Knex } from "knex";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { findAdminAreaForPoint, getAreaPath } from "../../services/locationService";
-import { truncateForDev } from "../../kernel";
-import { createTestDb } from "../test/testDb";
+import { findAdminAreaForPoint, getAreaPath } from "../services/locationService";
+import { truncateForDev } from "../../../kernel";
+import { createTestDb } from "../../../db/test/testDb";
 import { importBoundaries, type ImportReport } from "./importBoundaries";
 
 let db: Knex;

@@ -1,6 +1,6 @@
 # Aqarest modules — modular monolith plan (milestone M-arch)
 
-**Status: approved (decisions in §8). Moves in progress, one PR at a time (§7). Done: 0a (tooling), 0b-1 (server kernel `server/kernel/` with its entry, composition root `server/app/`), 0b-2 (app kernel `app/kernel/` with its entries `index.ts` / `shared.ts` / `index.server.ts` / `map.ts` (plus `phone.ts`, the phone field, added with the phone-countries fix), `RootData`, the notification-kind registry; kernel-imports-module 0), 1 (intelligence: `server/modules/intelligence/` with its entry and the snapshot tests), 2 (organizations & licences: today's agents files in `server/modules/organizations/` and `app/modules/organizations/`, entries `index.ts` / `shared.ts` / `index.server.ts`, its own back-office router).** SPEC §15 summarises it; §18 schedules M-arch first.
+**Status: approved (decisions in §8). Moves in progress, one PR at a time (§7). Done: 0a (tooling), 0b-1 (server kernel `server/kernel/` with its entry, composition root `server/app/`), 0b-2 (app kernel `app/kernel/` with its entries `index.ts` / `shared.ts` / `index.server.ts` / `map.ts` (plus `phone.ts`, the phone field, added with the phone-countries fix), `RootData`, the notification-kind registry; kernel-imports-module 0), 1 (intelligence: `server/modules/intelligence/` with its entry and the snapshot tests), 2 (organizations & licences: today's agents files in `server/modules/organizations/` and `app/modules/organizations/`, entries `index.ts` / `shared.ts` / `index.server.ts`, its own back-office router), 3 (geo: `server/modules/geo/` with its entry, the boundary importer and the address-field reader).** SPEC §15 summarises it; §18 schedules M-arch first.
 
 **Goal:** one server and one database, split into **modules with strict boundaries**, so that a change in one module can't break another and each module is tested on its own. No microservices, no second database, no message broker: the same Express process, the same PostgreSQL, the same deployment (SPEC §0).
 
@@ -56,7 +56,7 @@ Accounts: registration, login/logout pages, password change, profile and setting
 
 Areas, boundaries, address fields, the pin → area lookup; nearby places later.
 
-- **Today:** (s) `areaService.ts`, `locationService.ts`, `db/boundaries/*`; `scripts/import-boundaries.ts`, `fetch-osm-boundaries.ts`. 6 files.
+- **Today (moved, M-arch 3):** `server/modules/geo/` — `services/areaService.ts`, `services/locationService.ts` (+ test), `services/addressFieldService.ts` (`getCountryAddressFields`, moved from the kernel's `countryService`), `boundaries/importBoundaries.ts` and `transliterate.ts` (+ tests). Entry `server/modules/geo/index.ts` (the importer is tooling and is not exported: `scripts/import-boundaries.ts` and the seeds import it by path). `scripts/fetch-osm-boundaries.ts` stays a script. No app side yet.
 - **Tables:** `admin_areas`, `address_fields`, `country_address_fields`.
 - **Later:** 7g (boundaries viewer, address-field settings), 12c (`places`, `listing_nearby_places`, coverage), 12d (area polygons for heat maps).
 

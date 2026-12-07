@@ -7,7 +7,7 @@ import { needsRenewalConfirmation, type LicenseState, type LicenseStatus } from 
 import type { DraftView } from "../../app/shared/schemas/listingForm";
 import type { Secrets } from "../kernel";
 import { recordAudit, recordStatusChange } from "../kernel";
-import { getCountryAddressFields } from "../kernel";
+import { getCountryAddressFields } from "../modules/geo";
 import { decrypt } from "../kernel";
 import { companyLicenses, type CompanyLicense } from "../modules/organizations";
 import { notify } from "../kernel";

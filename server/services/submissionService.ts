@@ -23,7 +23,7 @@ import {
 import { typeConfig, type ApartmentStyle, type LandZoning } from "../../app/shared/propertyTypes";
 import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
 import type { Secrets } from "../kernel";
-import { allQueries, getCountryAddressFields, getCountrySubmissionInfo, isCountryActive } from "../kernel";
+import { allQueries, getCountrySubmissionInfo, isCountryActive } from "../kernel";
 import { listAssignable } from "../kernel";
 import { AssignmentError, assignOnSubmit } from "./assignmentService";
 import { listingCommissionRate } from "./commissionService";
@@ -33,7 +33,7 @@ import { getIdentifierScheme, IdentifierError, normalizeIdentifier, type Identif
 import { processImage } from "../kernel";
 import { listingSubmitBlock } from "../modules/organizations";
 import { offsetPointSql, syncLocationGroup } from "./buildingService";
-import { findAdminAreaForPoint, getAreaPath } from "./locationService";
+import { findAdminAreaForPoint, getAreaPath, getCountryAddressFields } from "../modules/geo";
 import type { Storage } from "../kernel";
 
 /** A unit inside a building (SPEC §4.1, §4.3): apartments, hotel apartments, shops, offices, clinics, showrooms. */

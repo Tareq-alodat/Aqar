@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { maskContacts } from "../../app/shared/contactDetails";
 import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
 import { seed } from "./seeds/01_dev_data";
-import { distanceMeters } from "../services/locationService";
+import { distanceMeters } from "../modules/geo";
 import { EXTRA_LISTINGS, loadFixture, tierFor, TIERS, TOWN_ANCHORS } from "./seeds/support/fixtureListings";
 import { createTestDb } from "./test/testDb";
 

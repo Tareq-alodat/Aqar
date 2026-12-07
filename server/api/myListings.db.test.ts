@@ -16,7 +16,7 @@ import { requireSecrets } from "../kernel/env";
 import { createAuthCookies } from "../kernel/services/authCookies";
 import { createAuthService } from "../kernel/services/authService";
 import { decrypt } from "../kernel/services/cryptoService";
-import { distanceMeters } from "../services/locationService";
+import { distanceMeters } from "../modules/geo";
 import { createLimiters } from "../kernel/services/rateLimitService";
 import { LocalDiskStorage } from "../kernel/services/storageService";
 import { createApiRouter } from "../app/api";

@@ -9,7 +9,7 @@ import { createApiRouter } from "../app/api";
 import { createLimiters } from "../kernel/services/rateLimitService";
 import { clearActiveCountriesCache } from "../kernel/services/countryService";
 import { LOCATION_PRIVACY, syncLocationGroup } from "./buildingService";
-import { destination, distanceMeters, type LngLat } from "./locationService";
+import { destination, distanceMeters, type LngLat } from "../modules/geo";
 
 /**
  * Buildings (SPEC §4.3, §5.4): units in one building share one location group and one public point; the map

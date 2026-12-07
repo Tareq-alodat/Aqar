@@ -8,7 +8,7 @@ import { env, requireSecrets } from "../../kernel";
 import { protectPhone } from "../../kernel";
 import { getIdentifierScheme, normalizeIdentifier, type IdentifierInput } from "../../services/identifierService";
 import { LOCATION_PRIVACY, syncLocationGroup } from "../../services/buildingService";
-import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../services/locationService";
+import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../modules/geo";
 import { hashPassword } from "../../kernel";
 import { findAssignee } from "../../kernel";
 import { fieldFingerprints, listingViewById } from "../../services/submissionService";
@@ -18,7 +18,7 @@ import { rejectAgentApplication, requestAgentInfo } from "../../modules/organiza
 import { EncryptedDiskStorage } from "../../kernel";
 import { addDays, todayIn } from "../../../app/modules/organizations/shared";
 import sharp from "sharp";
-import { importBoundaries } from "../boundaries/importBoundaries";
+import { importBoundaries } from "../../modules/geo/boundaries/importBoundaries";
 import { truncateForDev } from "../../kernel";
 import { KIND_KEYWORDS_BY_TYPE, realisticPoint, seedFixtureListings } from "./support/fixtureListings";
 import { createPhotoSource, type PhotoMode } from "./support/photos";

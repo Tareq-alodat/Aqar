@@ -7,7 +7,7 @@
  * transaction. Needed in every environment (production included), unlike seeds.
  */
 import { z } from "zod";
-import { importBoundaries } from "../server/db/boundaries/importBoundaries";
+import { importBoundaries } from "../server/modules/geo/boundaries/importBoundaries";
 import { getDb } from "../server/kernel";
 
 const country = z

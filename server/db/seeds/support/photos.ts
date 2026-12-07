@@ -4,7 +4,7 @@ import path from "node:path";
 import type { PropertyType } from "../../../../app/shared/propertyTypes";
 import { Semaphore } from "../../../kernel";
 import { processImage } from "../../../kernel";
-import { distanceMeters, type LngLat } from "../../../services/locationService";
+import { distanceMeters, type LngLat } from "../../../modules/geo";
 import type { Storage } from "../../../kernel";
 import { placeholderSvg } from "../../seedPlaceholders";
 
