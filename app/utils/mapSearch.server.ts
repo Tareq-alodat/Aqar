@@ -5,7 +5,7 @@ import { bboxAround, viewForBBox } from "~/kernel/shared";
 import type { Locale } from "~/kernel/shared";
 import { paramsForCountrySwitch, parseMapSearch, searchScope } from "~/shared/schemas/mapSearch";
 import { env } from "../../server/kernel";
-import { findCountryAt, getAreaTree, getAreaWithPath, getPathAt } from "../../server/services/areaService";
+import { findCountryAt, getAreaTree, getAreaWithPath, getPathAt } from "../../server/modules/geo";
 import { getCountry, listActiveCountries } from "../../server/kernel";
 import { assertValidPolygon, InvalidPolygonError, searchListings, type SearchArea } from "../../server/services/searchService";
 

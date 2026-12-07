@@ -9,7 +9,7 @@ import { COMMISSION_TERMS_VERSION } from "../../../../app/shared/terms";
 import type { Secrets } from "../../../kernel";
 import { protectPhone } from "../../../kernel";
 import { LOCATION_PRIVACY } from "../../../services/buildingService";
-import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../../services/locationService";
+import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../../modules/geo";
 import type { PhotoSource } from "./photos";
 
 /**

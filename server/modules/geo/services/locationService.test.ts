@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LOCATION_PRIVACY } from "./buildingService";
+import { LOCATION_PRIVACY } from "../../../services/buildingService";
 import { computeDisplayPoint, destination, distanceMeters } from "./locationService";
 
 /** The public offset (SPEC §4.3): 50–100 m. */

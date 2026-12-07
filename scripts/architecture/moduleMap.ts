@@ -71,8 +71,8 @@ export const AREAS: Array<[Area, ModuleDef]> = [
   [
     "geo",
     {
-      paths: [re("^server/services/(areaService|locationService)\\.ts$"), re("^server/db/boundaries/")],
-      entries: [],
+      paths: [re("^server/modules/geo/")],
+      entries: ["server/modules/geo/index.ts"],
       tables: ["admin_areas", "address_fields", "country_address_fields"],
     },
   ],
@@ -208,7 +208,7 @@ export const TESTS: Record<Area, string[]> = {
   ],
   composition: ["server/app/createServer.db.test.ts"],
   identity: ["app/shared/schemas/auth.test.ts", "server/api/auth.db.test.ts", "server/api/devQuickLogin.db.test.ts"],
-  geo: ["server/db/boundaries/importBoundaries.db.test.ts", "server/db/boundaries/transliterate.test.ts", "server/services/locationService.test.ts", "app/shared/schemas/address.test.ts"],
+  geo: ["server/modules/geo/boundaries/importBoundaries.db.test.ts", "server/modules/geo/boundaries/transliterate.test.ts", "server/modules/geo/services/locationService.test.ts", "app/shared/schemas/address.test.ts"],
   listings: [
     "app/shared/contactDetails.test.ts",
     "app/shared/listingUrl.test.ts",

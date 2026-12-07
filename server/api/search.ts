@@ -12,7 +12,7 @@ import {
 } from "../../app/shared/schemas/mapSearch";
 import { localeSchema } from "../../app/kernel/shared";
 import { listActiveCountries, rateLimit } from "../kernel";
-import { findCountryAt, getAreaTree, getAreaWithPath, getOutlines, getPathAt, suggestAreas } from "../services/areaService";
+import { findCountryAt, getAreaTree, getAreaWithPath, getOutlines, getPathAt, suggestAreas } from "../modules/geo";
 import type { Limiters } from "../kernel";
 import {
   assertValidPolygon,

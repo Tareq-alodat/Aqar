@@ -1,6 +1,6 @@
 import type { Knex } from "knex";
 import { NEAREST_AREA_MAX_M } from "./locationService";
-import type { BBox } from "../../app/kernel/shared";
+import type { BBox } from "../../../../app/kernel/shared";
 
 /**
  * Admin areas for the map (SPEC §2.2, §5.2): which levels exist and from

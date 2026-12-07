@@ -7,7 +7,7 @@ import type { BBox } from "../../app/kernel/shared/geo";
 import { encodePolygon } from "../../app/shared/schemas/mapSearch";
 import { seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
-import { clearOutlineCache } from "../services/areaService";
+import { clearOutlineCache } from "../modules/geo";
 import { clearActiveCountriesCache } from "../kernel/services/countryService";
 import { loadMapPage } from "../../app/utils/mapSearch.server";
 import { createLimiters } from "../kernel/services/rateLimitService";
