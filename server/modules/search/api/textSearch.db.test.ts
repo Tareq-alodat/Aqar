@@ -3,11 +3,11 @@ import express from "express";
 import type { Knex } from "knex";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { CONTACT_MASK } from "../../app/modules/listings/shared";
-import { seed, TEST_SEED } from "../db/seeds/01_dev_data";
-import { createTestDb } from "../db/test/testDb";
-import { createLimiters } from "../kernel/services/rateLimitService";
-import { createApiRouter } from "../app/api";
+import { CONTACT_MASK } from "../../../../app/modules/listings/shared";
+import { seed, TEST_SEED } from "../../../db/seeds/01_dev_data";
+import { createTestDb } from "../../../db/test/testDb";
+import { createLimiters } from "../../../kernel/services/rateLimitService";
+import { createApiRouter } from "../../../app/api";
 
 /** Text search, near me and location autocomplete (SPEC §5.6); contact masking in search output (§8.1). */
 

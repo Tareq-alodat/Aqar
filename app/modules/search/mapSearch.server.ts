@@ -3,11 +3,11 @@ import type { CountrySlug } from "~/kernel/shared";
 import { toCountryCode } from "~/kernel/shared";
 import { bboxAround, viewForBBox } from "~/kernel/shared";
 import type { Locale } from "~/kernel/shared";
-import { paramsForCountrySwitch, parseMapSearch, searchScope } from "~/shared/schemas/mapSearch";
-import { env } from "../../server/kernel";
-import { findCountryAt, getAreaTree, getAreaWithPath, getPathAt } from "../../server/modules/geo";
-import { getCountry, listActiveCountries } from "../../server/kernel";
-import { assertValidPolygon, InvalidPolygonError, searchListings, type SearchArea } from "../../server/services/searchService";
+import { paramsForCountrySwitch, parseMapSearch, searchScope } from "~/modules/search/schemas/mapSearch";
+import { env } from "../../../server/kernel";
+import { findCountryAt, getAreaTree, getAreaWithPath, getPathAt } from "../../../server/modules/geo";
+import { getCountry, listActiveCountries } from "../../../server/kernel";
+import { assertValidPolygon, InvalidPolygonError, searchListings, type SearchArea } from "../../../server/modules/search/services/searchService";
 
 /**
  * Server-rendered first paint of the map page (SPEC §5): results, count and

@@ -1,7 +1,7 @@
 import type { BBox } from "~/kernel/shared";
 import type { Locale } from "~/kernel/shared";
 import type { LngLatPair } from "~/kernel/shared";
-import { toSearchParams, type LngLat, type RadiusKm, type SearchFilters, type Sort } from "~/shared/schemas/mapSearch";
+import { toSearchParams, type LngLat, type RadiusKm, type SearchFilters, type Sort } from "~/modules/search/schemas/mapSearch";
 import type { AreaSuggestion, AreaSummary, BuildingView, ListingsPage, MapPoints } from "./types";
 
 /** Browser client for /api/v1 map endpoints. */

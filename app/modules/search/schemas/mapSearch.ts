@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { LISTING_TYPES, type ListingType } from "../../kernel/shared";
+import { LISTING_TYPES, type ListingType } from "../../../kernel/shared";
 import { PROPERTY_TYPES, type PropertyType } from "~/modules/listings/shared";
-import { groupOf, PROPERTY_GROUPS, type PropertyGroup } from "../../modules/listings/shared";
-import { SITE_COUNTRIES, toCountryCode } from "../../kernel/shared";
-import type { BBox } from "../../kernel/shared";
-import { decodePolyline, encodePolyline, type LngLatPair } from "../../kernel/shared";
+import { groupOf, PROPERTY_GROUPS, type PropertyGroup } from "../../listings/shared";
+import { SITE_COUNTRIES, toCountryCode } from "../../../kernel/shared";
+import type { BBox } from "../../../kernel/shared";
+import { decodePolyline, encodePolyline, type LngLatPair } from "../../../kernel/shared";
 
 /**
  * Map search state (SPEC §5.2–5.4). One definition for the URL (`useMapUrlState`),

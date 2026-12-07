@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import { useLocale, useT } from "~/kernel";
 import { LISTING_TYPES, type ListingType } from "~/kernel/shared";
 import { PROPERTY_GROUPS, typesInGroup } from "~/modules/listings/shared";
-import { AMENITIES, BED_OPTIONS, BEDS_OR_MORE, countFilters, type Amenity, type SearchFilters } from "~/shared/schemas/mapSearch";
+import { AMENITIES, BED_OPTIONS, BEDS_OR_MORE, countFilters, type Amenity, type SearchFilters } from "~/modules/search/schemas/mapSearch";
 import type { AreaSummary } from "./types";
 
 interface FilterPanelProps {

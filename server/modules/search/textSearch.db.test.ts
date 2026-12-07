@@ -1,10 +1,10 @@
 import type { Knex } from "knex";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { detectContacts, stripContactsForIndex } from "../../app/modules/listings/shared";
-import { CLEAN_TEXTS, CONTACT_FIXTURES } from "../../app/modules/listings/contactDetails.fixtures";
-import { normalizeSearchText } from "../../app/kernel/shared/normalizeText";
-import { seed, TEST_SEED } from "./seeds/01_dev_data";
-import { createTestDb } from "./test/testDb";
+import { detectContacts, stripContactsForIndex } from "../../../app/modules/listings/shared";
+import { CLEAN_TEXTS, CONTACT_FIXTURES } from "../../../app/modules/listings/contactDetails.fixtures";
+import { normalizeSearchText } from "../../../app/kernel/shared/normalizeText";
+import { seed, TEST_SEED } from "../../db/seeds/01_dev_data";
+import { createTestDb } from "../../db/test/testDb";
 
 /** The SQL side of text search (SPEC §5.6) and contact stripping (§8.1), checked against the TypeScript twins. */
 

@@ -1,6 +1,6 @@
 import { typeConfig } from "~/modules/listings/propertyTypes";
 import { lazy, Suspense, useMemo, useState, useSyncExternalStore } from "react";
-import type { AreaSummary } from "~/components/map/types";
+import type { AreaSummary } from "~/modules/search/shared";
 import { useTheme } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import type { BBox } from "~/kernel/shared";

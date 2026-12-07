@@ -2,9 +2,9 @@ import { X } from "lucide-react";
 import { useEffect, useId } from "react";
 import { ListingCard } from "~/modules/listings";
 import { useT } from "~/kernel";
-import { SORTS, type NarrowingFilter, type Sort } from "~/shared/schemas/mapSearch";
-import { useMapUi } from "~/store/mapUiStore";
-import type { SearchFilters } from "~/shared/schemas/mapSearch";
+import { SORTS, type NarrowingFilter, type Sort } from "~/modules/search/schemas/mapSearch";
+import { useMapUi } from "~/modules/search/mapUiStore";
+import type { SearchFilters } from "~/modules/search/schemas/mapSearch";
 import { BuildingCard } from "./Building";
 import type { ListingsPage } from "./types";
 

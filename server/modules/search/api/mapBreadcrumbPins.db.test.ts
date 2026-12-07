@@ -3,13 +3,13 @@ import type { Knex } from "knex";
 import { RateLimiterMemory } from "rate-limiter-flexible";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { canReuse, countUnits, padBBox, pinsToDraw, roundBBox, searchBBoxAfterMove, type PointsCacheEntry } from "../../app/components/map/pointsCache";
-import type { PointFeature } from "../../app/components/map/types";
-import type { BBox } from "../../app/kernel/shared/geo";
-import { seed, TEST_SEED } from "../db/seeds/01_dev_data";
-import { createTestDb } from "../db/test/testDb";
-import { createLimiters, type Limiters } from "../kernel/services/rateLimitService";
-import { createApiRouter } from "../app/api";
+import { canReuse, countUnits, padBBox, pinsToDraw, roundBBox, searchBBoxAfterMove, type PointsCacheEntry } from "../../../../app/modules/search/components/pointsCache";
+import type { PointFeature } from "../../../../app/modules/search/components/types";
+import type { BBox } from "../../../../app/kernel/shared/geo";
+import { seed, TEST_SEED } from "../../../db/seeds/01_dev_data";
+import { createTestDb } from "../../../db/test/testDb";
+import { createLimiters, type Limiters } from "../../../kernel/services/rateLimitService";
+import { createApiRouter } from "../../../app/api";
 
 /**
  * Map bugs (STEP 5): the breadcrumb at a point, the own rate limit of /areas/at, and pins drawn =

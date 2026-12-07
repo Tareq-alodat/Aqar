@@ -2,20 +2,20 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useS
 import { data, useLoaderData, useNavigate } from "react-router";
 import { MobileNav } from "~/kernel";
 import { ListingCard } from "~/modules/listings";
-import { BottomSheet, SHEET_PEEK_PX } from "~/components/map/BottomSheet";
-import { BuildingPreview } from "~/components/map/Building";
+import { BottomSheet, SHEET_PEEK_PX } from "~/modules/search/components/BottomSheet";
+import { BuildingPreview } from "~/modules/search/components/Building";
 import { SlidersHorizontal } from "lucide-react";
-import { chip, FilterPanel } from "~/components/map/FilterPanel";
+import { chip, FilterPanel } from "~/modules/search/components/FilterPanel";
 import { LISTING_TYPES } from "~/kernel/shared";
-import { fetchCountryAt } from "~/components/map/api";
-import { AreaChip, AreaPath, JumpTo, MapToolbar, MapToolsMenu, NearUnavailable, Notice } from "~/components/map/MapChrome";
-import { ResultsList } from "~/components/map/ResultsList";
-import { NearMe, SearchBox } from "~/components/map/SearchBar";
-import { countUnits } from "~/components/map/pointsCache";
-import { isBuildingPoint, type AreaSuggestion, type AreaSummary, type ListingCard as Card, type ViewChange } from "~/components/map/types";
-import { useMapSearch } from "~/components/map/useMapSearch";
-import { useSelectedArea } from "~/components/map/useSelectedArea";
-import { useMapUrlState } from "~/hooks/useMapUrlState";
+import { fetchCountryAt } from "~/modules/search/components/api";
+import { AreaChip, AreaPath, JumpTo, MapToolbar, MapToolsMenu, NearUnavailable, Notice } from "~/modules/search/components/MapChrome";
+import { ResultsList } from "~/modules/search/components/ResultsList";
+import { NearMe, SearchBox } from "~/modules/search/components/SearchBar";
+import { countUnits } from "~/modules/search/components/pointsCache";
+import { isBuildingPoint, type AreaSuggestion, type AreaSummary, type ListingCard as Card, type ViewChange } from "~/modules/search/components/types";
+import { useMapSearch } from "~/modules/search/components/useMapSearch";
+import { useSelectedArea } from "~/modules/search/components/useSelectedArea";
+import { useMapUrlState } from "~/modules/search/useMapUrlState";
 import { useMediaQuery } from "~/kernel";
 import { useTheme } from "~/kernel";
 import { getT } from "~/kernel";
@@ -34,15 +34,15 @@ import {
   type RadiusKm,
   type SearchFilters,
   type Sort,
-} from "~/shared/schemas/mapSearch";
+} from "~/modules/search/schemas/mapSearch";
 import { mapParamsSchema } from "~/kernel/shared";
-import { useMapUi } from "~/store/mapUiStore";
-import { loadMapPage } from "~/utils/mapSearch.server";
+import { useMapUi } from "~/modules/search/mapUiStore";
+import { loadMapPage } from "~/modules/search/mapSearch.server";
 import { skipSearchOnlyRevalidation } from "~/kernel";
 import type { Route } from "./+types/map";
 
 // MapLibre needs the browser: load it only on the client.
-const MapView = lazy(() => import("~/components/map/MapView"));
+const MapView = lazy(() => import("~/modules/search/components/MapView"));
 
 export async function loader({ params, request, context }: Route.LoaderArgs) {
   const parsed = mapParamsSchema.safeParse(params);
