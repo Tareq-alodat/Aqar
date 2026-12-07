@@ -1,5 +1,8 @@
 import { type RouteConfig, index, route } from "@react-router/dev/routes";
 
+/** The UI kit page exists outside production builds only (`npm run check:client` fails if it is in one). */
+const DEV_ROUTES = process.env.NODE_ENV === "production" ? [] : [route("dev/ui", "kernel/routes/dev-ui.tsx")];
+
 export default [
   index("modules/content/routes/home.tsx"),
   route("theme", "kernel/routes/theme.ts"),
@@ -8,6 +11,7 @@ export default [
     index("modules/content/routes/lang-home.tsx"),
     route("login", "modules/identity/routes/login.tsx"),
     route("register", "modules/identity/routes/register.tsx"),
+    ...DEV_ROUTES,
     route("property/:idSlug", "modules/listings/routes/listing.tsx"),
     route("listings/new", "modules/listings/routes/listing-new.tsx"),
     route("listings/:id/edit", "modules/listings/routes/listing-edit.tsx"),

@@ -6,10 +6,11 @@ import globals from "globals";
 import { tailwind4 } from "tailwind-csstree";
 import tseslint from "typescript-eslint";
 import noPhysicalDirection from "./eslint-rules/no-physical-direction";
+import spacingScale from "./eslint-rules/spacing-scale";
 import tableOwnership from "./eslint-rules/table-ownership";
 import { SERVER_ONLY_IMPORT_REGEX } from "./scripts/serverOnly";
 
-const aqar = { rules: { "no-physical-direction": noPhysicalDirection, "table-ownership": tableOwnership } };
+const aqar = { rules: { "no-physical-direction": noPhysicalDirection, "spacing-scale": spacingScale, "table-ownership": tableOwnership } };
 
 /**
  * css/prefer-logical-properties also flags block-axis and size properties and
@@ -56,6 +57,13 @@ export default defineConfig(
     files: ["app/**/*.{ts,tsx}"],
     plugins: { aqar },
     rules: { "aqar/no-physical-direction": "error" },
+  },
+  {
+    // The white-space rule (SPEC §14.11): no arbitrary pixel values in spacing classes. A warning in UI-1a; an
+    // error once UI-1d has moved the screens onto the primitives.
+    files: ["app/**/*.{ts,tsx}"],
+    plugins: { aqar },
+    rules: { "aqar/spacing-scale": "warn" },
   },
   {
     // Server-only code stays out of the browser bundle: app modules reach server/, server-only

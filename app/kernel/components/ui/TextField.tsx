@@ -1,4 +1,6 @@
+import { CircleAlert } from "lucide-react";
 import { useId, type InputHTMLAttributes } from "react";
+import { inputClasses } from "./classes";
 
 interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id"> {
   label: string;
@@ -8,7 +10,10 @@ interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id
   error?: string;
 }
 
-/** Labelled input with optional hint and error, linked for screen readers. */
+/**
+ * Labelled input (SPEC §14.3): 46 px, radius 12, 1.5 px `input-border`; focus shows the `ring` border and a 3 px
+ * halo; an error shows the `error` border, an icon and the message. Linked for screen readers.
+ */
 export function TextField({ label, hint, error, className, ...input }: TextFieldProps) {
   const id = useId();
   const hintId = hint ? `${id}-hint` : undefined;
@@ -20,23 +25,16 @@ export function TextField({ label, hint, error, className, ...input }: TextField
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
-      <input
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy}
-        className={`rounded-lg border bg-background px-3 py-2 text-foreground outline-none focus:border-ring focus:ring-1 focus:ring-ring ${
-          error ? "border-error-text" : "border-input-border"
-        } ${className ?? ""}`}
-        {...input}
-      />
+      <input id={id} aria-invalid={error ? true : undefined} aria-describedby={describedBy} className={inputClasses(Boolean(error), className)} {...input} />
       {hint && (
         <p id={hintId} className="text-xs text-muted">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} className="text-xs text-error-text">
-          {error}
+        <p id={errorId} className="flex items-start gap-1.5 text-sm text-error-text">
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
+          <span>{error}</span>
         </p>
       )}
     </div>
