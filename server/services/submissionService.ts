@@ -25,7 +25,7 @@ import { COMMISSION_TERMS_VERSION } from "../../app/shared/terms";
 import type { Secrets } from "../kernel";
 import { allQueries, getCountrySubmissionInfo, isCountryActive } from "../kernel";
 import { listAssignable } from "../kernel";
-import { AssignmentError, assignOnSubmit } from "./assignmentService";
+import { AssignmentError, assignOnSubmit } from "../modules/moderation";
 import { listingCommissionRate } from "./commissionService";
 import { recordAudit, recordStatusChange } from "../kernel";
 import { decrypt, protectPhone } from "../kernel";

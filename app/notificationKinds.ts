@@ -1,5 +1,5 @@
 import { agentsNotificationKinds } from "~/modules/organizations";
-import { moderationNotificationKinds } from "~/components/backoffice/notificationKinds";
+import { moderationNotificationKinds } from "~/modules/moderation";
 import { registerNotificationKinds } from "~/kernel";
 
 /**

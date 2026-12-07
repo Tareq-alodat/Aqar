@@ -3,7 +3,7 @@ import { getDb } from "./kernel";
 import { COMMISSION_TERMS_VERSION, isDraftTermsVersion } from "../app/shared/terms";
 import { appEnv, companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning, env, isProduction, requireAuthSecrets, requireSecrets, stagingConfig } from "./kernel";
 import { assertLaunchReady, assertStagingReady, productionEnvProblems } from "./kernel";
-import { startAvailabilityScheduler } from "./services/availabilityService";
+import { startAvailabilityScheduler } from "./modules/moderation";
 
 // Auth keys are required: refuse to start without them (SPEC §13).
 const authSecrets = requireAuthSecrets();

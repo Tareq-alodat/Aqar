@@ -22,7 +22,7 @@ import {
   type Lister,
   type SubmissionDeps,
 } from "../services/submissionService";
-import { decideProposal, getProposalForLister, StaffEditError } from "../services/staffEditService";
+import { decideProposal, getProposalForLister, StaffEditError } from "../modules/moderation";
 
 /**
  * The lister's own listings (submit wizard, SPEC §7). Owner-only: someone

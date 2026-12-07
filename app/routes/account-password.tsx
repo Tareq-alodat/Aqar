@@ -5,7 +5,7 @@ import { getT } from "~/kernel";
 import { useT } from "~/kernel";
 import { isStaffRole } from "~/kernel/shared";
 import { PASSWORD_MIN, AUTH_ERROR_STATUS, type AuthErrorCode } from "~/shared/schemas/auth";
-import { changePasswordSchema, issueCodes } from "~/shared/schemas/backoffice";
+import { changePasswordSchema, issueCodes } from "~/modules/moderation/shared";
 import { langParamsSchema } from "~/kernel/shared";
 import { homePath, requireUser } from "~/kernel/index.server";
 import type { Route } from "./+types/account-password";
