@@ -6,13 +6,13 @@ import type { AddressVisibility } from "../../../../app/kernel/shared";
 import { needsRenewalConfirmation, type LicenseState, type LicenseStatus } from "../../../../app/modules/organizations/shared";
 import type { DraftView } from "../../../../app/modules/listings/shared";
 import type { Secrets } from "../../../kernel";
-import { recordAudit, recordStatusChange } from "../../../kernel";
+import { recordAudit } from "../../../kernel";
 import { getCountryAddressFields } from "../../geo";
 import { decrypt } from "../../../kernel";
 import { companyLicenses, type CompanyLicense } from "../../organizations";
 import { notify } from "../../../kernel";
 import { isOwnListing, listAssignable, whereListingInScope, type Actor, type AssignableSupervisor } from "../../../kernel";
-import { clearedForType, CONTACT_TEXT_FIELDS, fieldFingerprints, listingViewById, type ContactTextField } from "../../listings";
+import { applyReviewDecision, CONTACT_TEXT_FIELDS, fieldFingerprints, listingViewById, setListingType, type ContactTextField } from "../../listings";
 import { allowedRentPeriods, typeConfig, type LandZoning } from "../../../../app/modules/listings/shared";
 import { STAFF_EDIT_STATUSES, staffBlock } from "./staffAccess";
 import { DLS_WARNING_SQL, DUPLICATE_IDENTIFIER_SQL, identifierReview, NEEDS_DLS_NUMBERS_SQL, type IdentifierReview } from "../../listings";
@@ -516,17 +516,7 @@ export async function approveListing(
     const license = await submitterLicense(trx, owner);
     const licenseCheck = license !== null && needsRenewalConfirmation(license);
     if (licenseCheck && !input.confirmLicenseRenewal) throw new ModerationError("confirm_license");
-    await trx("properties")
-      .where({ id })
-      .update({
-        status: "published",
-        published_at: trx.raw("COALESCE(published_at, now())"),
-        status_reason: null,
-        returned_fields: null,
-        returned_snapshot: null,
-        needs_location_review: false,
-      });
-    await recordStatusChange(trx, { entityType: "listing", entityId: id, from: "pending", to: "published", actorUserId: actor.id });
+    await applyReviewDecision(trx, id, { kind: "publish" }, actor.id);
     await recordAudit(trx, {
       actorUserId: actor.id,
       action: "listing_approved",
@@ -579,14 +569,7 @@ export async function correctListingType(
     if (!cfg.listingTypes.includes(current.listing_type)) throw new ModerationError("type_conflict");
     if (current.rent_period && !allowedRentPeriods(input.propertyType, current.furnished).includes(current.rent_period)) throw new ModerationError("type_conflict");
     const zoning = input.propertyType === "land" ? input.landZoning : null;
-    await trx("properties")
-      .where({ id })
-      .update({
-        ...(input.propertyType !== current.property_type ? clearedForType(input.propertyType) : {}),
-        property_type: input.propertyType,
-        land_zoning: zoning,
-        needs_type_review: false,
-      });
+    await setListingType(trx, id, current.property_type, { propertyType: input.propertyType, landZoning: zoning });
     await recordAudit(trx, {
       actorUserId: actor.id,
       action: "listing_type_corrected",
@@ -605,8 +588,7 @@ export async function rejectListing(db: Knex, actor: Actor, id: number, input: {
   if (!reason) throw new ModerationError("reason_required");
   await db.transaction(async (trx) => {
     const row = await decidable(trx, actor, id);
-    await trx("properties").where({ id }).update({ status: "rejected", status_reason: reason, returned_fields: null, returned_snapshot: null });
-    await recordStatusChange(trx, { entityType: "listing", entityId: id, from: "pending", to: "rejected", actorUserId: actor.id, reason });
+    await applyReviewDecision(trx, id, { kind: "reject", reason }, actor.id);
     await recordAudit(trx, {
       actorUserId: actor.id,
       action: "listing_rejected",
@@ -643,10 +625,7 @@ export async function returnListing(
     if (!view) throw new ModerationError("not_found");
     const all = fieldFingerprints(view, row.owner_phone_hash);
     const snapshot = Object.fromEntries(fields.map((f) => [f, all[f]]));
-    await trx("properties")
-      .where({ id })
-      .update({ status: "returned", status_reason: reason, returned_fields: fields, returned_snapshot: JSON.stringify(snapshot) });
-    await recordStatusChange(trx, { entityType: "listing", entityId: id, from: "pending", to: "returned", actorUserId: actor.id, reason });
+    await applyReviewDecision(trx, id, { kind: "return", reason, fields, snapshot }, actor.id);
     await recordAudit(trx, {
       actorUserId: actor.id,
       action: "listing_returned",

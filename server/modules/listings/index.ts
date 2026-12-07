@@ -13,3 +13,16 @@ export * from "./services/identifierService";
 export * from "./services/listingService";
 export * from "./services/submissionService";
 export * from "./services/viewService";
+// The listing owner's write functions for other modules (docs/architecture/modules.md §3.2).
+export {
+  applyAcceptedPrice,
+  applyReviewDecision,
+  markOverdueReassigned,
+  markReviewReminded,
+  recordPriceChange,
+  setListingAssignee,
+  setListingType,
+  touchListing,
+  type DueReview,
+  type ReviewDecision,
+} from "./services/listingWriteService";

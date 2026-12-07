@@ -208,6 +208,8 @@ export const TESTS: Record<Area, string[]> = {
     "server/modules/listings/services/buildings.db.test.ts",
     "server/modules/listings/services/identifierService.test.ts",
     "server/modules/listings/services/listingService.test.ts",
+    "server/modules/listings/services/listingWriteService.db.test.ts",
+    "server/modules/listings/services/listingWriteService.test.ts",
     "server/modules/listings/services/viewService.test.ts",
   ],
   search: [

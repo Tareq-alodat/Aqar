@@ -7,13 +7,16 @@ import { notify } from "../../../kernel";
 import { whereListingInScope, type Actor } from "../../../kernel";
 import { STAFF_EDIT_STATUSES, staffBlock } from "./staffAccess";
 import {
+  applyAcceptedPrice,
   applyStep,
   buildView,
   contactFindings,
   fieldFingerprints,
   listingRow,
+  recordPriceChange,
   removeImage,
   setImageOrder,
+  touchListing,
   type FieldErrors,
   type SubmissionDeps,
 } from "../../listings";
@@ -107,8 +110,7 @@ export async function staffSave(deps: SubmissionDeps, actor: Actor, id: number, 
     if (!changed.length) return;
 
     if (changed.includes("price") && after.details.price !== null) {
-      const country = await trx("properties").where({ id }).first("currency");
-      await trx("price_history").insert({ property_id: id, price: after.details.price, currency: String(country.currency).trim(), changed_by: actor.id });
+      await recordPriceChange(trx, id, after.details.price, actor.id);
     }
     await recordAudit(trx, {
       actorUserId: actor.id,
@@ -137,7 +139,7 @@ export async function staffRemoveImage(deps: SubmissionDeps, actor: Actor, id: n
     const row = await editable(trx, actor, id);
     const img = await removeImage(trx, id, imageId);
     if (!img) throw new StaffEditError("not_found");
-    await trx("properties").where({ id }).update({ updated_at: trx.fn.now() });
+    await touchListing(trx, id);
     await recordAudit(trx, { actorUserId: actor.id, action: "listing_edited_by_staff", entityType: "listing", entityId: id, before: { photos: "[changed]" }, after: { photos: "[changed]" }, ipHash: ctx.ipHash ?? null });
     await notify(trx, row.owner_id, "listing_edited_by_staff", { type: "listing", id }, { listingId: id, titleAr: row.title_ar, titleEn: row.title_en, fields: ["photos"] });
     return img;
@@ -151,7 +153,7 @@ export async function staffReorderImages(deps: SubmissionDeps, actor: Actor, id:
   await deps.db.transaction(async (trx) => {
     const row = await editable(trx, actor, id);
     if (!(await setImageOrder(trx, id, ids))) throw new StaffEditError("invalid_order");
-    await trx("properties").where({ id }).update({ updated_at: trx.fn.now() });
+    await touchListing(trx, id);
     await recordAudit(trx, { actorUserId: actor.id, action: "listing_edited_by_staff", entityType: "listing", entityId: id, before: { photos: "[changed]" }, after: { photos: ids }, ipHash: ctx.ipHash ?? null });
     await notify(trx, row.owner_id, "listing_edited_by_staff", { type: "listing", id }, { listingId: id, titleAr: row.title_ar, titleEn: row.title_en, fields: ["photos"] });
   });
@@ -260,8 +262,7 @@ export async function decideProposal(db: Knex, userId: number, proposalId: numbe
     if (p.status !== "pending" || (accept && p.listing_status !== "published")) throw new StaffEditError("proposal_closed");
     await trx("listing_price_proposals").where({ id: proposalId }).update({ status: accept ? "accepted" : "declined", decided_by: userId, decided_at: trx.fn.now() });
     if (accept) {
-      await trx("properties").where({ id: p.property_id }).update({ price: p.proposed_price });
-      await trx("price_history").insert({ property_id: p.property_id, price: p.proposed_price, currency: String(p.currency).trim(), changed_by: userId });
+      await applyAcceptedPrice(trx, p.property_id, p.proposed_price, p.currency, userId);
     }
     await recordAudit(trx, {
       actorUserId: userId,

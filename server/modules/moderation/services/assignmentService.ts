@@ -1,6 +1,7 @@
 import type { Knex } from "knex";
 import { OPEN_LISTING_STATUSES, type ListingStatus } from "../../../../app/kernel/shared";
 import { recordAudit } from "../../../kernel";
+import { setListingAssignee } from "../../listings";
 import { canBeAssigned, findAssignee, isAreaInScope, type Actor } from "../../../kernel";
 
 /**
@@ -49,12 +50,12 @@ export async function setAssignee(
     action: "listing_assigned" | "listing_reassigned" | "listing_supervisor_chosen" | "listing_supervisor_changed_by_lister";
     reason: string;
     ipHash?: string | null;
+    /** The lister used their one change of supervisor on a resubmit (recorded on the listing). */
+    changedByLister?: boolean;
   },
 ): Promise<boolean> {
   if (row.assigned_supervisor_id === to) return false;
-  await db("properties")
-    .where({ id: row.id })
-    .update({ assigned_supervisor_id: to, assigned_at: to === null ? null : db.fn.now() });
+  await setListingAssignee(db, row.id, to, { changedByLister: audit.changedByLister });
   await recordAudit(db, {
     actorUserId: audit.actorUserId,
     action: audit.action,
@@ -97,8 +98,8 @@ export async function assignOnSubmit(
       actorUserId,
       action: change ? "listing_supervisor_changed_by_lister" : "listing_supervisor_chosen",
       reason: AUTO_REASONS.listerChoice,
+      changedByLister: change,
     });
-    if (change) await trx("properties").where({ id: listingId }).update({ supervisor_changed_by_lister: true });
     return opts.chosen;
   }
 
