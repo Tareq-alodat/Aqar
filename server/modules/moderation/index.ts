@@ -5,7 +5,7 @@
  * composition root import this module only from here.
  */
 export { backofficeRouter, type BackofficeDeps } from "./api";
-export { AssignmentError, assignOnSubmit } from "./services/assignmentService";
+export { AssignmentError, onListingSubmitted } from "./services/assignmentService";
 export { startAvailabilityScheduler } from "./services/availabilityService";
 export { moderationStaffDirectory } from "./services/staffDirectory";
 export { STAFF_ACTION_STATUSES, STAFF_EDIT_STATUSES, staffBlock, type StaffBlock } from "./services/staffAccess";

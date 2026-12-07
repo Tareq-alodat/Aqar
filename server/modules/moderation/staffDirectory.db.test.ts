@@ -18,7 +18,7 @@ import { resolveContactNumber } from "../listings";
 /**
  * The StaffDirectory port (server/kernel/ports.ts) as registered for the DB tests: each method answers exactly like
  * the moderation function it wraps, for listings and for agent applications. The registration comes from the DB
- * setup file (`server/db/test/registerStaffDirectory.ts`).
+ * setup file (`server/db/test/registerWiring.ts`).
  */
 let db: Knex;
 let sup: number;

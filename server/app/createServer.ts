@@ -8,8 +8,8 @@ import type { Knex } from "knex";
 import type { ServerBuild } from "react-router";
 import { setDemoPhonesOnly } from "../../app/kernel/shared";
 import type { AppEnv } from "../kernel";
-import { registerStaffDirectory } from "../kernel";
-import { moderationStaffDirectory } from "../modules/moderation";
+import { registerEventHandler, registerStaffDirectory } from "../kernel";
+import { moderationStaffDirectory, onListingSubmitted } from "../modules/moderation";
 import { isLocalBaseUrl, type AuthSecrets, type Secrets, type StagingConfig } from "../kernel";
 import { accessGate, createAccessVerifier, type AccessVerifier } from "../kernel";
 import { UploadQuota, withQuota } from "../kernel";
@@ -99,6 +99,8 @@ export async function createServer(o: ServerOptions): Promise<AqarServer> {
   setDemoPhonesOnly(appEnv === "staging");
   // The kernel reaches the supervisor tables only through this port (server/kernel/ports.ts); moderation implements it.
   registerStaffDirectory(moderationStaffDirectory);
+  // Domain events (server/kernel/events.ts): handlers run in the publisher's transaction, in registration order.
+  registerEventHandler("listing.submitted", onListingSubmitted);
   // Only on a local base URL, whatever NODE_ENV says (SPEC §20.2); otherwise off, with a warning.
   const localBase = isLocalBaseUrl(o.publicBaseUrl);
   if (o.devQuickLogin && !localBase) {

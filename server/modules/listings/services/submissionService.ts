@@ -25,9 +25,8 @@ import { COMMISSION_TERMS_VERSION } from "../../../../app/modules/deals/shared";
 import type { Secrets } from "../../../kernel";
 import { allQueries, getCountrySubmissionInfo, isCountryActive } from "../../../kernel";
 import { staffDirectory } from "../../../kernel";
-import { AssignmentError, assignOnSubmit } from "../../moderation";
 import { listingCommissionRate } from "../../deals";
-import { recordAudit, recordStatusChange } from "../../../kernel";
+import { DomainEventRejected, emit, recordAudit, recordStatusChange } from "../../../kernel";
 import { decrypt, protectPhone } from "../../../kernel";
 import { getIdentifierScheme, IdentifierError, normalizeIdentifier, type IdentifierInput, type IdentifierScheme } from "./identifierService";
 import { processImage } from "../../../kernel";
@@ -977,10 +976,11 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
     // Every status change is recorded (SPEC §26), and the listing goes to a supervisor (§4.2).
     await recordStatusChange(trx, { entityType: "listing", entityId: id, from: row.status, to: "pending", actorUserId: user.id });
     if (resubmit) await recordAudit(trx, { actorUserId: user.id, action: "listing_resubmitted", entityType: "listing", entityId: id });
+    // Assignment is a handler of `listing.submitted` in this transaction (kernel events.ts); a refused choice rolls the submit back.
     try {
-      await assignOnSubmit(trx, id, { listerId: user.id, chosen: input.supervisorId ?? null, resubmit });
+      await emit(trx, "listing.submitted", { listingId: id, listerId: user.id, resubmit, chosenSupervisorId: input.supervisorId ?? null });
     } catch (error) {
-      if (error instanceof AssignmentError && (error.code === "supervisor_unavailable" || error.code === "supervisor_change_used")) throw new SubmissionError(error.code);
+      if (error instanceof DomainEventRejected && (error.code === "supervisor_unavailable" || error.code === "supervisor_change_used")) throw new SubmissionError(error.code);
       throw error;
     }
     // Contact details in the text are flagged to the supervisor and audited: kinds and positions only (SPEC §8.1).

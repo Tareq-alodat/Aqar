@@ -162,6 +162,7 @@ export const TABLE_OWNERS: ReadonlyMap<string, ModuleName> = new Map(
  */
 export const TESTS: Record<Area, string[]> = {
   kernel: [
+    "server/kernel/events.test.ts",
     "server/kernel/ports.test.ts",
     "app/kernel/i18n/translate.test.ts",
     "app/kernel/i18n/brandName.test.ts",
@@ -230,6 +231,7 @@ export const TESTS: Record<Area, string[]> = {
     "server/modules/moderation/availability.db.test.ts",
     "server/modules/moderation/backoffice.db.test.ts",
     "server/modules/moderation/moderation.db.test.ts",
+    "server/modules/moderation/listingSubmitted.db.test.ts",
     "server/modules/moderation/reviewTools.db.test.ts",
     "server/modules/moderation/staffDirectory.db.test.ts",
     "server/modules/moderation/backofficePages.db.test.ts",
