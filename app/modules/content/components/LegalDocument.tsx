@@ -1,4 +1,4 @@
-import type { Block, Inline } from "~/shared/legal/markdown";
+import type { Block, Inline } from "~/modules/content/legal/markdown";
 
 /** Latin/number tokens with separators (e.g. "2026-12-v1"), which the bidi algorithm would reorder inside Arabic text. */
 const LTR_TOKEN = /([0-9A-Za-z]+(?:[-/.][0-9A-Za-z]+)+)/;
