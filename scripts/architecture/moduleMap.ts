@@ -106,7 +106,8 @@ export const AREAS: Array<[Area, ModuleDef]> = [
     },
   ],
   ["intelligence", { paths: [re("^(server|app)/modules/intelligence/")], entries: ["server/modules/intelligence/index.ts"], tables: ["listing_indicator_snapshots"] }],
-  ["content", { paths: [re("^app/routes/(terms-commission|home|lang-home)\\.tsx$"), re("^app/components/legal/(?!CompanyLegalDetails)"), re("^app/shared/legal/")], entries: [], tables: [] }],
+  // Public content (docs/architecture/modules.md §1.13): home, the terms pages and the legal document parts. No tables; no entries (nothing outside imports it).
+  ["content", { paths: [re("^app/modules/content/")], entries: [], tables: [] }],
   ["risk", { paths: [], entries: [], tables: [] }],
   ["enquiries", { paths: [], entries: [], tables: [] }],
   ["payments", { paths: [], entries: [], tables: [] }],
@@ -223,7 +224,7 @@ export const TESTS: Record<Area, string[]> = {
   organizations: ["app/modules/organizations/license.test.ts", "server/modules/organizations/agentPages.db.test.ts", "server/modules/organizations/api.db.test.ts", "server/modules/organizations/services/documentService.test.ts"],
   deals: [],
   intelligence: ["server/modules/intelligence/indicatorSnapshots.db.test.ts"],
-  content: ["app/shared/legal/markdown.test.ts"],
+  content: ["app/modules/content/legal/markdown.test.ts"],
   risk: [],
   enquiries: [],
   payments: [],

@@ -1,17 +1,17 @@
 import { type RouteConfig, index, route } from "@react-router/dev/routes";
 
 export default [
-  index("routes/home.tsx"),
+  index("modules/content/routes/home.tsx"),
   route("theme", "kernel/routes/theme.ts"),
   route("logout", "modules/identity/routes/logout.ts"),
   route(":lang", "routes/lang.tsx", [
-    index("routes/lang-home.tsx"),
+    index("modules/content/routes/lang-home.tsx"),
     route("login", "modules/identity/routes/login.tsx"),
     route("register", "modules/identity/routes/register.tsx"),
     route("property/:idSlug", "modules/listings/routes/listing.tsx"),
     route("listings/new", "modules/listings/routes/listing-new.tsx"),
     route("listings/:id/edit", "modules/listings/routes/listing-edit.tsx"),
-    route("terms/commission", "routes/terms-commission.tsx"),
+    route("terms/commission", "modules/content/routes/terms-commission.tsx"),
     route("account/password", "modules/identity/routes/account-password.tsx"),
     route("account/notifications", "kernel/routes/account-notifications.tsx"),
     route("account/agent-application", "modules/organizations/routes/account-agent.tsx"),

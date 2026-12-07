@@ -1,4 +1,4 @@
-import source from "../../../docs/legal/commission-terms.md?raw";
+import source from "../../../../docs/legal/commission-terms.md?raw";
 import { parseBilingualDocument } from "./markdown";
 
 /**
