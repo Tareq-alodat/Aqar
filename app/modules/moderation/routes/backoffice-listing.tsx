@@ -3,12 +3,12 @@ import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "r
 import { HighlightedText, StatusBadge, Warning } from "~/modules/moderation/components/moderation";
 import { joinList } from "~/kernel";
 import { backofficeErrorText, Card, Notice, PrimaryButton, SelectField, TextAreaField } from "~/kernel";
-import { FeatureGrid } from "~/components/listing/DetailParts";
-import { Gallery } from "~/components/listing/Gallery";
+import { FeatureGrid } from "~/modules/listings";
+import { Gallery } from "~/modules/listings";
 import { useTheme } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { RETURN_FIELD_KEYS } from "~/kernel/shared";
-import { LAND_ZONINGS, PROPERTY_GROUPS, typesInGroup, type PropertyType } from "~/shared/propertyTypes";
+import { LAND_ZONINGS, PROPERTY_GROUPS, typesInGroup, type PropertyType } from "~/modules/listings/shared";
 import { dirFor } from "~/kernel/shared";
 import { approveSchema, dlsCheckSchema, issueCodes, priceProposalSchema, reassignSchema, rejectSchema, returnSchema, typeCorrectionSchema } from "~/modules/moderation/schemas/backoffice";
 import { IdentifierPanel, identifierWarnings, PriceProposalPanel } from "~/modules/moderation/components/ListingTools";
@@ -33,7 +33,7 @@ import {
 } from "~/modules/moderation/backofficeServices.server";
 import type { Route } from "./+types/backoffice-listing";
 
-const PinMap = lazy(() => import("~/components/form/PinMap"));
+const PinMap = lazy(() => import("~/modules/listings/components/form/PinMap"));
 const noSubscribe = () => () => {};
 
 export function headers() {

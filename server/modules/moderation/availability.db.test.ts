@@ -12,7 +12,7 @@ import { reassignListing } from "./services/assignmentService";
 import { createAuthCookies } from "../../kernel/services/authCookies";
 import { createAuthService } from "../../kernel/services/authService";
 import { runAvailabilityJob, supervisorStatus } from "./services/availabilityService";
-import { resolveContactNumber } from "../../services/contactService";
+import { resolveContactNumber } from "../listings";
 import { createLimiters } from "../../kernel/services/rateLimitService";
 import { canBeAssigned, findAssignee, listAssignable } from "../../kernel/services/scopeService";
 import { LocalDiskStorage } from "../../kernel/services/storageService";

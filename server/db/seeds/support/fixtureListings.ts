@@ -3,12 +3,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Knex } from "knex";
 import { AMENITY_TAGS, type ListingType, type RentPeriod } from "../../../../app/kernel/shared";
-import { type PropertyType } from "../../../../app/shared/propertyTypes";
-import { hasField, typeConfig, type ApartmentStyle, type LandZoning } from "../../../../app/shared/propertyTypes";
-import { COMMISSION_TERMS_VERSION } from "../../../../app/shared/terms";
+import { type PropertyType } from "../../../../app/modules/listings/shared";
+import { hasField, typeConfig, type ApartmentStyle, type LandZoning } from "../../../../app/modules/listings/shared";
+import { COMMISSION_TERMS_VERSION } from "../../../../app/modules/deals/shared";
 import type { Secrets } from "../../../kernel";
 import { protectPhone } from "../../../kernel";
-import { LOCATION_PRIVACY } from "../../../services/buildingService";
+import { LOCATION_PRIVACY } from "../../../modules/listings";
 import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../../modules/geo";
 import type { PhotoSource } from "./photos";
 

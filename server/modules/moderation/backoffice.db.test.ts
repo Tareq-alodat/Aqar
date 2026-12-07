@@ -13,7 +13,7 @@ import { assignOnSubmit, reassignListing } from "./services/assignmentService";
 import { CHANGED } from "../../kernel/services/auditService";
 import { createAuthCookies } from "../../kernel/services/authCookies";
 import { createAuthService } from "../../kernel/services/authService";
-import { resolveContactNumber } from "../../services/contactService";
+import { resolveContactNumber } from "../listings";
 import { decrypt } from "../../kernel/services/cryptoService";
 import { createLimiters } from "../../kernel/services/rateLimitService";
 import { findAssignee, isAreaInScope, isOwnListing, whereListingInScope } from "../../kernel/services/scopeService";

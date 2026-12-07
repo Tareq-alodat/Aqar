@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MODERATION_REASON_MAX, RETURN_FIELD_KEYS } from "../../../kernel/shared";
-import { PROPERTY_TYPES } from "~/shared/propertyTypes";
-import { LAND_ZONINGS } from "../../../shared/propertyTypes";
+import { PROPERTY_TYPES } from "~/modules/listings/shared";
+import { LAND_ZONINGS } from "../../listings/shared";
 import { emptyToNull, idParamSchema, phoneCountrySchema, reasonSchema, withPhone } from "../../../kernel/shared";
 import { emailSchema, PASSWORD_MAX, PASSWORD_MIN } from "../../../shared/schemas/auth";
 

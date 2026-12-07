@@ -3,8 +3,8 @@ import type { Knex } from "knex";
 import { authenticate } from "../kernel";
 import { rateLimit } from "../kernel";
 import type { Limiters } from "../kernel";
-import type { SubmissionDeps } from "../services/submissionService";
-import type { ViewConfig } from "../services/viewService";
+import type { SubmissionDeps } from "../modules/listings";
+import type { ViewConfig } from "../modules/listings";
 import { apiPasswordGate } from "../kernel";
 import { agentsBackofficeRouter, agentsRouter, type AgentDeps } from "../modules/organizations";
 import { authRouter, type AuthApiDeps } from "../api/auth";
@@ -12,8 +12,8 @@ import { backofficeRouter, type BackofficeDeps } from "../modules/moderation";
 import { devQuickLoginRouter, type DevQuickLoginDeps } from "../api/devQuickLogin";
 import { StorageQuotaError } from "../kernel";
 import { healthRouter, type HealthDeps } from "../kernel";
-import { listingRouter } from "../api/listing";
-import { myListingsRouter } from "../api/myListings";
+import { listingRouter } from "../modules/listings";
+import { myListingsRouter } from "../modules/listings";
 import { searchRouter } from "../api/search";
 
 export interface ApiDeps extends HealthDeps {

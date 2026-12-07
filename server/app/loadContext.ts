@@ -9,8 +9,8 @@ import type { QuickLoginStaging } from "../services/devQuickLoginService";
 import type { AuthCookies } from "../kernel";
 import type { AuthService, RequestMeta, Session } from "../kernel";
 import type { AgentDeps } from "../modules/organizations";
-import type { SubmissionDeps } from "../services/submissionService";
-import type { ViewConfig } from "../services/viewService";
+import type { SubmissionDeps } from "../modules/listings";
+import type { ViewConfig } from "../modules/listings";
 
 /** Server services that page loaders/actions use (created once in server/app/createServer.ts). */
 export interface AppServices {

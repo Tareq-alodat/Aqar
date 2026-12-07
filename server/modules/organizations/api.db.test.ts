@@ -8,7 +8,7 @@ import sharp from "sharp";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays, todayIn } from "../../../app/modules/organizations/license";
-import { COMMISSION_TERMS_VERSION } from "../../../app/shared/terms";
+import { COMMISSION_TERMS_VERSION } from "../../../app/modules/deals/shared";
 import { DEV_PASSWORD, seed, TEST_SEED } from "../../db/seeds/01_dev_data";
 import { createTestDb } from "../../db/test/testDb";
 import { env, requireSecrets } from "../../kernel/env";

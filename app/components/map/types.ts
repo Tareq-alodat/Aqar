@@ -1,5 +1,5 @@
 import type { ListingType, RentPeriod } from "~/kernel/shared";
-import type { PropertyType } from "~/shared/propertyTypes";
+import type { PropertyType } from "~/modules/listings/shared";
 import type { BBox } from "~/kernel/shared";
 
 /** Client-side mirrors of the /api/v1 map payloads (server/services/searchService.ts, areaService.ts). */

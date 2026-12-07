@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { PropertyType } from "../../../../app/shared/propertyTypes";
+import type { PropertyType } from "../../../../app/modules/listings/shared";
 import { Semaphore } from "../../../kernel";
 import { processImage } from "../../../kernel";
 import { distanceMeters, type LngLat } from "../../../modules/geo";

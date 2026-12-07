@@ -1,7 +1,7 @@
 import type { Knex } from "knex";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as C from "../../../app/kernel/shared/constants";
-import * as T from "../../../app/shared/propertyTypes";
+import * as T from "../../../app/modules/listings/propertyTypes";
 import { callingCode, isPhoneCountry } from "../../../app/kernel/shared/phone";
 import { createTestDb } from "../../db/test/testDb";
 import { truncateForDev } from "./devTruncate";

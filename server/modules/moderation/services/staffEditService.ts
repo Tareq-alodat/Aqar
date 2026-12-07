@@ -1,6 +1,6 @@
 import type { Knex } from "knex";
 import type { ListingStatus, ReturnField } from "../../../../app/kernel/shared";
-import { hasAtMostDecimals, type DraftView, type SaveStep } from "../../../../app/shared/schemas/listingForm";
+import { hasAtMostDecimals, type DraftView, type SaveStep } from "../../../../app/modules/listings/shared";
 import { recordAudit, type AuditValue } from "../../../kernel";
 import { getCountrySubmissionInfo } from "../../../kernel";
 import { notify } from "../../../kernel";
@@ -16,7 +16,7 @@ import {
   setImageOrder,
   type FieldErrors,
   type SubmissionDeps,
-} from "../../../services/submissionService";
+} from "../../listings";
 
 /**
  * Staff edits of a listing (SPEC §9, milestone 7d): the assignee or the super_admin changes any field of a

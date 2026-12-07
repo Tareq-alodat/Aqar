@@ -3,7 +3,7 @@ import type { AddressFieldKind, AddressVisibility } from "../../../../app/kernel
 
 /**
  * One active row of a country's address settings with its catalog entry (SPEC §2.3). Same shape as the listings
- * module's `CountryAddressField` (app/shared/schemas/address.ts), which TypeScript checks where listings passes
+ * module's `CountryAddressField` (app/modules/listings/schemas/address.ts), which TypeScript checks where listings passes
  * these rows to its schema builder; geo declares its own so it imports no other module.
  */
 export interface CountryAddressField {

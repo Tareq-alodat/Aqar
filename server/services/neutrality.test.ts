@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
  * DTOs (server services and the map types), or when one is used to order results.
  */
 const ROOT = path.resolve(import.meta.dirname, "../..");
-const FILES = ["server/services/searchService.ts", "server/services/listingService.ts", "app/components/map/types.ts"];
+const FILES = ["server/services/searchService.ts", "server/modules/listings/services/listingService.ts", "app/components/map/types.ts"];
 const FORBIDDEN = /(?:is_?)?(?:featured|promoted|boosted|sponsored)/i;
 
 /** Source without comments, so the rule can be explained in them. */
@@ -25,7 +25,7 @@ describe("no paid or staff prominence in search and listing data", () => {
     expect([...fields, ...columns].filter((n) => FORBIDDEN.test(n))).toEqual([]);
   });
 
-  it.each(["server/services/searchService.ts", "server/services/listingService.ts"])("%s never orders by such a column", (file) => {
+  it.each(["server/services/searchService.ts", "server/modules/listings/services/listingService.ts"])("%s never orders by such a column", (file) => {
     const orderings = [...code(file).matchAll(/orderBy(?:Raw)?\(([\s\S]*?)\)\s*[;.\n]/g)].map((m) => m[1]!);
     const columns = [...code(file).matchAll(/column:\s*["'`]([^"'`]+)["'`]/g)].map((m) => m[1]!);
     expect([...orderings, ...columns].filter((o) => FORBIDDEN.test(o))).toEqual([]);

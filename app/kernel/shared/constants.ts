@@ -11,7 +11,7 @@ export type ListingStatus = (typeof LISTING_STATUSES)[number];
 /**
  * Listing types and rent periods (SPEC §4.1): kernel enums, used by the map pins, price formatting and DB checks.
  * The property taxonomy (groups, types, zoning, apartment styles) belongs to the listings module
- * (app/shared/propertyTypes.ts), which re-exports these two.
+ * (app/modules/listings/propertyTypes.ts), which re-exports these two.
  */
 export const LISTING_TYPES = ["sale", "rent", "exchange"] as const;
 export type ListingType = (typeof LISTING_TYPES)[number];

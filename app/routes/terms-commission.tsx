@@ -5,7 +5,7 @@ import { useLocale, useT } from "~/kernel";
 import { ltrIsolate } from "~/kernel/shared";
 import { commissionTermsDocument } from "~/shared/legal/commissionTerms";
 import { langParamsSchema } from "~/kernel/shared";
-import { loadCommissionTerms } from "~/utils/submission.server";
+import { loadCommissionTerms } from "~/modules/listings/index.server";
 import type { Route } from "./+types/terms-commission";
 
 export function loader({ params }: Route.LoaderArgs) {

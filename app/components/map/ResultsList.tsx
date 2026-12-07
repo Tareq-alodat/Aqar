@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { useEffect, useId } from "react";
-import { ListingCard } from "~/components/listing/ListingCard";
+import { ListingCard } from "~/modules/listings";
 import { useT } from "~/kernel";
 import { SORTS, type NarrowingFilter, type Sort } from "~/shared/schemas/mapSearch";
 import { useMapUi } from "~/store/mapUiStore";
