@@ -2,7 +2,7 @@
  * Before/after snapshot for the M-arch move PRs (docs/architecture/modules.md §7): "no behaviour change" made
  * visible. It recreates its own database (aqar_snapshot_test on DATABASE_URL_TEST's server), seeds it with the
  * test seed, runs the app in this process (dev build, quick login on localhost), and records a fixed set of API
- * responses and loader data (React Router `.data` requests). Timestamps are replaced by a placeholder, then
+ * responses and loader data (React Router `.data` requests). Timestamps and the random building-group ids are replaced by a placeholder, then
  * each body is hashed.
  *
  *   npx tsx scripts/architecture/snapshot.ts --out <dir> [--root <checkout>]   # record (root: another checkout)
@@ -25,7 +25,9 @@ interface Entry {
 const TIMESTAMP = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?/g;
 /** Waiting times and "now"-relative numbers move with the clock: normalised like timestamps. */
 const VOLATILE = /"(waitingHours|waitingMinutes|ageHours|hoursWaiting)":\s*\d+/g;
-const normalise = (body: string) => body.replace(TIMESTAMP, "<ts>").replace(VOLATILE, '"$1":<n>');
+/** Building-group ids (`location_groups.id`, SPEC §4.3) are random UUIDs created when the test seed runs: masked, so two runs of the same code agree. */
+const GROUP_ID = /"(group_id|groupId)":\s*"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"/g;
+const normalise = (body: string) => body.replace(TIMESTAMP, "<ts>").replace(VOLATILE, '"$1":<n>').replace(GROUP_ID, '"$1":"<uuid>"');
 
 async function record(out: string, root: string) {
   process.chdir(root);

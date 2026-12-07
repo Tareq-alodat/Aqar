@@ -8,7 +8,7 @@ import type { ViewConfig } from "../services/viewService";
 import { apiPasswordGate } from "../kernel";
 import { agentsBackofficeRouter, agentsRouter, type AgentDeps } from "../modules/organizations";
 import { authRouter, type AuthApiDeps } from "../api/auth";
-import { backofficeRouter, type BackofficeDeps } from "../api/backoffice";
+import { backofficeRouter, type BackofficeDeps } from "../modules/moderation";
 import { devQuickLoginRouter, type DevQuickLoginDeps } from "../api/devQuickLogin";
 import { StorageQuotaError } from "../kernel";
 import { healthRouter, type HealthDeps } from "../kernel";

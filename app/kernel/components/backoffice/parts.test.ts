@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getT } from "~/kernel/i18n";
-import { BACKOFFICE_ERROR_CODES } from "~/shared/schemas/backoffice";
+import { BACKOFFICE_ERROR_CODES } from "~/modules/moderation/schemas/backoffice";
 import { backofficeErrorText } from "./parts";
 
 /**

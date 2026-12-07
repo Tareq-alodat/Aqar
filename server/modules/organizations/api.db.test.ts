@@ -14,7 +14,7 @@ import { createTestDb } from "../../db/test/testDb";
 import { env, requireSecrets } from "../../kernel/env";
 import { createAuthCookies } from "../../kernel/services/authCookies";
 import { createAuthService } from "../../kernel/services/authService";
-import { runAvailabilityJob } from "../../services/availabilityService";
+import { runAvailabilityJob } from "../moderation/services/availabilityService";
 import { listingSubmitBlock } from "./services/licenseService";
 import { EncryptedDiskStorage } from "../../kernel/services/privateStorage";
 import { createLimiters } from "../../kernel/services/rateLimitService";

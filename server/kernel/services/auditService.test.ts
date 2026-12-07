@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CHANGED, isPersonalField, sanitizeAuditValues } from "./auditService";
-import { generateOneTimePassword } from "../../services/supervisorService";
+import { generateOneTimePassword } from "../../modules/moderation/services/supervisorService";
 
 describe("audit values (SPEC §9: no personal data in before/after)", () => {
   it("records personal fields as changed, keeps the rest", () => {

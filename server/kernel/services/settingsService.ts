@@ -28,8 +28,8 @@ export interface CountrySettings {
 
 /**
  * The country settings this service edits (the kernel's own type: it imports no module). The back office's
- * form schema (moderation, app/shared/schemas/backoffice.ts `CountrySettingsInput`) must have exactly these
- * keys: checked at compile time in server/api/backoffice.ts.
+ * form schema (moderation, app/modules/moderation/schemas/backoffice.ts `CountrySettingsInput`) must have exactly these
+ * keys: checked at compile time in server/modules/moderation/api.ts.
  */
 export interface CountrySettingsInput {
   reviewDeadlineHours: number;

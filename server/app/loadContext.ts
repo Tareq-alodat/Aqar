@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import type { Knex } from "knex";
 import type { AppLoadContext } from "react-router";
 import { requestMeta } from "../kernel";
-import type { BackofficeDeps } from "../api/backoffice";
+import type { BackofficeDeps } from "../modules/moderation";
 import type { AppEnv } from "../kernel";
 import type { AccessIdentity } from "../kernel";
 import type { QuickLoginStaging } from "../services/devQuickLoginService";

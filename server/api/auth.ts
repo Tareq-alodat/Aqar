@@ -3,7 +3,7 @@ import { z } from "zod";
 import { DEFAULT_COUNTRY, toCountryCode } from "../../app/kernel/shared";
 import { DEFAULT_LOCALE } from "../../app/kernel/shared";
 import { AUTH_ERROR_STATUS, fieldErrors, loginSchema, registerSchema } from "../../app/shared/schemas/auth";
-import { changePasswordSchema, issueCodes } from "../../app/shared/schemas/backoffice";
+import { changePasswordSchema, issueCodes } from "../../app/modules/moderation/shared";
 import { countrySlugSchema, localeSchema } from "../../app/kernel/shared";
 import { DEFAULT_THEME, themeSchema } from "../../app/kernel/shared";
 import { appendCookies, requestMeta, setSessionCookies } from "../kernel";

@@ -9,7 +9,7 @@ describe("module map", () => {
     expect(areaOf("server/services/searchService.ts")).toBe("search");
     expect(areaOf("app/components/map/MapView.tsx")).toBe("search");
     expect(areaOf("app/kernel/components/map/mapStyle.ts")).toBe("kernel"); // the map UI kit
-    expect(areaOf("server/services/moderationService.ts")).toBe("moderation");
+    expect(areaOf("server/modules/moderation/services/moderationService.ts")).toBe("moderation");
     expect(areaOf("app/modules/organizations/routes/backoffice-agents.tsx")).toBe("organizations");
     expect(areaOf("app/routes/backoffice.tsx")).toBe("composition");
     expect(areaOf("server/app/createServer.ts")).toBe("composition");
@@ -33,7 +33,7 @@ describe("rules", () => {
   it("counts deep imports against the importing module, and kernel → module separately", () => {
     const a = analyze(
       [
-        { from: "server/services/moderationService.ts", to: "server/services/listingService.ts" }, // moderation → listings internals
+        { from: "server/modules/moderation/services/moderationService.ts", to: "server/services/listingService.ts" }, // moderation → listings internals
         { from: "server/services/searchService.ts", to: "server/kernel/services/auditService.ts" }, // search → kernel internals
         { from: "server/kernel/services/auditService.ts", to: "server/services/searchService.ts" }, // kernel → module
         { from: "server/services/listingService.ts", to: "server/services/submissionService.ts" }, // same module
@@ -60,8 +60,8 @@ describe("rules", () => {
   it("finds module cycles (one group per strongly connected set)", () => {
     const a = analyze(
       [
-        { from: "server/services/moderationService.ts", to: "server/services/listingService.ts" },
-        { from: "server/services/listingService.ts", to: "server/services/assignmentService.ts" },
+        { from: "server/modules/moderation/services/moderationService.ts", to: "server/services/listingService.ts" },
+        { from: "server/services/listingService.ts", to: "server/modules/moderation/services/assignmentService.ts" },
         { from: "server/services/searchService.ts", to: "server/services/listingService.ts" },
       ],
       [],
