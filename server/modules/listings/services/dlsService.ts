@@ -4,7 +4,8 @@ import type { PropertyType } from "../../../../app/modules/listings/shared";
 import { typeConfig } from "../../../../app/modules/listings/shared";
 import { recordAudit } from "../../../kernel";
 import { buildingKey, getIdentifierScheme, type IdentifierScheme } from "./identifierService";
-import { whereListingInScope, type Actor } from "../../../kernel";
+import type { Actor } from "../../../kernel";
+import { whereListingInScope } from "./listingScope";
 import { staffBlock } from "../../moderation";
 
 /**

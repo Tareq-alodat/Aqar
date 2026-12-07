@@ -17,6 +17,7 @@ export * from "./middleware/passwordChangeGate";
 export * from "./middleware/rateLimit";
 export * from "./middleware/requestLog";
 export * from "./middleware/requireAuth";
+export * from "./ports";
 export * from "./services/accessService";
 export * from "./services/auditService";
 export * from "./services/authCookies";

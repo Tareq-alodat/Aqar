@@ -4,7 +4,8 @@ import { hasAtMostDecimals, type DraftView, type SaveStep } from "../../../../ap
 import { recordAudit, type AuditValue } from "../../../kernel";
 import { getCountrySubmissionInfo } from "../../../kernel";
 import { notify } from "../../../kernel";
-import { whereListingInScope, type Actor } from "../../../kernel";
+import type { Actor } from "../../../kernel";
+import { whereListingInScope } from "../../listings";
 import { STAFF_EDIT_STATUSES, staffBlock } from "./staffAccess";
 import {
   applyAcceptedPrice,

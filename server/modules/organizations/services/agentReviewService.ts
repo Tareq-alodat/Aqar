@@ -20,7 +20,7 @@ import { recordAudit, recordStatusChange } from "../../../kernel";
 import { decrypt } from "../../../kernel";
 import { companyLicense, companyLicenses } from "./licenseService";
 import { notify, type NotificationKind } from "../../../kernel";
-import { canTakeApplication, listApplicationAssignees, whereAreaInScope, type Actor, type AssignableSupervisor } from "../../../kernel";
+import { staffDirectory, whereAreaInScope, type Actor, type AssignableSupervisor } from "../../../kernel";
 
 /**
  * Agent registrations and licence renewals, staff side (SPEC §3, §9, milestone 7c).
@@ -326,7 +326,7 @@ export async function getAgentReview(db: Knex, actor: Actor, id: number, today =
     blocked: blockedFor(actor, row),
     companyMatches,
     company,
-    assignees: actor.role === "super_admin" && (OPEN as string[]).includes(row.status) ? await listApplicationAssignees(db, row.office_admin_area_id, row.user_id) : null,
+    assignees: actor.role === "super_admin" && (OPEN as string[]).includes(row.status) ? await staffDirectory().assignable(db, { kind: "application", adminAreaId: row.office_admin_area_id, applicantId: row.user_id }) : null,
   };
 }
 
@@ -528,7 +528,7 @@ export async function reassignAgentApplication(db: Knex, actor: Actor, id: numbe
     const row = await scopedRow(trx, actor, id, true);
     if (!(OPEN as string[]).includes(row.status)) throw new AgentError("not_reviewable");
     if (row.assigned_supervisor_id === input.supervisorId) throw new AgentError("already_in_state");
-    if (input.supervisorId !== null && !(await canTakeApplication(trx, input.supervisorId, row.office_admin_area_id, row.user_id))) throw new AgentError("invalid_assignee");
+    if (input.supervisorId !== null && !(await staffDirectory().canTake(trx, input.supervisorId, { kind: "application", adminAreaId: row.office_admin_area_id, applicantId: row.user_id }))) throw new AgentError("invalid_assignee");
     await trx("agent_applications")
       .where({ id })
       .update({ assigned_supervisor_id: input.supervisorId, assigned_at: input.supervisorId === null ? null : trx.fn.now(), updated_at: trx.fn.now() });

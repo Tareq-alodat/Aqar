@@ -16,7 +16,8 @@ import { createAuthService } from "../../kernel/services/authService";
 import { resolveContactNumber } from "../listings";
 import { decrypt } from "../../kernel/services/cryptoService";
 import { createLimiters } from "../../kernel/services/rateLimitService";
-import { findAssignee, isAreaInScope, isOwnListing, whereListingInScope } from "../../kernel/services/scopeService";
+import { findAssignee, isAreaInScope } from "../../kernel/services/scopeService";
+import { isOwnListing, whereListingInScope } from "../listings";
 import { LocalDiskStorage } from "../../kernel/services/storageService";
 import { createApiRouter } from "../../app/api";
 

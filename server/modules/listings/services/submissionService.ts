@@ -24,7 +24,7 @@ import { typeConfig, type ApartmentStyle, type LandZoning } from "../../../../ap
 import { COMMISSION_TERMS_VERSION } from "../../../../app/modules/deals/shared";
 import type { Secrets } from "../../../kernel";
 import { allQueries, getCountrySubmissionInfo, isCountryActive } from "../../../kernel";
-import { listAssignable } from "../../../kernel";
+import { staffDirectory } from "../../../kernel";
 import { AssignmentError, assignOnSubmit } from "../../moderation";
 import { listingCommissionRate } from "../../deals";
 import { recordAudit, recordStatusChange } from "../../../kernel";
@@ -838,7 +838,7 @@ export async function listerSupervisorChoice(db: Knex, user: Lister, id: number)
     assigned_supervisor_id: number | null;
     supervisor_changed_by_lister: boolean;
   };
-  const supervisors = await listAssignable(db, { adminAreaId: row.admin_area_id, ownerId: row.owner_id, id: row.id });
+  const supervisors = await staffDirectory().assignable(db, { kind: "listing", adminAreaId: row.admin_area_id, ownerId: row.owner_id, id: row.id });
   const current = row.status === "returned" ? extra.assigned_supervisor_id : null;
   return {
     supervisors,

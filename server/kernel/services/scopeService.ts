@@ -1,5 +1,6 @@
 import type { Knex } from "knex";
 import { OPEN_LISTING_STATUSES, type Role } from "../../../app/kernel/shared/constants";
+import { staffDirectory } from "../ports";
 
 /**
  * Supervisor scope (SPEC §3, §13; CLAUDE.md rule 10): the only place that
@@ -28,8 +29,7 @@ export async function getStaffAccess(
   if (user.role !== "super_admin" && user.role !== "supervisor") return "forbidden";
   if (user.mustChangePassword) return "password";
   if (user.role === "super_admin") return "ok";
-  const profile = await db("supervisor_profiles").where({ user_id: user.id, is_active: true }).first("user_id");
-  return profile ? "ok" : "forbidden";
+  return (await staffDirectory().isActiveSupervisor(db, user.id)) ? "ok" : "forbidden";
 }
 
 /**
@@ -49,34 +49,11 @@ const inScopeSql = (areaColumn: string) => `EXISTS (
 
 const COLUMN = /^[a-z_]+\.[a-z_]+$/;
 
-/**
- * Limits a listings query (`properties` aliased as `alias`) to what `actor`
- * may see in the back office: everything for the super_admin, the scope for a
- * supervisor (listings without an area are the super_admin's only), nothing
- * for anyone else.
- */
-export function whereListingInScope<T extends Knex.QueryBuilder>(qb: T, actor: Actor, alias = "p"): T {
-  const column = `${alias}.admin_area_id`;
-  if (!COLUMN.test(column)) throw new Error("invalid alias");
-  if (actor.role === "super_admin") return qb;
-  if (actor.role === "supervisor") return qb.whereRaw(inScopeSql(column), [actor.id]) as T;
-  return qb.whereRaw("false") as T;
-}
-
 /** Whether `areaId` is inside the supervisor's scope (the area itself or a descendant of a scope area). */
 export async function isAreaInScope(db: Db, supervisorId: number, areaId: number | null): Promise<boolean> {
   if (areaId === null) return false;
   const r = await db.raw<{ rows: Array<{ ok: boolean }> }>(`SELECT ${inScopeSql("?::int")} AS ok`, [areaId, supervisorId]);
   return Boolean(r.rows[0]?.ok);
-}
-
-/**
- * Self-review guard (milestone 7a): staff never act on a listing they own.
- * Assignment skips the owner, and every back-office listing action checks
- * this before doing anything.
- */
-export function isOwnListing(actor: Pick<Actor, "id">, listing: { ownerId: number }): boolean {
-  return actor.id === listing.ownerId;
 }
 
 /**
@@ -135,6 +112,18 @@ const UNDER_CAP_SQL = `(SELECT count(*) FROM properties op
 const AVAILABLE_SQL = `${NOT_ON_LEAVE_SQL} AND ${UNDER_CAP_SQL}`;
 const availableBindings = (listingId: number | undefined) => [[...OPEN_LISTING_STATUSES], listingId ?? 0];
 
+/** An active supervisor (active profile and account) by id; the caller picks the columns. */
+const activeSupervisor = (db: Db, supervisorId: number) =>
+  db("supervisor_profiles as sp")
+    .join("users as u", "u.id", "sp.user_id")
+    .where({ "sp.user_id": supervisorId, "sp.is_active": true, "u.status": "active", "u.role": "supervisor" });
+
+/** The supervisor's public work mobile (SPEC §8) while their profile and account are active, else null. */
+export async function supervisorWorkContact(db: Db, supervisorId: number): Promise<{ phone: string; whatsapp: boolean } | null> {
+  const sup = await activeSupervisor(db, supervisorId).first("sp.work_phone_e164", "sp.work_phone_whatsapp");
+  return sup ? { phone: sup.work_phone_e164, whatsapp: sup.work_phone_whatsapp } : null;
+}
+
 /**
  * Whether `supervisorId` can take a listing now (SPEC §4.2): an active supervisor whose scope
  * contains it, not its owner, not on leave and under their cap (the listing itself not counted).
@@ -147,10 +136,7 @@ export async function canBeAssigned(
   opts: { ignoreCap?: boolean } = {},
 ): Promise<boolean> {
   if (supervisorId === listing.ownerId) return false;
-  const active = await db("supervisor_profiles as sp")
-    .join("users as u", "u.id", "sp.user_id")
-    .where({ "sp.user_id": supervisorId, "sp.is_active": true, "u.status": "active", "u.role": "supervisor" })
-    .first("sp.user_id");
+  const active = await activeSupervisor(db, supervisorId).first("sp.user_id");
   if (!active || !(await isAreaInScope(db, supervisorId, listing.adminAreaId))) return false;
   const status = await supervisorAvailability(db, supervisorId, listing.id);
   return !status.onLeave && (opts.ignoreCap || !status.atCapacity);

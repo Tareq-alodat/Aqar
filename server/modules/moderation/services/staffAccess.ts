@@ -1,5 +1,6 @@
 import type { ListingStatus } from "../../../../app/kernel/shared";
-import { isOwnListing, type Actor } from "../../../kernel";
+import type { Actor } from "../../../kernel";
+import { isOwnListing } from "../../listings";
 
 /**
  * Who may change a listing in the back office (SPEC §9, milestone 7d): correct its type, verify its

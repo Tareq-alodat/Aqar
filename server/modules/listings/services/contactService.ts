@@ -1,4 +1,5 @@
 import type { Knex } from "knex";
+import { staffDirectory } from "../../../kernel";
 
 /**
  * Public contact number for a listing (SPEC §8). Public by design. Only AQAR
@@ -21,11 +22,8 @@ export async function resolveContactNumber(
   listing: { id: number; adminAreaId: number | null; countryCode: string; assignedSupervisorId: number | null },
 ): Promise<ContactNumber | null> {
   if (listing.assignedSupervisorId !== null) {
-    const sup = await db("supervisor_profiles as sp")
-      .join("users as u", "u.id", "sp.user_id")
-      .where({ "sp.user_id": listing.assignedSupervisorId, "sp.is_active": true, "u.status": "active", "u.role": "supervisor" })
-      .first("sp.work_phone_e164", "sp.work_phone_whatsapp");
-    if (sup) return { phone: sup.work_phone_e164, whatsapp: sup.work_phone_whatsapp };
+    const sup = await staffDirectory().workContact(db, listing.assignedSupervisorId);
+    if (sup) return sup;
   }
 
   const r = await db.raw<{ rows: Array<{ phone_number: string; whatsapp: boolean }> }>(
