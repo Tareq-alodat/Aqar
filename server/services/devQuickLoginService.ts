@@ -5,7 +5,7 @@ import type { Role } from "../../app/kernel/shared";
 import { recordAudit } from "../kernel";
 import type { AuthService, AuthSuccess, RequestMeta } from "../kernel";
 import { companyLicense } from "../modules/organizations";
-import { supervisorAvailability } from "../kernel";
+import { staffDirectory } from "../kernel";
 import { hashIp } from "../kernel";
 
 /**
@@ -39,7 +39,7 @@ async function factsFor(db: Knex, u: UserRow, today: string): Promise<QuickLogin
       name_en: string;
     }>;
     if (scope.length) facts.push({ kind: "scope", ar: scope.map((a) => a.name_ar), en: scope.map((a) => a.name_en) });
-    const availability = await supervisorAvailability(db, u.id);
+    const availability = await staffDirectory().availability(db, u.id);
     if (availability.onLeave && availability.leaveUntil) {
       const backup = await db("supervisor_leaves as l")
         .join("users as b", "b.id", "l.backup_supervisor_id")

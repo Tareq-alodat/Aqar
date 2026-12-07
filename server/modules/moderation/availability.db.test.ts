@@ -14,7 +14,7 @@ import { createAuthService } from "../../kernel/services/authService";
 import { runAvailabilityJob, supervisorStatus } from "./services/availabilityService";
 import { resolveContactNumber } from "../listings";
 import { createLimiters } from "../../kernel/services/rateLimitService";
-import { canBeAssigned, findAssignee, listAssignable } from "../../kernel/services/scopeService";
+import { canBeAssigned, findAssignee, listAssignable } from "./services/staffDirectory";
 import { LocalDiskStorage } from "../../kernel/services/storageService";
 import { createApiRouter } from "../../app/api";
 

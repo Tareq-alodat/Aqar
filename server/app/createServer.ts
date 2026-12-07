@@ -8,6 +8,8 @@ import type { Knex } from "knex";
 import type { ServerBuild } from "react-router";
 import { setDemoPhonesOnly } from "../../app/kernel/shared";
 import type { AppEnv } from "../kernel";
+import { registerStaffDirectory } from "../kernel";
+import { moderationStaffDirectory } from "../modules/moderation";
 import { isLocalBaseUrl, type AuthSecrets, type Secrets, type StagingConfig } from "../kernel";
 import { accessGate, createAccessVerifier, type AccessVerifier } from "../kernel";
 import { UploadQuota, withQuota } from "../kernel";
@@ -95,6 +97,8 @@ export async function createServer(o: ServerOptions): Promise<AqarServer> {
   if (appEnv === "production" && o.staging?.quickLogin) throw new Error("Refusing to start: the dev quick login is not allowed in production.");
   // Staging: only demo phone numbers anywhere (app/kernel/shared/phone.ts), in this process.
   setDemoPhonesOnly(appEnv === "staging");
+  // The kernel reaches the supervisor tables only through this port (server/kernel/ports.ts); moderation implements it.
+  registerStaffDirectory(moderationStaffDirectory);
   // Only on a local base URL, whatever NODE_ENV says (SPEC §20.2); otherwise off, with a warning.
   const localBase = isLocalBaseUrl(o.publicBaseUrl);
   if (o.devQuickLogin && !localBase) {

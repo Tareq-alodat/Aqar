@@ -10,6 +10,7 @@ export * from "./services/buildingService";
 export * from "./services/contactService";
 export * from "./services/dlsService";
 export * from "./services/identifierService";
+export * from "./services/listingScope";
 export * from "./services/listingService";
 export * from "./services/submissionService";
 export * from "./services/viewService";

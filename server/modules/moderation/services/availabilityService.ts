@@ -5,7 +5,8 @@ import { recordAudit } from "../../../kernel";
 import { markOverdueReassigned, markReviewReminded } from "../../listings";
 import { runLicenseReminders } from "../../organizations";
 import { notify } from "../../../kernel";
-import { canBeAssigned, findAssignee, isAreaInScope, LEAVE_TIME_ZONE, supervisorAvailability, type Actor, type Availability } from "../../../kernel";
+import { isAreaInScope, type Actor, type Availability } from "../../../kernel";
+import { canBeAssigned, findAssignee, LEAVE_TIME_ZONE, supervisorAvailability } from "./staffDirectory";
 
 /**
  * Supervisor availability (SPEC §4.2 B, §26): leave with a backup supervisor, the workload cap,

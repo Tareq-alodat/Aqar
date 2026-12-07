@@ -21,7 +21,7 @@ import { DocumentError, prepareDocument, type PreparedDocument } from "./documen
 import { companyLicense } from "./licenseService";
 import { notify } from "../../../kernel";
 import type { PrivateStorage } from "../../../kernel";
-import { findAreaAssignee } from "../../../kernel";
+import { staffDirectory } from "../../../kernel";
 import type { Storage } from "../../../kernel";
 
 /**
@@ -393,7 +393,7 @@ const display = (row: { id: number; company_name_ar: string; company_name_en: st
 
 /** Routes a new application to a supervisor (SPEC §3): audited, and the assignee (or the super_admin) is told. */
 async function assignNew(trx: Knex.Transaction, row: { id: number; user_id: number; office_admin_area_id: number; company_name_ar: string; company_name_en: string | null; kind: AgentApplicationKind }) {
-  const to = await findAreaAssignee(trx, row.office_admin_area_id, row.user_id);
+  const to = await staffDirectory().findAssignee(trx, { kind: "application", adminAreaId: row.office_admin_area_id, applicantId: row.user_id });
   if (to !== null) {
     await trx("agent_applications").where({ id: row.id }).update({ assigned_supervisor_id: to, assigned_at: trx.fn.now() });
     await recordAudit(trx, { actorUserId: null, action: "agent_application_assigned", entityType: "agent_application", entityId: row.id, after: { assigned_supervisor_id: to } });

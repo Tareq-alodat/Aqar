@@ -10,7 +10,8 @@ import { getIdentifierScheme, normalizeIdentifier, type IdentifierInput } from "
 import { LOCATION_PRIVACY, syncLocationGroup } from "../../modules/listings";
 import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../modules/geo";
 import { hashPassword } from "../../kernel";
-import { findAssignee } from "../../kernel";
+import { registerStaffDirectory, staffDirectory } from "../../kernel";
+import { moderationStaffDirectory } from "../../modules/moderation";
 import { fieldFingerprints, listingViewById } from "../../modules/listings";
 import { LocalDiskStorage } from "../../kernel";
 import { submitRegistration } from "../../modules/organizations";
@@ -120,6 +121,8 @@ function defaultOptions(): SeedOptions {
 const SEED_CACHE_DIR = path.resolve(".seed-cache");
 
 export async function seed(knex: Knex, options: SeedOptions = defaultOptions()): Promise<void> {
+  // Scripts and tests that seed without createServer: the assignment below needs the supervisor directory.
+  registerStaffDirectory(moderationStaffDirectory);
   // Keyed on APP_ENV (server/kernel/appEnv.ts): staging (NODE_ENV=production, APP_ENV=staging) uses the demo seed.
   if (currentAppEnv() === "production") {
     throw new Error("Refusing to seed: APP_ENV is production. Seed data and credentials are development and staging only.");
@@ -509,7 +512,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   // ── Assignment (SPEC §4.2): every submitted listing goes to its area's supervisor ─
   for (const id of ids) {
     const row = await knex("properties").where({ id }).first("admin_area_id", "owner_id");
-    const to = await findAssignee(knex, { adminAreaId: row.admin_area_id, ownerId: row.owner_id });
+    const to = await staffDirectory().findAssignee(knex, { kind: "listing", adminAreaId: row.admin_area_id, ownerId: row.owner_id });
     if (to !== null) await knex("properties").where({ id }).update({ assigned_supervisor_id: to, assigned_at: knex.raw("now() - interval '2 days'") });
   }
 
