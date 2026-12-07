@@ -23,7 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Link } from "react-router";
-import type { ListingCard as Card } from "~/components/map/types";
+import type { ListingCard as Card } from "~/modules/search/shared";
 import { useLocale, useT } from "~/kernel";
 import type { ListingType, RentPeriod } from "~/kernel/shared";
 import type { PropertyType } from "~/modules/listings/propertyTypes";

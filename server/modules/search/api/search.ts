@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import type { Knex } from "knex";
 import { z } from "zod";
-import { DEFAULT_LOCALE } from "../../app/kernel/shared";
+import { DEFAULT_LOCALE } from "../../../../app/kernel/shared";
 import {
   bboxSchema,
   cleanQuery,
@@ -9,11 +9,11 @@ import {
   parseMapSearch,
   polygonSchema,
   Q_MAX_LENGTH,
-} from "../../app/shared/schemas/mapSearch";
-import { localeSchema } from "../../app/kernel/shared";
-import { listActiveCountries, rateLimit } from "../kernel";
-import { findCountryAt, getAreaTree, getAreaWithPath, getOutlines, getPathAt, suggestAreas } from "../modules/geo";
-import type { Limiters } from "../kernel";
+} from "../../../../app/modules/search/shared";
+import { localeSchema } from "../../../../app/kernel/shared";
+import { listActiveCountries, rateLimit } from "../../../kernel";
+import { findCountryAt, getAreaTree, getAreaWithPath, getOutlines, getPathAt, suggestAreas } from "../../geo";
+import type { Limiters } from "../../../kernel";
 import {
   assertValidPolygon,
   InvalidPolygonError,

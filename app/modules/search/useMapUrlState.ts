@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router";
-import { parseMapSearch, toSearchParams, type MapSearchState } from "~/shared/schemas/mapSearch";
+import { parseMapSearch, toSearchParams, type MapSearchState } from "~/modules/search/schemas/mapSearch";
 
 /**
  * Map position, filters, sort, page and drawn polygon live in the URL

@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { joinList, useLocale, useT } from "~/kernel";
 import type { CountrySlug } from "~/kernel/shared";
 import type { BBox } from "~/kernel/shared";
-import { useMapUi } from "~/store/mapUiStore";
+import { useMapUi } from "~/modules/search/mapUiStore";
 import type { AreaSummary } from "./types";
 
 const panel = "rounded-xl border border-border bg-surface/95 shadow-lg backdrop-blur";

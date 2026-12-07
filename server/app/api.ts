@@ -14,7 +14,7 @@ import { StorageQuotaError } from "../kernel";
 import { healthRouter, type HealthDeps } from "../kernel";
 import { listingRouter } from "../modules/listings";
 import { myListingsRouter } from "../modules/listings";
-import { searchRouter } from "../api/search";
+import { searchRouter } from "../modules/search";
 
 export interface ApiDeps extends HealthDeps {
   /** Auth routes and session resolution; omitted only in tests of other routers. */

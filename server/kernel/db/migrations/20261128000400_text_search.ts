@@ -22,7 +22,7 @@ import type { Knex } from "knex";
 
 /**
  * Snapshot of `contactPatternsForSql()` (app/modules/listings/contactDetails.ts) at the time of this migration —
- * migrations stay frozen. server/db/textSearch.db.test.ts checks the SQL function against the current detector.
+ * migrations stay frozen. server/modules/search/textSearch.db.test.ts checks the SQL function against the current detector.
  */
 const CONTACT_PATTERNS: string[] = [
     "(^|[^a-z0-9_ء-يٱ-ۓ])([a-z0-9._%+-]+@[a-z0-9-]+(\\.[a-z0-9-]+)*\\.[a-z]{2,})([^a-z0-9_ء-يٱ-ۓ]|$)",

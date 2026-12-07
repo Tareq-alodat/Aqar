@@ -1,4 +1,4 @@
-import type { AreaSummary } from "~/components/map/types";
+import type { AreaSummary } from "~/modules/search/shared";
 import type { ReturnField } from "~/kernel/shared";
 import type { DraftView, LngLat, SubmitRequirements, WizardStep } from "~/modules/listings/schemas/listingForm";
 

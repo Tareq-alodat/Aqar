@@ -6,8 +6,8 @@ import { areaOf, testProjects, TESTS } from "./moduleMap";
 
 describe("module map", () => {
   it("places today's files in their modules (first match wins)", () => {
-    expect(areaOf("server/services/searchService.ts")).toBe("search");
-    expect(areaOf("app/components/map/MapView.tsx")).toBe("search");
+    expect(areaOf("server/modules/search/services/searchService.ts")).toBe("search");
+    expect(areaOf("app/modules/search/components/MapView.tsx")).toBe("search");
     expect(areaOf("app/kernel/components/map/mapStyle.ts")).toBe("kernel"); // the map UI kit
     expect(areaOf("server/modules/moderation/services/moderationService.ts")).toBe("moderation");
     expect(areaOf("app/modules/organizations/routes/backoffice-agents.tsx")).toBe("organizations");
@@ -21,8 +21,8 @@ describe("module map", () => {
   it("splits each module's tests into unit and db projects", () => {
     const unit = testProjects("unit");
     const db = testProjects("db");
-    expect(unit.find((p) => p.name === "search")?.include).toContain("app/components/map/mapClient.test.ts");
-    expect(db.find((p) => p.name === "search")?.include).toContain("server/api/search.db.test.ts");
+    expect(unit.find((p) => p.name === "search")?.include).toContain("app/modules/search/components/mapClient.test.ts");
+    expect(db.find((p) => p.name === "search")?.include).toContain("server/modules/search/api/search.db.test.ts");
     expect(unit.flatMap((p) => p.include).every((f) => !f.endsWith(".db.test.ts"))).toBe(true);
     const all = Object.values(TESTS).flat();
     expect(unit.flatMap((p) => p.include).length + db.flatMap((p) => p.include).length).toBe(all.length);
@@ -34,10 +34,10 @@ describe("rules", () => {
     const a = analyze(
       [
         { from: "server/modules/moderation/services/moderationService.ts", to: "server/modules/listings/services/listingService.ts" }, // moderation → listings internals
-        { from: "server/services/searchService.ts", to: "server/kernel/services/auditService.ts" }, // search → kernel internals
-        { from: "server/kernel/services/auditService.ts", to: "server/services/searchService.ts" }, // kernel → module
+        { from: "server/modules/search/services/searchService.ts", to: "server/kernel/services/auditService.ts" }, // search → kernel internals
+        { from: "server/kernel/services/auditService.ts", to: "server/modules/search/services/searchService.ts" }, // kernel → module
         { from: "server/modules/listings/services/listingService.ts", to: "server/modules/listings/services/submissionService.ts" }, // same module
-        { from: "scripts/x.ts", to: "server/services/searchService.ts" }, // tooling: outside the rules
+        { from: "scripts/x.ts", to: "server/modules/search/services/searchService.ts" }, // tooling: outside the rules
       ],
       [],
     );
@@ -62,7 +62,7 @@ describe("rules", () => {
       [
         { from: "server/modules/moderation/services/moderationService.ts", to: "server/modules/listings/services/listingService.ts" },
         { from: "server/modules/listings/services/listingService.ts", to: "server/modules/moderation/services/assignmentService.ts" },
-        { from: "server/services/searchService.ts", to: "server/modules/listings/services/listingService.ts" },
+        { from: "server/modules/search/services/searchService.ts", to: "server/modules/listings/services/listingService.ts" },
       ],
       [],
     );
@@ -73,7 +73,7 @@ describe("rules", () => {
     const a = analyze(
       [],
       [
-        { file: "server/services/searchService.ts", table: "properties", line: 3 },
+        { file: "server/modules/search/services/searchService.ts", table: "properties", line: 3 },
         { file: "server/modules/listings/services/listingService.ts", table: "properties", line: 4 },
         { file: "server/kernel/services/scopeService.ts", table: "agent_applications", line: 9 },
       ],

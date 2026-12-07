@@ -9,7 +9,7 @@ import { publicAddress } from "../../../../app/modules/listings/shared";
 import { getCountryAddressFields } from "../../geo";
 import { resolveContactNumber, type ContactNumber } from "./contactService";
 import { getStaffAccess, isAreaInScope } from "../../../kernel";
-import { applyFilters, filtersFromQuery, selectCards, toCard, type CardRow, type ListingCard } from "../../../services/searchService";
+import { applyFilters, filtersFromQuery, selectCards, toCard, type CardRow, type ListingCard } from "../../search";
 
 /**
  * Listing detail (SPEC §10). One public serializer for the page loader and

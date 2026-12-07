@@ -29,7 +29,7 @@ export default [
       route("supervisors/:id", "modules/moderation/routes/backoffice-supervisor.tsx"),
       route("settings", "modules/moderation/routes/backoffice-settings.tsx"),
     ]),
-    route(":country/map", "routes/map.tsx"),
+    route(":country/map", "modules/search/routes/map.tsx"),
   ]),
   route("*", "kernel/routes/not-found.tsx"),
 ] satisfies RouteConfig;

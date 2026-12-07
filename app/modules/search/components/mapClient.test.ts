@@ -2,8 +2,8 @@ import type { StyleSpecification } from "maplibre-gl";
 import { describe, expect, it } from "vitest";
 import { bboxAround, bboxContains, pointInRing, type BBox } from "~/kernel/shared";
 import { formatPrice, shortNumber, shortPrice } from "~/kernel";
-import { controlPosition, nameExpression, transformStyle } from "../../kernel/map";
-import { PIN_STRETCH_X, PIN_TIP_OFFSET_PX } from "../../kernel/map";
+import { controlPosition, nameExpression, transformStyle } from "../../../kernel/map";
+import { PIN_STRETCH_X, PIN_TIP_OFFSET_PX } from "../../../kernel/map";
 import { canReuse, countInView, padBBox, pinsDisagree, pinsToDraw, roundBBox, searchBBoxAfterMove, type PointsCacheEntry } from "./pointsCache";
 import type { PointFeature } from "./types";
 

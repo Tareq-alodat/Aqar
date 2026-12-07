@@ -1,8 +1,8 @@
 import { LoaderCircle, LocateFixed, MapPin, Search, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useLocale, useT } from "~/kernel";
-import { cleanQuery, Q_MAX_LENGTH, RADII_KM, roundNear, type LngLat, type RadiusKm } from "~/shared/schemas/mapSearch";
-import { useMapUi } from "~/store/mapUiStore";
+import { cleanQuery, Q_MAX_LENGTH, RADII_KM, roundNear, type LngLat, type RadiusKm } from "~/modules/search/schemas/mapSearch";
+import { useMapUi } from "~/modules/search/mapUiStore";
 import { fetchSuggestions } from "./api";
 import type { AreaSuggestion } from "./types";
 

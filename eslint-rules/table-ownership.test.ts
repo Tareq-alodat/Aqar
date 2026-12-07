@@ -25,12 +25,12 @@ describe("table scanner", () => {
   });
 
   it("applies to server code and *.server.ts, not to migrations, seeds or tests", () => {
-    expect(tableRulesApply("server/services/searchService.ts")).toBe(true);
+    expect(tableRulesApply("server/modules/search/services/searchService.ts")).toBe(true);
     expect(tableRulesApply("app/modules/listings/listing.server.ts")).toBe(true);
     expect(tableRulesApply("server/kernel/db/migrations/20261126000600_properties.ts")).toBe(false);
     expect(tableRulesApply("server/db/seeds/01_dev_data.ts")).toBe(false);
-    expect(tableRulesApply("server/api/search.db.test.ts")).toBe(false);
-    expect(tableRulesApply("app/components/map/MapView.tsx")).toBe(false);
+    expect(tableRulesApply("server/modules/search/api/search.db.test.ts")).toBe(false);
+    expect(tableRulesApply("app/modules/search/components/MapView.tsx")).toBe(false);
   });
 });
 
@@ -45,7 +45,7 @@ describe("aqar/table-ownership", () => {
   };
 
   it("warns when a module names another module's table, with the owner", () => {
-    const messages = lint("server/services/searchService.ts", 'export const q = (db: any) => db("properties").join("admin_areas", "a", "b");');
+    const messages = lint("server/modules/search/services/searchService.ts", 'export const q = (db: any) => db("properties").join("admin_areas", "a", "b");');
     expect(messages.map((m) => m.message)).toEqual([
       expect.stringContaining("`properties` belongs to the listings module, not search"),
       expect.stringContaining("`admin_areas` belongs to the geo module, not search"),

@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import { useT } from "~/kernel";
-import { useMapUi, type SheetSnap } from "~/store/mapUiStore";
+import { useMapUi, type SheetSnap } from "~/modules/search/mapUiStore";
 
 /** Height of the compact peek (handle + count), also the map's bottom padding below lg. */
 export const SHEET_PEEK_PX = 56;

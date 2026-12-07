@@ -2,13 +2,11 @@
   "note": "Counts may only go down (npm run check:architecture -- --update). See docs/architecture/modules.md §5.",
   "counts": {
     "deep-import": {
-      "listings": 4,
       "moderation": 2,
-      "composition": 5
+      "composition": 4
     },
     "kernel-imports-module": {},
     "server-imports-app": {
-      "search": 2,
       "identity": 3
     },
     "table-ownership": {
@@ -16,8 +14,8 @@
       "listings": 20,
       "moderation": 63,
       "organizations": 32,
-      "identity": 6,
-      "search": 7
+      "search": 7,
+      "identity": 6
     },
     "module-cycle": {
       "all": 1
