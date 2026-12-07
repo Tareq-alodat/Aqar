@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changePasswordSchema, issueCodes, reassignSchema, scopesSchema, supervisorActiveSchema, supervisorCreateSchema } from "./backoffice";
+import { issueCodes, reassignSchema, scopesSchema, supervisorActiveSchema, supervisorCreateSchema } from "./backoffice";
 
 describe("back-office schemas", () => {
   it("normalizes the supervisor's work mobile to E.164 for the chosen country", () => {
@@ -25,15 +25,5 @@ describe("back-office schemas", () => {
     expect(scopesSchema.parse({ areaIds: ["5", 3, 5] }).areaIds).toEqual([3, 5]);
     expect(scopesSchema.safeParse({ areaIds: Array.from({ length: 501 }, (_, i) => i + 1) }).success).toBe(false);
     expect(scopesSchema.safeParse({ areaIds: ["x"] }).success).toBe(false);
-  });
-
-  it("change password: confirmation must match and the new one must differ", () => {
-    const mismatch = changePasswordSchema.safeParse({ currentPassword: "old-pass", newPassword: "new-password", confirmPassword: "other" });
-    expect(!mismatch.success && issueCodes(mismatch.error)).toEqual({ confirmPassword: "password_mismatch" });
-    const same = changePasswordSchema.safeParse({ currentPassword: "same-password", newPassword: "same-password", confirmPassword: "same-password" });
-    expect(!same.success && issueCodes(same.error)).toEqual({ newPassword: "password_unchanged" });
-    const short = changePasswordSchema.safeParse({ currentPassword: "x", newPassword: "short", confirmPassword: "short" });
-    expect(!short.success && issueCodes(short.error).newPassword).toBe("password_too_short");
-    expect(changePasswordSchema.safeParse({ currentPassword: "x", newPassword: "long-enough", confirmPassword: "long-enough" }).success).toBe(true);
   });
 });

@@ -21,7 +21,7 @@ const MARKERS: Record<string, RegExp[]> = {
   "server tables/columns": [/owner_phone_encrypted/, /phone_encrypted/, /password_hash/, /refresh_tokens/, /pg_try_advisory/, /aqar_strip_contacts/],
   "env names": [/DATABASE_URL/, /JWT_SECRET/, /REFRESH_TOKEN_SECRET/, /ENCRYPTION_KEY/, /PHONE_HASH_KEY/, /PIXABAY_API_KEY/, /process\.env\.[A-Z]/],
   "node builtins": [/["']node:(fs|crypto|path|child_process|net|os)["']/],
-  // The panel (app/components/dev/DevQuickLoginPanel.tsx) and its endpoint exist only in development builds.
+  // The panel (app/modules/identity/components/DevQuickLoginPanel.tsx) and its endpoint exist only in development builds.
   "dev quick login": [/data-dev-quick-login/, /dev\/quick-login/, /DEV_QUICK_LOGIN/, /DevQuickLogin/],
 };
 

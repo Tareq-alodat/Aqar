@@ -56,15 +56,8 @@ export const AREAS: Array<[Area, ModuleDef]> = [
   [
     "identity",
     {
-      paths: [
-        re("^server/services/devQuickLoginService\\.ts$"),
-        re("^server/api/(auth|devQuickLogin)\\.ts$"),
-        re("^app/routes/(login|register|logout|account-password)\\.tsx?$"),
-        re("^app/utils/devQuickLogin\\.server\\.ts$"),
-        re("^app/components/(auth|dev)/"),
-        re("^app/shared/(schemas/auth|devQuickLogin)\\.ts$"),
-      ],
-      entries: [],
+      paths: [re("^(server|app)/modules/identity/")],
+      entries: ["server/modules/identity/index.ts", "app/modules/identity/shared.ts"],
       tables: ["users"],
     },
   ],
@@ -186,7 +179,7 @@ export const TESTS: Record<Area, string[]> = {
     "server/kernel/staging.db.test.ts",
   ],
   composition: ["server/app/createServer.db.test.ts"],
-  identity: ["app/shared/schemas/auth.test.ts", "server/api/auth.db.test.ts", "server/api/devQuickLogin.db.test.ts"],
+  identity: ["app/modules/identity/schemas/auth.test.ts", "server/modules/identity/api/auth.db.test.ts", "server/modules/identity/api/devQuickLogin.db.test.ts"],
   geo: ["server/modules/geo/boundaries/importBoundaries.db.test.ts", "server/modules/geo/boundaries/transliterate.test.ts", "server/modules/geo/services/locationService.test.ts"],
   listings: [
     "app/modules/listings/contactDetails.test.ts",

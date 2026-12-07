@@ -5,7 +5,7 @@ import { requestMeta } from "../kernel";
 import type { BackofficeDeps } from "../modules/moderation";
 import type { AppEnv } from "../kernel";
 import type { AccessIdentity } from "../kernel";
-import type { QuickLoginStaging } from "../services/devQuickLoginService";
+import type { QuickLoginStaging } from "../modules/identity";
 import type { AuthCookies } from "../kernel";
 import type { AuthService, RequestMeta, Session } from "../kernel";
 import type { AgentDeps } from "../modules/organizations";

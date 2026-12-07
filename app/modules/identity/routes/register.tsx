@@ -1,5 +1,5 @@
 import { data, Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
-import { AuthCard, authErrorText, SubmitButton } from "~/components/auth/AuthCard";
+import { AuthCard, authErrorText, SubmitButton } from "~/modules/identity/components/AuthCard";
 import { TextField } from "~/kernel";
 import { PhoneField } from "~/kernel/phone";
 import { getT } from "~/kernel";
@@ -12,7 +12,7 @@ import {
   PASSWORD_MIN,
   registerSchema,
   type AuthErrorCode,
-} from "~/shared/schemas/auth";
+} from "~/modules/identity/schemas/auth";
 import { langParamsSchema } from "~/kernel/shared";
 import { cookieHeaders, homePath } from "~/kernel/index.server";
 import { getTheme } from "~/kernel/index.server";

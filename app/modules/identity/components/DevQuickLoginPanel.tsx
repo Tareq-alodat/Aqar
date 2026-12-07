@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { TFunction } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
-import { DEV_QUICK_LOGIN_PATH, type QuickLoginFact, type QuickLoginUser } from "~/shared/devQuickLogin";
+import { DEV_QUICK_LOGIN_PATH, type QuickLoginFact, type QuickLoginUser } from "~/modules/identity/devQuickLogin";
 import type { Locale } from "~/kernel/shared";
 
 /**

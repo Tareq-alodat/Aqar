@@ -3,7 +3,7 @@ import { MODERATION_REASON_MAX, RETURN_FIELD_KEYS } from "../../../kernel/shared
 import { PROPERTY_TYPES } from "~/modules/listings/shared";
 import { LAND_ZONINGS } from "../../listings/shared";
 import { emptyToNull, idParamSchema, phoneCountrySchema, reasonSchema, withPhone } from "../../../kernel/shared";
-import { emailSchema, PASSWORD_MAX, PASSWORD_MIN } from "../../../shared/schemas/auth";
+import { emailSchema } from "../../identity/shared";
 
 /**
  * Back-office input (SPEC §9), shared by the `/api/v1/backoffice` routes and
@@ -194,23 +194,6 @@ export const returnSchema = z.object({
   note: noteSchema,
 });
 export type ReturnInput = z.infer<typeof returnSchema>;
-
-export const changePasswordSchema = z
-  .object({
-    currentPassword: z.string({ error: "password_required" }).min(1, { error: "password_required" }).max(PASSWORD_MAX, { error: "password_too_long" }),
-    newPassword: z
-      .string({ error: "password_too_short" })
-      .min(PASSWORD_MIN, { error: "password_too_short" })
-      .max(PASSWORD_MAX, { error: "password_too_long" }),
-    confirmPassword: z.string({ error: "password_mismatch" }),
-  })
-  .superRefine((v, ctx) => {
-    if (v.newPassword !== v.confirmPassword) ctx.addIssue({ code: "custom", path: ["confirmPassword"], message: "password_mismatch" });
-    else if (v.newPassword === v.currentPassword) ctx.addIssue({ code: "custom", path: ["newPassword"], message: "password_unchanged" });
-  });
-export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
-
-
 // ── Milestone 7d: country settings, DLS checks, staff edits, bulk approve, price proposals ──
 
 const int = (min: number, max: number) =>
