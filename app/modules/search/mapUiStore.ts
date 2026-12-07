@@ -15,6 +15,8 @@ interface MapUiState {
   /** A building (2+ matching units, SPEC §4.3): hovered (card ↔ pin) and opened (the building preview). */
   hoveredGroupId: string | null;
   selectedGroupId: string | null;
+  /** The building card whose unit rows are open in the list. Set only by a user action (SPEC §5.4); never by a load. */
+  expandedGroupId: string | null;
   sheet: SheetSnap;
   drawing: boolean;
   searchAsMove: boolean;
@@ -27,6 +29,10 @@ interface MapUiState {
   setHoveredGroup(id: string | null): void;
   /** Opens a building's preview (closes a selected listing, and the reverse). */
   selectGroup(id: string | null): void;
+  /** The card's toggle: open that building's units, or close them when they are open. */
+  toggleExpanded(id: string): void;
+  /** A pin click opens its card's units; `null` closes (the list reloaded). */
+  setExpandedGroup(id: string | null): void;
   setSheet(s: SheetSnap): void;
   setDrawing(on: boolean): void;
   setSearchAsMove(on: boolean): void;
@@ -40,6 +46,7 @@ export const useMapUi = create<MapUiState>((set) => ({
   selectedId: null,
   hoveredGroupId: null,
   selectedGroupId: null,
+  expandedGroupId: null,
   sheet: "peek",
   drawing: false,
   searchAsMove: true,
@@ -50,6 +57,8 @@ export const useMapUi = create<MapUiState>((set) => ({
   select: (selectedId) => set(selectedId === null ? { selectedId } : { selectedId, selectedGroupId: null }),
   setHoveredGroup: (hoveredGroupId) => set({ hoveredGroupId }),
   selectGroup: (selectedGroupId) => set(selectedGroupId === null ? { selectedGroupId } : { selectedGroupId, selectedId: null }),
+  toggleExpanded: (id) => set((s) => ({ expandedGroupId: s.expandedGroupId === id ? null : id })),
+  setExpandedGroup: (expandedGroupId) => set({ expandedGroupId }),
   setSheet: (sheet) => set({ sheet }),
   setDrawing: (drawing) => set({ drawing }),
   setSearchAsMove: (searchAsMove) => set({ searchAsMove }),

@@ -63,6 +63,18 @@ export function ResultsList({
   const pages = Math.max(1, Math.ceil((listings.cards ?? listings.total) / listings.pageSize));
   const sortId = useId();
 
+  // A new list (filters, sort, page or map view changed): no building stays open. Opening is a user action only.
+  useEffect(() => {
+    useMapUi.getState().setExpandedGroup(null);
+  }, [listings]);
+
+  // A building pin was clicked (it opened its card): bring the card into view.
+  const expandedGroupId = useMapUi((s) => s.expandedGroupId);
+  useEffect(() => {
+    if (expandedGroupId === null) return;
+    document.querySelector(`[data-group-id="${expandedGroupId}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [expandedGroupId]);
+
   // A pin was clicked: bring its card into view.
   useEffect(() => {
     if (selectedId === null) return;
@@ -145,7 +157,7 @@ export function ResultsList({
         ) : (
           <ul className="grid grid-cols-2 gap-3">
             {listings.items.map((item) => (
-              <li key={item.building ? `b-${item.building.groupId}` : item.id} className={item.building ? "col-span-2" : undefined}>
+              <li key={item.building ? `b-${item.building.groupId}` : item.id}>
                 {item.building ? (
                   // A building with 2+ matching units: one card, placed by its best unit (SPEC §5.4).
                   <BuildingCard

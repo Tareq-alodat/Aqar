@@ -225,6 +225,41 @@ describe("GET /api/v1/listings", () => {
   });
 });
 
+describe("building cards rank like single listings (SPEC §5.4, §14.4)", () => {
+  // A building is placed by its most recently published matching unit, exactly like a single listing: no bonus
+  // for having many units, so size never turns into prominence.
+  it("under 'newest', every card is placed by its newest unit's published_at", async () => {
+    const cards: Array<{ id: number; building?: { groupId: string; count: number } }> = [];
+    for (let page = 1; page <= 3; page++) {
+      const res = await request(app).get(`/api/v1/listings?country=JO&bbox=${JORDAN}&sort=newest&page=${page}`);
+      cards.push(...res.body.items);
+    }
+    expect(cards.some((c) => c.building)).toBe(true);
+    const published = new Map<number, number>(
+      (await db("properties").whereIn("id", cards.map((c) => c.id)).select("id", "published_at")).map((r: { id: number; published_at: Date }) => [r.id, r.published_at.getTime()]),
+    );
+    for (const c of cards.filter((x) => x.building)) {
+      // The card stands at its newest unit (not its cheapest, not the one with a photo).
+      const units = (await request(app).get(`/api/v1/map/groups/${c.building!.groupId}?country=JO&lang=en`)).body.units as Array<{ id: number }>;
+      const newest = await db("properties").whereIn("id", units.map((u) => u.id)).max({ at: "published_at" }).first();
+      expect(published.get(c.id), `building ${c.building!.groupId} sits at its newest unit`).toBe((newest as { at: Date }).at.getTime());
+    }
+    // Together, buildings and single listings are one sequence, newest first.
+    const times = cards.map((c) => published.get(c.id)!);
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+  });
+
+  it("the number of units gives no head start: a newer single listing precedes an older building", async () => {
+    const res = await request(app).get(`/api/v1/listings?country=JO&bbox=${JORDAN}&sort=newest&page=1`);
+    const items = res.body.items as Array<{ id: number; building?: { count: number } }>;
+    const rows = await db("properties").whereIn("id", items.map((i) => i.id)).select("id", "published_at");
+    const at = new Map<number, number>(rows.map((r: { id: number; published_at: Date }) => [r.id, r.published_at.getTime()]));
+    items.forEach((it, i) => {
+      for (const later of items.slice(i + 1)) expect(at.get(it.id)!, `card ${it.id} (units: ${it.building?.count ?? 1}) before ${later.id}`).toBeGreaterThanOrEqual(at.get(later.id)!);
+    });
+  });
+});
+
 describe("/api/v1/areas", () => {
   it("lists jump-to areas and the zoom of each level", async () => {
     const res = await request(app).get("/api/v1/areas/tree?country=JO");

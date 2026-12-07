@@ -387,7 +387,10 @@ export default function MapPage() {
                 onViewChange={onViewChange}
                 onPinClick={select}
                 onPinHover={setHovered}
-                onBuildingClick={selectGroup}
+                onBuildingClick={(id) => {
+                  selectGroup(id);
+                  if (id) useMapUi.getState().setExpandedGroup(id);
+                }}
                 onBuildingHover={setHoveredGroup}
                 onDrawFinish={onDrawFinish}
               />
