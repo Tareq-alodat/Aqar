@@ -36,6 +36,7 @@ import {
   type Sort,
 } from "~/modules/search/schemas/mapSearch";
 import { mapParamsSchema } from "~/kernel/shared";
+import { viewLeftArea } from "~/modules/search/areaJump";
 import { useMapUi } from "~/modules/search/mapUiStore";
 import { loadMapPage } from "~/modules/search/mapSearch.server";
 import { skipSearchOnlyRevalidation } from "~/kernel";
@@ -132,9 +133,25 @@ export default function MapPage() {
     () => false,
   );
 
+  // The area of a search-box jump (SPEC §5.6) and what the view-change callback needs to drop it. The callback is
+  // created once, so it reads the latest values from here.
+  const jumpLanded = useRef(false);
+  const jumpRef = useRef<{ bbox: BBox; areaId: number } | null>(null);
+  const filtersRef = useRef(state.filters);
+  const jumpInUrl = useRef(false);
   const onViewChange = useCallback(
     (v: ViewChange) => {
       search.onViewChange(v);
+      const jump = jumpRef.current;
+      if (jump) {
+        if (!viewLeftArea(v, jump.bbox)) jumpLanded.current = true;
+        // Only once the map has landed in the area, and only while "search as I move" is on: with it off the area
+        // stays until "Search this area". The old results are cancelled by the search key change (useMapSearch).
+        else if (jumpLanded.current && useMapUi.getState().searchAsMove) {
+          update({ filters: { ...filtersRef.current, area: undefined }, jump: false, page: 1, view: { lat: v.lat, lng: v.lng, z: v.zoom } });
+          return;
+        }
+      }
       update({ view: { lat: v.lat, lng: v.lng, z: v.zoom } });
     },
     [search.onViewChange, update], // eslint-disable-line react-hooks/exhaustive-deps
@@ -159,20 +176,37 @@ export default function MapPage() {
     update({ filters: { ...state.filters, area: undefined }, page: 1 }),
   );
   /** Filters results to the area (and its descendants) and fits the map to it; a text search then follows the map. */
-  const applyArea = (area: { id: number; bbox: BBox }) => {
+  const applyArea = (area: { id: number; bbox: BBox }, jump = false) => {
     fitTo(area.bbox);
+    // A jump is armed once the map has landed in the area (the first view inside it): see `onViewChange`.
+    jumpLanded.current = false;
+    jumpRef.current = jump ? { bbox: area.bbox, areaId: area.id } : null;
     // An area and "near me" are mutually exclusive (SPEC §5.6): choosing an area turns "near me" off.
     if (state.near) setNotice("near_cleared_by_area");
     update(
-      { filters: { ...state.filters, area: area.id }, near: undefined, page: 1, ...(search.scope === "country" || search.scope === "near" ? { inView: true } : {}) },
+      { filters: { ...state.filters, area: area.id }, jump, near: undefined, page: 1, ...(search.scope === "country" || search.scope === "near" ? { inView: true } : {}) },
       { push: true },
     );
   };
   const onArea = (path: AreaSummary[] | null) => {
-    if (!path?.length) return update({ filters: { ...state.filters, area: undefined }, page: 1 }, { push: true });
+    if (!path?.length) return update({ filters: { ...state.filters, area: undefined }, jump: false, page: 1 }, { push: true });
     selectedArea.remember(path);
     applyArea(path.at(-1)!);
   };
+  useEffect(() => {
+    filtersRef.current = state.filters;
+    const areaId = state.filters.area;
+    if (state.jump && areaId !== undefined) {
+      jumpInUrl.current = true;
+      // A link (or Back) with a jump area: its bounds come with the resolved area.
+      if (selectedArea.area && jumpRef.current?.areaId !== areaId) jumpRef.current = { bbox: selectedArea.area.bbox, areaId };
+    } else if (jumpInUrl.current) {
+      // The jump is over (dropped, removed, or another area chosen). Until the URL shows it, a new jump is pending.
+      jumpInUrl.current = false;
+      jumpRef.current = null;
+      jumpLanded.current = false;
+    }
+  });
   // A link with an area but no map position: fit the real map size to the area once (the server started from a guess).
   const fitOnOpen = useRef(state.filters.area !== undefined && !state.view);
   useEffect(() => {
@@ -182,7 +216,9 @@ export default function MapPage() {
     }
   }, [selectedArea.area, fitTo]);
   // A place chosen in the search box: same as a dropdown choice (its ancestors are looked up).
-  const onLocation = (area: AreaSuggestion) => applyArea(area);
+  // From the search box (a picked suggestion, or text that is exactly an area name): a jump, not a filter. The area
+  // limits the results while the map stays in it and is dropped when the view leaves it (SPEC §5.6).
+  const onLocation = (area: AreaSuggestion) => applyArea(area, true);
   const clearArea = () => onArea(null);
   const onNear = async (near: LngLat | undefined) => {
     setDrawing(false);
@@ -205,7 +241,9 @@ export default function MapPage() {
   const onClearAll = () => update(clearAllFilters(state), { push: true });
   const onRadius = (radius: RadiusKm) => update({ radius, page: 1 }, { push: true });
   const searchThisArea = () => {
-    if (search.scope === "country") update({ inView: true, page: 1 }, { push: true });
+    // The user chose to search the map: an area the search box jumped to gives way to the view.
+    if (state.jump) update({ filters: { ...state.filters, area: undefined }, jump: false, page: 1 }, { push: true });
+    else if (search.scope === "country") update({ inView: true, page: 1 }, { push: true });
     search.searchThisArea();
   };
   const searchEverywhere = () => update({ inView: false, page: 1 }, { push: true });
@@ -298,7 +336,7 @@ export default function MapPage() {
   );
   const activeFilters = countFilters(state.filters);
   const countKey = search.scope === "country" || search.scope === "near" ? "map.resultsCountSearch" : "map.resultsCount";
-  const areaChip = selectedArea.area && <AreaChip area={selectedArea.area} onRemove={clearArea} />;
+  const areaChip = selectedArea.area && <AreaChip area={selectedArea.area} onRemove={clearArea} jump={Boolean(state.jump)} />;
   const searchRow = (
     <>
       <SearchBox country={data.countryCode} q={state.q} onSearch={onSearch} onLocation={onLocation} />

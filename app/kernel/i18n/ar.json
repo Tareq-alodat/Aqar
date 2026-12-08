@@ -66,6 +66,8 @@
     "geoDenied": "الوصول إلى الموقع متوقف. اسمح به في المتصفح للبحث بالقرب منك.",
     "geoUnavailable": "تعذّر تحديد موقعك. يُرجى المحاولة مرة أخرى.",
     "areaChip": "النتائج في {area} فقط",
+    "areaJumpChip": "في {area}",
+    "removeAreaJump": "إزالة المنطقة: {area}",
     "removeArea": "إزالة فلتر المنطقة: {area}",
     "tools": "أدوات الخريطة",
     "pathBack": "العودة إلى {area}",

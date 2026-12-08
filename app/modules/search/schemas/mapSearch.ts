@@ -81,6 +81,11 @@ export interface MapSearchState {
   /** "Near me": rounded location; searches within `radius` km. Never together with `poly` or `filters.area`. */
   near?: LngLat;
   radius: RadiusKm;
+  /**
+   * `aj=1`: the area (`filters.area`) came from a jump in the search box (SPEC §5.6), not from a filter choice: it
+   * limits the results while the map stays in it and is dropped when the view leaves it. Only with an area.
+   */
+  jump?: boolean;
   /** `in=view`: limit a text search to the map view ("Search this area"). */
   inView: boolean;
 }
@@ -308,7 +313,8 @@ export function parseMapSearch(params: Params): ParseResult {
     else invalid.push("in");
   }
 
-  return { state: { view, filters, sort, page, poly, q, near, radius, inView }, invalid };
+  const jump = getParam(params, "aj") === "1" && filters.area !== undefined && !poly ? true : undefined;
+  return { state: { view, filters, sort, page, poly, q, near, radius, inView, ...(jump ? { jump } : {}) }, invalid };
 }
 
 const round = (n: number, places: number) => Number(n.toFixed(places));
@@ -337,6 +343,7 @@ export function toSearchParams(state: Partial<MapSearchState>): URLSearchParams 
     if (state.radius && state.radius !== DEFAULT_RADIUS_KM) out.set("radius", String(state.radius));
   }
   if (state.inView && state.q && !state.poly && !state.near) out.set("in", "view");
+  if (state.jump && state.filters?.area !== undefined && !state.poly) out.set("aj", "1");
   return out;
 }
 

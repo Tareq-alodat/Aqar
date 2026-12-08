@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useLocale, useT } from "~/kernel";
 import { cleanQuery, Q_MAX_LENGTH, RADII_KM, roundNear, type LngLat, type RadiusKm } from "~/modules/search/schemas/mapSearch";
 import { useMapUi } from "~/modules/search/mapUiStore";
+import { classifySearchText } from "~/modules/search/areaJump";
 import { fetchSuggestions } from "./api";
 import type { AreaSuggestion } from "./types";
 
@@ -86,6 +87,30 @@ export function SearchBox({ country, q, onSearch, onLocation }: SearchBoxProps) 
     inputRef.current?.blur();
   };
 
+  /**
+   * Enter in the box (SPEC §5.6): text that is exactly an area's name is a jump to that area, anything else a
+   * keyword. The suggestions for this very text decide it (fetched now when they have not arrived yet); if they
+   * cannot be had, it is a keyword. The explicit «بحث عن "كلمة"» option is always a keyword.
+   */
+  const submit = async () => {
+    setDismissed(true);
+    inputRef.current?.blur();
+    if (!cleaned) return onSearch(undefined);
+    let items = fetched.q === cleaned ? fetched.items : null;
+    if (items === null && cleaned.length >= SUGGEST_MIN_CHARS) {
+      try {
+        items = (await fetchSuggestions(country, cleaned, new AbortController().signal)).items;
+      } catch {
+        items = null;
+      }
+    }
+    const kind = classifySearchText(cleaned, items ?? []);
+    if (kind.kind === "area") {
+      setText(q ?? "");
+      onLocation(kind.area);
+    } else onSearch(kind.q);
+  };
+
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -96,11 +121,7 @@ export function SearchBox({ country, q, onSearch, onLocation }: SearchBoxProps) 
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (open && active >= 0 && options[active]) choose(options[active]);
-      else {
-        setDismissed(true);
-        onSearch(cleaned);
-        inputRef.current?.blur();
-      }
+      else void submit();
     } else if (e.key === "Escape") {
       if (open) setDismissed(true);
       else setText("");

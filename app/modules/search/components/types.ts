@@ -21,6 +21,8 @@ export interface AreaSummary {
 /** An area suggested by the location autocomplete, with its ancestors (nearest first). */
 export interface AreaSuggestion extends AreaSummary {
   parents: Array<{ nameAr: string; nameEn: string }>;
+  /** The query is exactly this area's name: text that names an area is a jump, not a keyword (SPEC §5.6). */
+  exact: boolean;
 }
 
 /** One listing: alone, or the only matching unit of its building (then with `group_id`). */
