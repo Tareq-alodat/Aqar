@@ -38,9 +38,9 @@ function Kit({ rtl }: { rtl: boolean }) {
     <div className="flex flex-col gap-6">
       <Section title="Buttons: 36 / 44 / 52, variants, loading (one primary per view; amber only for Add listing)">
         <div className="flex flex-wrap items-center gap-3">
-          <Button size="sm">{word("صغير ٣٦", "Small 36")}</Button>
-          <Button size="md">{word("متوسط ٤٤", "Medium 44")}</Button>
-          <Button size="lg">{word("كبير ٥٢", "Large 52")}</Button>
+          <Button size="sm">{word("صغير 36", "Small 36")}</Button>
+          <Button size="md">{word("متوسط 44", "Medium 44")}</Button>
+          <Button size="lg">{word("كبير 52", "Large 52")}</Button>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="secondary">{word("ثانوي", "Secondary")}</Button>

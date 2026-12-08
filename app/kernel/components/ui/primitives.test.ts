@@ -162,3 +162,20 @@ describe("every primitive", () => {
     expect(code, "arbitrary px spacing").not.toMatch(/\b(?:p|px|py|ps|pe|pt|pb|m|mx|my|ms|me|mt|mb|gap|space-[xy])-\[[\d.]+px\]/);
   });
 });
+
+describe("Western digits (0-9) only", () => {
+  const EASTERN = /[٠-٩۰-۹]/;
+
+  it("no primitive source or the kit page contains Eastern Arabic-Indic digits", () => {
+    for (const file of [...SOURCES.map((f) => path.join(DIR, f)), path.join(ROOT, "app/kernel/routes/dev-ui.tsx")]) {
+      expect(EASTERN.test(readFileSync(file, "utf8")), path.relative(ROOT, file)).toBe(false);
+    }
+  });
+
+  it("the kit page renders no Eastern digits, in either direction", async () => {
+    const { default: DevUiKit } = await import("../../routes/dev-ui");
+    const out = renderToStaticMarkup(createElement(DevUiKit));
+    expect(out).toContain("صغير 36");
+    expect(EASTERN.test(out)).toBe(false);
+  });
+});
