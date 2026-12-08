@@ -67,9 +67,19 @@ export default defineConfig(
     rules: { "aqar/spacing-scale": "warn" },
   },
   {
-    // UI-1d: in the screens already moved onto the primitives a `<button>` with its own styling is an error
-    // (UI-1d-i: the public screens; the wizard, account and back office follow in UI-1d-ii / iii).
-    files: ["app/modules/search/**/*.tsx", "app/modules/listings/components/listing/**/*.tsx", "app/modules/listings/routes/listing.tsx", "app/modules/content/**/*.tsx"],
+    // UI-1d: in the screens already moved onto the primitives a `<button>` with its own styling is an error.
+    // UI-1d-i: the public screens. UI-1d-ii: the listing wizard (all of `listings`), the account pages and the agent forms,
+    // login/register/password. The back office follows in UI-1d-iii.
+    files: [
+      "app/modules/search/**/*.tsx",
+      "app/modules/listings/**/*.tsx",
+      "app/modules/content/**/*.tsx",
+      "app/modules/identity/**/*.tsx",
+      "app/modules/organizations/components/**/*.tsx",
+      "app/modules/organizations/routes/account-*.tsx",
+      "app/modules/moderation/routes/account-*.tsx",
+      "app/kernel/routes/account-*.tsx",
+    ],
     plugins: { aqar },
     rules: { "aqar/no-raw-button": "error" },
   },

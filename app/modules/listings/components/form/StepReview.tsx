@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { useLocale, useT } from "~/kernel";
+import { Button, TextButton, useLocale, useT } from "~/kernel";
 import { PhoneField } from "~/kernel/phone";
 import { OFFERS_VISIBILITIES, type OffersVisibility } from "~/kernel/shared";
 import { ltrIsolate } from "~/kernel/shared";
@@ -8,7 +8,7 @@ import type { DraftView, MissingField, WizardStep } from "~/modules/listings/sch
 import { formatPrice } from "~/kernel";
 import { ApiError, listerSupervisors, submitDraft, type SupervisorChoice } from "./api";
 import { SubmitBlockNotice } from "./SubmitBlockNotice";
-import { card, field, primaryButton, type WizardData } from "./types";
+import { card, selectField, type WizardData } from "./types";
 
 /**
  * Step 5 (SPEC §7): what is still missing, a summary, offers visibility, the
@@ -124,9 +124,9 @@ export function StepReview({
             {shownMissing.map((m) => (
               <li key={m.field} className="flex items-center justify-between gap-2 text-sm">
                 <span>{label(m)}</span>
-                <button type="button" onClick={() => onGo(m.step)} className="rounded-md px-2 py-1 font-medium text-primary-text hover:bg-card">
+                <TextButton onClick={() => onGo(m.step)}>
                   {t("wizard.review.fix")} — {t(`wizard.steps.${m.step}`)}
-                </button>
+                </TextButton>
               </li>
             ))}
           </ul>
@@ -158,7 +158,7 @@ export function StepReview({
               name="supervisorId"
               value={supervisorId}
               onChange={(e) => setSupervisorId(e.target.value)}
-              className={`${field} sm:max-w-sm`}
+              className={`${selectField} sm:max-w-sm`}
             >
               {!data.returned && <option value="">{t("wizard.review.supervisorAuto")}</option>}
               {data.returned && choice.currentId && !choice.supervisors.some((s) => s.id === choice.currentId) && (
@@ -185,7 +185,7 @@ export function StepReview({
           {t("wizard.review.offers")}
         </label>
         <p className="mb-2 text-sm text-muted">{t("wizard.review.offersLater")}</p>
-        <select id="review-offers-select" defaultValue={draft.offersVisibility} onChange={(e) => onOffers(e.target.value as OffersVisibility)} className={`${field} sm:max-w-xs`}>
+        <select id="review-offers-select" defaultValue={draft.offersVisibility} onChange={(e) => onOffers(e.target.value as OffersVisibility)} className={`${selectField} sm:max-w-xs`}>
           {OFFERS_VISIBILITIES.map((v) => (
             <option key={v} value={v}>
               {t(`wizard.review.offerOptions.${v}`)}
@@ -258,9 +258,9 @@ export function StepReview({
         <div aria-live="assertive" className="mt-3 min-h-5 text-sm text-error-text">
           {error}
         </div>
-        <button type="button" onClick={() => void submit()} disabled={busy || blocked} className={`${primaryButton} mt-2 w-full sm:w-auto`}>
+        <Button onClick={() => void submit()} disabled={busy || blocked} className="mt-2 w-full sm:w-auto">
           {busy ? t("wizard.review.submitting") : t("wizard.review.submit")}
-        </button>
+        </Button>
       </section>
     </div>
   );

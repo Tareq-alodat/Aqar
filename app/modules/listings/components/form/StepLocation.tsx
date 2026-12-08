@@ -1,13 +1,13 @@
 import { typeConfig } from "~/modules/listings/propertyTypes";
 import { lazy, Suspense, useMemo, useState, useSyncExternalStore } from "react";
 import type { AreaSummary } from "~/modules/search/shared";
-import { useTheme } from "~/kernel";
+import { selectClasses, useTheme } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import type { BBox } from "~/kernel/shared";
 import { dirFor } from "~/kernel/shared";
 import type { DraftView, LngLat, LocationStep } from "~/modules/listings/schemas/listingForm";
 import type { FieldErrors } from "./api";
-import { card, field, type WizardData, type WizardField, type WizardIdentifier } from "./types";
+import { card, field, fieldClasses, type WizardData, type WizardField, type WizardIdentifier } from "./types";
 
 const PinMap = lazy(() => import("./PinMap"));
 const noSubscribe = () => () => {};
@@ -158,7 +158,7 @@ function JumpSelects({ areas, onFit, name }: { areas: AreaSummary[]; onFit: (b: 
   };
   return (
     <div className="flex flex-wrap gap-2" role="group" aria-label={t("map.jumpTo")}>
-      <select id="location-governorate" name="governorate" aria-label={t("map.governorate")} defaultValue="" onChange={(e) => setGov(go(e.target.value)?.id ?? null)} className={`${field} w-auto`}>
+      <select id="location-governorate" name="governorate" aria-label={t("map.governorate")} defaultValue="" onChange={(e) => setGov(go(e.target.value)?.id ?? null)} className={selectClasses()}>
         <option value="" disabled>
           {t("map.allGovernorates")}
         </option>
@@ -169,7 +169,7 @@ function JumpSelects({ areas, onFit, name }: { areas: AreaSummary[]; onFit: (b: 
         ))}
       </select>
       {cities.length > 0 && (
-        <select key={gov} id="location-city" name="city" aria-label={t("map.city")} defaultValue="" onChange={(e) => go(e.target.value)} className={`${field} w-auto`}>
+        <select key={gov} id="location-city" name="city" aria-label={t("map.city")} defaultValue="" onChange={(e) => go(e.target.value)} className={selectClasses()}>
           <option value="" disabled>
             {t("map.allCities")}
           </option>
@@ -210,7 +210,7 @@ function AddressInput({ f, value, error, onChange }: { f: WizardField; value: st
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
-        className={`${field} ${error ? "border-error-text" : ""}`}
+        className={fieldClasses(Boolean(error))}
       />
       {error && (
         <p id={`${id}-error`} className="text-xs text-error-text">
@@ -271,7 +271,7 @@ function IdentifierInputs({
                   maxLength={p.width ?? 100}
                   onChange={(e) => onChange({ ...values, [p.key]: e.target.value })}
                   aria-invalid={partError(p.key) ? true : undefined}
-                  className={`${field} ${partError(p.key) ? "border-error-text" : ""}`}
+                  className={fieldClasses(Boolean(partError(p.key)))}
                 />
                 {partError(p.key) && <p className="text-xs text-error-text">{t(`wizard.location.fieldErrors.${partError(p.key)}`)}</p>}
               </div>

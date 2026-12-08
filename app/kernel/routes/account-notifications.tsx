@@ -2,6 +2,7 @@ import { Bell } from "lucide-react";
 import { useEffect } from "react";
 import { data, Link, useFetcher, useLoaderData } from "react-router";
 import { describeNotification } from "../notifications/describe";
+import { buttonClasses } from "../components/ui/classes";
 import { getT } from "~/kernel/i18n";
 import { useLocale, useT } from "~/kernel/i18n/useT";
 import { langParamsSchema } from "~/kernel/shared/schemas/routeParams";
@@ -71,8 +72,20 @@ export default function NotificationsPage() {
       )}
       {pages > 1 && (
         <nav aria-label={t("moderation.queue.pagination")} className="flex justify-between text-sm">
-          {page > 1 ? <Link to={`?page=${page - 1}`}>{t("moderation.queue.prev")}</Link> : <span />}
-          {page < pages ? <Link to={`?page=${page + 1}`}>{t("moderation.queue.next")}</Link> : <span />}
+          {page > 1 ? (
+            <Link to={`?page=${page - 1}`} className={buttonClasses({ variant: "secondary", size: "sm" })}>
+              {t("moderation.queue.prev")}
+            </Link>
+          ) : (
+            <span />
+          )}
+          {page < pages ? (
+            <Link to={`?page=${page + 1}`} className={buttonClasses({ variant: "secondary", size: "sm" })}>
+              {t("moderation.queue.next")}
+            </Link>
+          ) : (
+            <span />
+          )}
         </nav>
       )}
     </div>

@@ -1,9 +1,9 @@
 import { data, Form, Link, useActionData, useLoaderData, useNavigation, useRevalidator } from "react-router";
 import { deleteDraft } from "~/modules/listings/components/form/api";
 import { TypeChoices } from "~/modules/listings/components/form/StepType";
-import { card, primaryButton } from "~/modules/listings/components/form/types";
+import { card } from "~/modules/listings/components/form/types";
 import { getT } from "~/kernel";
-import { useLocale, useT } from "~/kernel";
+import { Button, buttonClasses, TextButton, useLocale, useT } from "~/kernel";
 import { langParamsSchema } from "~/kernel/shared";
 import { createListingAction, loadNewListing } from "~/modules/listings/submission.server";
 import { SubmitBlockNotice } from "~/modules/listings/components/form/SubmitBlockNotice";
@@ -74,9 +74,9 @@ export default function NewListingPage() {
           <h2 className="mb-4 text-lg font-semibold">{t("wizard.type.heading")}</h2>
           <TypeChoices />
           {result?.error === "invalid_input" && <p className="mt-3 text-sm text-error-text">{t("wizard.location.fieldErrors.required")}</p>}
-          <button type="submit" disabled={navigation.state !== "idle"} className={`${primaryButton} mt-5`}>
+          <Button type="submit" disabled={navigation.state !== "idle"} className="mt-5">
             {t("wizard.type.start")}
-          </button>
+          </Button>
         </Form>
       )}
 
@@ -102,12 +102,12 @@ export default function NewListingPage() {
                       {t(`propertyTypes.${d.propertyType}`)} · {t(`listing.types.${d.listingType}`)} · {t("wizard.drafts.updated", { date: date(d.updatedAt) })}
                     </p>
                   </div>
-                  <Link to={`/${locale}/listings/${d.id}/edit?step=location`} className="rounded-lg px-3 py-1.5 text-sm font-medium text-primary-text hover:bg-card">
+                  <Link to={`/${locale}/listings/${d.id}/edit?step=location`} className={buttonClasses({ variant: "ghost", size: "sm" })}>
                     {t("wizard.drafts.continue")}
                   </Link>
-                  <button type="button" onClick={() => void remove(d.id)} className="rounded-lg px-3 py-1.5 text-sm text-error-text hover:bg-card">
+                  <TextButton tone="danger" onClick={() => void remove(d.id)}>
                     {t("wizard.deleteDraft")}
-                  </button>
+                  </TextButton>
                 </li>
               );
             })}

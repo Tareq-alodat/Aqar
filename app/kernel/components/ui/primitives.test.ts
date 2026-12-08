@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { Badge, StatusDot } from "./Badge";
 import { Button } from "./Button";
 import { Chip, Segmented } from "./Chip";
-import { BADGE_TONE, BUTTON_SIZE, BUTTON_VARIANT, buttonClasses, chipClasses, FOCUS_RING, iconButtonClasses, inputClasses, selectClasses, textButtonClasses } from "./classes";
+import { BADGE_TONE, BUTTON_SIZE, BUTTON_VARIANT, buttonClasses, chipClasses, FOCUS_RING, iconButtonClasses, inputClasses, optionCardClasses, selectClasses, textButtonClasses } from "./classes";
 import { IconButton, TextButton } from "./Button";
 import { Skeleton } from "./Skeleton";
 import { TextField } from "./TextField";
@@ -216,5 +216,28 @@ describe("UI-1d additions: IconButton, TextButton, pill, compact fields", () => 
 
   it("success (WhatsApp) uses the success token only", () => {
     expect(BUTTON_VARIANT.success).toBe("bg-success text-on-primary hover:opacity-90");
+  });
+});
+
+describe("UI-1d-ii additions: option card, textarea size, danger text button", () => {
+  it("an option card is 44 px high at least; selected = tint + border, not a solid fill", () => {
+    const on = optionCardClasses(true);
+    expect(on).toContain("min-h-11");
+    expect(on).toContain("bg-primary-tint");
+    expect(on).toContain("border-primary");
+    expect(on).not.toMatch(/bg-primary(?!-)/);
+    expect(optionCardClasses(false)).toContain("border-input-border");
+    expect(on).toContain("has-[:focus-visible]:ring-2");
+  });
+
+  it("a textarea has the input border and radius and no fixed height", () => {
+    const c = inputClasses(false, undefined, "area");
+    expect(c).toContain("border-input-border");
+    expect(c).toContain("min-h-24");
+    expect(c).not.toContain("h-11.5");
+  });
+
+  it("a danger text button uses the error text token", () => {
+    expect(textButtonClasses({ tone: "danger" })).toContain("text-error-text");
   });
 });

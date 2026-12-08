@@ -1,11 +1,12 @@
+import { Check } from "lucide-react";
 import { useState } from "react";
-import { useT } from "~/kernel";
+import { Chip, chipClasses, useT } from "~/kernel";
 import { AMENITY_TAGS, FURNISHED_OPTIONS, type AmenityTag, type Furnished } from "~/kernel/shared";
 import { toWesternDigits } from "~/kernel/shared";
 import { APARTMENT_STYLES, hasField, LAND_ZONINGS, typeConfig, type ApartmentStyle, type DetailField, type LandZoning } from "~/modules/listings/propertyTypes";
 import { hasAtMostDecimals, type DetailsStep, type DraftView } from "~/modules/listings/schemas/listingForm";
 import type { FieldErrors } from "./api";
-import { card, choice, field } from "./types";
+import { card, field, fieldClasses, selectField, textareaField } from "./types";
 
 type NumKey = "price" | "areaSqm" | "landAreaSqm" | "bedrooms" | "bathrooms" | "floors" | "floorNumber" | "ageYears";
 /** Decimal (not whole-number) inputs. */
@@ -108,7 +109,7 @@ export function StepDetails({
           onChange={(e) => setNum(key, e.target.value)}
           aria-invalid={err ? true : undefined}
           aria-describedby={err ? `${id}-error` : hint ? `${id}-hint` : undefined}
-          className={`${field} text-start ${err ? "border-error-text" : ""}`}
+          className={fieldClasses(Boolean(err), "text-start")}
         />
         {hint && !err && (
           <p id={`${id}-hint`} className="text-xs text-muted">
@@ -165,7 +166,7 @@ export function StepDetails({
                     landZoning: (e.target.value || null) as LandZoning | null,
                   })
                 }
-                className={field}
+                className={selectField}
               >
                 <option value="">{t("wizard.details.notSet")}</option>
                 {LAND_ZONINGS.map((z) => (
@@ -189,7 +190,7 @@ export function StepDetails({
                     apartmentStyle: (e.target.value || null) as ApartmentStyle | null,
                   })
                 }
-                className={field}
+                className={selectField}
               >
                 <option value="">{t("apartmentStyles.standard")}</option>
                 {APARTMENT_STYLES.map((st) => (
@@ -227,7 +228,7 @@ export function StepDetails({
                       furnished: (e.target.value || null) as Furnished | null,
                     })
                   }
-                  className={field}
+                  className={selectField}
                 >
                   <option value="">{t("wizard.details.notSet")}</option>
                   {FURNISHED_OPTIONS.map((f) => (
@@ -250,9 +251,9 @@ export function StepDetails({
         <p className="mb-3 text-sm text-muted">{t("wizard.details.textHint")}</p>
         <div role="tablist" aria-label={t("wizard.details.text")} className="mb-3 flex gap-2">
           {(["ar", "en"] as const).map((l) => (
-            <button key={l} type="button" role="tab" aria-selected={lang === l} onClick={() => setLang(l)} className={choice(lang === l)} lang={l}>
+            <Chip key={l} role="tab" selected={lang === l} aria-selected={lang === l} aria-pressed={undefined} onClick={() => setLang(l)} lang={l}>
               {t(`wizard.details.languages.${l}`)}
-            </button>
+            </Chip>
           ))}
         </div>
         <div role="tabpanel" className="flex flex-col gap-4" lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
@@ -280,7 +281,7 @@ export function StepDetails({
               maxLength={5000}
               rows={6}
               onChange={(e) => setTextField(descKey, e.target.value)}
-              className={field}
+              className={textareaField}
             />
           </div>
         </div>
@@ -288,6 +289,9 @@ export function StepDetails({
     </div>
   );
 }
+
+/** A checkbox chip: the label is the chip; the focus ring shows on the label when the hidden checkbox has focus. */
+const CHIP_LABEL = "cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring";
 
 function Amenities({ draft, onSave }: { draft: DraftView; onSave: (v: DetailsStep) => void }) {
   const t = useT();
@@ -303,7 +307,8 @@ function Amenities({ draft, onSave }: { draft: DraftView; onSave: (v: DetailsSte
       <legend className="mb-2 text-sm font-medium">{t("wizard.details.amenities")}</legend>
       <div className="flex flex-wrap gap-2">
         {BOOL_KEYS.filter((k) => hasField(draft.propertyType, k)).map((k) => (
-          <label key={k} className={`${choice(bools[k])} cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring`}>
+          <label key={k} className={chipClasses(bools[k], CHIP_LABEL)}>
+            {bools[k] && <Check aria-hidden="true" data-check className="size-4" strokeWidth={1.75} />}
             <input
               id={`details-feature-${k}`}
               name={k}
@@ -321,7 +326,8 @@ function Amenities({ draft, onSave }: { draft: DraftView; onSave: (v: DetailsSte
         {(hasField(draft.propertyType, "amenities") ? AMENITY_TAGS : []).map((tag) => {
           const on = tags.includes(tag);
           return (
-            <label key={tag} className={`${choice(on)} cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring`}>
+            <label key={tag} className={chipClasses(on, CHIP_LABEL)}>
+              {on && <Check aria-hidden="true" data-check className="size-4" strokeWidth={1.75} />}
               <input
                 id={`details-amenity-${tag}`}
                 name="amenities"
