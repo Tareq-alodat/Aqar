@@ -184,6 +184,12 @@
   --shadow-md: var(--aqar-shadow-md);
   --shadow-lg: var(--aqar-shadow-lg);
   /* Card elevation: resting and hover. */
+  /* Radii of SPEC §14.2 (new names; the existing rounded-* sizes are unchanged): xs 6, sm 10, md 12, lg 16, xl 22. */
+  --radius-aq-xs: 6px;
+  --radius-aq-sm: 10px;
+  --radius-aq-md: 12px;
+  --radius-aq-lg: 16px;
+  --radius-aq-xl: 22px;
   --shadow-card: var(--aqar-shadow-sm);
   --shadow-card-hover: var(--aqar-shadow-md);
 }
@@ -191,6 +197,30 @@
 @theme {
   --font-arabic: "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
   --font-latin: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Skeleton (SPEC §14.3): a 1.4 s linear shimmer between sk1 and sk2; reversed in RTL; off under reduced motion. */
+@keyframes aqar-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+.aqar-skeleton {
+  background: linear-gradient(90deg, var(--aqar-sk1) 25%, var(--aqar-sk2) 50%, var(--aqar-sk1) 75%);
+  background-size: 200% 100%;
+  animation: aqar-shimmer 1.4s linear infinite;
+}
+[dir="rtl"] .aqar-skeleton {
+  animation-direction: reverse;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aqar-skeleton {
+    animation: none;
+    background: var(--aqar-sk1);
+  }
 }
 
 /* Motion (design v2): short transitions everywhere, none when the visitor prefers reduced motion. */

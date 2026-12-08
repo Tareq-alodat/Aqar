@@ -1,0 +1,55 @@
+import { Check } from "lucide-react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { chipClasses, cx, FOCUS_RING } from "./classes";
+
+interface ChipProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "value"> {
+  selected?: boolean;
+  /** A chosen value ("3+ beds") shown after the label. */
+  value?: ReactNode;
+}
+
+/** A filter chip: selected shows a check and a tint (never colour alone), with `aria-pressed`. */
+export function Chip({ selected = false, value, className, children, type = "button", ...rest }: ChipProps) {
+  return (
+    <button type={type} aria-pressed={selected} className={chipClasses(selected, className)} {...rest}>
+      {selected && <Check aria-hidden="true" data-check className="size-4" strokeWidth={1.75} />}
+      <span>{children}</span>
+      {value != null && <span className="font-semibold tabular-nums">{value}</span>}
+    </button>
+  );
+}
+
+export interface SegmentedOption<V extends string> {
+  value: V;
+  label: ReactNode;
+}
+
+/**
+ * A segmented control: one choice of a few. The selected segment is raised (card fill and shadow), bold and
+ * checked, so it is not told by colour alone.
+ */
+export function Segmented<V extends string>({ options, value, onChange, label, className }: { options: Array<SegmentedOption<V>>; value: V; onChange(value: V): void; label: string; className?: string }) {
+  return (
+    <div role="group" aria-label={label} className={cx("inline-flex rounded-aq-md bg-surface p-1", className)}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(o.value)}
+            className={cx(
+              "inline-flex h-9 items-center gap-1.5 rounded-aq-sm px-4 text-sm transition-colors duration-150",
+              FOCUS_RING,
+              on ? "bg-card font-semibold text-foreground shadow-sm" : "font-medium text-muted hover:text-foreground",
+            )}
+          >
+            {on && <Check aria-hidden="true" data-check className="size-4" strokeWidth={1.75} />}
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

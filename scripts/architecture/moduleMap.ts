@@ -151,6 +151,7 @@ export const TESTS: Record<Area, string[]> = {
     "app/kernel/i18n/translate.test.ts",
     "app/kernel/i18n/brandName.test.ts",
     "app/kernel/components/backoffice/parts.test.ts",
+    "app/kernel/components/ui/primitives.test.ts",
     "app/kernel/notifications/describe.test.ts",
     "app/kernel/shared/geo.test.ts",
     "app/kernel/shared/nextPath.test.ts",
@@ -233,6 +234,7 @@ export const TESTS: Record<Area, string[]> = {
   tooling: [
     "eslint-rules/no-physical-direction.map.test.ts",
     "eslint-rules/no-physical-direction.test.ts",
+    "eslint-rules/spacing-scale.test.ts",
     "eslint-rules/table-ownership.test.ts",
     "scripts/architecture/check.test.ts",
     "scripts/cloud/sessionStart.test.ts",

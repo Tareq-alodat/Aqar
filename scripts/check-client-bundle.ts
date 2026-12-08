@@ -23,6 +23,8 @@ const MARKERS: Record<string, RegExp[]> = {
   "node builtins": [/["']node:(fs|crypto|path|child_process|net|os)["']/],
   // The panel (app/modules/identity/components/DevQuickLoginPanel.tsx) and its endpoint exist only in development builds.
   "dev quick login": [/data-dev-quick-login/, /dev\/quick-login/, /DEV_QUICK_LOGIN/, /DevQuickLogin/],
+  // The UI kit page (app/kernel/routes/dev-ui.tsx, SPEC §14.10) exists only outside production builds.
+  "dev ui kit": [/data-dev-ui-kit/, /data-kit-panel/, /kernel\/routes\/dev-ui/, /"dev\/ui"/],
 };
 
 /** Env values that the site sends to every browser on purpose (map styles), so not secrets. */

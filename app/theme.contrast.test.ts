@@ -58,6 +58,15 @@ const ON: Array<[string, string]> = [
 const TINTS = ["primary-tint", "secondary-tint", "accent-tint", "success-tint"];
 /** Non-text UI (WCAG 1.4.11): input borders and focus rings on the surfaces forms sit on. */
 const NON_TEXT = ["input-border", "ring"];
+/** UI-1a primitives: tinted badges (text on its tint) and status dots (non-text, 3:1 on the surfaces they sit on). */
+const BADGE_TEXT: Array<[string, string]> = [
+  ["primary-tint", "primary-text"],
+  ["secondary-tint", "secondary"],
+  ["success-tint", "success"],
+  ["accent-tint", "warning"],
+  ["surface", "foreground"],
+];
+const STATUS_DOTS = ["success", "warning", "error", "primary", "muted"];
 
 describe.each(["light", "dark"] as const)("%s theme tokens", (theme) => {
   const t = tokens(theme);
@@ -85,6 +94,18 @@ describe.each(["light", "dark"] as const)("%s theme tokens", (theme) => {
 
   it.each(NON_TEXT)("%s reaches 3:1 on card and background", (ui) => {
     for (const bg of ["card", "background"]) expect(contrast(t[ui]!, t[bg]!), `${ui} on ${bg}`).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(BADGE_TEXT)("badge on %s: its text %s reaches 4.5:1", (tint, fg) => {
+    expect(contrast(t[fg]!, t[tint]!), `${fg} on ${tint}`).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(STATUS_DOTS)("the %s status dot reaches 3:1 on card, surface and background", (dot) => {
+    for (const bg of BACKGROUNDS) expect(contrast(t[dot]!, t[bg]!), `${dot} on ${bg}`).toBeGreaterThanOrEqual(3);
+  });
+
+  it("the skeleton stops stay visible against the card and the background (non-text, subtle on purpose)", () => {
+    expect(contrast(t["sk1"]!, t["sk2"]!)).toBeGreaterThan(1);
   });
 
   it("the listing types are the brand aliases (sale = primary, rent = secondary, exchange = accent)", () => {

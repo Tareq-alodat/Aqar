@@ -881,6 +881,11 @@ Implemented **after M-arch, before 7g**, one PR per phase. Each PR has before/af
   - full RTL / LTR;
   - the light theme by default.
 
+- **UI-1 is split into four PRs:** 1a primitives, 1b shell (header, footer, nav), 1c the horizontal property card (with the building card at the same size and a badge with the unit count only, and the desktop list pane at about 468 px), 1d the screens move onto the primitives and the compact density.
+  - **UI-1a (built):** the primitives live in `app/kernel/components/ui/` (`Button`, `Chip` / `Segmented`, `Badge` / `StatusDot`, `Skeleton`, `TextField`; their classes in `classes.ts`) and are exported from `~/kernel`. A `sm` button is 44 px on mobile and 36 px from `md`. The radii of §14.2 are the new utilities `rounded-aq-xs/sm/md/lg/xl` (the existing `rounded-*` sizes are unchanged). The shimmer is `.aqar-skeleton` in `app.css` (reversed in RTL, off under reduced motion).
+  - **UI kit page:** `/:lang/dev/ui` shows every primitive in light and dark, RTL and LTR. It exists only outside production builds (`app/routes.ts`); `npm run check:client` fails if it is in the production build.
+  - **Spacing lint:** `aqar/spacing-scale` (`eslint-rules/spacing-scale.ts`) warns on arbitrary pixel values in spacing utilities (`p-[13px]`); it becomes an error after UI-1d.
+
 ### 14.11 The white-space rule (UI-1)
 - **Space is part of the design, not leftover.** Every gap comes from the spacing scale of §14.2 (4 px base: 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64); no ad-hoc pixel values.
 - **Cards and rows breathe:** the §14.2 values are the minimum (card gap 10–12, component padding 12–16, section gap 20–24, page gutters 24 / 16 on mobile), never tightened to fit more on screen; a filter bar or toolbar never packs more than one row of controls on desktop.

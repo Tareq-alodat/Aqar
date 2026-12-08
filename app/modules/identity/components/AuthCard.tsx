@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StackedLockup, type TFunction } from "~/kernel";
+import { Button, StackedLockup, type TFunction } from "~/kernel";
 import { PASSWORD_MAX, PASSWORD_MIN, type AuthErrorCode } from "~/modules/identity/schemas/auth";
 
 /** Translated text for an auth error code. */
@@ -12,10 +12,10 @@ export function AuthCard({ heading, error, children, footer, brand = false }: { 
   return (
     <div className="flex flex-1 flex-col items-center justify-start gap-6 px-4 py-10 sm:justify-center">
       {brand && <StackedLockup />}
-      <div className="w-full max-w-sm rounded-2xl border border-border bg-surface p-6 shadow-lg">
+      <div className="w-full max-w-sm rounded-aq-xl border border-border bg-surface p-6 shadow-lg">
         <h1 className="mb-5 text-xl font-bold">{heading}</h1>
         {error && (
-          <p role="alert" className="mb-4 rounded-lg border border-error/40 bg-error/10 px-3 py-2 text-sm text-error-text">
+          <p role="alert" className="mb-4 rounded-aq-sm border border-error/40 bg-error/10 px-3 py-2 text-sm text-error-text">
             {error}
           </p>
         )}
@@ -26,15 +26,11 @@ export function AuthCard({ heading, error, children, footer, brand = false }: { 
   );
 }
 
+/** The form's one primary button (shared Button, SPEC §14.3): loading keeps its width. */
 export function SubmitButton({ label, busy }: { label: string; busy: boolean }) {
   return (
-    <button
-      type="submit"
-      disabled={busy}
-      aria-busy={busy || undefined}
-      className="mt-2 rounded-lg bg-primary px-4 py-2.5 font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
-    >
+    <Button type="submit" loading={busy} block className="mt-2">
       {label}
-    </button>
+    </Button>
   );
 }
