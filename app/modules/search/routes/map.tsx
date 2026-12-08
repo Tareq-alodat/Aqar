@@ -1,11 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { data, useLoaderData, useNavigate } from "react-router";
-import { MobileNav } from "~/kernel";
+import { Button, Chip, IconButton, MobileNav } from "~/kernel";
 import { ListingCard } from "~/modules/listings";
 import { BottomSheet, SHEET_PEEK_PX } from "~/modules/search/components/BottomSheet";
 import { BuildingPreview } from "~/modules/search/components/Building";
-import { SlidersHorizontal } from "lucide-react";
-import { chip, FilterPanel } from "~/modules/search/components/FilterPanel";
+import { SlidersHorizontal, X } from "lucide-react";
+import { FilterPanel } from "~/modules/search/components/FilterPanel";
 import { LISTING_TYPES } from "~/kernel/shared";
 import { fetchCountryAt } from "~/modules/search/components/api";
 import { AreaChip, AreaPath, JumpTo, MapToolbar, MapToolsMenu, NearUnavailable, Notice } from "~/modules/search/components/MapChrome";
@@ -362,35 +362,23 @@ export default function MapPage() {
       {/* Mobile: listing-type chips (scroll sideways) and the filters button, on the same white bar (design v2). */}
       <div className="flex items-center gap-2 border-b border-border bg-card py-1.5 ps-3 lg:hidden">
         <div role="group" aria-label={t("filters.type")} className="flex min-w-0 flex-1 gap-2 overflow-x-auto pe-1 [scrollbar-width:none]">
-          <button type="button" className={`${chip(!state.filters.type, "sm")} shrink-0`} aria-pressed={!state.filters.type} onClick={() => onFilters({ ...state.filters, type: undefined })}>
+          <Chip className="shrink-0" selected={!state.filters.type} onClick={() => onFilters({ ...state.filters, type: undefined })}>
             {t("filters.allTypes")}
-          </button>
+          </Chip>
           {LISTING_TYPES.map((type) => (
-            <button
-              key={type}
-              type="button"
-              className={`${chip(state.filters.type === type, "sm")} shrink-0`}
-              aria-pressed={state.filters.type === type}
-              onClick={() => onFilters({ ...state.filters, type })}
-            >
+            <Chip key={type} className="shrink-0" selected={state.filters.type === type} onClick={() => onFilters({ ...state.filters, type })}>
               {t(`listing.types.${type}`)}
-            </button>
+            </Chip>
           ))}
         </div>
-        <button
-          type="button"
-          onClick={() => setFiltersOpen(true)}
-          aria-label={t("filters.button", { count: activeFilters })}
-          title={t("filters.button", { count: activeFilters })}
-          className="relative me-3 flex size-8 shrink-0 items-center justify-center rounded-full border border-muted/60 bg-background transition-colors duration-150 hover:border-foreground"
-        >
+        <IconButton onClick={() => setFiltersOpen(true)} label={t("filters.button", { count: activeFilters })} className="relative me-3 border border-input-border bg-card">
           <SlidersHorizontal aria-hidden="true" className="size-5" />
           {activeFilters > 0 && (
             <span aria-hidden="true" className="absolute -top-1 -end-1 flex size-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-on-primary">
               {activeFilters}
             </span>
           )}
-        </button>
+        </IconButton>
       </div>
 
       <div className="relative grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[29.25rem_minmax(0,1fr)]">
@@ -463,14 +451,14 @@ export default function MapPage() {
             </div>
             {/* Text search: over the whole country ↔ in the map area. */}
             {search.scope === "country" && (
-              <button type="button" onClick={searchThisArea} className="pointer-events-auto rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-on-primary shadow-lg transition-colors duration-150 hover:bg-primary-hover">
+              <Button size="sm" onClick={searchThisArea} className="pointer-events-auto shadow-lg">
                 {t("map.searchThisArea")}
-              </button>
+              </Button>
             )}
             {state.q && state.inView && search.scope === "view" && (
-              <button type="button" onClick={searchEverywhere} className="pointer-events-auto rounded-lg border border-border bg-surface/95 px-3 py-1.5 text-sm font-medium shadow-lg transition-colors duration-150 hover:bg-card">
+              <Button variant="secondary" size="sm" onClick={searchEverywhere} className="pointer-events-auto shadow-lg">
                 {t("search.everywhere", { country: t(`countries.${data.country}`) })}
-              </button>
+              </Button>
             )}
           </div>
 
@@ -489,14 +477,9 @@ export default function MapPage() {
             <div className="absolute inset-x-3 bottom-24 z-30 lg:hidden">
               <div className="relative">
                 <ListingCard item={selected} currencyDecimals={data.currencyDecimals} active />
-                <button
-                  type="button"
-                  onClick={() => select(null)}
-                  aria-label={t("map.closeCard")}
-                  className="absolute -top-2 end-2 flex size-7 items-center justify-center rounded-full border border-border bg-surface text-muted shadow"
-                >
-                  ×
-                </button>
+                <IconButton onClick={() => select(null)} label={t("map.closeCard")} className="absolute -top-2 end-2 border border-border bg-surface shadow">
+                  <X aria-hidden="true" className="size-4" />
+                </IconButton>
               </div>
             </div>
           )}
@@ -518,9 +501,9 @@ export default function MapPage() {
             <h2 id="filters-title" className="text-lg font-semibold">
               {t("filters.title")}
             </h2>
-            <button type="button" onClick={() => setFiltersOpen(false)} className="rounded-lg px-3 py-1.5 text-sm hover:bg-card">
+            <Button variant="ghost" size="sm" onClick={() => setFiltersOpen(false)}>
               {t("filters.done")}
-            </button>
+            </Button>
           </div>
           <div className="flex-1 overflow-y-auto p-4">
             <FilterPanel

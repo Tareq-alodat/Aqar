@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation } from "react-router";
-import { useAuth } from "~/kernel";
+import { Button, buttonClasses, useAuth } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import type { AmenityTag, Furnished } from "~/kernel/shared";
 import type { PropertyType } from "~/modules/listings/propertyTypes";
@@ -121,17 +121,18 @@ export function FeatureGrid({ v }: { v: FeatureValues }) {
 export function ContactBox({ phone, whatsapp, message, sticky }: { phone: string; whatsapp: boolean; message: string; sticky?: boolean }) {
   const t = useT();
   const staging = useStaging();
-  const button = "flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold";
+  const button = (variant: "primary" | "success") => buttonClasses({ variant, size: "md", className: "flex-1" });
+  const disabledButton = buttonClasses({ variant: "secondary", size: "md", className: "flex-1 cursor-not-allowed opacity-60 hover:bg-card" });
   // Staging: demo numbers only, and no call or WhatsApp at all (docs/deploy/staging.md).
   const actions = staging ? (
     <div className="flex flex-col gap-1">
       <div className="flex gap-2">
-        <span aria-disabled="true" className={`${button} cursor-not-allowed bg-muted/20 text-muted`}>
+        <span aria-disabled="true" className={disabledButton}>
           <PhoneIcon />
           {t("detail.contact.call")}
         </span>
         {whatsapp && (
-          <span aria-disabled="true" className={`${button} cursor-not-allowed bg-muted/20 text-muted`}>
+          <span aria-disabled="true" className={disabledButton}>
             <ChatIcon />
             {t("detail.contact.whatsapp")}
           </span>
@@ -141,12 +142,12 @@ export function ContactBox({ phone, whatsapp, message, sticky }: { phone: string
     </div>
   ) : (
     <div className="flex gap-2">
-      <a href={telHref(phone)} className={`${button} bg-primary text-on-primary hover:bg-primary-hover`}>
+      <a href={telHref(phone)} className={button("primary")}>
         <PhoneIcon />
         {t("detail.contact.call")}
       </a>
       {whatsapp && (
-        <a href={whatsappChatHref(phone, message)} target="_blank" rel="noopener noreferrer" className={`${button} bg-success text-on-primary`}>
+        <a href={whatsappChatHref(phone, message)} target="_blank" rel="noopener noreferrer" className={button("success")}>
           <ChatIcon />
           {t("detail.contact.whatsapp")}
         </a>
@@ -179,7 +180,7 @@ export function FavoriteButton({ listingId, initial }: { listingId: number; init
   const [saved, setSaved] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const className = "flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-medium hover:bg-card";
+  const className = buttonClasses({ variant: "secondary", size: "sm" });
 
   if (!user) {
     return (
@@ -204,10 +205,10 @@ export function FavoriteButton({ listingId, initial }: { listingId: number; init
   };
   return (
     <div className="flex flex-col gap-1">
-      <button type="button" onClick={toggle} disabled={busy} aria-pressed={saved} className={className}>
+      <Button variant="secondary" size="sm" onClick={toggle} disabled={busy} aria-pressed={saved}>
         <HeartIcon filled={saved} />
         {saved ? t("detail.saved") : t("detail.save")}
-      </button>
+      </Button>
       <span role="status" aria-live="polite" className="text-xs text-error-text">
         {failed ? t("detail.saveError") : ""}
       </span>
@@ -225,7 +226,7 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
     () => "share" in navigator,
     () => false,
   );
-  const className = "flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-medium hover:bg-card";
+  const className = buttonClasses({ variant: "secondary", size: "sm" });
   const copy = async () => {
     await navigator.clipboard.writeText(url);
     setCopied(true);
@@ -234,13 +235,13 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
   return (
     <div className="flex flex-wrap gap-2">
       {canShare && (
-        <button type="button" className={className} onClick={() => navigator.share({ title, url }).catch(() => {})}>
+        <Button variant="secondary" size="sm" onClick={() => navigator.share({ title, url }).catch(() => {})}>
           {t("detail.share.share")}
-        </button>
+        </Button>
       )}
-      <button type="button" className={className} onClick={copy}>
+      <Button variant="secondary" size="sm" onClick={copy}>
         {copied ? t("detail.share.copied") : t("detail.share.copy")}
-      </button>
+      </Button>
       <a className={className} href={whatsappShareHref(`${title}\n${url}`)} target="_blank" rel="noopener noreferrer">
         {t("detail.share.whatsapp")}
       </a>

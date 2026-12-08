@@ -33,6 +33,7 @@ export function BottomSheet({ summary, children }: { summary: ReactNode; childre
       className="absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-2xl border-t border-border bg-surface shadow-[0_-8px_24px_rgb(0_0_0/0.25)] transition-[height] duration-200 motion-reduce:transition-none"
       style={{ height: SNAP_HEIGHT[snap] }}
     >
+      {/* eslint-disable-next-line aqar/no-raw-button -- the sheet's drag handle: a full-width grab area, not a labelled button */}
       <button
         type="button"
         aria-label={t("map.sheetHandle")}

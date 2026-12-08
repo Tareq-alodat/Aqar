@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { useLocale, useT } from "~/kernel";
+import { Button, IconButton, useLocale, useT } from "~/kernel";
 import { dirFor } from "~/kernel/shared";
 
 export interface GalleryImage {
@@ -37,6 +37,7 @@ export function Gallery({ images, alt }: { images: GalleryImage[]; alt: string }
       {images.length > 1 && (
         <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label={t("detail.gallery.thumbnails")}>
           {images.map((img, i) => (
+            // eslint-disable-next-line aqar/no-raw-button -- a photo thumbnail tab: the image is the control, not a labelled button
             <button
               key={img.url}
               type="button"
@@ -60,14 +61,9 @@ export function Gallery({ images, alt }: { images: GalleryImage[]; alt: string }
         {lightbox && (
           <div className="flex size-full flex-col">
             <div className="flex justify-end p-3">
-              <button
-                type="button"
-                onClick={() => setLightbox(false)}
-                className="rounded-lg px-3 py-1.5 text-sm hover:bg-white/10"
-                autoFocus
-              >
+              <Button variant="secondary" size="sm" onClick={() => setLightbox(false)} autoFocus>
                 {t("detail.gallery.close")}
-              </button>
+              </Button>
             </div>
             <div className="min-h-0 flex-1">
               <Slides images={images} alt={alt} index={index} onIndex={setIndex} size="lightbox" />
@@ -151,7 +147,7 @@ function Slides({
     e.preventDefault();
   };
 
-  const arrow = "absolute top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white hover:bg-black/65 disabled:opacity-0";
+  const arrow = "absolute top-1/2 z-10 -translate-y-1/2";
   return (
     <div className={`relative ${size === "lightbox" ? "size-full" : ""}`}>
       <div
@@ -185,12 +181,12 @@ function Slides({
       </div>
       {images.length > 1 && (
         <>
-          <button type="button" onClick={() => go(-1)} disabled={index === 0} aria-label={t("detail.gallery.previous")} className={`${arrow} start-2`}>
+          <IconButton tone="onImage" onClick={() => go(-1)} disabled={index === 0} label={t("detail.gallery.previous")} className={`${arrow} start-2`}>
             <Chevron back />
-          </button>
-          <button type="button" onClick={() => go(1)} disabled={index === images.length - 1} aria-label={t("detail.gallery.next")} className={`${arrow} end-2`}>
+          </IconButton>
+          <IconButton tone="onImage" onClick={() => go(1)} disabled={index === images.length - 1} label={t("detail.gallery.next")} className={`${arrow} end-2`}>
             <Chevron />
-          </button>
+          </IconButton>
           <span className="absolute bottom-2 end-2 rounded-full bg-black/55 px-2.5 py-0.5 text-xs text-white" aria-live="polite">
             <bdi>
               {index + 1} / {images.length}

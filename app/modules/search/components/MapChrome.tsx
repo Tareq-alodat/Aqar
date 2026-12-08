@@ -1,7 +1,7 @@
 import { ArrowLeft, Layers, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { joinList, useLocale, useT } from "~/kernel";
+import { Button, buttonClasses, IconButton, joinList, selectClasses, TextButton, useLocale, useT } from "~/kernel";
 import type { CountrySlug } from "~/kernel/shared";
 import type { BBox } from "~/kernel/shared";
 import { useMapUi } from "~/modules/search/mapUiStore";
@@ -43,15 +43,9 @@ export function AreaPath({ country, countryBBox, path }: { country: CountrySlug;
   return (
     <nav aria-label={t("map.path")} className={`${panel} flex max-w-full items-center gap-1 overflow-x-auto px-2 py-1 md:px-3 md:py-1.5`}>
       {before?.bbox && (
-        <button
-          type="button"
-          onClick={() => fitTo(before.bbox!)}
-          aria-label={t("map.pathBack", { area: before.label })}
-          title={t("map.pathBack", { area: before.label })}
-          className="flex size-6 shrink-0 items-center justify-center rounded-full text-muted hover:bg-card hover:text-primary-text md:hidden"
-        >
+        <IconButton size="xs" onClick={() => fitTo(before.bbox!)} label={t("map.pathBack", { area: before.label })} className="md:hidden">
           <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
-        </button>
+        </IconButton>
       )}
       <ol className="flex items-center gap-1.5 whitespace-nowrap text-sm">
         {crumbs.map((c, i) => {
@@ -69,9 +63,9 @@ export function AreaPath({ country, countryBBox, path }: { country: CountrySlug;
                   {c.label}
                 </span>
               ) : (
-                <button type="button" onClick={() => fitTo(c.bbox!)} className="text-muted hover:text-primary-text hover:underline">
+                <TextButton tone="muted" onClick={() => fitTo(c.bbox!)} className="font-normal">
                   {c.label}
-                </button>
+                </TextButton>
               )}
             </li>
           );
@@ -106,17 +100,9 @@ export function MapToolsMenu({ children }: { children: ReactNode }) {
   }, [open]);
   return (
     <div ref={ref} className="relative">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={menuId}
-        aria-label={t("map.tools")}
-        title={t("map.tools")}
-        onClick={() => setOpen((o) => !o)}
-        className={`${panel} flex size-9 items-center justify-center ${open ? "text-primary-text" : ""}`}
-      >
+      <IconButton aria-expanded={open} aria-controls={menuId} label={t("map.tools")} onClick={() => setOpen((o) => !o)} className={`border border-border bg-surface/95 shadow-lg backdrop-blur ${open ? "text-primary-text" : ""}`}>
         <Layers aria-hidden="true" className="size-5" />
-      </button>
+      </IconButton>
       {open && (
         <div id={menuId} className="absolute start-0 top-11 z-20 flex w-max max-w-[calc(100vw-1.5rem)] flex-col gap-2">
           {children}
@@ -150,7 +136,7 @@ export function JumpTo({ areas, selectedPath, onArea }: { areas: AreaSummary[]; 
     const c = cities.find((a) => String(a.id) === id);
     if (governorate) onArea(c ? [governorate, c] : [governorate]);
   };
-  const select = "max-w-40 rounded-lg border border-input-border bg-background px-2 py-1.5 text-sm";
+  const select = selectClasses("max-w-40");
   const govId = useId();
   const cityId = useId();
   return (
@@ -190,14 +176,9 @@ export function AreaChip({ area, onRemove, jump = false }: { area: AreaSummary; 
       <span className="truncate" data-area-chip={jump ? "jump" : "filter"} title={t("map.areaChip", { area: label })}>
         {jump ? t("map.areaJumpChip", { area: label }) : label}
       </span>
-      <button
-        type="button"
-        onClick={onRemove}
-        aria-label={t(jump ? "map.removeAreaJump" : "map.removeArea", { area: label })}
-        className="flex size-6 shrink-0 items-center justify-center rounded-full transition-colors duration-150 hover:bg-primary/15"
-      >
+      <IconButton size="xs" onClick={onRemove} label={t(jump ? "map.removeAreaJump" : "map.removeArea", { area: label })} className="text-primary-text hover:bg-primary/15">
         <X aria-hidden="true" className="size-4" />
-      </button>
+      </IconButton>
     </span>
   );
 }
@@ -223,7 +204,6 @@ export function MapToolbar({
   const setDrawing = useMapUi((s) => s.setDrawing);
   const searchAsMove = useMapUi((s) => s.searchAsMove);
   const setSearchAsMove = useMapUi((s) => s.setSearchAsMove);
-  const button = "rounded-lg px-3 py-1.5 text-sm font-medium";
   const checkboxId = useId();
   const controls = show !== "prompts";
   const prompts = show !== "controls";
@@ -231,28 +211,24 @@ export function MapToolbar({
   return (
     <div className="flex flex-col items-start gap-2">
       {prompts && !controls && (hasPolygon || drawing) && (
-        <button
-          type="button"
-          onClick={hasPolygon ? onClearPolygon : () => setDrawing(false)}
-          className={`${button} shadow-lg ${hasPolygon ? "bg-primary text-on-primary hover:bg-primary-hover" : `${panel} hover:bg-card`}`}
-        >
+        <Button size="sm" variant={hasPolygon ? "primary" : "secondary"} onClick={hasPolygon ? onClearPolygon : () => setDrawing(false)} className="shadow-lg">
           {t(hasPolygon ? "map.clearArea" : "map.cancelDraw")}
-        </button>
+        </Button>
       )}
       {controls && (
       <div className={`${panel} flex flex-wrap items-center gap-2 px-2 py-1.5`}>
         {hasPolygon ? (
-          <button type="button" onClick={onClearPolygon} className={`${button} bg-primary text-on-primary hover:bg-primary-hover`}>
+          <Button size="sm" onClick={onClearPolygon}>
             {t("map.clearArea")}
-          </button>
+          </Button>
         ) : drawing ? (
-          <button type="button" onClick={() => setDrawing(false)} className={`${button} border border-border hover:bg-card`}>
+          <Button size="sm" variant="secondary" onClick={() => setDrawing(false)}>
             {t("map.cancelDraw")}
-          </button>
+          </Button>
         ) : (
-          <button type="button" onClick={() => setDrawing(true)} className={`${button} border border-border hover:bg-card`}>
+          <Button size="sm" variant="secondary" onClick={() => setDrawing(true)}>
             {t("map.drawArea")}
-          </button>
+          </Button>
         )}
         {!hasPolygon && (
           <label htmlFor={checkboxId} className="flex cursor-pointer items-center gap-2 px-1 text-sm">
@@ -272,9 +248,9 @@ export function MapToolbar({
       {prompts && drawing && <p className={`${panel} max-w-72 px-3 py-2 text-xs text-muted`}>{t("map.drawHint")}</p>}
       {/* "Search as I move" off and the map moved: the pins and list still show the previous area until the user searches. */}
       {prompts && pendingMove && !hasPolygon && (
-        <button type="button" onClick={onSearchThisArea} data-stale-results className={`${button} max-w-72 bg-primary text-start text-on-primary shadow-lg hover:bg-primary-hover`}>
+        <Button size="sm" onClick={onSearchThisArea} data-stale-results className="max-w-72 shadow-lg">
           {t("map.staleResults")}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -294,18 +270,13 @@ export function NearUnavailable({ countries, onDismiss }: { countries: Array<{ s
       <p>{t("map.nearUnavailable", { countries: joinList(countries.map(name), locale) })}</p>
       <div className="flex flex-wrap items-center gap-2">
         {countries.map((c) => (
-          <Link
-            key={c.slug}
-            to={`/${locale}/${c.slug}/map`}
-            onClick={onDismiss}
-            className="rounded-lg bg-primary px-3 py-1.5 font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-hover"
-          >
+          <Link key={c.slug} to={`/${locale}/${c.slug}/map`} onClick={onDismiss} className={buttonClasses({ size: "sm" })}>
             {t("map.countryMap", { country: name(c) })}
           </Link>
         ))}
-        <button type="button" onClick={onDismiss} className="rounded-lg px-3 py-1.5 text-muted hover:text-foreground">
+        <Button variant="ghost" size="sm" onClick={onDismiss}>
           {t("map.dismiss")}
-        </button>
+        </Button>
       </div>
     </div>
   );

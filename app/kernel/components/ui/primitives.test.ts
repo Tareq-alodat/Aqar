@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 import { Badge, StatusDot } from "./Badge";
 import { Button } from "./Button";
 import { Chip, Segmented } from "./Chip";
-import { BADGE_TONE, BUTTON_SIZE, BUTTON_VARIANT, buttonClasses, chipClasses, FOCUS_RING, inputClasses } from "./classes";
+import { BADGE_TONE, BUTTON_SIZE, BUTTON_VARIANT, buttonClasses, chipClasses, FOCUS_RING, iconButtonClasses, inputClasses, selectClasses, textButtonClasses } from "./classes";
+import { IconButton, TextButton } from "./Button";
 import { Skeleton } from "./Skeleton";
 import { TextField } from "./TextField";
 
@@ -30,7 +31,7 @@ describe("Button", () => {
   });
 
   it("has the variants, each with its token fill and text colour", () => {
-    expect(Object.keys(BUTTON_VARIANT).sort()).toEqual(["accent", "danger", "ghost", "primary", "secondary"]);
+    expect(Object.keys(BUTTON_VARIANT).sort()).toEqual(["accent", "danger", "ghost", "primary", "secondary", "success"]);
     expect(BUTTON_VARIANT.primary).toContain("bg-primary text-on-primary hover:bg-primary-hover");
     expect(BUTTON_VARIANT.accent).toContain("bg-accent text-on-accent");
     expect(BUTTON_VARIANT.secondary).toContain("border-input-border");
@@ -177,5 +178,43 @@ describe("Western digits (0-9) only", () => {
     const out = renderToStaticMarkup(createElement(DevUiKit));
     expect(out).toContain("صغير 36");
     expect(EASTERN.test(out)).toBe(false);
+  });
+});
+
+describe("UI-1d additions: IconButton, TextButton, pill, compact fields", () => {
+  it("IconButton always carries its name and tooltip, is 44 px on mobile and 36 px from md, and focuses with the ring", () => {
+    const out = html(createElement(IconButton, { label: "Close" }, "x"));
+    expect(out).toContain('aria-label="Close"');
+    expect(out).toContain('title="Close"');
+    expect(out).toContain('type="button"');
+    expect(out).toContain("size-11 md:size-9");
+    expect(out).toContain("focus-visible:ring-2");
+    expect(iconButtonClasses({ size: "xs" })).toContain("size-6");
+    expect(iconButtonClasses({ tone: "onPrimary" })).toContain("text-on-primary");
+  });
+
+  it("TextButton reads as a link and keeps the ring", () => {
+    const out = html(createElement(TextButton, { tone: "muted", size: "xs" }, "Show"));
+    expect(out).toContain("hover:underline");
+    expect(out).toContain("text-xs");
+    expect(out).toContain("text-muted");
+    expect(textButtonClasses()).toContain("text-primary-text");
+  });
+
+  it("a pill button is fully rounded and never also has the 12 px radius", () => {
+    expect(buttonClasses({ pill: true })).toContain("rounded-full");
+    expect(buttonClasses({ pill: true })).not.toContain("rounded-aq-md");
+    expect(buttonClasses()).toContain("rounded-aq-md");
+  });
+
+  it("the compact fields are 44 px on mobile and 36 px (select) or 40 px (search pill) from md; the default input is unchanged", () => {
+    expect(selectClasses()).toMatch(/h-11 .*md:h-9/);
+    expect(inputClasses(false, undefined, "pill")).toMatch(/h-11 w-full rounded-full .*md:h-10/);
+    expect(inputClasses(false)).toContain("h-11.5");
+    expect(selectClasses()).not.toContain("h-11.5");
+  });
+
+  it("success (WhatsApp) uses the success token only", () => {
+    expect(BUTTON_VARIANT.success).toBe("bg-success text-on-primary hover:opacity-90");
   });
 });

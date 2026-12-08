@@ -1,6 +1,6 @@
 import { LoaderCircle, LocateFixed, MapPin, Search, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { useLocale, useT } from "~/kernel";
+import { Button, IconButton, inputClasses, useLocale, useT } from "~/kernel";
 import { cleanQuery, Q_MAX_LENGTH, RADII_KM, roundNear, type LngLat, type RadiusKm } from "~/modules/search/schemas/mapSearch";
 import { useMapUi } from "~/modules/search/mapUiStore";
 import { classifySearchText } from "~/modules/search/areaJump";
@@ -169,18 +169,12 @@ export function SearchBox({ country, q, onSearch, onLocation }: SearchBoxProps) 
           setActive(-1);
         }}
         onKeyDown={onKeyDown}
-        className="h-10 w-full rounded-full border border-input-border bg-background ps-9 pe-9 text-sm placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+        className={inputClasses(false, "ps-9 pe-9 [&::-webkit-search-cancel-button]:hidden", "pill")}
       />
       {text && (
-        <button
-          type="button"
-          onClick={clear}
-          aria-label={t("search.clear")}
-          title={t("search.clear")}
-          className="absolute end-1.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors duration-150 hover:bg-card hover:text-foreground"
-        >
+        <IconButton size="xs" onClick={clear} label={t("search.clear")} className="absolute end-2 top-1/2 -translate-y-1/2">
           <X aria-hidden="true" className="size-4" />
-        </button>
+        </IconButton>
       )}
 
       <ul
@@ -260,21 +254,15 @@ export function NearMe({ near, radius, onNear, onRadius }: NearMeProps) {
 
   if (!near) {
     return (
-      <button
-        type="button"
-        onClick={locate}
-        disabled={locating}
-        aria-busy={locating || undefined}
-        className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-muted bg-background px-3 text-sm font-medium transition-colors duration-150 hover:border-foreground disabled:opacity-70"
-      >
+      <Button variant="secondary" size="sm" pill onClick={locate} disabled={locating} aria-busy={locating || undefined} className="shrink-0 max-sm:px-0 max-sm:aspect-square">
         {locating ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : <LocateFixed aria-hidden="true" className="size-4" />}
         <span className={locating ? "" : "max-sm:sr-only"}>{locating ? t("search.locating") : t("search.nearMe")}</span>
-      </button>
+      </Button>
     );
   }
 
   return (
-    <div role="group" aria-label={t("search.nearActive", { km: radius })} className="flex h-10 shrink-0 items-center gap-1 rounded-full bg-primary ps-3 pe-1 text-sm text-on-primary">
+    <div role="group" aria-label={t("search.nearActive", { km: radius })} className="flex h-11 shrink-0 items-center gap-1 rounded-full bg-primary ps-3 pe-1 md:h-10 text-sm text-on-primary">
       <LocateFixed aria-hidden="true" className="size-4" />
       <label htmlFor={radiusId} className="flex items-center">
         <span className="sr-only">{t("search.radius")}</span>
@@ -292,15 +280,9 @@ export function NearMe({ near, radius, onNear, onRadius }: NearMeProps) {
           ))}
         </select>
       </label>
-      <button
-        type="button"
-        onClick={() => onNear(undefined)}
-        aria-label={t("search.clearNear")}
-        title={t("search.clearNear")}
-        className="flex size-8 items-center justify-center rounded-full transition-colors duration-150 hover:bg-primary-hover"
-      >
+      <IconButton tone="onPrimary" onClick={() => onNear(undefined)} label={t("search.clearNear")}>
         <X aria-hidden="true" className="size-4" />
-      </button>
+      </IconButton>
     </div>
   );
 }

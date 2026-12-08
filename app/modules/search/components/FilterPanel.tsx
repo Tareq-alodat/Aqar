@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { useLocale, useT } from "~/kernel";
+import { Button, Chip, inputClasses, selectClasses, TextButton, useLocale, useT } from "~/kernel";
 import { LISTING_TYPES, type ListingType } from "~/kernel/shared";
 import { PROPERTY_GROUPS, typesInGroup } from "~/modules/listings/shared";
 import { AMENITIES, BED_OPTIONS, BEDS_OR_MORE, countFilters, type Amenity, type SearchFilters } from "~/modules/search/schemas/mapSearch";
@@ -20,12 +20,6 @@ interface FilterPanelProps {
 
 const AGE_OPTIONS = [1, 5, 10, 20, 30];
 const BATH_OPTIONS = [1, 2, 3, 4];
-
-/** Filter chip (shared with the mobile type row on the map page). */
-export const chip = (on: boolean, size: "md" | "sm" = "md") =>
-  `rounded-full border ${size === "sm" ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-sm"} transition-colors ${on ? "border-primary bg-primary text-on-primary hover:bg-primary-hover" : "border-muted/60 bg-background hover:border-foreground"}`;
-// Form fields: border in `muted` so the control boundary reaches 3:1 (WCAG 1.4.11).
-const field = "rounded-lg border border-input-border bg-background px-2.5 py-1.5 text-sm placeholder:text-muted";
 
 /** Number box applied on blur or Enter (no request per keystroke). */
 function NumberBox({ label, name, value, onCommit }: { label: string; name: string; value: number | undefined; onCommit(v: number | undefined): void }) {
@@ -48,7 +42,7 @@ function NumberBox({ label, name, value, onCommit }: { label: string; name: stri
       defaultValue={value ?? ""}
       onBlur={(e) => commit(e.target.value)}
       onKeyDown={(e) => e.key === "Enter" && commit((e.target as HTMLInputElement).value)}
-      className={`${field} w-28`}
+      className={inputClasses(false, "w-28", "sm")}
     />
   );
 }
@@ -89,38 +83,32 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
   const basic = (
     <>
       <Group label={t("filters.type")}>
-        <button type="button" className={chip(!filters.type)} aria-pressed={!filters.type} onClick={() => set({ type: undefined })}>
+        <Chip selected={!filters.type} onClick={() => set({ type: undefined })}>
           {t("filters.any")}
-        </button>
+        </Chip>
         {LISTING_TYPES.map((type: ListingType) => (
-          <button key={type} type="button" className={chip(filters.type === type)} aria-pressed={filters.type === type} onClick={() => set({ type })}>
+          <Chip key={type} selected={filters.type === type} onClick={() => set({ type })}>
             {t(`listing.types.${type}`)}
-          </button>
+          </Chip>
         ))}
       </Group>
       {/* Property group chips, then the group's types as a multi-select (SPEC §4.1, §5.3). */}
       <Group label={t("filters.group")}>
-        <button type="button" className={chip(!filters.g)} aria-pressed={!filters.g} onClick={() => set({ g: undefined, pt: undefined })}>
+        <Chip selected={!filters.g} onClick={() => set({ g: undefined, pt: undefined })}>
           {t("filters.any")}
-        </button>
+        </Chip>
         {PROPERTY_GROUPS.map((g) => (
-          <button key={g} type="button" className={chip(filters.g === g)} aria-pressed={filters.g === g} onClick={() => set({ g, pt: undefined })}>
+          <Chip key={g} selected={filters.g === g} onClick={() => set({ g, pt: undefined })}>
             {t(`propertyGroups.${g}`)}
-          </button>
+          </Chip>
         ))}
       </Group>
       {filters.g && typesInGroup(filters.g).length > 1 && (
         <Group label={t("filters.propertyType")}>
           {typesInGroup(filters.g).map((p) => (
-            <button
-              key={p}
-              type="button"
-              className={chip(Boolean(filters.pt?.includes(p)))}
-              aria-pressed={Boolean(filters.pt?.includes(p))}
-              onClick={() => set({ pt: toggle(filters.pt, p) })}
-            >
+            <Chip key={p} selected={Boolean(filters.pt?.includes(p))} onClick={() => set({ pt: toggle(filters.pt, p) })}>
               {t(`propertyTypes.${p}`)}
-            </button>
+            </Chip>
           ))}
         </Group>
       )}
@@ -131,15 +119,9 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
       </Group>
       <Group label={t("filters.beds")}>
         {BED_OPTIONS.map((b) => (
-          <button
-            key={b}
-            type="button"
-            className={chip(Boolean(filters.beds?.includes(b)))}
-            aria-pressed={Boolean(filters.beds?.includes(b))}
-            onClick={() => set({ beds: toggle(filters.beds, b) })}
-          >
+          <Chip key={b} selected={Boolean(filters.beds?.includes(b))} onClick={() => set({ beds: toggle(filters.beds, b) })}>
             {b === BEDS_OR_MORE ? t("filters.bedsOrMore") : b}
-          </button>
+          </Chip>
         ))}
       </Group>
     </>
@@ -154,7 +136,7 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
           aria-label={t("filters.baths")}
           value={filters.baths ?? ""}
           onChange={(e) => set({ baths: e.target.value ? Number(e.target.value) : undefined })}
-          className={field}
+          className={selectClasses()}
         >
           <option value="">{t("filters.any")}</option>
           {BATH_OPTIONS.map((b) => (
@@ -171,15 +153,9 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
       </Group>
       <Group label={t("filters.amenities")}>
         {AMENITIES.map((a: Amenity) => (
-          <button
-            key={a}
-            type="button"
-            className={chip(Boolean(filters.amen?.includes(a)))}
-            aria-pressed={Boolean(filters.amen?.includes(a))}
-            onClick={() => set({ amen: toggle(filters.amen, a) })}
-          >
+          <Chip key={a} selected={Boolean(filters.amen?.includes(a))} onClick={() => set({ amen: toggle(filters.amen, a) })}>
             {t(`filters.amen.${a}`)}
-          </button>
+          </Chip>
         ))}
       </Group>
       <Group label={t("filters.maxAge")}>
@@ -189,7 +165,7 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
           aria-label={t("filters.maxAge")}
           value={filters.maxAge ?? ""}
           onChange={(e) => set({ maxAge: e.target.value ? Number(e.target.value) : undefined })}
-          className={field}
+          className={selectClasses()}
         >
           <option value="">{t("filters.any")}</option>
           {AGE_OPTIONS.map((a) => (
@@ -206,7 +182,7 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
           aria-label={t("filters.onlyIn")}
           value={filters.area ?? ""}
           onChange={(e) => chooseArea(e.target.value)}
-          className={`${field} max-w-56`}
+          className={selectClasses("max-w-56")}
         >
           <option value="">{t("filters.any")}</option>
           {deeperArea && <option value={deeperArea.id}>{name(deeperArea)}</option>}
@@ -231,9 +207,7 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
 
   const active = countFilters(filters);
   const reset = active > 0 && (
-    <button type="button" onClick={() => onChange({})} className="text-sm text-primary-text hover:underline">
-      {t("filters.reset")}
-    </button>
+    <TextButton onClick={() => onChange({})}>{t("filters.reset")}</TextButton>
   );
 
   if (layout === "sheet") {
@@ -243,9 +217,7 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
         {extra}
         <div className="flex items-center justify-between gap-3 pt-2">
           {reset || <span />}
-          <button type="button" onClick={onDone} className="rounded-lg bg-primary px-4 py-2 font-semibold text-on-primary hover:bg-primary-hover">
-            {t("filters.done")}
-          </button>
+          <Button onClick={onDone}>{t("filters.done")}</Button>
         </div>
       </div>
     );
@@ -256,9 +228,9 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         {basic}
         <div className="flex items-center gap-4 pb-1">
-          <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="text-sm font-medium hover:text-primary-text">
+          <TextButton tone="muted" aria-expanded={more} onClick={() => setMore(!more)}>
             {more ? t("filters.fewer") : t("filters.more")}
-          </button>
+          </TextButton>
           {reset}
         </div>
       </div>

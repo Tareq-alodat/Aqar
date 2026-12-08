@@ -204,6 +204,7 @@ export const TESTS: Record<Area, string[]> = {
   search: [
     "app/modules/search/components/MapChrome.test.ts",
     "app/modules/search/components/areaPathLoader.test.ts",
+    "app/modules/search/components/FilterPanel.test.ts",
     "app/modules/search/components/buildingCard.test.ts",
     "app/modules/search/components/buildingLabel.test.ts",
     "app/modules/search/components/mapClient.test.ts",
@@ -238,6 +239,7 @@ export const TESTS: Record<Area, string[]> = {
     "eslint-rules/no-physical-direction.map.test.ts",
     "eslint-rules/no-physical-direction.test.ts",
     "eslint-rules/spacing-scale.test.ts",
+    "eslint-rules/no-raw-button.test.ts",
     "eslint-rules/table-ownership.test.ts",
     "scripts/architecture/check.test.ts",
     "scripts/cloud/sessionStart.test.ts",
