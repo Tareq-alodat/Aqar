@@ -8,7 +8,7 @@ export function StagingBanner() {
   const t = useT();
   return (
     <div role="note" className="pointer-events-none fixed inset-x-0 top-0 z-[70] flex justify-center">
-      <p className="rounded-b-lg bg-accent px-3 py-0.5 text-center text-xs font-semibold text-on-accent shadow">
+      <p className="rounded-b-aq-sm bg-accent px-3 py-0.5 text-center text-xs font-semibold text-on-accent shadow-sm">
         {t("staging.banner")}
         <span className="font-normal max-sm:hidden"> · {t("staging.phones")}</span>
       </p>

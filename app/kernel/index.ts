@@ -21,6 +21,7 @@ export * from "./components/ui/TextField";
 export * from "./components/ui/ThemeToggle";
 export * from "./hooks/useAuth";
 export * from "./hooks/useMediaQuery";
+export * from "./hooks/useOnMap";
 export * from "./hooks/useStaging";
 export * from "./hooks/useTheme";
 export * from "./i18n";
