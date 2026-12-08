@@ -81,3 +81,28 @@ export function inputClasses(invalid: boolean, className?: string): string {
     className,
   );
 }
+
+/**
+ * The property card (SPEC §14.3, §14.9): horizontal, one size for every listing. 150 px image + 10 px padding =
+ * a fixed 170 px card, radius 16. Hover: `input-border` + `shadow-md`; selected: a 1 px `primary` border. No
+ * ribbon, no glow, no scale-up, no size variant of any kind (SPEC §14.4): the building card, the skeleton and the
+ * mobile mini card use exactly these classes.
+ */
+export const CARD_HEIGHT = "h-42.5";
+export const CARD_IMAGE = "relative size-37.5 shrink-0 overflow-hidden rounded-aq-md";
+export const CARD_BODY = "flex min-w-0 flex-1 flex-col gap-1";
+export const CARD_PRICE = "text-price font-bold text-foreground tabular-nums";
+export const CARD_TITLE = "truncate text-start text-sm font-semibold";
+export const CARD_META = "truncate text-xs text-muted";
+export const CARD_FACTS = "flex items-center gap-x-3 overflow-hidden text-xs text-muted";
+export const CARD_FOOTER = "mt-auto flex items-center gap-2";
+
+export function propertyCardClasses(active: boolean, className?: string): string {
+  return cx(
+    "group relative flex w-full gap-3 overflow-hidden rounded-aq-lg border bg-card p-2.5 shadow-card transition-[border-color,box-shadow] duration-150",
+    CARD_HEIGHT,
+    "hover:shadow-md",
+    active ? "border-primary" : "border-border hover:border-input-border focus-within:border-input-border",
+    className,
+  );
+}

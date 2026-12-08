@@ -176,7 +176,7 @@ export default function ListingPage() {
           <h2 id="similar-title" className="mb-3 text-lg font-semibold">
             {t("detail.similar")}
           </h2>
-          <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {similar.map((item) => (
               <li key={item.id}>
                 <ListingCard item={item} currencyDecimals={listing.currencyDecimals} />

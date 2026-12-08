@@ -388,7 +388,7 @@ Up to 20 per listing; **at least 1 photo is required to submit, except for land*
   - **Style:** the listing type's style when all matching units share it, else neutral (card fill, `ink` outline). Shape, glyph and label carry the meaning, not colour, and the touch target is ≥ 44 px.
   - **Preview:** clicking the pin opens the building preview (the bottom sheet's place on mobile): "عمارة في <area> · 3 شقق معروضة" / "Building in <area> · 3 apartments listed". It has one row per unit (floor, "الأرضي" for 0; bedrooms; m²; price in ink, tabular; a type tag with icon + label), each linking to its listing.
   - **Clusters** sum units (`clusterProperties: { units: ["+", ["get", "units"]] }`, a single listing counts 1) and show that count.
-  - **Results list (building card rule):** the building is **one building card** with **exactly the size of every other result card**: same grid cell, 4:3 photo (the cheapest matching unit's), same padding and text lines. Size is a form of prominence, so it never differs (§14.4). It is told apart **by shape only**: a second outline layer behind the card, offset a few pixels toward the inline end (logical, so it mirrors in `/ar` and `/en`), and a small badge on the photo with the pin's label ("3 شقق · من 85K"). Theme tokens only; the price stays ink. Card text: "من 85K", "3 شقق في عمارة واحدة", the area.
+  - **Results list (building card rule):** the building is **one building card** with **exactly the size of every other result card**: the same horizontal card as §14.3 (`propertyCardClasses`: 170 px high, 150 px photo of the cheapest matching unit, same padding and rows), one column. Size is a form of prominence, so it never differs (§14.4). It is told apart **by shape only**: a second outline layer behind the card, offset a few pixels toward the inline end (logical, so it mirrors in `/ar` and `/en`), and one footer badge with **only the unit count** ("3 شقق"; the pin's label keeps "· من 85K"). The lowest price stays in the card body ("من 85K", ink, 21 / 700), then "3 شقق في عمارة واحدة", the area and the "show the units" toggle. Theme tokens only.
   - **Collapsed by default**, after a list reload and when the filters or sort change. A click or tap on its toggle opens the unit rows **below the card, in place**; a second click closes them. It never opens by itself; the only other way is a click on that building's pin, which scrolls the list to the card and opens it (a user action). Opening is client state (`expandedGroupId` in the map UI store), reset whenever a new list arrives.
   - **Ranking:** a building is placed **exactly like a single listing, by its best unit under the chosen sort** (under "newest": its most recently published matching unit). The number of units gives no bonus; `search.db.test.ts` guards it next to `neutrality.test.ts`.
   - **Counts and paging:** the count header still counts units; pages hold cards.
@@ -746,7 +746,7 @@ Offers moved into phase 1 (§21). Larger later-phase items are in §27 (and fina
 - **Chips and the segmented control:** a selected chip shows a **check and a tint**, so it never relies on colour. The chip border is decorative, because the text identifies the chip. A filter chip with a value shows it ("3+ beds") and opens a popover.
 - **Inputs:** 46 px, radius 12, 1.5 px `input-border`. Focus: `ring` border plus a 3 px halo at 28 %. Error: `error` border, an icon and a text message. Numeric fields: unit suffix, tabular figures, LTR digits inside RTL.
 - **Badges and status:** a type tag always has an icon and a label. The price indicator always has an icon, text and the 3-bar confidence glyph. Status is a dot plus text, never colour alone.
-- **Property card** (target, UI-1): horizontal, 150 px image, 10 px padding, radius 16. It shows:
+- **Property card** (built in UI-1c): horizontal, 150 px image, 10 px padding, radius 16, **one fixed size (170 px high) for every listing**. It shows:
   - the price (21 / 700, `foreground`);
   - a one-line title;
   - the location;
@@ -838,13 +838,13 @@ The `header` colour with `on-header` text and icons, the country as a translucen
 - **UI-2** replaces this with a custom MapLibre style built from the `map-*` tokens on OpenFreeMap tiles, and the pin shapes of §14.3.
 
 ### 14.9 Listing cards
-- **Today:** cards are vertical, in two columns:
+- **Before UI-1c:** cards were vertical, in two columns:
   - `card` surface, `rounded-xl`, `shadow-card` (= `shadow-sm`), lifting on hover;
   - the image on top (4:3; without a photo, a gradient in the type's colour with the type's icon);
   - **the price bold in `foreground`**;
   - a type badge and key facts as icons with numbers;
   - highlighted together with their pin.
-- **UI-1** switches to the horizontal card of §14.3.
+- **UI-1c (built)** replaced this with the horizontal card of §14.3: one column in the list, the same card in the mobile sheet, the pin's mini card and the listing page's similar listings. The old vertical card is gone.
 
 ### 14.10 Redesign phases UI-1 … UI-4 (after M-arch, before 7g)
 Implemented **after M-arch, before 7g**, one PR per phase. Each PR has before/after screenshots and the usual checks.
@@ -886,6 +886,7 @@ Implemented **after M-arch, before 7g**, one PR per phase. Each PR has before/af
 - **UI-1 is split into four PRs:** 1a primitives, 1b shell (header, footer, nav), 1c the horizontal property card (with the building card at the same size and a badge with the unit count only, and the desktop list pane at about 468 px), 1d the screens move onto the primitives and the compact density.
   - **UI-1a (built):** the primitives live in `app/kernel/components/ui/` (`Button`, `Chip` / `Segmented`, `Badge` / `StatusDot`, `Skeleton`, `TextField`; their classes in `classes.ts`) and are exported from `~/kernel`. A `sm` button is 44 px on mobile and 36 px from `md`. The radii of §14.2 are the new utilities `rounded-aq-xs/sm/md/lg/xl` (the existing `rounded-*` sizes are unchanged). The shimmer is `.aqar-skeleton` in `app.css` (reversed in RTL, off under reduced motion).
   - **UI-1b (built):** the shell is restyled on the primitives and tokens only (contents and links unchanged). Header 56 px on mobile, 64 px from `md`; gutters 16 px (`px-4`), 24 px from `md`; header controls are 44 px on mobile and 36 px from `md` (`HEADER_TEXT_CONTROL` / `HEADER_ICON_CONTROL`); the Add-listing link is the only amber control in the shell. The bottom nav uses lucide icons (`navItemClasses`), 56 px, `aria-current` on the active item. `useOnMap()` (`~/kernel`) is the one way to ask whether the map page is showing; it matches the real route id (`modules/search/routes/map`) — the earlier `routes/map` check never matched, so the footer showed on the map and the phone header kept its Add/login controls there. The map page stays full height.
+  - **UI-1c (built):** `propertyCardClasses` and the `CARD_*` parts in `app/kernel/components/ui/classes.ts` are the only source of the card's size and text styles; `ListingCard`, `BuildingCard` and `PropertyCardSkeleton` (`~/kernel`) all use them, so every card is 170 px high with a 150 px image, radius 16, price `text-price` (21 px / 700, ink). Footer: at most two badges (listing type with its icon; property type). Hover: `input-border` border + `shadow-md`; selected (its pin hovered or selected): a 1 px `primary` border; no scale-up, ribbon, gold or glow (guard test `propertyCard.test.ts`). The building card is the same card with the stack layer and a footer badge of the unit count only. The desktop list pane is 468 px (`lg:grid-cols-[29.25rem_minmax(0,1fr)]`), one column. A page stays 20 cards (about 3.6 screens at 182 px a card with the gap; the mobile sheet at half shows one and a half). While the first list loads, four `PropertyCardSkeleton`s show.
   - **UI kit page:** `/:lang/dev/ui` shows every primitive in light and dark, RTL and LTR. It exists only outside production builds (`app/routes.ts`); `npm run check:client` fails if it is in the production build.
   - **Spacing lint:** `aqar/spacing-scale` (`eslint-rules/spacing-scale.ts`) warns on arbitrary pixel values in spacing utilities (`p-[13px]`); it becomes an error after UI-1d.
 

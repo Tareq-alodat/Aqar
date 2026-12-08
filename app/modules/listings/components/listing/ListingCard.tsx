@@ -10,10 +10,12 @@ import {
   Home,
   Hotel,
   House,
+  KeyRound,
   Landmark,
   LandPlot,
   Maximize2,
   Presentation,
+  Repeat,
   Rows3,
   Stethoscope,
   Store,
@@ -29,7 +31,7 @@ import type { ListingType, RentPeriod } from "~/kernel/shared";
 import type { PropertyType } from "~/modules/listings/propertyTypes";
 import { hasField } from "~/modules/listings/propertyTypes";
 import { listingPath } from "~/modules/listings/listingUrl";
-import { formatNumber, formatPrice } from "~/kernel";
+import { Badge, CARD_BODY, CARD_FACTS, CARD_FOOTER, CARD_IMAGE, CARD_META, CARD_PRICE, CARD_TITLE, formatNumber, formatPrice, propertyCardClasses, type BadgeTone } from "~/kernel";
 
 /** Solid badge per listing type (SPEC §14 colours): white on sale and rent, dark ink on the amber exchange. */
 export const TYPE_BADGE: Record<ListingType, string> = {
@@ -97,18 +99,20 @@ interface ListingCardProps {
   item: Card;
   currencyDecimals: number;
   active?: boolean;
-  /** Small side-by-side card (the mobile mini card for a clicked pin). */
-  compact?: boolean;
   onHover?: (id: number | null) => void;
 }
 
+/** Badge tone per listing type: the type is always an icon and a label, never colour alone (SPEC §14.3). */
+const TYPE_TONE: Record<ListingType, BadgeTone> = { sale: "primary", rent: "rent", exchange: "warning" };
+const TYPE_GLYPH: Record<ListingType, LucideIcon> = { sale: House, rent: KeyRound, exchange: Repeat };
+
 /**
- * Result card (SPEC §5.4, design v2): image on top (4:3), solid type badge,
- * price large in the primary colour, title, area, and key facts as icons.
- * The whole card links to the detail page (the title is the real link,
- * stretched over the card). Highlighted when its pin is hovered/selected.
+ * Result card (SPEC §5.4, §14.3): horizontal, 150 px image, price 21/700 in ink, a one-line title, the location,
+ * three facts and a footer of at most two badges. The same size for every listing (`propertyCardClasses`); no
+ * ribbon, glow or scale-up. The whole card links to the detail page (the title is the real link, stretched over
+ * the card). Highlighted (primary border) when its pin is hovered/selected.
  */
-export function ListingCard({ item, currencyDecimals, active, compact, onHover }: ListingCardProps) {
+export function ListingCard({ item, currencyDecimals, active, onHover }: ListingCardProps) {
   const t = useT();
   const locale = useLocale();
   const CategoryIcon = TYPE_ICON[item.propertyType];
@@ -118,50 +122,28 @@ export function ListingCard({ item, currencyDecimals, active, compact, onHover }
   if (!noRooms && item.bathrooms !== null) facts.push({ icon: Bath, value: formatNumber(item.bathrooms, locale), label: t("listing.baths", { count: item.bathrooms }) });
   if (item.areaSqm !== null) facts.push({ icon: Maximize2, value: t("listing.sqm", { area: formatNumber(item.areaSqm, locale) }), label: t("listing.sqm", { area: formatNumber(item.areaSqm, locale) }) });
 
-  const image = (
-    <div className={`relative shrink-0 overflow-hidden ${compact ? "size-24 rounded-lg" : "aspect-[4/3] w-full"} ${item.thumbnailUrl ? "bg-card" : TYPE_GRADIENT[item.listingType]}`}>
-      {item.thumbnailUrl ? (
-        <img src={item.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover transition-transform duration-200 group-hover:scale-[1.03]" />
-      ) : (
-        <span className="flex size-full items-center justify-center" title={t("listing.noPhoto")}>
-          <CategoryIcon aria-hidden="true" className={compact ? "size-8" : "size-14"} strokeWidth={1.5} />
-        </span>
-      )}
-      {!compact && (
-        <span className={`absolute end-2 top-2 rounded-full px-2.5 py-0.5 text-xs font-semibold shadow-sm ${TYPE_BADGE[item.listingType]}`}>
-          {t(`listing.types.${item.listingType}`)}
-        </span>
-      )}
-    </div>
-  );
-
   return (
-    <article
-      data-listing-id={item.id}
-      onMouseEnter={() => onHover?.(item.id)}
-      onMouseLeave={() => onHover?.(null)}
-      className={`group relative flex overflow-hidden rounded-xl border bg-card shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-card-hover focus-within:shadow-card-hover ${
-        compact ? "gap-3 p-2.5" : "flex-col"
-      } ${active ? "border-primary-text ring-1 ring-primary-text" : "border-border"}`}
-    >
-      {image}
-      <div className={`flex min-w-0 flex-1 flex-col gap-1 ${compact ? "" : "p-3"}`}>
-        <div className="flex items-start justify-between gap-2">
-          <PriceText price={item.price} currency={item.currency} decimals={currencyDecimals} rentPeriod={item.rentPeriod} className="text-lg font-bold text-foreground tabular-nums" />
-          {compact && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${TYPE_BADGE[item.listingType]}`}>{t(`listing.types.${item.listingType}`)}</span>}
-        </div>
+    <article data-listing-id={item.id} onMouseEnter={() => onHover?.(item.id)} onMouseLeave={() => onHover?.(null)} className={propertyCardClasses(!!active)}>
+      <div className={`${CARD_IMAGE} ${item.thumbnailUrl ? "bg-surface" : TYPE_GRADIENT[item.listingType]}`}>
+        {item.thumbnailUrl ? (
+          <img src={item.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
+        ) : (
+          <span className="flex size-full items-center justify-center" title={t("listing.noPhoto")}>
+            <CategoryIcon aria-hidden="true" className="size-10" strokeWidth={1.5} />
+          </span>
+        )}
+      </div>
+      <div className={CARD_BODY}>
+        <PriceText price={item.price} currency={item.currency} decimals={currencyDecimals} rentPeriod={item.rentPeriod} className={CARD_PRICE} />
         <Link
           to={listingPath(locale, item.id, item.slug)}
-          className="line-clamp-2 text-start text-sm font-semibold outline-none transition-colors duration-150 after:absolute after:inset-0 after:rounded-xl group-hover:text-primary-text focus-visible:text-primary-text focus-visible:after:ring-2 focus-visible:after:ring-ring"
+          className={`${CARD_TITLE} outline-none after:absolute after:inset-0 after:rounded-aq-lg group-hover:text-primary-text focus-visible:text-primary-text focus-visible:after:ring-2 focus-visible:after:ring-ring`}
         >
           {item.title}
         </Link>
-        <p className="truncate text-xs text-muted">
-          {t(`propertyTypes.${item.propertyType}`)}
-          {item.areaName ? ` · ${item.areaName}` : ""}
-        </p>
+        <p className={CARD_META}>{item.areaName ?? t(`propertyTypes.${item.propertyType}`)}</p>
         {facts.length > 0 && (
-          <ul className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+          <ul className={CARD_FACTS}>
             {facts.map((f) => (
               <li key={f.label} className="flex items-center gap-1" title={f.label}>
                 <f.icon aria-hidden="true" className="size-3.5 shrink-0" />
@@ -171,6 +153,14 @@ export function ListingCard({ item, currencyDecimals, active, compact, onHover }
             ))}
           </ul>
         )}
+        <div className={CARD_FOOTER}>
+          <Badge tone={TYPE_TONE[item.listingType]} icon={TYPE_GLYPH[item.listingType]}>
+            {t(`listing.types.${item.listingType}`)}
+          </Badge>
+          <Badge icon={CategoryIcon} className="min-w-0 truncate">
+            {t(`propertyTypes.${item.propertyType}`)}
+          </Badge>
+        </div>
       </div>
     </article>
   );

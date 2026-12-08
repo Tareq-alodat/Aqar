@@ -133,8 +133,12 @@ test("building card: the size of a normal card, collapsed, opens only on its tog
   await expect(page.locator("[data-building-units]:visible")).toHaveCount(0);
   const [b, s] = [await building.boundingBox(), await single.boundingBox()];
   expect(Math.abs(b!.width - s!.width)).toBeLessThan(2);
-  const [bi, si] = [await building.locator("div.aspect-\\[4\\/3\\]").boundingBox(), await single.locator("div.aspect-\\[4\\/3\\]").boundingBox()];
-  expect(Math.abs(bi!.height - si!.height)).toBeLessThan(2);
+  // Every card is 170 px high with a 150 px image; the building card is exactly the same (SPEC §14.3).
+  expect(Math.round(b!.height)).toBe(170);
+  expect(Math.round(s!.height)).toBe(170);
+  const [bi, si] = [await building.locator("div.size-37\\.5").boundingBox(), await single.locator("div.size-37\\.5").boundingBox()];
+  expect([Math.round(bi!.width), Math.round(bi!.height)]).toEqual([150, 150]);
+  expect([Math.round(si!.width), Math.round(si!.height)]).toEqual([150, 150]);
   // The toggle opens the unit rows below the card in place; a second click closes them.
   const toggle = building.getByRole("button", { expanded: false });
   await toggle.click();

@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { useEffect, useId } from "react";
 import { ListingCard } from "~/modules/listings";
-import { useT } from "~/kernel";
+import { PropertyCardSkeleton, useT } from "~/kernel";
 import { SORTS, type NarrowingFilter, type Sort } from "~/modules/search/schemas/mapSearch";
 import { useMapUi } from "~/modules/search/mapUiStore";
 import type { SearchFilters } from "~/modules/search/schemas/mapSearch";
@@ -114,7 +114,15 @@ export function ResultsList({
 
       <div className={`flex-1 overflow-y-auto px-4 py-3 transition-opacity ${loading ? "opacity-60" : ""}`} aria-busy={loading || undefined}>
         {loading && <p className="sr-only">{t("list.loading")}</p>}
-        {error ? (
+        {loading && !error && listings.items.length === 0 ? (
+          <ul className="grid grid-cols-1 gap-3">
+            {[0, 1, 2, 3].map((i) => (
+              <li key={i}>
+                <PropertyCardSkeleton />
+              </li>
+            ))}
+          </ul>
+        ) : error ? (
           <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center text-sm">
             <p className="text-error-text">{t("list.loadError")}</p>
             <button
@@ -155,7 +163,7 @@ export function ResultsList({
             <p className="py-10 text-center text-sm text-muted">{t("list.empty")}</p>
           )
         ) : (
-          <ul className="grid grid-cols-2 gap-3">
+          <ul className="grid grid-cols-1 gap-3">
             {listings.items.map((item) => (
               <li key={item.building ? `b-${item.building.groupId}` : item.id}>
                 {item.building ? (
