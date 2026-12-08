@@ -1,7 +1,7 @@
 import { Building2, ChevronDown, ChevronUp, House, KeyRound, Repeat, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Badge, CARD_BODY, CARD_FOOTER, CARD_IMAGE, CARD_META, CARD_PRICE, CARD_TITLE, FOCUS_RING, formatPrice, propertyCardClasses, shortPrice, useLocale, useT } from "~/kernel";
+import { Badge, CARD_BODY, CARD_FOOTER, CARD_IMAGE, CARD_META, CARD_PRICE, CARD_TITLE, formatPrice, IconButton, propertyCardClasses, shortPrice, TextButton, useLocale, useT } from "~/kernel";
 import type { ListingType } from "~/kernel/shared";
 import type { SearchFilters } from "~/modules/search/schemas/mapSearch";
 import { useMapUi } from "~/modules/search/mapUiStore";
@@ -89,9 +89,9 @@ function UnitsBody({ result, currencyDecimals }: { result: ReturnType<typeof use
     <>
       <UnitRows units={result.view.units} currencyDecimals={currencyDecimals} />
       {result.view.units.length < result.view.total && (
-        <button type="button" onClick={() => void result.more()} className="mt-1 self-start px-2 py-1 text-sm font-medium text-primary-text hover:underline">
+        <TextButton onClick={() => void result.more()} className="mt-1 self-start px-2 py-1">
           {t("building.more")}
-        </button>
+        </TextButton>
       )}
     </>
   );
@@ -116,14 +116,9 @@ export function BuildingPreview({ filters, q, currencyDecimals }: { filters: Sea
         <h2 id="building-preview-title" className="min-w-0 flex-1 text-sm font-semibold">
           {v ? (v.areaName ? t("building.previewTitle", { area: v.areaName, units }) : t("building.previewTitleNoArea", { units })) : t("building.loading")}
         </h2>
-        <button
-          type="button"
-          onClick={() => useMapUi.getState().selectGroup(null)}
-          aria-label={t("building.close")}
-          className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
+        <IconButton onClick={() => useMapUi.getState().selectGroup(null)} label={t("building.close")}>
           <X aria-hidden="true" className="size-4" />
-        </button>
+        </IconButton>
       </header>
       <div className="flex flex-col overflow-y-auto px-1 py-1">
         <UnitsBody result={result} currencyDecimals={currencyDecimals} />
@@ -166,15 +161,10 @@ export function BuildingCard({ item, filters, q, currencyDecimals, active }: { i
           <p className={CARD_PRICE}>{b.minPrice !== null ? t("building.from", { price: shortPrice(b.minPrice, b.rentPeriod, t) }) : "\u00a0"}</p>
           <h3 className={CARD_TITLE}>{title}</h3>
           <p className={CARD_META}>{item.areaName ?? "\u00a0"}</p>
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => toggleExpanded(b.groupId)}
-            className={`flex items-center gap-1 self-start rounded-aq-xs text-xs font-medium text-primary-text hover:underline ${FOCUS_RING}`}
-          >
+          <TextButton size="xs" aria-expanded={open} onClick={() => toggleExpanded(b.groupId)} className="self-start">
             {open ? <ChevronUp aria-hidden="true" className="size-4" /> : <ChevronDown aria-hidden="true" className="size-4" />}
             {open ? t("building.hideUnits") : t("building.showUnits")}
-          </button>
+          </TextButton>
           <div className={CARD_FOOTER}>
             <Badge icon={Building2}>
               {count}

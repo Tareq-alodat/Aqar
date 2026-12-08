@@ -7,7 +7,7 @@ export const cx = (...parts: Array<string | false | null | undefined>): string =
 /** The focus ring every interactive primitive shows (WCAG 1.4.11: `ring` reaches 3:1). */
 export const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "accent";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "accent" | "success";
 export type ButtonSize = "sm" | "md" | "lg";
 
 /**
@@ -26,12 +26,15 @@ export const BUTTON_VARIANT: Record<ButtonVariant, string> = {
   ghost: "text-primary-text hover:bg-primary-tint",
   danger: "bg-error text-on-primary hover:opacity-90",
   accent: "bg-accent text-on-accent hover:bg-accent-hover",
+  // WhatsApp on the listing page: the `success` token, never for anything else.
+  success: "bg-success text-on-primary hover:opacity-90",
 };
 
-export function buttonClasses({ variant = "primary", size = "md", block = false, className }: { variant?: ButtonVariant; size?: ButtonSize; block?: boolean; className?: string } = {}): string {
+export function buttonClasses({ variant = "primary", size = "md", block = false, pill = false, className }: { variant?: ButtonVariant; size?: ButtonSize; block?: boolean; pill?: boolean; className?: string } = {}): string {
   return cx(
-    "relative inline-flex select-none items-center justify-center gap-2 rounded-aq-md font-semibold transition-colors duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-60",
+    "relative inline-flex select-none items-center justify-center gap-2 font-semibold transition-colors duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-60",
     FOCUS_RING,
+    pill ? "rounded-full" : "rounded-aq-md",
     BUTTON_SIZE[size],
     BUTTON_VARIANT[variant],
     block && "w-full",
@@ -72,12 +75,55 @@ export const STATUS_DOT: Record<StatusTone, string> = {
   primary: "bg-primary",
 };
 
-/** Text input (46 px, radius 12, 1.5 px `input-border`; `ring` border and a 3 px halo at 28 % on focus). */
-export function inputClasses(invalid: boolean, className?: string): string {
+export type InputSize = "md" | "sm" | "pill";
+const INPUT_SIZE: Record<InputSize, string> = {
+  md: "h-11.5 w-full rounded-aq-md px-3 text-base",
+  // Filters and dense forms: 44 px on mobile, 36 px from md; the caller sets the width.
+  sm: "h-11 rounded-aq-md px-2.5 text-sm md:h-9",
+  // The search box: a pill, 44 px on mobile, 40 px from md.
+  pill: "h-11 w-full rounded-full px-3 text-sm md:h-10",
+};
+
+/** Text input (46 px, radius 12, 1.5 px `input-border`; `ring` border and a 3 px halo at 28 % on focus). `sm` and `pill` are the compact sizes. */
+export function inputClasses(invalid: boolean, className?: string, size: InputSize = "md"): string {
   return cx(
-    "h-11.5 w-full rounded-aq-md border-[1.5px] bg-card px-3 text-base text-foreground outline-none transition-colors duration-150 placeholder:text-muted",
+    "border-[1.5px] bg-card text-foreground outline-none transition-colors duration-150 placeholder:text-muted",
+    INPUT_SIZE[size],
     "focus:border-ring focus:ring-[3px] focus:ring-ring/28 disabled:opacity-60",
     invalid ? "border-error" : "border-input-border",
+    className,
+  );
+}
+
+/** A native select in the compact size (same border, radius and focus as the text input). */
+export const selectClasses = (className?: string): string => inputClasses(false, cx("cursor-pointer", className), "sm");
+
+/** Icon-only button: 44 px on mobile, 36 px from md (`xs`: 24 px, only inside a chip or a pill that already has its own target). */
+export const ICON_BUTTON_SIZE = { md: "size-11 md:size-9", xs: "size-6" } as const;
+export type IconButtonTone = "default" | "onPrimary" | "onImage";
+const ICON_BUTTON_TONE: Record<IconButtonTone, string> = {
+  default: "text-muted hover:bg-surface hover:text-foreground disabled:opacity-40",
+  onPrimary: "text-on-primary hover:bg-primary-hover disabled:opacity-40",
+  // Over a photo (gallery arrows): a dark scrim and white, the same for every photo.
+  onImage: "bg-black/45 text-white hover:bg-black/65 disabled:opacity-0",
+};
+export function iconButtonClasses({ size = "md", tone = "default", className }: { size?: keyof typeof ICON_BUTTON_SIZE; tone?: IconButtonTone; className?: string } = {}): string {
+  return cx(
+    "inline-flex shrink-0 select-none items-center justify-center rounded-full transition-colors duration-150 disabled:pointer-events-none",
+    FOCUS_RING,
+    ICON_BUTTON_SIZE[size],
+    ICON_BUTTON_TONE[tone],
+    className,
+  );
+}
+
+/** A button that reads as a text link ("Reset", "Show the units", a breadcrumb part). */
+export function textButtonClasses({ tone = "primary", size = "sm", className }: { tone?: "primary" | "muted"; size?: "sm" | "xs"; className?: string } = {}): string {
+  return cx(
+    "inline-flex items-center gap-1 rounded-aq-xs font-medium hover:underline",
+    size === "xs" ? "text-xs" : "text-sm",
+    FOCUS_RING,
+    tone === "primary" ? "text-primary-text" : "text-muted hover:text-primary-text",
     className,
   );
 }

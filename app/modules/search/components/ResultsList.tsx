@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { useEffect, useId } from "react";
 import { ListingCard } from "~/modules/listings";
-import { PropertyCardSkeleton, useT } from "~/kernel";
+import { Button, PropertyCardSkeleton, TextButton, useT } from "~/kernel";
 import { SORTS, type NarrowingFilter, type Sort } from "~/modules/search/schemas/mapSearch";
 import { useMapUi } from "~/modules/search/mapUiStore";
 import type { SearchFilters } from "~/modules/search/schemas/mapSearch";
@@ -125,13 +125,9 @@ export function ResultsList({
         ) : error ? (
           <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center text-sm">
             <p className="text-error-text">{t("list.loadError")}</p>
-            <button
-              type="button"
-              onClick={onRetry}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-hover"
-            >
+            <Button size="sm" onClick={onRetry}>
               {t("list.retry")}
-            </button>
+            </Button>
           </div>
         ) : listings.items.length === 0 ? (
           narrowing.length > 0 ? (
@@ -141,22 +137,23 @@ export function ResultsList({
               <ul className="flex flex-wrap justify-center gap-2">
                 {narrowing.map((key) => (
                   <li key={key}>
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      pill
                       data-filter={key}
                       onClick={() => onRemoveFilter(key)}
                       aria-label={t("list.removeFilter", { filter: t(`list.narrowing.${key}`) })}
-                      className="flex items-center gap-1 rounded-full border border-muted bg-background px-3 py-1 transition-colors duration-150 hover:border-foreground"
                     >
                       {t(`list.narrowing.${key}`)}
                       <X aria-hidden="true" className="size-3.5" />
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
-              <button type="button" onClick={onClearAll} className="font-semibold text-primary-text hover:underline">
+              <TextButton onClick={onClearAll} className="font-semibold">
                 {t("list.clearAll")}
-              </button>
+              </TextButton>
             </div>
           ) : (
             // Only the map view limits the results.
@@ -185,23 +182,13 @@ export function ResultsList({
 
         {pages > 1 && (
           <nav className="mt-4 flex items-center justify-between gap-2 text-sm" aria-label={t("list.pageOf", { page: listings.page, pages })}>
-            <button
-              type="button"
-              disabled={listings.page <= 1}
-              onClick={() => onPage(listings.page - 1)}
-              className="rounded-lg border border-border px-3 py-1.5 hover:bg-card disabled:opacity-40"
-            >
+            <Button variant="secondary" size="sm" disabled={listings.page <= 1} onClick={() => onPage(listings.page - 1)}>
               {t("list.previous")}
-            </button>
+            </Button>
             <span className="text-muted">{t("list.pageOf", { page: listings.page, pages })}</span>
-            <button
-              type="button"
-              disabled={listings.page >= pages}
-              onClick={() => onPage(listings.page + 1)}
-              className="rounded-lg border border-border px-3 py-1.5 hover:bg-card disabled:opacity-40"
-            >
+            <Button variant="secondary" size="sm" disabled={listings.page >= pages} onClick={() => onPage(listings.page + 1)}>
               {t("list.next")}
-            </button>
+            </Button>
           </nav>
         )}
       </div>

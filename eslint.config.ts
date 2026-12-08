@@ -6,11 +6,12 @@ import globals from "globals";
 import { tailwind4 } from "tailwind-csstree";
 import tseslint from "typescript-eslint";
 import noPhysicalDirection from "./eslint-rules/no-physical-direction";
+import noRawButton from "./eslint-rules/no-raw-button";
 import spacingScale from "./eslint-rules/spacing-scale";
 import tableOwnership from "./eslint-rules/table-ownership";
 import { SERVER_ONLY_IMPORT_REGEX } from "./scripts/serverOnly";
 
-const aqar = { rules: { "no-physical-direction": noPhysicalDirection, "spacing-scale": spacingScale, "table-ownership": tableOwnership } };
+const aqar = { rules: { "no-physical-direction": noPhysicalDirection, "no-raw-button": noRawButton, "spacing-scale": spacingScale, "table-ownership": tableOwnership } };
 
 /**
  * css/prefer-logical-properties also flags block-axis and size properties and
@@ -64,6 +65,13 @@ export default defineConfig(
     files: ["app/**/*.{ts,tsx}"],
     plugins: { aqar },
     rules: { "aqar/spacing-scale": "warn" },
+  },
+  {
+    // UI-1d: in the screens already moved onto the primitives a `<button>` with its own styling is an error
+    // (UI-1d-i: the public screens; the wizard, account and back office follow in UI-1d-ii / iii).
+    files: ["app/modules/search/**/*.tsx", "app/modules/listings/components/listing/**/*.tsx", "app/modules/listings/routes/listing.tsx", "app/modules/content/**/*.tsx"],
+    plugins: { aqar },
+    rules: { "aqar/no-raw-button": "error" },
   },
   {
     // Server-only code stays out of the browser bundle: app modules reach server/, server-only
