@@ -177,20 +177,23 @@ export function JumpTo({ areas, selectedPath, onArea }: { areas: AreaSummary[]; 
   );
 }
 
-/** The selected-area filter as a removable chip ("الزرقاء ×"). */
-export function AreaChip({ area, onRemove }: { area: AreaSummary; onRemove(): void }) {
+/**
+ * The selected area as a removable chip: "الزرقاء ×" for the area filter, «في عمّان ×» for an area the search box
+ * jumped to (`jump`, SPEC §5.6), which is dropped when the map leaves it.
+ */
+export function AreaChip({ area, onRemove, jump = false }: { area: AreaSummary; onRemove(): void; jump?: boolean }) {
   const t = useT();
   const locale = useLocale();
   const label = locale === "ar" ? area.nameAr : area.nameEn;
   return (
     <span className="inline-flex max-w-56 shrink-0 items-center gap-1 rounded-full border border-primary bg-primary/10 py-1 ps-3 pe-1 text-sm font-medium text-primary-text">
-      <span className="truncate" title={t("map.areaChip", { area: label })}>
-        {label}
+      <span className="truncate" data-area-chip={jump ? "jump" : "filter"} title={t("map.areaChip", { area: label })}>
+        {jump ? t("map.areaJumpChip", { area: label }) : label}
       </span>
       <button
         type="button"
         onClick={onRemove}
-        aria-label={t("map.removeArea", { area: label })}
+        aria-label={t(jump ? "map.removeAreaJump" : "map.removeArea", { area: label })}
         className="flex size-6 shrink-0 items-center justify-center rounded-full transition-colors duration-150 hover:bg-primary/15"
       >
         <X aria-hidden="true" className="size-4" />

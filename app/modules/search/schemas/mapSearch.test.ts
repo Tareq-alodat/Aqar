@@ -261,3 +261,29 @@ describe("near me, the area filter and the empty state (SPEC §5.6)", () => {
     expect(toSearchParams({ ...busy, ...clearAllFilters(busy) }).toString()).toBe("lat=31.9&lng=35.9&z=12");
   });
 });
+
+describe("an area the search box jumped to (aj=1, SPEC §5.6)", () => {
+  it("round-trips with the area: aj=1 marks it as a jump, not a filter choice", () => {
+    const { state, invalid } = parseMapSearch(new URLSearchParams("area=42&aj=1"));
+    expect(invalid).toEqual([]);
+    expect(state.jump).toBe(true);
+    expect(toSearchParams(state).toString()).toBe("area=42&aj=1");
+    // Without aj the area is a plain filter (a dropdown choice).
+    expect(parseMapSearch(new URLSearchParams("area=42")).state.jump).toBeUndefined();
+  });
+
+  it("is meaningless without an area or with a drawn polygon, so it is not kept", () => {
+    expect(parseMapSearch(new URLSearchParams("aj=1")).state.jump).toBeUndefined();
+    expect(parseMapSearch(new URLSearchParams(`area=42&aj=1&poly=${encodePolygon(ring)}`)).state.jump).toBeUndefined();
+    const { state } = parseMapSearch(new URLSearchParams("area=42&aj=1"));
+    expect(toSearchParams({ ...state, filters: {} }).has("aj")).toBe(false);
+    expect(toSearchParams({ ...state, jump: false }).has("aj")).toBe(false);
+  });
+
+  it("does not change what is searched: the same search key as the plain area filter", () => {
+    const jump = parseMapSearch(new URLSearchParams("area=42&aj=1&q=villa&in=view")).state;
+    const filter = parseMapSearch(new URLSearchParams("area=42&q=villa&in=view")).state;
+    expect(toSearchParams({ filters: jump.filters, q: jump.q }).toString()).toBe(toSearchParams({ filters: filter.filters, q: filter.q }).toString());
+    expect(searchScope(jump)).toBe(searchScope(filter));
+  });
+});

@@ -240,7 +240,7 @@ describe("near me", () => {
 });
 
 describe("GET /api/v1/areas/suggest", () => {
-  type Suggestion = { id: number; level: string; nameAr: string; nameEn: string; bbox: number[]; parents: Array<{ nameAr: string; nameEn: string }> };
+  type Suggestion = { id: number; level: string; nameAr: string; nameEn: string; bbox: number[]; parents: Array<{ nameAr: string; nameEn: string }>; exact: boolean };
   const suggest = async (text: string): Promise<Suggestion[]> => {
     const res = await request(app).get(`/api/v1/areas/suggest?country=JO&${q(text)}`);
     expect(res.status, text).toBe(200);
@@ -266,6 +266,23 @@ describe("GET /api/v1/areas/suggest", () => {
     expect(amman.length).toBeLessThanOrEqual(8);
     expect(amman.slice(0, 2).map((s) => s.level)).toEqual(["governorate", "city"]);
     expect((await suggest("zzzzqqqq"))).toEqual([]);
+  });
+
+  it("flags a suggestion as exact only when the text is the area's whole name (Arabic or English, normalized)", async () => {
+    // A name, in Arabic with the hamza/ta-marbuta/diacritic variants the search normalizes, and in English in any case.
+    for (const text of ["عبدون", "عَبدون", "abdoun", "ABDOUN", "  Abdoun "]) {
+      const hits = await suggest(text.trim());
+      expect(hits.find((s) => s.nameEn === "Abdoun")?.exact, text).toBe(true);
+    }
+    // Part of a name, a typo or a keyword is not a name.
+    for (const text of ["عبد", "abdo", "Abdon", "عبدون شقق", "villa"]) {
+      expect((await suggest(text)).filter((s) => s.exact), text).toEqual([]);
+    }
+    // Several areas with the name: all are flagged and the list starts with an exact one, so one is always taken.
+    const amman = await suggest("عمان");
+    expect(amman.filter((s) => s.exact).length).toBeGreaterThanOrEqual(2);
+    expect(amman[0]!.exact).toBe(true);
+    expect((await suggest("Amman"))[0]).toMatchObject({ exact: true, level: "governorate" });
   });
 
   it("refuses bad input", async () => {

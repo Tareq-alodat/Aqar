@@ -196,6 +196,11 @@ export async function getAreaWithPath(db: Knex, countryCode: string, id: number)
 export interface AreaSuggestion extends AreaSummary {
   /** Ancestors, nearest first (e.g. Abdoun → Amman city → Amman governorate), for "عبدون، عمان". */
   parents: Array<{ nameAr: string; nameEn: string }>;
+  /**
+   * The query is exactly this area's Arabic or English name, after the normalization the search uses
+   * (`aqar_normalize_ar`): text that names an area is a jump to it, not a keyword (SPEC §5.6).
+   */
+  exact: boolean;
 }
 
 export const SUGGEST_LIMIT = 8;
@@ -207,14 +212,16 @@ export const SUGGEST_LIMIT = 8;
  * similarity, then higher levels and shorter names.
  */
 export async function suggestAreas(db: Knex, countryCode: string, query: string): Promise<AreaSuggestion[]> {
-  const hits = await db.raw<{ rows: Array<BBoxRow & { id: number; parent_id: number | null; level: string; name_ar: string; name_en: string }> }>(
-    `SELECT a.id, a.parent_id, a.level, a.name_ar, a.name_en, ${BBOX_SQL("a.boundary")}
+  const hits = await db.raw<{ rows: Array<BBoxRow & { id: number; parent_id: number | null; level: string; name_ar: string; name_en: string; exact: boolean }> }>(
+    `SELECT a.id, a.parent_id, a.level, a.name_ar, a.name_en, ${BBOX_SQL("a.boundary")},
+            (s.nq = aqar_normalize_ar(a.name_ar) OR s.nq = aqar_normalize_ar(a.name_en)) AS exact
        FROM admin_areas a
        JOIN country_address_fields f ON f.country_code = a.country_code AND f.field_key = a.level
       CROSS JOIN (SELECT aqar_normalize_ar(?) AS nq) s
       WHERE a.country_code = ? AND a.is_active AND f.is_active
         AND (strpos(a.search_norm, s.nq) > 0 OR s.nq <% a.search_norm)
-      ORDER BY strpos(a.search_norm, s.nq) = 1 DESC,
+      ORDER BY (s.nq = aqar_normalize_ar(a.name_ar) OR s.nq = aqar_normalize_ar(a.name_en)) DESC,
+               strpos(a.search_norm, s.nq) = 1 DESC,
                strpos(' ' || a.search_norm, ' ' || s.nq) > 0 DESC,
                word_similarity(s.nq, a.search_norm) DESC,
                f.position, length(a.name_ar), a.name_ar, a.id
@@ -251,6 +258,7 @@ export async function suggestAreas(db: Knex, countryCode: string, query: string)
     nameEn: r.name_en,
     bbox: toBBox(r),
     parents: parentsOf.get(r.id) ?? [],
+    exact: r.exact,
   }));
 }
 
