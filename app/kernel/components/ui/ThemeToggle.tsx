@@ -1,5 +1,6 @@
+import { Moon, Sun } from "lucide-react";
 import { useFetcher } from "react-router";
-import { headerControl } from "~/kernel/components/layout/headerStyles";
+import { HEADER_ICON_CONTROL } from "~/kernel/components/layout/headerStyles";
 import { useT } from "~/kernel/i18n/useT";
 import { useRootData } from "../../rootData";
 import { DEFAULT_THEME, themeSchema } from "~/kernel/shared/schemas/theme";
@@ -20,44 +21,10 @@ export function ThemeToggle() {
         type="submit"
         aria-label={label}
         title={label}
-        className={`flex size-9 items-center justify-center ${headerControl}`}
+        className={HEADER_ICON_CONTROL}
       >
-        {current === "dark" ? <SunIcon /> : <MoonIcon />}
+        {current === "dark" ? <Sun aria-hidden="true" className="size-5" strokeWidth={1.75} /> : <Moon aria-hidden="true" className="size-5" strokeWidth={1.75} />}
       </button>
     </fetcher.Form>
-  );
-}
-
-function SunIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="size-5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-    >
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-    </svg>
-  );
-}
-
-function MoonIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="size-5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-    </svg>
   );
 }
