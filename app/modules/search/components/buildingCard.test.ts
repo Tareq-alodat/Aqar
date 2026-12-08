@@ -9,31 +9,45 @@ import { useMapUi } from "../mapUiStore";
  */
 const ROOT = path.resolve(import.meta.dirname, "../../../..");
 const read = (f: string) => readFileSync(path.join(ROOT, f), "utf8");
+const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const classes = read("app/kernel/components/ui/classes.ts");
 const card = read("app/modules/listings/components/listing/ListingCard.tsx");
 const building = read("app/modules/search/components/Building.tsx");
 const list = read("app/modules/search/components/ResultsList.tsx");
 const cardPart = building.slice(building.indexOf("export function BuildingCard"));
 
 describe("the building card has the size of a normal card", () => {
-  it("uses the same photo size and card shell as the listing card", () => {
-    for (const cls of ["aspect-[4/3]", "w-full", "flex-col", "overflow-hidden", "rounded-xl", "border", "bg-card", "shadow-card", "p-3", "gap-1", "text-lg font-bold text-foreground", "text-sm font-semibold", "text-xs text-muted"]) {
-      expect(card, `ListingCard has ${cls}`).toContain(cls);
-      expect(cardPart, `BuildingCard has ${cls}`).toContain(cls);
+  it("both cards take their shell, image and text classes from the same helpers", () => {
+    for (const helper of ["propertyCardClasses(", "CARD_IMAGE", "CARD_BODY", "CARD_PRICE", "CARD_TITLE", "CARD_META", "CARD_FOOTER"]) {
+      expect(card, `ListingCard uses ${helper}`).toContain(helper);
+      expect(cardPart, `BuildingCard uses ${helper}`).toContain(helper);
+    }
+    // The shell itself is fixed: 170 px high (150 px image + 10 px padding), radius 16, horizontal.
+    expect(classes).toMatch(/CARD_HEIGHT = "h-42\.5"/);
+    expect(classes).toMatch(/CARD_IMAGE = "[^"]*\bsize-37\.5\b/);
+    expect(classes).toContain("rounded-aq-lg");
+    expect(classes).toContain("p-2.5");
+  });
+
+  it("adds no size, height or width class of its own (neither card, nor the list cell)", () => {
+    expect(list).not.toMatch(/col-span/);
+    for (const [name, src] of [["BuildingCard", cardPart], ["ListingCard", card]] as const) {
+      expect(code(src), `${name} sets no size of its own`).not.toMatch(/\b(?:h|w|min-h|max-h|min-w|max-w)-(?:[1-9]|\[|full|screen)|aspect-|\bsize-(?:3[0-9]|[4-9]\d)\b|scale-|-translate-y/);
     }
   });
 
-  it("sits in a one-column grid cell like the others (no col-span in the list)", () => {
-    expect(list).not.toMatch(/col-span/);
-    expect(cardPart).not.toMatch(/col-span|aspect-\[(?!4\/3)|h-\d|min-h-|max-h-/);
-  });
-
-  it("is told apart by shape: a stack layer on the logical inline end, no physical direction, no new colours", () => {
+  it("is told apart by shape and one badge: a stack layer on the logical inline end, the unit count only (no price), no new colours", () => {
     expect(cardPart).toContain("data-building-stack");
     expect(cardPart).toMatch(/-end-1\.5/);
     expect(cardPart).not.toMatch(/\b(?:left|right|pl|pr|ml|mr)-|-(?:left|right)\b|translate-x/);
     expect(cardPart).not.toMatch(/#[0-9a-f]{3,8}\b|\b(?:bg|text|border)-(?:red|blue|green|amber|yellow|orange|purple|pink)-/i);
-    // Prices stay ink.
-    expect(cardPart).toContain("text-lg font-bold text-foreground");
+    // The footer badge shows the count only; the price stays in the body, in ink.
+    const badge = cardPart.slice(cardPart.indexOf("<Badge"), cardPart.indexOf("</Badge>"));
+    expect(badge).toContain("{count}");
+    expect(badge).not.toMatch(/price|shortPrice|minPrice|building\.from/i);
+    expect(cardPart).toContain("CARD_PRICE");
+    expect(classes).toContain("text-price font-bold text-foreground");
+    expect(cardPart.match(/<Badge\b/g)).toHaveLength(1);
   });
 });
 

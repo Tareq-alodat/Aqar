@@ -190,6 +190,9 @@
   --radius-aq-md: 12px;
   --radius-aq-lg: 16px;
   --radius-aq-xl: 22px;
+  /* Card price (SPEC §14.3): 21 px / 700. */
+  --text-price: 1.3125rem;
+  --text-price--line-height: 1.25;
   --shadow-card: var(--aqar-shadow-sm);
   --shadow-card-hover: var(--aqar-shadow-md);
 }

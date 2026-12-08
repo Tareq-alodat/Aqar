@@ -393,7 +393,7 @@ export default function MapPage() {
         </button>
       </div>
 
-      <div className="relative grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[2fr_3fr]">
+      <div className="relative grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[29.25rem_minmax(0,1fr)]">
         {/* Results on the start side (right in Arabic, left in English). */}
         <aside className="hidden min-h-0 flex-col border-e border-border bg-background lg:flex">{list}</aside>
 
@@ -488,7 +488,7 @@ export default function MapPage() {
           {selected && (
             <div className="absolute inset-x-3 bottom-24 z-30 lg:hidden">
               <div className="relative">
-                <ListingCard item={selected} currencyDecimals={data.currencyDecimals} compact active />
+                <ListingCard item={selected} currencyDecimals={data.currencyDecimals} active />
                 <button
                   type="button"
                   onClick={() => select(null)}

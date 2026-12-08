@@ -1,12 +1,12 @@
 import { Building2, ChevronDown, ChevronUp, House, KeyRound, Repeat, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { formatPrice, shortPrice, useLocale, useT } from "~/kernel";
+import { Badge, CARD_BODY, CARD_FOOTER, CARD_IMAGE, CARD_META, CARD_PRICE, CARD_TITLE, FOCUS_RING, formatPrice, propertyCardClasses, shortPrice, useLocale, useT } from "~/kernel";
 import type { ListingType } from "~/kernel/shared";
 import type { SearchFilters } from "~/modules/search/schemas/mapSearch";
 import { useMapUi } from "~/modules/search/mapUiStore";
 import { fetchBuilding } from "./api";
-import { buildingCount, buildingPinLabel, floorLabel } from "./buildingLabel";
+import { buildingCount, floorLabel } from "./buildingLabel";
 import type { BuildingUnit, BuildingView, ListingCard } from "./types";
 
 /**
@@ -133,10 +133,11 @@ export function BuildingPreview({ filters, q, currencyDecimals }: { filters: Sea
 }
 
 /**
- * A building in the results list (2+ matching units, SPEC §5.4): the same size, photo and layout as every other
- * result card, and a stack look (a second outline behind it, offset toward the inline end) plus a small badge
- * "3 شقق · من 85K" as its only difference. Collapsed until the user opens it; the unit rows then show below the
- * card in place. Hovering it highlights the building pin.
+ * A building in the results list (2+ matching units, SPEC §4.3, §5.4): exactly the normal card (`propertyCardClasses`,
+ * the same 150 px image and rows). Its differences are a stack look (a second outline behind it, offset toward the
+ * inline end) and a footer badge with only the unit count, "3 شقق"; the lowest price stays in the card body.
+ * Collapsed until the user opens it; the unit rows then show below the card in place. Hovering it highlights the
+ * building pin.
  */
 export function BuildingCard({ item, filters, q, currencyDecimals, active }: { item: ListingCard; filters: SearchFilters; q: string | undefined; currencyDecimals: number; active: boolean }) {
   const t = useT();
@@ -145,47 +146,44 @@ export function BuildingCard({ item, filters, q, currencyDecimals, active }: { i
   const toggleExpanded = useMapUi((s) => s.toggleExpanded);
   const result = useBuildingUnits(open ? b.groupId : null, filters, q);
   const setHoveredGroup = useMapUi((s) => s.setHoveredGroup);
-  const title = t("building.cardTitle", { units: buildingCount(t, b.count, b.unitTypes) });
+  const count = buildingCount(t, b.count, b.unitTypes);
+  const title = t("building.cardTitle", { units: count });
   return (
     <div data-building-card className="relative isolate">
       {/* The stack layer: the card's own box shifted a few pixels toward the inline end and down (logical: it mirrors in /ar). */}
-      <span aria-hidden="true" data-building-stack className="absolute -bottom-1.5 -end-1.5 start-1.5 top-1.5 -z-10 rounded-xl border border-border bg-card" />
-      <article
-        data-group-id={b.groupId}
-        onMouseEnter={() => setHoveredGroup(b.groupId)}
-        onMouseLeave={() => setHoveredGroup(null)}
-        className={`group relative flex flex-col overflow-hidden rounded-xl border bg-card shadow-card transition duration-200 hover:shadow-card-hover ${active ? "border-primary-text ring-1 ring-primary-text" : "border-border"}`}
-      >
-        <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-surface">
+      <span aria-hidden="true" data-building-stack className={`absolute -bottom-1.5 -end-1.5 start-1.5 top-1.5 -z-10 rounded-aq-lg border border-border bg-card`} />
+      <article data-group-id={b.groupId} onMouseEnter={() => setHoveredGroup(b.groupId)} onMouseLeave={() => setHoveredGroup(null)} className={propertyCardClasses(active)}>
+        <div className={`${CARD_IMAGE} bg-surface`}>
           {b.thumbnailUrl ? (
             <img src={b.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
           ) : (
             <div className="flex size-full items-center justify-center text-muted">
-              <Building2 aria-hidden="true" className="size-14" strokeWidth={1.5} />
+              <Building2 aria-hidden="true" className="size-10" strokeWidth={1.5} />
             </div>
           )}
-          <span className="absolute end-2 top-2 flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs font-semibold text-foreground shadow-sm">
-            <Building2 aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
-            {buildingPinLabel(t, b.count, b.unitTypes, b.minPrice, b.rentPeriod)}
-          </span>
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-1 p-3">
-          <p className="text-lg font-bold text-foreground tabular-nums">{b.minPrice !== null ? t("building.from", { price: shortPrice(b.minPrice, b.rentPeriod, t) }) : "\u00a0"}</p>
-          <h3 className="line-clamp-2 text-sm font-semibold">{title}</h3>
-          <p className="truncate text-xs text-muted">{item.areaName ?? "\u00a0"}</p>
+        <div className={CARD_BODY}>
+          <p className={CARD_PRICE}>{b.minPrice !== null ? t("building.from", { price: shortPrice(b.minPrice, b.rentPeriod, t) }) : "\u00a0"}</p>
+          <h3 className={CARD_TITLE}>{title}</h3>
+          <p className={CARD_META}>{item.areaName ?? "\u00a0"}</p>
           <button
             type="button"
             aria-expanded={open}
             onClick={() => toggleExpanded(b.groupId)}
-            className="mt-1 flex items-center gap-1 self-start rounded text-xs font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={`flex items-center gap-1 self-start rounded-aq-xs text-xs font-medium text-primary-text hover:underline ${FOCUS_RING}`}
           >
             {open ? <ChevronUp aria-hidden="true" className="size-4" /> : <ChevronDown aria-hidden="true" className="size-4" />}
             {open ? t("building.hideUnits") : t("building.showUnits")}
           </button>
+          <div className={CARD_FOOTER}>
+            <Badge icon={Building2}>
+              {count}
+            </Badge>
+          </div>
         </div>
       </article>
       {open && (
-        <div data-building-units-panel className="mt-3 flex flex-col rounded-xl border border-border bg-card p-1">
+        <div data-building-units-panel className="mt-3 flex flex-col rounded-aq-lg border border-border bg-card p-1">
           <UnitsBody result={result} currencyDecimals={currencyDecimals} />
         </div>
       )}
