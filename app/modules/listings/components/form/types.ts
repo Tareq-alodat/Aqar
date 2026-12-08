@@ -1,3 +1,4 @@
+import { buttonClasses, inputClasses } from "~/kernel";
 import type { AreaSummary } from "~/modules/search/shared";
 import type { ReturnField } from "~/kernel/shared";
 import type { DraftView, LngLat, SubmitRequirements, WizardStep } from "~/modules/listings/schemas/listingForm";
@@ -51,10 +52,14 @@ export interface WizardData {
   styles: { dark: string; light: string };
 }
 
-/** Shared control styles (theme tokens; form-control borders in `muted`, CLAUDE.md). */
-export const field = "w-full rounded-lg border border-input-border bg-background px-3 py-2 text-foreground placeholder:text-muted focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring";
+/** Shared control styles: the UI-1a primitives' classes (theme tokens only). */
+export const field = inputClasses(false);
+/** A text input or select, with the error border when its value is invalid. */
+export const fieldClasses = (invalid: boolean, extra?: string) => inputClasses(invalid, extra);
+/** A native select next to the text inputs: the same size and border. */
+export const selectField = inputClasses(false, "cursor-pointer");
+export const textareaField = inputClasses(false, undefined, "area");
 export const card = "rounded-2xl border border-border bg-surface p-4 sm:p-5";
-export const primaryButton = "rounded-lg bg-primary px-4 py-2 font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60";
-export const secondaryButton = "rounded-lg border border-muted px-4 py-2 font-medium hover:bg-card disabled:opacity-60";
-export const choice = (on: boolean) =>
-  `rounded-full border px-3 py-1.5 text-sm transition-colors ${on ? "border-primary bg-primary text-on-primary" : "border-muted/60 bg-background hover:border-foreground"}`;
+/** For links that look like buttons (a real button uses `Button`). */
+export const primaryButton = buttonClasses({ variant: "primary" });
+export const secondaryButton = buttonClasses({ variant: "secondary" });

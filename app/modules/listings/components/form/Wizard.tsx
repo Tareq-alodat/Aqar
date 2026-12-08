@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRevalidator, useSearchParams } from "react-router";
-import { useLocale, useT } from "~/kernel";
+import { Button, useLocale, useT, TextButton } from "~/kernel";
 import { listingPath } from "~/modules/listings/listingUrl";
 import { EDITABLE_LISTING_STATUSES, RETURN_FIELDS } from "~/kernel/shared";
 import { missingForSubmit, WIZARD_STEPS, wizardStepSchema, type DraftView, type WizardStep } from "~/modules/listings/schemas/listingForm";
@@ -56,9 +56,9 @@ export function Wizard({ data }: { data: WizardData }) {
         <div className="flex items-center gap-3">
           <SaveIndicator status={saver.status} />
           {!returned && (
-            <button type="button" onClick={() => void remove()} className="rounded-lg px-3 py-1.5 text-sm text-error-text hover:bg-card">
+            <TextButton tone="danger" onClick={() => void remove()}>
               {t("wizard.deleteDraft")}
-            </button>
+            </TextButton>
           )}
         </div>
       </header>
@@ -73,9 +73,9 @@ export function Wizard({ data }: { data: WizardData }) {
           <ul className="mt-1 flex flex-wrap gap-2">
             {returned.fields.map((f) => (
               <li key={f}>
-                <button type="button" onClick={() => void go(RETURN_FIELDS[f])} className="rounded-full border border-muted px-3 py-1 text-sm hover:bg-surface">
+                <Button variant="secondary" size="sm" pill onClick={() => void go(RETURN_FIELDS[f])}>
                   {t(`moderation.fields.${f}`)}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -90,6 +90,7 @@ export function Wizard({ data }: { data: WizardData }) {
             const current = s === step;
             return (
               <li key={s}>
+                {/* eslint-disable-next-line aqar/no-raw-button -- a step tile (number, name, flag in a column): a navigation tab, not a labelled button */}
                 <button
                   type="button"
                   onClick={() => void go(s)}
@@ -146,16 +147,14 @@ export function Wizard({ data }: { data: WizardData }) {
 
       <div className="flex justify-between gap-3">
         {index > 0 ? (
-          <button type="button" onClick={() => void go(WIZARD_STEPS[index - 1]!)} className={secondaryButton}>
+          <Button variant="secondary" onClick={() => void go(WIZARD_STEPS[index - 1]!)}>
             {t("wizard.back")}
-          </button>
+          </Button>
         ) : (
           <span />
         )}
         {index < WIZARD_STEPS.length - 1 && (
-          <button type="button" onClick={() => void go(WIZARD_STEPS[index + 1]!)} className={primaryButton}>
-            {t("wizard.next")}
-          </button>
+          <Button onClick={() => void go(WIZARD_STEPS[index + 1]!)}>{t("wizard.next")}</Button>
         )}
       </div>
     </div>

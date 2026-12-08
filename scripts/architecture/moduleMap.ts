@@ -189,6 +189,7 @@ export const TESTS: Record<Area, string[]> = {
     "app/modules/listings/contactDetails.test.ts",
     "app/modules/listings/listingUrl.test.ts",
     "app/modules/listings/propertyTypes.test.ts",
+    "app/modules/listings/components/form/wizardControls.test.ts",
     "app/modules/listings/schemas/address.test.ts",
     "app/modules/listings/schemas/listingForm.test.ts",
     "server/modules/listings/api/listing.db.test.ts",

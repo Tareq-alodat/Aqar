@@ -1,6 +1,6 @@
 import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
-import { card, primaryButton, secondaryButton } from "~/modules/listings";
-import { useLocale, useT } from "~/kernel";
+import { card } from "~/modules/listings";
+import { Button, useLocale, useT } from "~/kernel";
 import { listingPath } from "~/modules/listings/shared";
 import { formatPrice } from "~/kernel";
 import { requireUser } from "~/kernel/index.server";
@@ -93,12 +93,12 @@ export default function PriceProposal() {
         {!open && !result && <p className="mt-4 text-sm font-medium">{t(`proposals.status.${p.status}`)}</p>}
         {open && (
           <Form method="post" className="mt-5 flex flex-wrap gap-3">
-            <button type="submit" name="decision" value="accept" disabled={navigation.state !== "idle"} className={primaryButton}>
+            <Button type="submit" name="decision" value="accept" disabled={navigation.state !== "idle"}>
               {t("proposals.lister.accept")}
-            </button>
-            <button type="submit" name="decision" value="decline" disabled={navigation.state !== "idle"} className={secondaryButton}>
+            </Button>
+            <Button type="submit" variant="secondary" name="decision" value="decline" disabled={navigation.state !== "idle"}>
               {t("proposals.lister.decline")}
-            </button>
+            </Button>
           </Form>
         )}
       </section>

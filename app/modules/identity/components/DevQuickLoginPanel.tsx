@@ -82,6 +82,7 @@ export function DevQuickLoginPanel({ users, next }: { users: QuickLoginUser[]; n
           const line = u.facts.map((f) => factText(t, locale, f)).filter(Boolean).join(" · ");
           return (
             <li key={u.id}>
+              {/* eslint-disable-next-line aqar/no-raw-button -- the development-only quick-login card (name + role in a column); never in the production build */}
               <button
                 type="button"
                 onClick={() => void loginAs(u.id)}

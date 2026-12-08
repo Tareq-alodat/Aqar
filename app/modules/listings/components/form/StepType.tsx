@@ -1,5 +1,6 @@
+import { Check } from "lucide-react";
 import { useState } from "react";
-import { useT } from "~/kernel";
+import { optionCardClasses, useT } from "~/kernel";
 import { LISTING_TYPES, type ListingType, type RentPeriod } from "~/kernel/shared";
 import { type PropertyType } from "~/modules/listings/propertyTypes";
 import { groupOf, possibleRentPeriods, PROPERTY_GROUPS, typeConfig, typesInGroup, type PropertyGroup } from "~/modules/listings/propertyTypes";
@@ -42,10 +43,7 @@ export function TypeChoices({ value, onChange }: { value?: Partial<TypeStep>; on
       });
   };
 
-  const option = (checked: boolean) =>
-    `flex cursor-pointer items-center justify-center rounded-xl border px-3 py-3 text-center text-sm font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${
-      checked ? "border-primary bg-primary text-on-primary" : "border-muted/60 bg-background hover:border-foreground"
-    }`;
+  const option = (checked: boolean) => optionCardClasses(checked);
 
   return (
     <div className="flex flex-col gap-6">
@@ -54,6 +52,7 @@ export function TypeChoices({ value, onChange }: { value?: Partial<TypeStep>; on
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {PROPERTY_GROUPS.map((g) => (
             <label key={g} className={option(group === g)}>
+              {group === g && <Check aria-hidden="true" data-check className="size-4" strokeWidth={1.75} />}
               <input
                 type="radio"
                 name="propertyGroup"
@@ -87,6 +86,7 @@ export function TypeChoices({ value, onChange }: { value?: Partial<TypeStep>; on
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {typesInGroup(g).map((c) => (
                 <label key={c} className={option(propertyType === c)}>
+              {propertyType === c && <Check aria-hidden="true" data-check className="size-4" strokeWidth={1.75} />}
                   <input
                     type="radio"
                     name="propertyType"
@@ -114,6 +114,7 @@ export function TypeChoices({ value, onChange }: { value?: Partial<TypeStep>; on
           <div className="grid grid-cols-3 gap-2">
             {listingTypes.map((l) => (
               <label key={l} className={option(listingType === l)}>
+              {listingType === l && <Check aria-hidden="true" data-check className="size-4" strokeWidth={1.75} />}
                 <input
                   type="radio"
                   name="listingType"
@@ -139,6 +140,7 @@ export function TypeChoices({ value, onChange }: { value?: Partial<TypeStep>; on
           <div className="grid grid-cols-2 gap-2 sm:max-w-md sm:grid-cols-4">
             {rentPeriods.map((r) => (
               <label key={r} className={option(rentPeriod === r)}>
+              {rentPeriod === r && <Check aria-hidden="true" data-check className="size-4" strokeWidth={1.75} />}
                 <input
                   type="radio"
                   name="rentPeriod"

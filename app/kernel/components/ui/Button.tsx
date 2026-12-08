@@ -43,7 +43,7 @@ export function IconButton({ label, size = "md", tone = "default", className, ch
 }
 
 interface TextButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  tone?: "primary" | "muted";
+  tone?: "primary" | "muted" | "danger";
   size?: "sm" | "xs";
 }
 

@@ -75,13 +75,15 @@ export const STATUS_DOT: Record<StatusTone, string> = {
   primary: "bg-primary",
 };
 
-export type InputSize = "md" | "sm" | "pill";
+export type InputSize = "md" | "sm" | "pill" | "area";
 const INPUT_SIZE: Record<InputSize, string> = {
   md: "h-11.5 w-full rounded-aq-md px-3 text-base",
   // Filters and dense forms: 44 px on mobile, 36 px from md; the caller sets the width.
   sm: "h-11 rounded-aq-md px-2.5 text-sm md:h-9",
   // The search box: a pill, 44 px on mobile, 40 px from md.
   pill: "h-11 w-full rounded-full px-3 text-sm md:h-10",
+  // A textarea: the same border and radius, as tall as its rows.
+  area: "min-h-24 w-full rounded-aq-md px-3 py-2 text-base",
 };
 
 /** Text input (46 px, radius 12, 1.5 px `input-border`; `ring` border and a 3 px halo at 28 % on focus). `sm` and `pill` are the compact sizes. */
@@ -117,13 +119,23 @@ export function iconButtonClasses({ size = "md", tone = "default", className }: 
   );
 }
 
+/** A big radio/checkbox choice (a card the whole label is): selected = tint + check (the caller adds the check), never colour alone. */
+export function optionCardClasses(selected: boolean, className?: string): string {
+  return cx(
+    "flex min-h-11 cursor-pointer select-none items-center justify-center gap-1.5 rounded-aq-md border px-3 py-2 text-center text-sm font-medium transition-colors duration-150 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+    selected ? "border-primary bg-primary-tint text-primary-text" : "border-input-border bg-card text-foreground hover:bg-surface",
+    className,
+  );
+}
+
 /** A button that reads as a text link ("Reset", "Show the units", a breadcrumb part). */
-export function textButtonClasses({ tone = "primary", size = "sm", className }: { tone?: "primary" | "muted"; size?: "sm" | "xs"; className?: string } = {}): string {
+const TEXT_BUTTON_TONE = { primary: "text-primary-text", muted: "text-muted hover:text-primary-text", danger: "text-error-text" } as const;
+export function textButtonClasses({ tone = "primary", size = "sm", className }: { tone?: "primary" | "muted" | "danger"; size?: "sm" | "xs"; className?: string } = {}): string {
   return cx(
     "inline-flex items-center gap-1 rounded-aq-xs font-medium hover:underline",
     size === "xs" ? "text-xs" : "text-sm",
     FOCUS_RING,
-    tone === "primary" ? "text-primary-text" : "text-muted hover:text-primary-text",
+    TEXT_BUTTON_TONE[tone],
     className,
   );
 }

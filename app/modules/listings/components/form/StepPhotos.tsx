@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { useT } from "~/kernel";
+import { Button, IconButton, TextButton, useT } from "~/kernel";
 import { MAX_PHOTOS, MAX_UPLOAD_BYTES } from "~/kernel/shared";
 import { photosRequired, type DraftView } from "~/modules/listings/schemas/listingForm";
 import { ApiError, deleteImage, reorderImages, resizeForUpload, uploadImage } from "./api";
-import { card, secondaryButton } from "./types";
+import { card } from "./types";
 
 type Images = DraftView["images"];
 
@@ -152,9 +152,9 @@ export function StepPhotos({ draft, onImages, api = LISTER_API }: { draft: Draft
         }}
       />
       {api.uploadImage && (
-        <button type="button" className={secondaryButton} disabled={!!uploading || images.length >= MAX_PHOTOS} onClick={() => inputRef.current?.click()}>
+        <Button variant="secondary" disabled={!!uploading || images.length >= MAX_PHOTOS} onClick={() => inputRef.current?.click()}>
           {t("wizard.photos.add")}
-        </button>
+        </Button>
       )}
 
       <div aria-live="polite" className="mt-3">
@@ -189,16 +189,16 @@ export function StepPhotos({ draft, onImages, api = LISTER_API }: { draft: Draft
               </div>
               <div className="flex items-center justify-between gap-1 p-1.5">
                 <div className="flex gap-1">
-                  <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`${t("wizard.photos.moveEarlier")} — ${t("wizard.photos.photo", { n: i + 1 })}`} className="rounded-md px-2 py-1 text-sm hover:bg-background disabled:opacity-40">
+                  <IconButton onClick={() => move(i, -1)} disabled={i === 0} label={`${t("wizard.photos.moveEarlier")} — ${t("wizard.photos.photo", { n: i + 1 })}`}>
                     <Arrow back />
-                  </button>
-                  <button type="button" onClick={() => move(i, 1)} disabled={i === images.length - 1} aria-label={`${t("wizard.photos.moveLater")} — ${t("wizard.photos.photo", { n: i + 1 })}`} className="rounded-md px-2 py-1 text-sm hover:bg-background disabled:opacity-40">
+                  </IconButton>
+                  <IconButton onClick={() => move(i, 1)} disabled={i === images.length - 1} label={`${t("wizard.photos.moveLater")} — ${t("wizard.photos.photo", { n: i + 1 })}`}>
                     <Arrow />
-                  </button>
+                  </IconButton>
                 </div>
-                <button type="button" onClick={() => void remove(img.id)} aria-label={`${t("wizard.photos.delete")} — ${t("wizard.photos.photo", { n: i + 1 })}`} className="rounded-md px-2 py-1 text-sm text-error-text hover:bg-background">
+                <TextButton tone="danger" onClick={() => void remove(img.id)} aria-label={`${t("wizard.photos.delete")} — ${t("wizard.photos.photo", { n: i + 1 })}`}>
                   {t("wizard.photos.delete")}
-                </button>
+                </TextButton>
               </div>
             </li>
           ))}
