@@ -237,3 +237,24 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* MapLibre's own controls (zoom, attribution) follow the dark theme (UI-2b): its stylesheet is light only. */
+.dark .maplibregl-ctrl-group {
+  background-color: var(--color-card);
+}
+.dark .maplibregl-ctrl-group button + button {
+  border-top-color: var(--color-border);
+}
+.dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+.dark .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background-color: color-mix(in srgb, var(--color-card) 85%, transparent);
+  color: var(--color-muted);
+}
+.dark .maplibregl-ctrl-attrib a {
+  color: var(--color-muted);
+}
+.dark .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}

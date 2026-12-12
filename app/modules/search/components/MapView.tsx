@@ -62,6 +62,8 @@ export interface MapViewProps {
   onBuildingClick(groupId: string): void;
   onBuildingHover(groupId: string | null): void;
   onDrawFinish(ring: LngLatPair[]): void;
+  /** Basemap tiles failed to load (design State-Error: "some map tiles did not load"). */
+  onTileError?(): void;
 }
 
 const SRC_POINTS = `${OWN}points`;
@@ -403,6 +405,16 @@ export default function MapView(props: MapViewProps) {
       sync();
       loadOutlines();
       showSelected();
+    });
+    // A basemap tile that failed (not our own GeoJSON sources): tell the page once a minute at most.
+    let lastTileError = 0;
+    map.on("error", (ev) => {
+      const e = ev as unknown as { sourceId?: string; tile?: unknown };
+      if (!e.tile || !e.sourceId || e.sourceId.startsWith(OWN)) return;
+      const now = Date.now();
+      if (now - lastTileError < 60_000) return;
+      lastTileError = now;
+      latest.current.onTileError?.();
     });
     map.on("moveend", () => {
       // Which pins get a label depends on the view (nearest the centre first).

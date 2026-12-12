@@ -1,7 +1,7 @@
-import { X } from "lucide-react";
-import { useEffect, useId } from "react";
+import { RefreshCw, SearchX, ShieldCheck, TriangleAlert } from "lucide-react";
+import { useEffect, useId, type ReactNode } from "react";
 import { ListingCard } from "~/modules/listings";
-import { Button, PropertyCardSkeleton, TextButton, useT } from "~/kernel";
+import { Button, PropertyCardSkeleton, selectClasses, TextButton, useT } from "~/kernel";
 import { SORTS, type NarrowingFilter, type Sort } from "~/modules/search/schemas/mapSearch";
 import { useMapUi } from "~/modules/search/mapUiStore";
 import type { SearchFilters } from "~/modules/search/schemas/mapSearch";
@@ -31,6 +31,8 @@ interface ResultsListProps {
   onClearAll(): void;
   onSort(sort: Sort): void;
   onPage(page: number): void;
+  /** Desktop: the address path of the area in view, above the count (SPEC §14.10: the province as a breadcrumb). */
+  breadcrumb?: ReactNode;
 }
 
 /** Result list (desktop side panel and mobile bottom sheet). */
@@ -52,8 +54,15 @@ export function ResultsList({
   onClearAll,
   onSort,
   onPage,
+  breadcrumb,
 }: ResultsListProps) {
   const t = useT();
+  const neutralNote = (className: string) => (
+    <p data-neutral-note className={`flex items-center gap-2 rounded-aq-md border border-dashed border-border px-3 py-2 text-xs text-muted ${className}`}>
+      <ShieldCheck aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+      <span>{t("map.neutralNote")}</span>
+    </p>
+  );
   const hoveredId = useMapUi((s) => s.hoveredId);
   const selectedId = useMapUi((s) => s.selectedId);
   const setHovered = useMapUi((s) => s.setHovered);
@@ -83,36 +92,39 @@ export function ResultsList({
 
   return (
     <section aria-labelledby="results-heading" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-        <div>
-          <h1 id="results-heading" className="text-base font-semibold">
-            {t("map.listHeading")}
-          </h1>
-          <p className="text-sm text-muted" aria-live="polite">
-            {error ? t("list.loadError") : t(searching ? "map.resultsCountSearch" : "map.resultsCount", { count: total })}
-          </p>
+      {/* The head: the count and the sort first (the mobile sheet's peek shows only this row), then the path and the
+          calm "no paid ranking" line. */}
+      <div className="flex flex-col gap-2 px-4 pb-3 pt-1 lg:pt-4">
+        {breadcrumb && <div className="order-first">{breadcrumb}</div>}
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 id="results-heading" className="sr-only">
+              {t("map.listHeading")}
+            </h1>
+            {/* On an error the card below says what failed; the count stays for screen readers only. */}
+            <p className={`truncate text-base font-bold tabular-nums lg:text-lg ${error ? "sr-only" : ""}`} aria-live="polite" data-results-count>
+              {error ? t("list.loadError") : t(searching ? "map.resultsCountSearch" : "map.resultsCount", { count: total })}
+            </p>
+          </div>
+          <label htmlFor={sortId} className="flex shrink-0 items-center gap-2 text-sm">
+            <span className="sr-only">{t("list.sort")}</span>
+            <select id={sortId} name="sort" value={sort} onChange={(e) => onSort(e.target.value as Sort)} className={selectClasses("w-36 lg:w-44")}>
+              {SORTS.filter((s) => hasQuery || s !== "relevance").map((s) => (
+                <option key={s} value={s}>
+                  {t(`list.sorts.${s}`)}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
-        <label htmlFor={sortId} className="flex items-center gap-2 text-sm">
-          <span className="text-muted">{t("list.sort")}</span>
-          <select
-            id={sortId}
-            name="sort"
-            value={sort}
-            onChange={(e) => onSort(e.target.value as Sort)}
-            className="rounded-lg border border-input-border bg-card px-2 py-1.5 text-sm"
-          >
-            {SORTS.filter((s) => hasQuery || s !== "relevance").map((s) => (
-              <option key={s} value={s}>
-                {t(`list.sorts.${s}`)}
-              </option>
-            ))}
-          </select>
-        </label>
+        {/* Neutrality (SPEC §14.4): one calm line, no badge or banner. Below lg it opens the list instead, so the sheet's peek shows only the count and sort. */}
+        {neutralNote("max-lg:hidden")}
       </div>
 
-      {truncated && <p className="mx-4 mt-3 rounded-lg bg-card px-3 py-2 text-xs text-muted">{t("map.truncated")}</p>}
+      {truncated && <p className="mx-4 mb-1 rounded-aq-md bg-card px-3 py-2 text-xs text-muted">{t("map.truncated")}</p>}
 
-      <div className={`flex-1 overflow-y-auto px-4 py-3 transition-opacity ${loading ? "opacity-60" : ""}`} aria-busy={loading || undefined}>
+      <div data-list-scroll className={`flex-1 overflow-y-auto px-4 pb-3 pt-1 transition-opacity ${loading ? "opacity-60" : ""}`} aria-busy={loading || undefined}>
+        {neutralNote("mb-3 lg:hidden")}
         {loading && <p className="sr-only">{t("list.loading")}</p>}
         {loading && !error && listings.items.length === 0 ? (
           <ul className="grid grid-cols-1 gap-3">
@@ -123,42 +135,54 @@ export function ResultsList({
             ))}
           </ul>
         ) : error ? (
-          <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center text-sm">
-            <p className="text-error-text">{t("list.loadError")}</p>
-            <Button size="sm" onClick={onRetry}>
-              {t("list.retry")}
-            </Button>
+          // The error state (design State-Error): what failed, that the search is kept, and a retry; skeletons below.
+          <div className="flex flex-col gap-3">
+            <div role="alert" data-list-error className="flex gap-3 rounded-aq-lg border border-error bg-card p-4">
+              <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-error-text" strokeWidth={1.75} />
+              <div className="flex min-w-0 flex-col gap-1">
+                <p className="font-semibold">{t("list.errorTitle")}</p>
+                <p className="text-sm text-muted">{t("list.errorHint")}</p>
+                <Button size="sm" onClick={onRetry} className="mt-2 self-start">
+                  <RefreshCw aria-hidden="true" className="size-4" strokeWidth={1.75} />
+                  {t("list.retry")}
+                </Button>
+              </div>
+            </div>
+            {[0, 1].map((i) => (
+              <PropertyCardSkeleton key={i} />
+            ))}
           </div>
         ) : listings.items.length === 0 ? (
-          narrowing.length > 0 ? (
-            // Filters narrow the results: name them (zooming out would not help a "near me" or area search).
-            <div data-testid="empty-filtered" className="flex flex-col items-center gap-3 py-10 text-center text-sm">
-              <p className="text-muted">{t("list.emptyFiltered")}</p>
-              <ul className="flex flex-wrap justify-center gap-2">
-                {narrowing.map((key) => (
-                  <li key={key}>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      pill
-                      data-filter={key}
-                      onClick={() => onRemoveFilter(key)}
-                      aria-label={t("list.removeFilter", { filter: t(`list.narrowing.${key}`) })}
-                    >
-                      {t(`list.narrowing.${key}`)}
-                      <X aria-hidden="true" className="size-3.5" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-              <TextButton onClick={onClearAll} className="font-semibold">
-                {t("list.clearAll")}
-              </TextButton>
-            </div>
-          ) : (
-            // Only the map view limits the results.
-            <p className="py-10 text-center text-sm text-muted">{t("list.empty")}</p>
-          )
+          <div className="flex flex-col items-center gap-2 py-8 text-center">
+            <span aria-hidden="true" className="mb-2 flex size-16 items-center justify-center rounded-full bg-primary-tint text-primary-text">
+              <SearchX className="size-7" strokeWidth={1.75} />
+            </span>
+            <p className="text-lg font-semibold">{t("list.emptyTitle")}</p>
+            {narrowing.length > 0 ? (
+              // Filters narrow the results: name them, each removable (zooming out would not help a "near me" or area search).
+              <div data-testid="empty-filtered" className="flex w-full flex-col gap-3">
+                <p className="text-sm text-muted">{t("list.emptyFiltered")}</p>
+                <ul className="flex flex-col gap-2 text-start">
+                  {narrowing.map((key) => (
+                    <li key={key} className="flex items-center justify-between gap-3 rounded-aq-md border border-border bg-card px-3 py-2">
+                      <span data-filter={key} className="rounded-full border border-primary bg-primary-tint px-3 py-1 text-sm font-semibold text-primary-text">
+                        {t(`list.narrowing.${key}`)}
+                      </span>
+                      <TextButton onClick={() => onRemoveFilter(key)} aria-label={t("list.removeFilter", { filter: t(`list.narrowing.${key}`) })}>
+                        {t("list.remove")}
+                      </TextButton>
+                    </li>
+                  ))}
+                </ul>
+                <Button onClick={onClearAll} className="w-full">
+                  {t("list.clearAll")}
+                </Button>
+              </div>
+            ) : (
+              // Only the map view limits the results.
+              <p className="text-sm text-muted">{t("list.empty")}</p>
+            )}
+          </div>
         ) : (
           <ul className="grid grid-cols-1 gap-3">
             {listings.items.map((item) => (

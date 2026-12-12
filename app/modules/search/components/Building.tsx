@@ -11,7 +11,8 @@ import type { BuildingUnit, BuildingView, ListingCard } from "./types";
 
 /**
  * Buildings on the map page (SPEC §4.3, §5.4): the preview a building pin opens, and the building card of the
- * results list that expands to the same unit rows. Functional now; UI-2 restyles it (§14.10).
+ * results list that expands to the same unit rows, styled to the design in UI-2 (§14.10): the preview is the map's
+ * one preview card for a building (radius 16, the building glyph in a tinted tile), the card is the property card.
  */
 
 /** Fixed glyphs per listing type (SPEC §14.3): the type is never shown by colour alone. */
@@ -60,7 +61,7 @@ function UnitRows({ units, currencyDecimals }: { units: BuildingUnit[]; currency
           <li key={u.id}>
             <Link
               to={`/${locale}/property/${u.id}${u.slug ? `-${u.slug}` : ""}`}
-              className="flex items-center gap-3 rounded-lg px-2 py-2 outline-none transition-colors duration-150 hover:bg-surface focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-11 items-center gap-3 rounded-aq-sm px-2 py-2 outline-none transition-colors duration-150 hover:bg-surface focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-medium">{facts.join(" · ")}</span>
@@ -109,11 +110,13 @@ export function BuildingPreview({ filters, q, currencyDecimals }: { filters: Sea
     <section
       aria-labelledby="building-preview-title"
       data-building-preview={groupId}
-      className="pointer-events-auto flex max-h-[50vh] w-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-lg lg:max-h-[60vh] lg:w-96"
+      className="pointer-events-auto flex max-h-[50vh] w-full flex-col overflow-hidden rounded-aq-lg border border-border bg-card shadow-lg lg:max-h-[60vh] lg:w-[30rem]"
     >
-      <header className="flex items-start gap-2 border-b border-border px-3 py-2.5">
-        <Building2 aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted" strokeWidth={1.75} />
-        <h2 id="building-preview-title" className="min-w-0 flex-1 text-sm font-semibold">
+      <header className="flex items-center gap-3 border-b border-border p-3">
+        <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-aq-md bg-primary-tint text-primary-text">
+          <Building2 className="size-5" strokeWidth={1.75} />
+        </span>
+        <h2 id="building-preview-title" className="min-w-0 flex-1 text-base font-semibold">
           {v ? (v.areaName ? t("building.previewTitle", { area: v.areaName, units }) : t("building.previewTitleNoArea", { units })) : t("building.loading")}
         </h2>
         <IconButton onClick={() => useMapUi.getState().selectGroup(null)} label={t("building.close")}>

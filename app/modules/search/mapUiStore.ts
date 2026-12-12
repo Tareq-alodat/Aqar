@@ -8,7 +8,7 @@ import { addSeen, loadSeen, saveSeen } from "./components/seenListings";
  */
 
 export type SheetSnap = "peek" | "half" | "full";
-export type NoticeKind = "rate_limited" | "load_error" | "draw_invalid" | "geo_denied" | "geo_unavailable" | "near_cleared_by_area" | "area_cleared_by_near";
+export type NoticeKind = "rate_limited" | "load_error" | "draw_invalid" | "geo_denied" | "geo_unavailable" | "near_cleared_by_area" | "area_cleared_by_near" | "tiles_failed";
 
 interface MapUiState {
   hoveredId: number | null;
