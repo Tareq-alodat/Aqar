@@ -8,7 +8,7 @@ The second of three UI-2 PRs (SPEC §14.10). The search, the URL and the API are
 - **Preview card:** opening a pin shows the preview card over the map at every width (on mobile, above the sheet). The building preview uses the same place and the design's look: a building tile, unit rows of at least 44 px, and ink prices.
 - **Mobile sheet** (§14.3): peek 96 px, half 352 px, full. A 280 ms spring with less than 4 % overshoot, off under reduced motion. At peek and half, a drag anywhere on the sheet moves it and the list doesn't scroll. At full only the handle drags. Tapping the handle cycles the snap points.
 - **States:** a thin progress line under the bar while a search runs (it never loops). When the view has no listings, a card on the map offers "Expand the map" (it zooms out). When the list fails, an error card with Retry. When filters leave nothing, the empty list shows each active filter with its own Remove, plus Clear all. A notice (at most once a minute) appears when the basemap tiles fail to load.
-- MapLibre's zoom buttons and attribution follow the dark theme. The listing type badge on cards no longer wraps on narrow screens.
+- MapLibre's zoom buttons and attribution follow the dark theme. The listing type badge on cards no longer wraps on narrow screens; a badge keeps its icon and truncates its label instead. At peek the list under the sheet is hidden, so only the count and sort show.
 - `Chip` gains `expanded` (a disclosure chip with `aria-expanded` and a chevron).
 
 ### Known gaps

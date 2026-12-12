@@ -6,8 +6,8 @@ import { badgeClasses, cx, STATUS_DOT, type BadgeTone, type StatusTone } from ".
 export function Badge({ tone = "neutral", icon: Icon, className, children }: { tone?: BadgeTone; icon?: LucideIcon; className?: string; children?: ReactNode }) {
   return (
     <span className={badgeClasses(tone, className)}>
-      {Icon && <Icon aria-hidden="true" className="size-3.5" strokeWidth={1.75} />}
-      {children}
+      {Icon && <Icon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.75} />}
+      <span className="min-w-0 truncate">{children}</span>
     </span>
   );
 }

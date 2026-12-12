@@ -86,7 +86,7 @@ export function BottomSheet({ children }: { children: ReactNode }) {
       >
         <span aria-hidden="true" className="h-1 w-10 rounded-full bg-muted/50" />
       </button>
-      <div className={`flex min-h-0 flex-1 flex-col ${full ? "" : "overflow-hidden [&_[data-list-scroll]]:overflow-hidden"}`}>{children}</div>
+      <div className={`flex min-h-0 flex-1 flex-col ${full ? "" : "overflow-hidden [&_[data-list-scroll]]:overflow-hidden"} ${snap === "peek" ? "[&_[data-list-scroll]]:invisible" : ""}`}>{children}</div>
     </div>
   );
 }
