@@ -9,6 +9,7 @@ import { fetchListings, fetchPathAt, fetchPoints, HttpError, RateLimitedError, t
 import { createPathLoader } from "./areaPathLoader";
 import { canReuse, countInView, countUnits, padBBox, pinsDisagree, pinsToDraw, roundBBox, searchBBoxAfterMove, type PointsCacheEntry } from "./pointsCache";
 import { buildingPinLabel, buildingStyle } from "./buildingLabel";
+import { featureKey } from "./pinLabels";
 import { isBuildingPoint, type AreaSummary, type ListingsPage, type MapPoints, type ViewChange } from "./types";
 
 const DEBOUNCE_MS = 300;
@@ -266,10 +267,16 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
         if (isBuildingPoint(p)) {
           return {
             ...f,
-            properties: { ...p, units: p.count, style: buildingStyle(p.listing_types), label: buildingPinLabel(t, p.count, p.unit_types, p.min_price, p.rent_period) },
+            properties: {
+              ...p,
+              key: featureKey(f),
+              units: p.count,
+              style: buildingStyle(p.listing_types),
+              label: buildingPinLabel(t, p.count, p.unit_types, p.min_price, p.rent_period),
+            },
           };
         }
-        return { ...f, properties: { ...p, units: 1, label: shortPrice(p.price, p.rent_period, t) } };
+        return { ...f, properties: { ...p, key: featureKey(f), units: 1, label: shortPrice(p.price, p.rent_period, t) } };
       }),
     }),
     [cache, scope, searchBBox, t],

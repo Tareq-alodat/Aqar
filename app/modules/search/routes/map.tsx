@@ -87,6 +87,7 @@ export default function MapPage() {
   const selectedId = useMapUi((s) => s.selectedId);
   const hoveredGroupId = useMapUi((s) => s.hoveredGroupId);
   const selectedGroupId = useMapUi((s) => s.selectedGroupId);
+  const seenIds = useMapUi((s) => s.seen);
   const drawing = useMapUi((s) => s.drawing);
   const fit = useMapUi((s) => s.fit);
   const filtersOpen = useMapUi((s) => s.filtersOpen);
@@ -132,6 +133,8 @@ export default function MapPage() {
     () => true,
     () => false,
   );
+  // Visited pins: read from this browser after hydration (the server knows nothing of them).
+  useEffect(() => useMapUi.getState().loadSeen(), []);
 
   // The area of a search-box jump (SPEC §5.6) and what the view-change callback needs to drop it. The callback is
   // created once, so it reads the latest values from here.
@@ -406,6 +409,7 @@ export default function MapPage() {
                 padding={mapPadding}
                 selectedArea={selectedArea.area ? { id: selectedArea.area.id, level: selectedArea.area.level } : null}
                 activeId={hoveredId ?? selectedId}
+                seenIds={seenIds}
                 activeGroupId={hoveredGroupId ?? selectedGroupId}
                 drawing={drawing}
                 fit={fit}

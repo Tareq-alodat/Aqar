@@ -36,6 +36,8 @@ export interface ListingPointProperties {
   group_id?: string;
   /** Pin text, added on the client ("85K", "450/mo"). */
   label?: string;
+  /** `l:<id>`: which pins get a label (pinLabels.ts). Added on the client. */
+  key?: string;
   /** Listings this feature stands for (1), summed by the clusters. Added on the client. */
   units?: number;
 }
@@ -51,6 +53,8 @@ export interface BuildingPointProperties {
   rent_period: RentPeriod | null;
   /** Pin text, added on the client ("3 شقق · من 85K"). */
   label?: string;
+  /** `b:<group id>`: which pins get a label (pinLabels.ts). Added on the client. */
+  key?: string;
   /** = count, summed by the clusters. Added on the client. */
   units?: number;
   /** Pin style: the listing type when all matching units share it, else neutral. Added on the client. */

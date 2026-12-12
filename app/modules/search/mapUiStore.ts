@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { BBox } from "~/kernel/shared";
+import { addSeen, loadSeen, saveSeen } from "./components/seenListings";
 
 /**
  * Client-only UI state of the map page (SPEC §1: Zustand). Search state
@@ -24,6 +25,10 @@ interface MapUiState {
   notice: NoticeKind | null;
   /** Bounds to fit the map to; `key` changes on every request. */
   fit: { bbox: BBox; key: number } | undefined;
+  /** Listings opened on the map in this browser (their pins fade, SPEC §14.3); empty until `loadSeen` runs. */
+  seen: number[];
+  /** Reads the visited listings from localStorage (after hydration, so the first render matches the server's). */
+  loadSeen(): void;
   setHovered(id: number | null): void;
   select(id: number | null): void;
   setHoveredGroup(id: string | null): void;
@@ -53,8 +58,17 @@ export const useMapUi = create<MapUiState>((set) => ({
   filtersOpen: false,
   notice: null,
   fit: undefined,
+  seen: [],
+  loadSeen: () => set({ seen: loadSeen() }),
   setHovered: (hoveredId) => set({ hoveredId }),
-  select: (selectedId) => set(selectedId === null ? { selectedId } : { selectedId, selectedGroupId: null }),
+  select: (selectedId) =>
+    set((s) => {
+      if (selectedId === null) return { selectedId };
+      // Opening a listing marks its pin as visited.
+      const seen = addSeen(s.seen, selectedId);
+      saveSeen(seen);
+      return { selectedId, selectedGroupId: null, seen };
+    }),
   setHoveredGroup: (hoveredGroupId) => set({ hoveredGroupId }),
   selectGroup: (selectedGroupId) => set(selectedGroupId === null ? { selectedGroupId } : { selectedGroupId, selectedId: null }),
   toggleExpanded: (id) => set((s) => ({ expandedGroupId: s.expandedGroupId === id ? null : id })),
