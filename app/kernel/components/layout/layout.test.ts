@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { MAP_ROUTE_ID } from "~/kernel/hooks/useOnMap";
 import { HEADER_ICON_CONTROL, HEADER_TEXT_CONTROL } from "./headerStyles";
 import { navItemClasses } from "./MobileNav";
+import { STAGING_BANNER_HEIGHT, STAGING_BANNER_VAR } from "./StagingBanner";
 
 /**
  * The shell (SPEC §14.7, UI-1b): header, user menu, bottom nav, footer and the staging banner. Touch targets,
@@ -48,6 +49,53 @@ describe("touch targets: 44 px on mobile, 36 px from md (SPEC §14.3)", () => {
   it("the current bottom-nav item is bold as well as coloured", () => {
     expect(navItemClasses(true)).toContain("font-semibold text-primary-text");
     expect(navItemClasses(false)).not.toContain("font-semibold");
+  });
+});
+
+describe("the phone header (SPEC §14.7, UI-1d)", () => {
+  it("below md holds only the lockup, the bell and one menu; the rest is in the menu or from md", () => {
+    const header = code("Header.tsx");
+    // The phone cluster is `md:hidden`: the bell (signed in) and the menu, nothing else.
+    const phone = /<div className="[^"]*md:hidden">([\s\S]*?)<\/div>/.exec(header)?.[1] ?? "";
+    expect(phone).toContain("NotificationsLink");
+    expect(phone).toContain("<HeaderMenu");
+    expect(phone).not.toMatch(/data-header-add|ThemeToggle|data-header-language|UserMenu|LayoutDashboard/);
+    // Everything else is in the desktop nav, hidden below md.
+    expect(header).toMatch(/<nav className="hidden[^"]*md:flex">/);
+    expect(header).toMatch(/<nav[\s\S]*data-header-add[\s\S]*data-header-language[\s\S]*<ThemeToggle \/>[\s\S]*<UserMenu/);
+  });
+
+  it("the menu holds the language and theme switches, the back office, the account links and log in / out", () => {
+    const menu = code("HeaderMenu.tsx");
+    for (const part of ["data-menu-language", 'ThemeToggle variant="menu"', "data-menu-backoffice", "data-menu-login", "data-menu-logout", "account/agent-application", "auth.signedInAs"]) {
+      expect(menu, part).toContain(part);
+    }
+    // Add listing is a plain menu row, never the amber button, and not on the map page (its bottom nav has Add).
+    expect(menu).toMatch(/canAdd && !onMap[\s\S]*data-menu-add/);
+  });
+
+  it("the lockup shows the full wordmark at every width (no mark-only breakpoint)", () => {
+    expect(code("Brand.tsx")).not.toMatch(/max-\[\d+px\]:hidden/);
+  });
+
+  it("the header stacks above the page (its menu panel must not go under the map's overlays and bottom nav)", () => {
+    expect(code("Header.tsx")).toMatch(/sticky top-0 z-40/);
+  });
+});
+
+describe("the staging banner (docs/deploy/staging.md)", () => {
+  it("is a strip in the normal flow, not an overlay: it cannot cover the header", () => {
+    const banner = code("StagingBanner.tsx");
+    expect(banner).not.toMatch(/\b(?:fixed|absolute|sticky|inset-|z-\[?\d)/);
+    expect(banner).toContain("h-6");
+    expect(STAGING_BANNER_HEIGHT).toBe("1.5rem");
+  });
+
+  it("the layouts that fill the viewport subtract its height (the variable the body sets on staging)", () => {
+    expect(readFileSync(path.join(ROOT, "app/root.tsx"), "utf8")).toContain(`[${STAGING_BANNER_VAR}:${STAGING_BANNER_HEIGHT}]`);
+    for (const f of ["app/routes/lang.tsx", "app/modules/search/routes/map.tsx", "app/root.tsx"]) {
+      expect(readFileSync(path.join(ROOT, f), "utf8"), f).toContain(`var(${STAGING_BANNER_VAR},0rem)`);
+    }
   });
 });
 

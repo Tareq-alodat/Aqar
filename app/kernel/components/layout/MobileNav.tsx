@@ -22,7 +22,7 @@ function NavLink({ to, icon: Icon, active, children }: { to: string; icon: Lucid
 
 /**
  * Mobile bottom navigation (SPEC §5.1, §14.3). Phase 1 so far: Map, Add (milestone 6) and the account link; Saved and
- * Profile join with milestone 8. Below lg only; the map page has it, the header drops its Add and login there.
+ * Profile join with milestone 8. Below lg only; the map page has it, and its phone header menu drops Add (the desktop header drops Add and login) there.
  */
 export function MobileNav() {
   const t = useT();

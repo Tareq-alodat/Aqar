@@ -8,7 +8,9 @@ import { Badge, StatusDot } from "./Badge";
 import { Button } from "./Button";
 import { Chip, Segmented } from "./Chip";
 import { BADGE_TONE, BUTTON_SIZE, BUTTON_VARIANT, buttonClasses, chipClasses, FOCUS_RING, iconButtonClasses, inputClasses, optionCardClasses, selectClasses, textButtonClasses } from "./classes";
+import { MemoryRouter } from "react-router";
 import { IconButton, TextButton } from "./Button";
+import { Menu, MenuLabel } from "./Menu";
 import { Skeleton } from "./Skeleton";
 import { TextField } from "./TextField";
 
@@ -191,6 +193,23 @@ describe("UI-1d additions: IconButton, TextButton, pill, compact fields", () => 
     expect(out).toContain("focus-visible:ring-2");
     expect(iconButtonClasses({ size: "xs" })).toContain("size-6");
     expect(iconButtonClasses({ tone: "onPrimary" })).toContain("text-on-primary");
+  });
+
+  it("the onHeader tone is white on the navy bar with a white ring (the petrol ring would not reach 3:1 there)", () => {
+    const c = iconButtonClasses({ tone: "onHeader" });
+    expect(c).toContain("text-on-header hover:bg-on-header/10");
+    expect(c).toContain("focus-visible:ring-on-header");
+    expect(c).not.toContain("focus-visible:ring-ring");
+    expect(c).toContain("size-11 md:size-9");
+  });
+
+  it("Menu: one icon button with a name, collapsed, tied to its panel; closed it renders no panel", () => {
+    const out = html(createElement(MemoryRouter, null, createElement(Menu, { label: "Menu", icon: Home, tone: "onHeader", children: createElement(MenuLabel, null, "x") })));
+    expect(out).toContain('aria-label="Menu"');
+    expect(out).toContain('aria-expanded="false"');
+    expect(out).toMatch(/aria-controls="[^"]+"/);
+    expect(out).toContain("size-11 md:size-9");
+    expect(out).not.toContain("<ul");
   });
 
   it("TextButton reads as a link and keeps the ring", () => {

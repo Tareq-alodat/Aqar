@@ -27,14 +27,15 @@ export function Wordmark({ className = "" }: { className?: string }) {
 
 /**
  * Header lockup on the navy bar: the white mark, the wordmark and the Arabic company name below it (no English
- * descriptor line). Below 400 px only the mark (32 px, above the 28 px minimum for the lockup rule).
+ * descriptor line). The full lockup at every width, down to 360 px (the phone header holds only this, the bell and
+ * the menu button).
  */
 export function HeaderLockup() {
   const t = useT();
   return (
     <span className="flex items-center gap-2.5">
       <img src={BRAND_LOGOS.markOnNavy} alt="" aria-hidden="true" width={48} height={48} className="size-8 md:size-9" />
-      <span className="flex flex-col items-start leading-none max-[399px]:hidden">
+      <span className="flex min-w-0 flex-col items-start leading-none">
         <Wordmark className="text-[1.375rem] leading-none text-on-header md:text-2xl" />
         <span lang="ar" dir="rtl" className="mt-1 font-arabic text-[0.6875rem] font-medium leading-none text-on-header/85">
           {t("brand.logoCompany")}

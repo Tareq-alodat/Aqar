@@ -37,7 +37,7 @@ The scripts in `deploy/` are written for reuse: milestone 16 runs them for produ
    - A staging build (`build/build-mode.json` = `staging`) refuses to start as production, and the reverse.
    - The production build has no panel code (`npm run check:client`).
 5. **Testers are untrusted:**
-   - a fixed banner "نسخة تجريبية — بيانات وهمية / Test version — demo data";
+   - a thin banner strip "نسخة تجريبية — بيانات وهمية / Test version — demo data" in the normal flow above the header (24 px, never over it; the full-height pages subtract it with `--aqar-banner-h`, SPEC §14.7);
    - `X-Robots-Tag: noindex, nofollow` on every response, `robots.txt` disallows everything;
    - **demo phone numbers only** (`079 000 XXXX`, the seeded range): any other number is refused wherever a phone is entered, and call/WhatsApp buttons are disabled with a note. Jordan publishes no fictitious range, so this block is a convention; the disabled buttons make sure nobody is called;
    - no email or WhatsApp provider may be configured (the server refuses to start), so notifications are in-app only;

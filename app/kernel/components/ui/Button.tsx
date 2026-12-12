@@ -1,5 +1,5 @@
 import { Loader2 } from "lucide-react";
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, Ref } from "react";
 import { buttonClasses, iconButtonClasses, textButtonClasses, type ButtonSize, type ButtonVariant, type IconButtonTone, type ICON_BUTTON_SIZE } from "./classes";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -31,6 +31,8 @@ interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
   label: string;
   size?: keyof typeof ICON_BUTTON_SIZE;
   tone?: IconButtonTone;
+  /** The button element (a menu returns focus to its trigger). */
+  ref?: Ref<HTMLButtonElement>;
 }
 
 /** An icon-only button (44 px on mobile, 36 px from md): close, clear, remove. The icon goes in as the child. */
