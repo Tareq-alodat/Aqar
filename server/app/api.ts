@@ -13,6 +13,7 @@ import { devQuickLoginRouter, type DevQuickLoginDeps } from "../modules/identity
 import { StorageQuotaError } from "../kernel";
 import { healthRouter, type HealthDeps } from "../kernel";
 import { listingRouter } from "../modules/listings";
+import { officialStatsRouter } from "../modules/intelligence";
 import { myListingsRouter } from "../modules/listings";
 import { searchRouter } from "../modules/search";
 
@@ -65,6 +66,8 @@ export function createApiRouter(deps: ApiDeps): Router {
     const { db, ipHashSecret, phoneSecrets, agents } = deps.backoffice;
     api.use("/backoffice", agentsBackofficeRouter({ db, ipHashSecret, phoneSecrets, agents }));
   }
+  // Official market statistics (SPEC §40.15): super_admin only; the intelligence module's part of the back office.
+  if (deps.backoffice) api.use("/backoffice/official-stats", officialStatsRouter({ db: deps.backoffice.db }));
   if (deps.backoffice) api.use("/backoffice", backofficeRouter({ ...deps.backoffice, submission: deps.backoffice.submission ?? deps.submission }));
 
   api.use((_req, res) => {

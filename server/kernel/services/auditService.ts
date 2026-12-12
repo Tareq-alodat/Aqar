@@ -52,12 +52,17 @@ export const AUDIT_ACTIONS = [
   "agent_document_removed",
   "company_created",
   "company_license_renewed",
+  // Official market statistics (SPEC §40.15).
+  "official_stats_imported",
+  "official_stats_approved",
+  "official_stats_rejected",
+  "official_stats_fetch_failed",
   // Development only (DEV_QUICK_LOGIN, SPEC §20): never written in production.
   "dev_quick_login",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export type AuditEntityType = "user" | "listing" | "agent_application" | "company" | "country";
+export type AuditEntityType = "user" | "listing" | "agent_application" | "company" | "country" | "official_stat";
 export type StatusEntityType = "listing" | "agent_application";
 
 export type AuditValue = string | number | boolean | null | number[] | string[];

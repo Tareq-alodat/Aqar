@@ -4,6 +4,9 @@ import { COMMISSION_TERMS_VERSION, isDraftTermsVersion } from "../app/modules/de
 import { appEnv, companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning, env, isProduction, requireAuthSecrets, requireSecrets, stagingConfig } from "./kernel";
 import { assertLaunchReady, assertStagingReady, productionEnvProblems } from "./kernel";
 import { startAvailabilityScheduler } from "./modules/moderation";
+import { activeSuperAdminIds } from "./modules/identity";
+import { dlsMonthlyFetcher, startOfficialIngestScheduler } from "./modules/intelligence";
+import { EncryptedDiskStorage } from "./kernel";
 
 // Auth keys are required: refuse to start without them (SPEC §13).
 const authSecrets = requireAuthSecrets();
@@ -57,3 +60,22 @@ app.listen(env.PORT, () => {
 // Supervisor availability and office licence reminders: leaves starting, overdue reminders and reassignment, every 15 minutes
 // (SPEC §4.2 B, §26). In-process; safe with several instances (advisory lock).
 startAvailabilityScheduler(getDb());
+
+// Official market statistics (SPEC §40.15): a daily check per active source, behind OFFICIAL_STATS_INGEST (off by default).
+// Rows it fetches stay pending until a super_admin approves them; a failure writes nothing and tells the super_admins.
+if (env.OFFICIAL_STATS_INGEST === "true") {
+  startOfficialIngestScheduler({
+    db: getDb(),
+    storage: new EncryptedDiskStorage(env.PRIVATE_UPLOAD_DIR, () => requireSecrets().encryptionKey),
+    http: {
+      async get(url) {
+        const res = await fetch(url, { signal: AbortSignal.timeout(60_000), headers: { "user-agent": "AqarestOfficialStats/1.0" } });
+        const bytes = Buffer.from(await res.arrayBuffer());
+        return { status: res.status, bytes, text: () => bytes.toString("utf8") };
+      },
+    },
+    fetchers: [dlsMonthlyFetcher({ listingUrl: env.OFFICIAL_DLS_LISTING_URL })],
+    superAdminIds: () => activeSuperAdminIds(getDb()),
+    log: (m) => console.log(m),
+  });
+}
