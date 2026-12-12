@@ -154,7 +154,7 @@ export function ListingCard({ item, currencyDecimals, active, onHover }: Listing
           </ul>
         )}
         <div className={CARD_FOOTER}>
-          <Badge tone={TYPE_TONE[item.listingType]} icon={TYPE_GLYPH[item.listingType]}>
+          <Badge tone={TYPE_TONE[item.listingType]} icon={TYPE_GLYPH[item.listingType]} className="shrink-0 whitespace-nowrap">
             {t(`listing.types.${item.listingType}`)}
           </Badge>
           <Badge icon={CategoryIcon} className="min-w-0 truncate">

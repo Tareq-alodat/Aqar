@@ -57,6 +57,12 @@ export function ResultsList({
   breadcrumb,
 }: ResultsListProps) {
   const t = useT();
+  const neutralNote = (className: string) => (
+    <p data-neutral-note className={`flex items-center gap-2 rounded-aq-md border border-dashed border-border px-3 py-2 text-xs text-muted ${className}`}>
+      <ShieldCheck aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+      <span>{t("map.neutralNote")}</span>
+    </p>
+  );
   const hoveredId = useMapUi((s) => s.hoveredId);
   const selectedId = useMapUi((s) => s.selectedId);
   const setHovered = useMapUi((s) => s.setHovered);
@@ -111,16 +117,14 @@ export function ResultsList({
             </select>
           </label>
         </div>
-        {/* Neutrality (SPEC §14.4): one calm line, no badge or banner. */}
-        <p data-neutral-note className="flex items-center gap-2 rounded-aq-md border border-dashed border-border px-3 py-2 text-xs text-muted">
-          <ShieldCheck aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
-          <span>{t("map.neutralNote")}</span>
-        </p>
+        {/* Neutrality (SPEC §14.4): one calm line, no badge or banner. Below lg it opens the list instead, so the sheet's peek shows only the count and sort. */}
+        {neutralNote("max-lg:hidden")}
       </div>
 
       {truncated && <p className="mx-4 mb-1 rounded-aq-md bg-card px-3 py-2 text-xs text-muted">{t("map.truncated")}</p>}
 
       <div data-list-scroll className={`flex-1 overflow-y-auto px-4 pb-3 pt-1 transition-opacity ${loading ? "opacity-60" : ""}`} aria-busy={loading || undefined}>
+        {neutralNote("mb-3 lg:hidden")}
         {loading && <p className="sr-only">{t("list.loading")}</p>}
         {loading && !error && listings.items.length === 0 ? (
           <ul className="grid grid-cols-1 gap-3">
