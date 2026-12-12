@@ -85,6 +85,14 @@
       "rent": "For rent — key icon, outlined",
       "exchange": "Exchange — swap icon, hexagon",
       "cluster": "Cluster — tap to zoom in"
+    },
+    "howWeOrder": "How we order",
+    "hideList": "Hide the list (full-width map)",
+    "showList": "Show list",
+    "saveSearch": "Save this search",
+    "layers": {
+      "title": "Map layers",
+      "outlines": "Area outlines and names"
     }
   },
   "list": {
@@ -118,12 +126,34 @@
       "rooms": "Rooms",
       "size": "Size",
       "amenities": "Amenities",
-      "age": "Building age"
+      "age": "Building age",
+      "ppm2": "Price per m²",
+      "priceChange": "Price reduced"
     },
     "emptyTitle": "No matching results",
     "remove": "Remove",
     "errorTitle": "Couldn't load the properties",
-    "errorHint": "Check your connection and try again. Your search and filters are kept."
+    "errorHint": "Check your connection and try again. Your search and filters are kept.",
+    "day": {
+      "today": "Today",
+      "yesterday": "Yesterday"
+    },
+    "tabs": {
+      "label": "Results",
+      "available": "Available",
+      "closed": "Closed prices"
+    },
+    "closed": {
+      "title": "Closed prices in this area",
+      "median": "{value} per m² (median)",
+      "basis": {
+        "one": "Based on {count} completed deal, updated {date}",
+        "other": "Based on {count} completed deals, updated {date}"
+      },
+      "period": "Period: {period}",
+      "insufficient": "Insufficient data: a figure needs at least 5 completed deals from at least 2 offices in the last 12 months.",
+      "disclaimer": "Reference estimate, not an official valuation."
+    }
   },
   "filters": {
     "title": "Filters",
@@ -165,7 +195,16 @@
     "allTypes": "All",
     "group": "Property group",
     "propertyType": "Property type",
-    "category": "Category"
+    "category": "Category",
+    "ppm2": "Price per m²",
+    "ppm2Min": "Min per m²",
+    "ppm2Max": "Max per m²",
+    "ppm2Value": "{range}/m²",
+    "priceChange": "Price reduced",
+    "reducedIn": {
+      "one": "Last {count} day",
+      "other": "Last {count} days"
+    }
   },
   "listing": {
     "types": {
@@ -200,7 +239,8 @@
       "weekly": "/week",
       "monthly": "/month",
       "yearly": "/year"
-    }
+    },
+    "priceReduced": "Price reduced {pct} · {date}"
   },
   "nav": {
     "label": "Main",
@@ -584,7 +624,8 @@
     "rights": "© {year} {company}. All rights reserved.",
     "operatedBy": "Aqarest is operated by {company}.",
     "map": "Map search",
-    "terms": "Commission terms"
+    "terms": "Commission terms",
+    "howWeOrder": "How we order"
   },
   "search": {
     "label": "Search properties",
@@ -1572,5 +1613,26 @@
     "otherApartments": "Other apartments listed in this building",
     "otherUnits": "Other units listed in this building",
     "showAllOnMap": "Show all on the map ({count})"
+  },
+  "howWeOrder": {
+    "title": "How we order results",
+    "lead": "The list and the map show listings in the order you choose. Nothing else changes it.",
+    "sortsTitle": "The sort you choose",
+    "sortsBody": "Results are ordered only by the sort selected above the list. Ties go to the newest listing.",
+    "sorts": {
+      "newest": "The most recently published listings first.",
+      "price_asc": "The lowest asking price first. Listings without a price come last.",
+      "price_desc": "The highest asking price first. Listings without a price come last.",
+      "views": "The listings viewed most often first.",
+      "ppsqm_asc": "The lowest asking price per square metre first, for listings that have both a price and an area.",
+      "relevance": "Only when you search for words: how closely the listing's title and description match them, then the newest first."
+    },
+    "paidTitle": "No paid ranking",
+    "paidBody": "No payment, package or subscription changes the order of the results, the size or look of a pin, or whether a listing is shown. There are no featured, promoted or sponsored listings.",
+    "matchTitle": "How \"Best match\" works",
+    "matchBody": "Best match compares the words you typed with each listing's title, description and area, allowing for spelling variants in Arabic. A closer match ranks higher; it never reads who the lister is or what they pay.",
+    "mapTitle": "On the map",
+    "mapBody": "Every listing of the same type gets the same pin. When the view is crowded, the listings nearest the centre of the map get a price label and the rest show as dots. Moving the map changes which ones are labelled.",
+    "backToMap": "Back to the map"
   }
 }

@@ -64,6 +64,8 @@ export interface MapViewProps {
   onDrawFinish(ring: LngLatPair[]): void;
   /** Basemap tiles failed to load (design State-Error: "some map tiles did not load"). */
   onTileError?(): void;
+  /** The layers control's "Area outlines and names" (SPEC §5.7); on unless turned off. */
+  outlines?: boolean;
 }
 
 const SRC_POINTS = `${OWN}points`;
@@ -603,12 +605,42 @@ export default function MapView(props: MapViewProps) {
     else map.once("idle", start);
   }, [props.drawing]);
 
+  // The container changes size without a window resize (the expand-map button folds the list, SPEC §5.7).
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => mapRef.current?.resize());
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Area outlines and names on or off (the layers control); kept after a style swap brings our layers back.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const apply = () => setOutlineVisibility(map, latest.current.outlines !== false);
+    apply();
+    map.on("styledata", apply);
+    return () => {
+      map.off("styledata", apply);
+    };
+  }, [props.outlines]);
+
   // MapLibre's CSS makes its container `position: relative`, so it needs a sized wrapper.
   return (
     <div className="absolute inset-0">
       <div ref={containerRef} className="size-full" />
     </div>
   );
+}
+
+/** Shows or hides our area outline, fill and label layers (not the selected area's own outline). */
+function setOutlineVisibility(map: MapLibreMap, on: boolean) {
+  const visibility = on ? "visible" : "none";
+  for (const layer of map.getStyle()?.layers ?? []) {
+    if (!layer.id.startsWith(`${OWN}area-`)) continue;
+    if (map.getLayoutProperty(layer.id, "visibility") !== visibility) map.setLayoutProperty(layer.id, "visibility", visibility);
+  }
 }
 
 /** The features that get a price pin in the map's current view (pinLabels.ts). */
