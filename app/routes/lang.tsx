@@ -21,7 +21,7 @@ export default function LangLayout() {
   // The map page fills the viewport below the header; every other page gets the footer.
   const onMap = useOnMap();
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-[calc(100dvh-var(--aqar-banner-h,0rem))] flex-col">
       <Header />
       <main className="flex flex-1 flex-col">
         <Outlet />

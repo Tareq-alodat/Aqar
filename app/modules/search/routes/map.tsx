@@ -345,7 +345,7 @@ export default function MapPage() {
   );
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] flex-col md:h-[calc(100dvh-4rem)]">
+    <div className="flex h-[calc(100dvh-3.5rem-var(--aqar-banner-h,0rem))] flex-col md:h-[calc(100dvh-4rem-var(--aqar-banner-h,0rem))]">
       {/* Filter bar above both panes (desktop). */}
       <div className="hidden border-b border-border bg-card px-4 py-3 lg:block">
         <div className="mb-3 flex max-w-3xl items-center gap-2">

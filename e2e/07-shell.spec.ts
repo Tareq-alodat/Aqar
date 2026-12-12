@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { waitForMap } from "./helpers";
+import { openMenu, waitForMap } from "./helpers";
 
 /**
  * Journey 7 — the shell (SPEC §14.7, UI-1b): the header and navigation in /ar and /en (dir, logo link, language
@@ -76,17 +76,20 @@ for (const lang of ["ar", "en"] as const) {
       expect(Math.round(navBox.y + navBox.height)).toBe(PHONE.height);
       expect(await verticalOverflow(page)).toBeLessThanOrEqual(1);
       expect(await overflow(page)).toBe(0);
-      // Header touch targets are at least 44 px.
-      for (const el of await header.locator("nav a, nav button").all()) {
-        if (await el.isVisible()) expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
-      }
+      // Header touch targets are at least 44 px (the logo, the menu; the bell when signed in).
+      const controls = await header.locator("a:visible, button:visible").all();
+      expect(controls.length).toBeGreaterThanOrEqual(2);
+      for (const el of controls) expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
     });
 
-    test("other pages: no horizontal overflow, the header has Add listing, the footer shows", async ({ page }) => {
+    test("other pages: no horizontal overflow; Add listing is a menu row (no amber button in the header); the footer shows", async ({ page }) => {
       for (const p of [`/${lang}/login`, `/${lang}/register`, `/${lang}/terms/commission`]) {
         await page.goto(p);
         expect(await overflow(page), p).toBe(0);
-        await expect(page.locator("header [data-header-add]"), p).toBeVisible();
+        // The phone header has no Add button; the bottom nav is on the map page only, so the menu has the link.
+        await expect(page.locator("header [data-header-add]"), p).toBeHidden();
+        await openMenu(page);
+        await expect(page.locator("header [data-menu-add]"), p).toBeVisible();
         await expect(page.locator("footer"), p).toBeVisible();
       }
     });

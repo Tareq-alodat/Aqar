@@ -11,6 +11,7 @@
   },
   "header": {
     "home": "الصفحة الرئيسية",
+    "menu": "القائمة",
     "country": "الدولة: {country}",
     "switchLanguage": "English",
     "switchLanguageLabel": "Switch to English",
