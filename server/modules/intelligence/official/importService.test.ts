@@ -77,7 +77,7 @@ describe("row validation (SPEC §40.15)", () => {
 
 describe("the seed files in docs/intelligence/seed", () => {
   it("the template is header-only with exactly the schema's columns", () => {
-    const header = seed("official_market_stats_template.csv").replace(/^﻿/, "").split(/\r?\n/)[0]!.split(",");
+    const header = seed("official_market_stats_template.csv").replace(/^\uFEFF/, "").split(/\r?\n/)[0]!.split(",");
     expect(header).toEqual([...STATS_COLUMNS]);
     expect(validateStatsCsv(seed("official_market_stats_template.csv")).report.total).toBe(0);
   });

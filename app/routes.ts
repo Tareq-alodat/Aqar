@@ -27,6 +27,7 @@ export default [
       route("listings/:id/edit", "modules/moderation/routes/backoffice-listing-edit.tsx"),
       route("agents", "modules/organizations/routes/backoffice-agents.tsx"),
       route("agents/:id", "modules/organizations/routes/backoffice-agent.tsx"),
+      route("official-stats", "modules/intelligence/routes/backoffice-official-stats.tsx"),
       route("availability", "modules/moderation/routes/backoffice-availability.tsx"),
       route("supervisors", "modules/moderation/routes/backoffice-supervisors.tsx"),
       route("supervisors/new", "modules/moderation/routes/backoffice-supervisor-new.tsx"),

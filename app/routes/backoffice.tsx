@@ -1,4 +1,4 @@
-import { BadgeCheck, CalendarClock, ClipboardCheck, LayoutDashboard, Users, Settings } from "lucide-react";
+import { BadgeCheck, BarChart3, CalendarClock, ClipboardCheck, LayoutDashboard, Users, Settings } from "lucide-react";
 import { data, NavLink, Outlet, useLoaderData } from "react-router";
 import { getT } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
@@ -40,6 +40,7 @@ export default function BackofficeLayout() {
     { to: `${base}/agents`, label: t("backoffice.nav.agents"), icon: BadgeCheck, end: false },
     ...(role === "supervisor" ? [{ to: `${base}/availability`, label: t("backoffice.nav.availability"), icon: CalendarClock, end: false }] : []),
     ...(role === "super_admin" ? [{ to: `${base}/supervisors`, label: t("backoffice.nav.supervisors"), icon: Users, end: false }] : []),
+    ...(role === "super_admin" ? [{ to: `${base}/official-stats`, label: t("backoffice.nav.officialStats"), icon: BarChart3, end: false }] : []),
     ...(role === "super_admin" ? [{ to: `${base}/settings`, label: t("backoffice.nav.settings"), icon: Settings, end: false }] : []),
   ];
 

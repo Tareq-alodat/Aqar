@@ -153,7 +153,7 @@ Migrations stay in `server/db/migrations/` (one Knex directory keeps the global 
 | listings | `properties`, `property_images`, `property_identifiers`, `property_identifier_dls_checks`, `price_history`, `property_views`, `saved_properties`, `contact_numbers`, `location_groups` |
 | moderation & supervisors | `supervisor_profiles`, `supervisor_leaves`, `listing_price_proposals` |
 | organizations & licences | `agent_applications`, `agent_application_documents`, `companies` (→ `organizations`, 7h) |
-| intelligence | `listing_indicator_snapshots` |
+| intelligence | `listing_indicator_snapshots`, `official_sources`, `official_market_stats`, `official_source_files` |
 
 **Planned owners of the new tables** (SPEC §2.1, §3.1, §19.2, §38): `organization_members`, `organization_invitations` → organizations & licences (7h); `packages`, `package_features`, `subscriptions` → payments (9c); `commission_rules` → deals & commission (10b). Country activation writes only `countries` (kernel) and the kernel's audit and status history; `country_legal_settings` and its history → kernel (7g, with `countries`).
 
