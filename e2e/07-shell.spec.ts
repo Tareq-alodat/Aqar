@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openMenu, waitForMap } from "./helpers";
+import { openMenu, waitForMap, waitHydrated } from "./helpers";
 
 /**
  * Journey 7 — the shell (SPEC §14.7, UI-1b): the header and navigation in /ar and /en (dir, logo link, language
@@ -45,6 +45,8 @@ for (const lang of ["ar", "en"] as const) {
     await page.goto(`/${lang}/login`);
     await expect(page.locator("footer")).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("dir", dir);
+    // Hydrated first: before that the toggle's form is a plain POST to /theme and the page ends on its JSON answer.
+    await waitHydrated(page);
     // Theme: the toggle flips the class on <html>.
     const before = await page.locator("html").getAttribute("class");
     await page.locator("header").getByRole("button", { name: /dark|light|داكن|فاتح/i }).click();
