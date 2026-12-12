@@ -6,10 +6,8 @@ import { STATS_COLUMNS } from "../schema";
 /**
  * DLS monthly market report (SPEC §40.15 (a)): `portal.jordan.gov.jo/OD/files/<id>.pdf`.
  *
- * ⚠ **The table layout assumed by `parseDlsText` is NOT verified against a real report**: the host could not be reached
- * from the build environment. The unit tests run on a synthetic text fixture in the assumed layout, and
- * `dlsMonthly.real.test.ts` runs on `fixtures/6920.pdf` (the August 2024 report) as soon as that file is present. Until
- * that test passes, leave `OFFICIAL_STATS_INGEST` off.
+ * The layout read by `parseDlsText` is the one of the real reports, checked on the August 2024 report
+ * (`fixtures/6920.pdf`, `dlsMonthly.real.test.ts`). Any other layout throws, and nothing of that file is written.
  */
 
 export const DLS_SOURCE = "DLS_MONTHLY";
@@ -46,7 +44,7 @@ const monthOf = (name: string): number => {
 };
 
 /**
- * The report month from its text ("لشهر آب 2024" / "August 2024"). The FIRST month name followed by a year (optionally as
+ * The report month from its text ("لشهر آب 2024", "لشهر آب من عام 2024" / "August 2024"). The FIRST month name followed by a year (optionally as
  * "آب/أغسطس 2024") wins, so a later range such as "(كانون الثاني - آب)" cannot win; without any "month year" pair, the
  * first month name mentioned and the first year in the text. Only the first 1,500 characters (the title) are read.
  * null when it cannot be told.
@@ -58,7 +56,7 @@ export function detectPeriod(text: string): { year: number; month: number } | nu
     const after = head.slice(m.index! + m[0].length, m.index! + m[0].length + 40);
     const alt = new RegExp(`^\\s*[/\\-–]\\s*(?:${NAMES_BY_LENGTH.map(([n]) => escape(n)).join("|")})`, "u").exec(after);
     const rest = alt ? after.slice(alt[0].length) : after;
-    const y = /^\s*[,،]?\s*(20\d{2})(?!\d)/.exec(rest);
+    const y = /^\s*[,،]?\s*(?:(?:من\s+)?ل?عام\s+|of\s+)?(20\d{2})(?!\d)/u.exec(rest);
     if (y) return { year: +y[1]!, month: monthOf(m[1]!) };
   }
   const first = matches[0];
@@ -68,7 +66,6 @@ export function detectPeriod(text: string): { year: number; month: number } | nu
 
 const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 const pad = (n: number) => String(n).padStart(2, "0");
-const numbersIn = (line: string): number[] => (toWesternDigits(line).match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((x) => Number(x.replace(/,/g, "")));
 
 interface Ctx { url: string; publishedAt: string; collectedAt: string }
 
@@ -79,20 +76,101 @@ const base = (c: Ctx, period: { year: number; month: number }) => ({
   _ytd: `${period.year}-01-01`, _end: `${period.year}-${pad(period.month)}-${pad(lastDay(period.year, period.month))}`, _start: `${period.year}-${pad(period.month)}-01`,
 });
 
+/** Bidirectional control marks that `pdftotext` puts around right-to-left runs. */
+const BIDI_MARKS = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+
 /**
- * Parses the text of the report (`pdftotext -layout`). Expected layout (assumption, see the header):
+ * The lines of table `n` ("جدول رقم (3)" / "Table No. (3)"): from its heading to the next table heading. Both headings are
+ * looked for, since the Arabic one comes out of `pdftotext` in different orders ("جدول رقم ( :)3", ":)5( جدول رقم").
+ */
+function tableLines(lines: readonly string[], n: number): string[] {
+  const heading = (k: number | string) =>
+    new RegExp(`Table\\s+No\\.?\\s*\\(\\s*${k}\\s*\\)|جدول\\s*رقم\\s*\\(\\s*:?\\s*\\)?\\s*${k}(?!\\d)|\\)\\s*${k}\\s*\\(\\s*جدول`, "u");
+  const any = heading("\\d+");
+  const first = lines.findIndex((l) => heading(n).test(l));
+  if (first < 0) throw new Error(`table ${n} not found`);
+  // the Arabic and the English heading are on neighbouring lines: skip every heading of the same table.
+  let i = first + 1;
+  while (i < lines.length && (heading(n).test(lines[i]!) || !any.test(lines[i]!))) i++;
+  return lines.slice(first, i);
+}
+
+/** A table row: only numbers (signed, with thousands separators), optionally followed by its label (no digits). */
+const tableRow = (line: string, count: number): number[] | null => {
+  const m = new RegExp(`^\\s*((?:-?\\d[\\d,]*\\s+){${count - 1}}-?\\d[\\d,]*)(?:\\s+[^\\d]*)?$`).exec(line);
+  return m ? m[1]!.trim().split(/\s+/).map((x) => Number(x.replace(/,/g, ""))) : null;
+};
+const hasLabel = (lines: readonly string[], ...res: RegExp[]) => lines.some((l) => res.some((re) => re.test(l)));
+
+/**
+ * One governorate table (3: year to date, 4: the month). The real layout, left to right after `pdftotext -layout`:
  *
- *   • a governorate table whose rows start with "عمان" and "باقي المحافظات" and hold four numbers:
- *     month apartments, month land, year-to-date apartments, year-to-date land;
- *   • three apartment-size rows ("أقل من 120", "120 - 150", "أكثر من 150") each with the year-to-date count.
+ *   % change lands | % change apartments | <year A> lands | <year A> apartments | <year B> lands | <year B> apartments | label
  *
- * Anything that does not match throws: the caller writes nothing.
+ * with the rows Amman ("محافظة العاصمة" / "Amman Gov."), the other governorates ("باقي محافظات المملكة" / "All Other Gov.")
+ * and their sub total, in that order. A label may sit on the line before or after its numbers, so the rows are taken by
+ * position and checked: Amman + others = sub total in all four count columns. Which year is which and whether lands come
+ * before apartments are read from the table's own headers ("2024 … 2023", "Lands … Apartments"), not assumed.
+ */
+function governorateTable(lines: readonly string[], n: number, year: number) {
+  const t = tableLines(lines, n);
+  if (!hasLabel(t, /محافظة\s*العاصمة/u, /Amman\s+Gov/i)) throw new Error(`governorate row not found in table ${n}: Amman`);
+  if (!hasLabel(t, /باقي\s*محافظات/u, /All\s+Other\s+Gov/i)) throw new Error(`governorate row not found in table ${n}: other governorates`);
+  const parsed = t.map((l) => tableRow(l, 6));
+  const rows = parsed.filter((r): r is number[] => r !== null);
+  if (rows.length < 3) throw new Error(`governorate row not found or incomplete in table ${n}: ${rows.length} of 3 rows`);
+  const [amman, others, total] = rows as [number[], number[], number[]];
+  for (let k = 2; k < 6; k++) {
+    if (amman[k]! + others[k]! !== total[k]) throw new Error(`does not reconcile: table ${n} Amman + other governorates ≠ sub total (column ${k + 1}); rows misread?`);
+  }
+  // The column headers above the first row that name both years, left to right ("2024   2023", "آب2024/   آب2023/"); not
+  // the title's "2024-2023", and not the chart under the table (its axis runs the other way). They must all agree.
+  const header = t.slice(1, parsed.findIndex((r) => r !== null));
+  const orders = header
+    .map((l) => [...l.matchAll(/(?<![\d-])(20\d{2})(?![\d-])/g)].map((m) => +m[1]!))
+    .filter((ys) => ys.length === 2 && ys[0] !== ys[1]);
+  const years = orders[0];
+  if (!years || !years.includes(year)) throw new Error(`table ${n}: year header with ${year} not found`);
+  if (orders.some((o) => o[0] !== years[0])) throw new Error(`table ${n}: the year headers disagree on the column order`);
+  const at = years[0] === year ? 2 : 4;
+  // "Lands  Apartments  Lands  Apartments  Lands  Apartments": every pair in the same order.
+  const types = header.map((l) => l.match(/\b(?:Lands|Apartments)\b/g) ?? []).find((m) => m.length >= 2);
+  if (!types) throw new Error(`table ${n}: "Lands / Apartments" header not found`);
+  if (types.some((x, i) => x === types[i % 2 === 0 ? 1 : 0] || (i % 2 === 0 && x !== types[0]))) throw new Error(`table ${n}: the "Lands / Apartments" header is not in one order`);
+  const [land, apt] = types[0] === "Lands" ? [at, at + 1] : [at + 1, at];
+  return { amman: { apartment: amman[apt]!, land: amman[land]! }, others: { apartment: others[apt]!, land: others[land]! } };
+}
+
+/**
+ * Table 5, apartments sold by size, year to date: the row that ends with the report year holds the three bands, in the
+ * order of the header ("More than 150 m | Between (120-150) m2 | Less than 120m | Year", read from the header itself).
+ */
+function sizeTable(lines: readonly string[], year: number) {
+  const t = tableLines(lines, 5);
+  const row = t.map((l) => /^\s*([\d,]+)\s+([\d,]+)\s+([\d,]+)\s+(20\d{2})\s*$/.exec(l)).find((m) => m && +m[4]! === year);
+  if (!row) throw new Error(`apartment size row not found: table 5, ${year}`);
+  const header = t.find((l) => /More\s+than\s+150/i.test(l) && /Less\s+than\s+120/i.test(l) && /Between/i.test(l))
+    ?? t.find((l) => /أكبر\s*من/u.test(l) && /أقل\s*من/u.test(l) && /بين/u.test(l));
+  if (!header) throw new Error("apartment size row not found: table 5 header");
+  const pos = (re: RegExp) => header.search(re);
+  const named = [
+    { type: "apartment_gt150m2", at: pos(/More\s+than|أكبر\s*من/iu) },
+    { type: "apartment_120_150m2", at: pos(/Between|بين/iu) },
+    { type: "apartment_lt120m2", at: pos(/Less\s+than|أقل\s*من/iu) },
+  ].sort((a, b) => a.at - b.at);
+  return named.map((b, i) => ({ type: b.type, value: Number(row[i + 1]!.replace(/,/g, "")) }));
+}
+
+/**
+ * Parses the text of the report (`pdftotext -layout`): tables 3 (sales by governorate, year to date), 4 (the same, the
+ * report month) and 5 (apartments by size, year to date). Anything that does not match throws: the caller writes nothing.
  */
 export function parseDlsText(text: string, c: Ctx): Record<string, string>[] {
-  const period = detectPeriod(text);
+  const clean = toWesternDigits(text.replace(BIDI_MARKS, ""));
+  const period = detectPeriod(clean);
   if (!period) throw new Error("cannot tell the report month");
   const b = base(c, period);
-  const lines = text.split(/\r?\n/);
+  const lines = clean.split(/\r?\n/);
   const rows: Record<string, string>[] = [];
   const push = (v: { metric: string; ar: string; en: string; level: string; geography: string; type: string; ptype: "month" | "ytd"; value: number }) =>
     rows.push({
@@ -103,28 +181,18 @@ export function parseDlsText(text: string, c: Ctx): Record<string, string>[] {
       published_at: b.published_at, collected_at: b.collected_at,
     });
 
-  const find = (re: RegExp) => lines.find((l) => re.test(toWesternDigits(l)));
-  const gov = (re: RegExp, level: string, geography: string) => {
-    const nums = numbersIn(find(re) ?? "");
-    if (nums.length < 4) throw new Error(`governorate row not found or incomplete: ${re}`);
-    const [mApt, mLand, yApt, yLand] = nums.slice(-4) as [number, number, number, number];
-    for (const [ptype, apt, land] of [["month", mApt, mLand], ["ytd", yApt, yLand]] as const) {
-      push({ metric: "sales_count", ar: "عدد البيوع", en: "Number of sales", level, geography, type: "apartment", ptype, value: apt });
-      push({ metric: "sales_count", ar: "عدد البيوع", en: "Number of sales", level, geography, type: "land", ptype, value: land });
+  const ytd = governorateTable(lines, 3, period.year);
+  const month = governorateTable(lines, 4, period.year);
+  for (const [level, geography, key] of [["governorate", "Amman", "amman"], ["governorate_group", "Other governorates", "others"]] as const) {
+    for (const [ptype, table] of [["month", month], ["ytd", ytd]] as const) {
+      for (const type of ["apartment", "land"] as const) {
+        push({ metric: "sales_count", ar: "عدد البيوع", en: "Number of sales", level, geography, type, ptype, value: table[key][type] });
+      }
     }
-  };
-  gov(/^\s*عمان(?=\s|$)/, "governorate", "Amman");
-  gov(/^\s*باقي\s+المحافظات/, "governorate_group", "Other governorates");
-
-  const band = (re: RegExp, type: string) => {
-    const nums = numbersIn(find(re) ?? "");
-    const v = nums.at(-1);
-    if (nums.length === 0 || v === undefined) throw new Error(`apartment size row not found: ${re}`);
-    push({ metric: "sales_count", ar: "عدد بيوع الشقق حسب المساحة", en: "Apartment sales by size", level: "country", geography: "Jordan", type, ptype: "ytd", value: v });
-  };
-  band(/أقل\s+من\s+120/, "apartment_lt120m2");
-  band(/120\s*[-–]\s*150/, "apartment_120_150m2");
-  band(/أكثر\s+من\s+150/, "apartment_gt150m2");
+  }
+  for (const band of sizeTable(lines, period.year)) {
+    push({ metric: "sales_count", ar: "عدد بيوع الشقق حسب المساحة", en: "Apartment sales by size", level: "country", geography: "Jordan", type: band.type, ptype: "ytd", value: band.value });
+  }
   checkReconciles(rows);
   return rows;
 }

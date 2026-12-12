@@ -9,6 +9,6 @@
 - Seed: the registry loads as is; the macro file's price-index rows use `DLS_REPI` (the registered source; they said `CBJ_REPI`); of the 85 seed rows, 84 import as pending and the empty housing-loan placeholder is reported invalid.
 
 ### Known gaps
-- **Only the DLS monthly fetcher exists, and its table layout is an assumption**: the report host could not be reached from the build environment, so it is tested on a synthetic text fixture. `dlsMonthly.real.test.ts` runs on `fixtures/6920.pdf` when that file is added. Keep `OFFICIAL_STATS_INGEST` off until it passes.
+- **Only the DLS monthly fetcher exists; its parser reads the real report layout**, checked on the August 2024 report (`fixtures/6920.pdf`, `dlsMonthly.real.test.ts`, run in CI with poppler installed): tables 3 (year to date) and 4 (the month) by governorate, whose rows are taken by position and must add up to the table's sub total, with the year and lands/apartments column order read from the table's own headers, and table 5 (apartments by size). Unit tests use an excerpt of that report's `pdftotext` text. `OFFICIAL_STATS_INGEST` stays off by default; turning it on needs the listing URL and `pdftotext` on the server.
 - The CKAN price-index, DoS (permits, CPI rent) and CBJ fetchers are not built: their formats are not available here. Those sources stay manual uploads until then.
 - The production server needs `pdftotext` (poppler-utils) for the DLS fetcher.

@@ -267,7 +267,7 @@ describe("precedence and approval", () => {
 });
 
 describe("scheduled ingestion", () => {
-  const fixture = readFileSync(path.join(__dirname, "fixtures/dls-monthly-synthetic.txt"), "utf8");
+  const fixture = readFileSync(path.join(__dirname, "fixtures/dls-monthly-6920-excerpt.txt"), "utf8");
   const pdf = Buffer.from("%PDF-1.4 original");
   const listing = "https://portal.jordan.gov.jo/OD/list";
   const http = (pages: Record<string, number>): HttpClient => ({
@@ -331,7 +331,7 @@ describe("scheduled ingestion", () => {
   });
 
   it("a table that does not parse writes nothing (no partial rows, no file)", async () => {
-    const d = deps({ fetchers: [dlsMonthlyFetcher({ listingUrl: listing, extract: async () => fixture.replace(/^أكثر من 150.*$/m, "") })], attempts: 1 });
+    const d = deps({ fetchers: [dlsMonthlyFetcher({ listingUrl: listing, extract: async () => fixture.replace(/^\s*10,198\s+6,378\s+7,087\s+2024\s*$/m, "") })], attempts: 1 });
     const [out] = await runOfficialIngest(d);
     expect(out).toMatchObject({ result: "failed", error: expect.stringContaining("apartment size row") });
     expect(await stats().count({ n: "*" }).first()).toMatchObject({ n: "0" });

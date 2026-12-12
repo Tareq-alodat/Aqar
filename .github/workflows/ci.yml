@@ -60,6 +60,9 @@ jobs:
       - run: npm run check:architecture
       # Proves the check bites: temporary bad imports must fail it (nothing is left behind).
       - run: npm run check:architecture:bites
+      # poppler's pdftotext: the DLS parser test on the real report (dlsMonthly.real.test.ts) must run, not skip, in CI.
+      - name: Install pdftotext
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
       - run: npm test
       - name: Database tests (migrations, boundary import, seeds)
         run: npm run test:db

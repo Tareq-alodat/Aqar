@@ -6,16 +6,17 @@ import { validateStatsCsv } from "./importService";
 import { STATS_COLUMNS } from "./schema";
 
 /**
- * The DLS parser on a SYNTHETIC text fixture in the assumed layout (fixtures/dls-monthly-synthetic.txt). The numbers are
- * those of the August 2024 report (docs/intelligence/seed); the layout is not verified against the real PDF, which is what
- * dlsMonthly.real.test.ts does when fixtures/6920.pdf is present.
+ * The DLS parser on an excerpt of the real August 2024 report's `pdftotext -layout` output (fixtures/dls-monthly-6920-excerpt.txt:
+ * the title and tables 3 to 5, bidi marks kept), so these tests run without poppler; dlsMonthly.real.test.ts reads the PDF itself.
  */
-const text = readFileSync(path.join(__dirname, "fixtures/dls-monthly-synthetic.txt"), "utf8");
+const text = readFileSync(path.join(__dirname, "fixtures/dls-monthly-6920-excerpt.txt"), "utf8");
+/** The same text without the bidi marks, for the edits below. */
+const plain = text.replace(/[\u200e\u200f\u202a-\u202e]/g, "");
 const ctx = { url: "https://portal.jordan.gov.jo/OD/files/6920.pdf", publishedAt: "2024-09-09", collectedAt: "2026-12-12" };
 const pick = (rows: Record<string, string>[], geography: string, type: string, ptype: string) =>
   Number(rows.find((r) => r.geography === geography && r.property_type === type && r.period_type === ptype)!.value);
 
-describe("DLS monthly parser (synthetic fixture)", () => {
+describe("DLS monthly parser (real report excerpt)", () => {
   const rows = parseDlsText(text, ctx);
   it("finds the report month", () => {
     expect(detectPeriod(text)).toEqual({ year: 2024, month: 8 });
@@ -37,6 +38,9 @@ describe("DLS monthly parser (synthetic fixture)", () => {
     expect(detectPeriod("تقرير شهر آب/أغسطس ٢٠٢٤")).toEqual({ year: 2024, month: 8 });
     expect(detectPeriod("تقرير شهر تشرين الثاني 2023")).toEqual({ year: 2023, month: 11 });
     expect(detectPeriod("تقرير شهر كانون الأول 2023 مقارنة مع تشرين الثاني")).toEqual({ year: 2023, month: 12 });
+    // the real title: "لشهر آب من عام 2024" (and "من عامي" in table titles), and the English "August of 2024".
+    expect(detectPeriod("حركة تداوالت سوق العق ار لشهر آب من عام 2024")).toEqual({ year: 2024, month: 8 });
+    expect(detectPeriod("Report for August of 2024")).toEqual({ year: 2024, month: 8 });
     // no "month year" pair: the first month mentioned with the first year.
     expect(detectPeriod("التقرير الشهري 2024 لشهر حزيران")).toEqual({ year: 2024, month: 6 });
   });
@@ -73,18 +77,37 @@ describe("DLS monthly parser (synthetic fixture)", () => {
   it("Arabic-Indic digits are read", () => {
     expect(toWesternDigits("١٥٬٥٥٨")).toBe("15,558");
   });
-  it("throws (so nothing is written) when a row or the month is missing", () => {
-    expect(() => parseDlsText(text.replace(/^باقي المحافظات.*$/m, ""), ctx)).toThrow(/governorate row/);
-    expect(() => parseDlsText(text.replace(/^أكثر من 150.*$/m, ""), ctx)).toThrow(/apartment size row/);
-    expect(() => parseDlsText(text.replace(/آب 2024/, "").replace(/2024/g, ""), ctx)).toThrow(/report month/);
+  it("reads the text with or without the bidi marks", () => {
+    expect(parseDlsText(plain, ctx)).toEqual(rows);
   });
-  it("refuses a table that does not reconcile (catches swapped columns in the right-to-left text)", () => {
-    // swap the month and year-to-date columns of Amman: year to date < month.
-    const swappedTime = text.replace(/^(عمان\s+)2,672(\s+)3,507(\s+)15,558(\s+)21,501/m, "$115,558$221,501$32,672$43,507");
-    expect(() => parseDlsText(swappedTime, ctx)).toThrow(/does not reconcile: Amman apartment year to date/);
-    // swap apartments and land (year to date, Amman): the size bands no longer add up.
-    const swappedType = text.replace(/^(عمان\s+)2,672(\s+)3,507(\s+)15,558(\s+)21,501/m, "$12,672$23,507$321,501$415,558");
-    expect(() => parseDlsText(swappedType, ctx)).toThrow(/size bands add up to 23663, governorates to 29606/);
+  it("throws (so nothing is written) when a row, a table or the month is missing", () => {
+    const drop = (re: RegExp) => plain.split("\n").filter((l) => !re.test(l)).join("\n");
+    expect(() => parseDlsText(drop(/باقي محافظات|All Other Gov/), ctx)).toThrow(/governorate row not found in table 3: other governorates/);
+    expect(() => parseDlsText(drop(/^\s*-8\s+-2\s+53,622/), ctx)).toThrow(/governorate row not found or incomplete in table 3/);
+    expect(() => parseDlsText(drop(/^\s*10,198\s+6,378\s+7,087\s+2024/), ctx)).toThrow(/apartment size row not found: table 5, 2024/);
+    expect(() => parseDlsText(drop(/Table No\. \(4\)|جدول رقم \( :\)4/), ctx)).toThrow(/table 4 not found/);
+    expect(() => parseDlsText(plain.replace(/20\d\d/g, ""), ctx)).toThrow(/report month/);
+  });
+  it("refuses a table that does not reconcile or whose columns are misread", () => {
+    // lands and apartments swapped on the Amman row of table 3: Amman + others no longer equal the sub total.
+    const swappedCells = plain.replace(/(-1\s+)21,501(\s+)15,558/, "$115,558$221,501");
+    expect(() => parseDlsText(swappedCells, ctx)).toThrow(/does not reconcile: table 3 Amman \+ other governorates ≠ sub total/);
+    // the year header of table 3 read the other way round: the 2023 columns would be taken; the size bands catch it.
+    // (one of its two year headers swapped: they disagree, refused; both swapped: the size bands catch it.)
+    const oneYearHeader = plain.replace(/^(\s+)2024(\s+)2023(\s*)$/m, "$12023$22024$3");
+    expect(() => parseDlsText(oneYearHeader, ctx)).toThrow(/table 3: the year headers disagree/);
+    const swappedYears = oneYearHeader.replace(/2024 \/(.*?)2023 \//, "2023 /$12024 /");
+    expect(() => parseDlsText(swappedYears, ctx)).toThrow(/size bands add up to 23663, governorates to 24037/);
+    // the "Lands / Apartments" header of table 3 read the other way round: apartments would be lands.
+    // (one pair swapped: the header is not in one order, refused; every pair swapped: the size bands catch it.)
+    const onePair = plain.replace(/^(Lands\s+Apartments\s+)Lands(\s+)Apartments/m, "$1Apartments$2Lands");
+    expect(() => parseDlsText(onePair, ctx)).toThrow(/table 3: the "Lands \/ Apartments" header is not in one order/);
+    const swappedTypes = plain.replace(/^Lands\s+Apartments\s+Lands\s+Apartments\s+Lands\s+Apartments\s*$/m, (l) => l.replace(/Lands|Apartments/g, (w) => (w === "Lands" ? "Apartments" : "Lands")));
+    // (others: 8,105 "land" year to date < 8,445 that month.)
+    expect(() => parseDlsText(swappedTypes, ctx)).toThrow(/does not reconcile: Other governorates land year to date \(8105\) < the month \(8445\)/);
+    // year to date below the month: refused.
+    const low = rows.map((r) => (r.geography === "Amman" && r.property_type === "apartment" && r.period_type === "ytd" ? { ...r, value: "100" } : r));
+    expect(() => checkReconciles(low)).toThrow(/does not reconcile: Amman apartment year to date \(100\) < the month \(2672\)/);
     // the real numbers reconcile: 7,087 + 6,378 + 10,198 = 23,663 = 15,558 + 8,105.
     expect(() => checkReconciles(rows)).not.toThrow();
   });
