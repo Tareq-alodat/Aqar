@@ -12,3 +12,8 @@ The first of three UI-2 PRs (SPEC §14.10): the map's markers and basemap move t
 ### Known gaps
 - The design shows the rent label in the rent colour; SPEC §14.3 keeps prices ink, so the label is ink and the key glyph carries the colour.
 - Interactions, the preview card, the filter bar, the mobile sheet and the states come with UI-2b; the market-review items with UI-2c.
+
+## Fix — the header still showed the user after Log out on the map (2026-12-12)
+
+- A map move written to the URL while the router was reloading after an action (such as Log out from the header) cancelled that reload. The map page skips its loaders for search-only changes, so the header kept the old user. CI's "password login, logout, quick login" journey failed on this about one run in three, also before UI-2a.
+- `useMapUrlState` now holds a map move (a replace) until the router is idle, then writes it, or drops it if the navigation landed on another URL. Filter changes (a push) still go at once.
