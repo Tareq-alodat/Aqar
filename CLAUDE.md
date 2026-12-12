@@ -54,7 +54,8 @@ Node 24 LTS (`>=24 <25`, see `.nvmrc`). Copy `.env.example` to `.env` first.
 ## Model routing
 Set in `.claude/settings.json` (`model: sonnet`, `advisorModel: opus`): Sonnet works, Opus advises.
 - **Sonnet by default** for scoped work: moving screens onto the UI primitives, tests, fixes from review comments, copy/translation, docs, lint changes.
-- **Consult the advisor (Opus) before:** architecture or module-boundary changes, auth/identity/payments, database migrations, any change to the neutrality guards, a failure that has recurred, and before declaring a risky PR done.
+- **Opus is switched to automatically and unconditionally** whenever a task calls for it: architecture or module-boundary changes, auth/identity/payments, database migrations, neutrality-guard changes, designing or reviewing OR formulas and algorithms, a recurring or unclear failure, and declaring a risky PR done. Switch back to Sonnet once that part is finished.
+- **Output quality and correctness are the only standard — never token or usage economy.** If there is any real doubt which model a task needs, use Opus.
 - Read-only search/explore subagents may use haiku; never an agent that writes code.
 - For a large new milestone, the user may start the session with `/model opusplan`.
 
