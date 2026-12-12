@@ -1,7 +1,7 @@
 import { Plus } from "lucide-react";
 import { data, Link, useLoaderData } from "react-router";
 import { AvailabilityBadge } from "~/modules/moderation/components/availability";
-import { useLocale, useT } from "~/kernel";
+import { buttonClasses, useLocale, useT } from "~/kernel";
 import { BACKOFFICE_HEADERS, requireStaff } from "~/kernel/index.server";
 import { listSupervisors } from "~/modules/moderation/backofficeServices.server";
 import type { Route } from "./+types/backoffice-supervisors";
@@ -32,11 +32,8 @@ export default function SupervisorsPage() {
           <h1 className="text-2xl font-bold">{t("backoffice.supervisors.heading")}</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted">{t("backoffice.supervisors.intro")}</p>
         </div>
-        <Link
-          to={`${base}/new`}
-          className="flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-hover"
-        >
-          <Plus aria-hidden="true" className="size-4" />
+        <Link to={`${base}/new`} className={buttonClasses({ size: "sm", className: "gap-1.5" })}>
+          <Plus aria-hidden="true" className="size-4" strokeWidth={1.75} />
           {t("backoffice.supervisors.add")}
         </Link>
       </div>

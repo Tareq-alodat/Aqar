@@ -60,25 +60,26 @@ export default defineConfig(
     rules: { "aqar/no-physical-direction": "error" },
   },
   {
-    // The white-space rule (SPEC §14.11): no arbitrary pixel values in spacing classes. A warning in UI-1a; an
-    // error once UI-1d has moved the screens onto the primitives.
+    // The white-space rule (SPEC §14.11): no arbitrary pixel values in spacing classes. An error since UI-1d-iii
+    // (the screens are on the primitives).
     files: ["app/**/*.{ts,tsx}"],
     plugins: { aqar },
-    rules: { "aqar/spacing-scale": "warn" },
+    rules: { "aqar/spacing-scale": "error" },
   },
   {
     // UI-1d: in the screens already moved onto the primitives a `<button>` with its own styling is an error.
     // UI-1d-i: the public screens. UI-1d-ii: the listing wizard (all of `listings`), the account pages and the agent forms,
-    // login/register/password. The back office follows in UI-1d-iii.
+    // login/register/password. UI-1d-iii: the back office.
     files: [
       "app/modules/search/**/*.tsx",
       "app/modules/listings/**/*.tsx",
       "app/modules/content/**/*.tsx",
       "app/modules/identity/**/*.tsx",
-      "app/modules/organizations/components/**/*.tsx",
-      "app/modules/organizations/routes/account-*.tsx",
-      "app/modules/moderation/routes/account-*.tsx",
+      "app/modules/organizations/**/*.tsx",
+      "app/modules/moderation/**/*.tsx",
       "app/kernel/routes/account-*.tsx",
+      "app/kernel/components/backoffice/**/*.tsx",
+      "app/routes/backoffice*.tsx",
     ],
     plugins: { aqar },
     rules: { "aqar/no-raw-button": "error" },

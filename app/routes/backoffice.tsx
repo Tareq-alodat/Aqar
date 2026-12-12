@@ -54,8 +54,8 @@ export default function BackofficeLayout() {
                 to={to}
                 end={end}
                 className={({ isActive }) =>
-                  `flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ${
-                    isActive ? "bg-primary text-on-primary" : "text-foreground hover:bg-surface"
+                  `flex min-h-11 items-center gap-2 whitespace-nowrap rounded-aq-md px-3 text-sm font-medium transition-colors duration-150 md:min-h-9 ${
+                    isActive ? "bg-primary-tint text-primary-text" : "text-foreground hover:bg-surface"
                   }`
                 }
               >

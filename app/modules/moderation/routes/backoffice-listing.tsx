@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useState, useSyncExternalStore } from "react";
 import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
 import { HighlightedText, StatusBadge, Warning } from "~/modules/moderation/components/moderation";
 import { joinList } from "~/kernel";
-import { backofficeErrorText, Card, Notice, PrimaryButton, SelectField, TextAreaField } from "~/kernel";
+import { backofficeErrorText, Button, buttonClasses, Card, Chip, Notice, PrimaryButton, SelectField, TextAreaField } from "~/kernel";
 import { FeatureGrid } from "~/modules/listings";
 import { Gallery } from "~/modules/listings";
 import { useTheme } from "~/kernel";
@@ -190,7 +190,7 @@ export default function ListingReview() {
         </div>
         <div className="flex items-center gap-3">
           {r.canEdit && (
-            <Link to={`/${locale}/backoffice/listings/${l.id}/edit`} className="rounded-lg border border-muted px-3 py-1.5 text-sm font-medium hover:bg-card">
+            <Link to={`/${locale}/backoffice/listings/${l.id}/edit`} className={buttonClasses({ variant: "secondary", size: "sm" })}>
               {t("staffEdit.open")}
             </Link>
           )}
@@ -363,9 +363,9 @@ export default function ListingReview() {
                     </bdi>
                   </p>
                 ) : (
-                  <button type="submit" disabled={busy === "phone"} className="rounded-lg border border-muted px-3 py-1.5 text-sm font-medium hover:bg-surface">
+                  <Button type="submit" variant="secondary" size="sm" loading={busy === "phone"}>
                     {t("moderation.review.showPhone")}
-                  </button>
+                  </Button>
                 )}
                 <p className="mt-1 text-xs text-muted">{t("moderation.review.phoneAudited")}</p>
               </Form>
@@ -462,18 +462,11 @@ function Decisions({ review: r, busy, result }: { review: Review; busy: unknown;
 
   return (
     <Card title={t("moderation.actions.heading")}>
-      <div role="tablist" aria-label={t("moderation.actions.heading")} className="mb-4 grid grid-cols-3 gap-1 rounded-lg bg-surface p-1">
+      <div role="tablist" aria-label={t("moderation.actions.heading")} className="mb-4 flex flex-wrap gap-2">
         {tabs.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={mode === key}
-            onClick={() => setMode(key)}
-            className={`rounded-md px-2 py-1.5 text-sm font-medium ${mode === key ? "bg-card shadow-sm" : "text-muted hover:text-foreground"}`}
-          >
+          <Chip key={key} role="tab" selected={mode === key} aria-selected={mode === key} aria-pressed={undefined} onClick={() => setMode(key)}>
             {label}
-          </button>
+          </Chip>
         ))}
       </div>
 

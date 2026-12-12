@@ -1,5 +1,8 @@
 import { BadgeAlert, Clock, Fingerprint, KeyRound, MapPinOff, MessageSquareWarning, RotateCcw, Shapes } from "lucide-react";
-import { useId, useMemo, useState, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useId, useMemo, useState, type ButtonHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { CircleAlert } from "lucide-react";
+import { Button } from "~/kernel/components/ui/Button";
+import { inputClasses, selectClasses } from "~/kernel/components/ui/classes";
 import { TextField } from "~/kernel/components/ui/TextField";
 import type { TFunction } from "~/kernel/i18n";
 import { useLocale, useT } from "~/kernel/i18n/useT";
@@ -42,18 +45,15 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "error" | 
   );
 }
 
-export function PrimaryButton({ children, busy, tone = "primary", ...rest }: { children: ReactNode; busy?: boolean; tone?: "primary" | "danger" } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  const cls = tone === "danger" ? "bg-error text-on-primary hover:opacity-90" : "bg-primary text-on-primary hover:bg-primary-hover";
+/**
+ * The back office's submit button: the `Button` primitive in the compact size (44 px on mobile, 36 px from md), `primary`
+ * or `danger`. `busy` shows the spinner and disables it, keeping its width.
+ */
+export function PrimaryButton({ children, busy, tone = "primary", className, ...rest }: { children: ReactNode; busy?: boolean; tone?: "primary" | "danger" } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button
-      type="submit"
-      disabled={busy}
-      aria-busy={busy || undefined}
-      className={`self-start rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-150 disabled:opacity-60 ${cls}`}
-      {...rest}
-    >
+    <Button type="submit" size="sm" variant={tone === "danger" ? "danger" : "primary"} loading={busy ?? false} className={`self-start ${className ?? ""}`} {...rest}>
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -64,7 +64,7 @@ export function SelectField({ label, children, ...rest }: { label: string; child
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
-      <select id={id} className="rounded-lg border border-input-border bg-background px-3 py-2 text-foreground" {...rest}>
+      <select id={id} className={selectClasses("w-full")} {...rest}>
         {children}
       </select>
     </div>
@@ -84,7 +84,7 @@ export function TextAreaField({ label, hint, error, ...rest }: { label: string; 
         rows={2}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={`rounded-lg border bg-background px-3 py-2 text-foreground ${error ? "border-error-text" : "border-input-border"}`}
+        className={inputClasses(Boolean(error), "", "area")}
         {...rest}
       />
       {hint && (
@@ -93,8 +93,9 @@ export function TextAreaField({ label, hint, error, ...rest }: { label: string; 
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="text-xs text-error-text">
-          {error}
+        <p id={`${id}-error`} className="flex items-start gap-1.5 text-sm text-error-text">
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
+          <span>{error}</span>
         </p>
       )}
     </div>
@@ -130,9 +131,10 @@ export function SupervisorProfileFields({
   const err = (k: string) => backofficeErrorText(t, fields?.[k]);
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <TextField label={t("backoffice.form.name")} name="name" required maxLength={80} defaultValue={values.name} error={err("name")} autoComplete="off" />
+      <TextField compact label={t("backoffice.form.name")} name="name" required maxLength={80} defaultValue={values.name} error={err("name")} autoComplete="off" />
       {withEmail && (
         <TextField
+          compact
           label={t("backoffice.form.email")}
           name="email"
           type="email"
@@ -158,8 +160,8 @@ export function SupervisorProfileFields({
         <input type="checkbox" name="whatsapp" defaultChecked={values.whatsapp} className="size-4 accent-primary" />
         {t("backoffice.form.whatsapp")}
       </label>
-      <TextField label={t("backoffice.form.titleAr")} name="titleAr" dir="rtl" lang="ar" maxLength={80} defaultValue={values.titleAr} hint={t("backoffice.form.optional")} error={err("titleAr")} />
-      <TextField label={t("backoffice.form.titleEn")} name="titleEn" dir="ltr" lang="en" maxLength={80} defaultValue={values.titleEn} hint={t("backoffice.form.optional")} error={err("titleEn")} />
+      <TextField compact label={t("backoffice.form.titleAr")} name="titleAr" dir="rtl" lang="ar" maxLength={80} defaultValue={values.titleAr} hint={t("backoffice.form.optional")} error={err("titleAr")} />
+      <TextField compact label={t("backoffice.form.titleEn")} name="titleEn" dir="ltr" lang="en" maxLength={80} defaultValue={values.titleEn} hint={t("backoffice.form.optional")} error={err("titleEn")} />
     </div>
   );
 }

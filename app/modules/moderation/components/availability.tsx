@@ -1,6 +1,6 @@
 import { Form } from "react-router";
 import { useLocale, useT } from "~/kernel";
-import { backofficeErrorText, Card, Notice, PrimaryButton, SelectField } from "../../../kernel";
+import { backofficeErrorText, Card, Notice, PrimaryButton, SelectField, TextButton, TextField } from "../../../kernel";
 
 /** Supervisor availability (SPEC §4.2 B): status badge, leave list and the record-leave form. */
 
@@ -103,9 +103,9 @@ export function LeavePanel({
               <Form method="post">
                 <input type="hidden" name="intent" value="cancelLeave" />
                 <input type="hidden" name="leaveId" value={l.id} />
-                <button type="submit" disabled={busy === "cancelLeave"} className="rounded-lg px-2 py-1 text-sm font-medium text-error-text hover:bg-surface">
+                <TextButton type="submit" tone="danger" disabled={busy === "cancelLeave"}>
                   {t("availability.leave.cancel")}
-                </button>
+                </TextButton>
               </Form>
             </li>
           ))}
@@ -120,8 +120,8 @@ export function LeavePanel({
         <Form method="post" className="flex flex-col gap-3" noValidate>
           <input type="hidden" name="intent" value="leave" />
           <div className="grid gap-3 sm:grid-cols-2">
-            <DateField name="startsOn" label={t("availability.leave.startsOn")} min={today} error={fieldError("startsOn")} />
-            <DateField name="endsOn" label={t("availability.leave.endsOn")} min={today} error={fieldError("endsOn")} />
+            <TextField compact name="startsOn" type="date" required min={today} label={t("availability.leave.startsOn")} error={fieldError("startsOn")} />
+            <TextField compact name="endsOn" type="date" required min={today} label={t("availability.leave.endsOn")} error={fieldError("endsOn")} />
           </div>
           <SelectField label={t("availability.leave.backup")} name="backupId" defaultValue="">
             <option value="" disabled>
@@ -139,32 +139,6 @@ export function LeavePanel({
         </Form>
       )}
     </Card>
-  );
-}
-
-function DateField({ name, label, min, error }: { name: string; label: string; min: string; error: string | undefined }) {
-  const id = `leave-${name}`;
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      <input
-        id={id}
-        name={name}
-        type="date"
-        required
-        min={min}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        className="rounded-lg border border-input-border bg-background px-3 py-2 text-foreground"
-      />
-      {error && (
-        <p id={`${id}-error`} className="text-sm text-error-text">
-          {error}
-        </p>
-      )}
-    </div>
   );
 }
 

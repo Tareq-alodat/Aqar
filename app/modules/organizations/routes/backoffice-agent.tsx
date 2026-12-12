@@ -2,7 +2,7 @@ import { FileText, Image as ImageIcon } from "lucide-react";
 import { useState } from "react";
 import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
 import { agentErrorText, LicenseBadge, LicenseDates } from "~/modules/organizations/components/AgentForms";
-import { Card, Notice, PrimaryButton, SelectField, TextAreaField } from "~/kernel";
+import { Button, Card, Chip, Notice, PrimaryButton, SelectField, TextAreaField } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { agentApproveSchema, agentIssueCodes, agentRejectSchema, agentRequestInfoSchema } from "~/modules/organizations/schemas/agents";
 import { reassignSchema } from "~/kernel/shared";
@@ -245,9 +245,9 @@ export default function AgentReview() {
                     </bdi>
                   </p>
                 ) : (
-                  <button type="submit" disabled={busy === "phone"} className="rounded-lg border border-muted px-3 py-1.5 text-sm font-medium hover:bg-surface">
+                  <Button type="submit" variant="secondary" size="sm" loading={busy === "phone"}>
                     {t("agents.review.showPhone")}
-                  </button>
+                  </Button>
                 )}
                 <p className="mt-1 text-xs text-muted">{t("moderation.review.phoneAudited")}</p>
               </Form>
@@ -296,18 +296,11 @@ function Decisions({ review: r, result, busy, expired }: { review: Review; resul
   ] as const;
   return (
     <Card title={t("moderation.actions.heading")}>
-      <div role="tablist" aria-label={t("moderation.actions.heading")} className="mb-4 grid grid-cols-3 gap-1 rounded-lg bg-surface p-1">
+      <div role="tablist" aria-label={t("moderation.actions.heading")} className="mb-4 flex flex-wrap gap-2">
         {tabs.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={mode === key}
-            onClick={() => setMode(key)}
-            className={`rounded-md px-2 py-1.5 text-sm font-medium ${mode === key ? "bg-card shadow-sm" : "text-muted hover:text-foreground"}`}
-          >
+          <Chip key={key} role="tab" selected={mode === key} aria-selected={mode === key} aria-pressed={undefined} onClick={() => setMode(key)}>
             {label}
-          </button>
+          </Chip>
         ))}
       </div>
 
