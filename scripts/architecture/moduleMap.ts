@@ -234,6 +234,7 @@ export const TESTS: Record<Area, string[]> = {
     "server/modules/intelligence/indicatorSnapshots.db.test.ts",
     "server/modules/intelligence/official/importService.test.ts",
     "server/modules/intelligence/official/precedence.test.ts",
+    "server/modules/intelligence/official/http.test.ts",
     "server/modules/intelligence/official/dlsMonthly.test.ts",
     "server/modules/intelligence/official/dlsMonthly.real.test.ts",
     "server/modules/intelligence/official/officialStats.db.test.ts",

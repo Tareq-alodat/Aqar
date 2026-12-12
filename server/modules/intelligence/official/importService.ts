@@ -1,7 +1,8 @@
 import type { Knex } from "knex";
-import { recordAudit } from "../../../kernel";
+import { recordAudit, recordStatusChange } from "../../../kernel";
 import { parseCsv } from "./csv";
-import { outranks, SERIES_KEY, type SourceKind } from "./precedence";
+import { keepsPlace, SERIES_KEY, type SourceKind } from "./precedence";
+import { d } from "./reviewService";
 import { REGISTRY_COLUMNS, registryRowSchema, statsRowSchema, STATS_COLUMNS, type StatsRow } from "./schema";
 
 type Db = Knex | Knex.Transaction;
@@ -24,8 +25,11 @@ const CONTENT_FIELDS = ["publisher", "source_url", "metric_ar", "metric_en", "ge
 const issueText = (error: { issues: Array<{ path: PropertyKey[]; message: string }> }): string =>
   error.issues.map((i) => `${i.path.length ? String(i.path[0]) + ": " : ""}${i.message}`).join("; ");
 
-/** Validates the header and every row; nothing is written. Returns the valid rows with their file line (the header is line 1). */
-export function validateStatsCsv(csv: string): { rows: Array<{ line: number; row: StatsRow }>; report: ImportReport } {
+/**
+ * Validates the header and every row; nothing is written. Returns the valid rows with their file line (the header is line 1).
+ * With `knownSources` (the registered `official_sources.source_code`s), a row naming an unregistered source is invalid.
+ */
+export function validateStatsCsv(csv: string, knownSources?: ReadonlySet<string>): { rows: Array<{ line: number; row: StatsRow }>; report: ImportReport } {
   const report = emptyReport();
   const records = parseCsv(csv);
   report.total = records.length;
@@ -43,6 +47,7 @@ export function validateStatsCsv(csv: string): { rows: Array<{ line: number; row
     const line = i + 2;
     const parsed = statsRowSchema.safeParse(rec);
     if (!parsed.success) return void report.invalid.push({ line, reason: issueText(parsed.error) });
+    if (knownSources && !knownSources.has(parsed.data.source_code)) return void report.invalid.push({ line, reason: `source_code: ${parsed.data.source_code} is not a registered source (load the registry first)` });
     const key = KEY_FIELDS.map((f) => String(parsed.data[f])).join("\u0001");
     const dup = seen.get(key);
     if (dup !== undefined) return void report.invalid.push({ line, reason: `duplicate of line ${dup} (same unique key)` });
@@ -52,40 +57,45 @@ export function validateStatsCsv(csv: string): { rows: Array<{ line: number; row
   return { rows, report };
 }
 
+/** The registered source codes (the importer refuses any other; the FK is the backstop). */
+export async function registeredSources(db: Db): Promise<Set<string>> {
+  return new Set((await db("official_sources").pluck("source_code")) as string[]);
+}
+
+/** Equal content? DATE columns are "YYYY-MM-DD" strings (knexfile type parser); a Date is read from its local parts (`d`). */
 const same = (a: unknown, b: unknown): boolean => {
-  const norm = (v: unknown) => (v === null || v === undefined ? null : v instanceof Date ? v.toISOString().slice(0, 10) : typeof v === "number" || /^-?\d+(\.\d+)?$/.test(String(v)) ? Number(v) : String(v));
+  const norm = (v: unknown) => (v === null || v === undefined ? null : v instanceof Date ? d(v) : typeof v === "number" || /^-?\d+(\.\d+)?$/.test(String(v)) ? Number(v) : String(v));
   return norm(a) === norm(b);
 };
 
-/** A higher-precedence ACTIVE row for the same metric and period, if any. */
-async function higherActive(db: Db, row: StatsRow): Promise<boolean> {
+/** An ACTIVE row of the same series that keeps its place against this one (same or higher precedence), if any. */
+async function activeKeepsPlace(db: Db, row: StatsRow): Promise<boolean> {
   const rivals = (await db("official_market_stats")
     .where({ status: "active" })
     .where(Object.fromEntries(SERIES_KEY.map((f) => [f, row[f]])))
     .pluck("source_kind")) as SourceKind[];
-  return rivals.some((k) => outranks(k, row.source_kind));
+  return rivals.some((k) => keepsPlace(k, row.source_kind));
 }
 
 /**
  * Writes already-validated rows, idempotently on the unique key. New rows are `pending` (never active: only a super_admin
- * approval activates). Existing `pending` / `rejected` rows with different content are updated and become `pending` again;
- * `active` / `superseded` rows with different content are refused (reject or retire them first).
+ * approval activates). Existing `pending` / `rejected` / `retired` rows with different content are updated and become
+ * `pending` again (that is how a retired value is corrected); `active` / `superseded` rows with different content are
+ * refused (retire the active row first). Every status a row gets or changes is written to `status_history`.
  */
-export async function writeStatsRows(db: Db, rows: Array<{ line: number; row: StatsRow }>, report: ImportReport, fileId: number | null = null): Promise<void> {
+export async function writeStatsRows(db: Db, rows: Array<{ line: number; row: StatsRow }>, report: ImportReport, fileId: number | null = null, actorUserId: number | null = null): Promise<void> {
   for (const { line, row } of rows) {
     const where = Object.fromEntries(KEY_FIELDS.map((f) => [f, row[f]]));
     const existing = await db("official_market_stats").where(where).first();
     const content = Object.fromEntries(CONTENT_FIELDS.map((f) => [f, row[f]]));
     if (!existing) {
-      const superseded = await higherActive(db, row);
-      await db("official_market_stats").insert({
-        ...where,
-        ...content,
-        collected_at: row.collected_at ?? db.fn.now(),
-        status: superseded ? "superseded" : "pending",
-        status_reason: superseded ? "A higher-precedence active row covers this metric and period." : null,
-        source_file_id: fileId,
-      });
+      const superseded = await activeKeepsPlace(db, row);
+      const status = superseded ? "superseded" : "pending";
+      const reason = superseded ? "An active row of the same or higher precedence covers this metric and period." : null;
+      const [inserted] = (await db("official_market_stats")
+        .insert({ ...where, ...content, collected_at: row.collected_at ?? db.fn.now(), status, status_reason: reason, source_file_id: fileId })
+        .returning("id")) as Array<{ id: number }>;
+      await recordStatusChange(db, { entityType: "official_stat", entityId: Number(inserted!.id), from: null, to: status, actorUserId, reason: reason ?? "imported" });
       if (superseded) report.superseded++;
       else report.inserted++;
       continue;
@@ -95,21 +105,25 @@ export async function writeStatsRows(db: Db, rows: Array<{ line: number; row: St
       continue;
     }
     if (existing.status === "active" || existing.status === "superseded") {
-      report.invalid.push({ line, reason: `already ${existing.status} with different content; reject it first` });
+      const hint = existing.status === "active" ? "retire it first (back office, with a reason)" : "it is superseded; approve or retire the active row of the series instead";
+      report.invalid.push({ line, reason: `already ${existing.status} with different content; ${hint}` });
       continue;
     }
     await db("official_market_stats")
       .where({ id: existing.id })
       .update({ ...content, collected_at: row.collected_at ?? db.fn.now(), status: "pending", status_reason: null, approved_by: null, approved_at: null, source_file_id: fileId ?? existing.source_file_id });
+    if (existing.status !== "pending") {
+      await recordStatusChange(db, { entityType: "official_stat", entityId: Number(existing.id), from: existing.status, to: "pending", actorUserId, reason: "re-imported with new content" });
+    }
     report.updated++;
   }
 }
 
 /** Import a CSV of statistics (CLI and the super_admin upload share this). All valid rows are written in one transaction. */
 export async function importStatsCsv(db: Knex, csv: string, opts: { actorUserId: number | null; origin: string }): Promise<ImportReport> {
-  const { rows, report } = validateStatsCsv(csv);
+  const { rows, report } = validateStatsCsv(csv, await registeredSources(db));
   await db.transaction(async (trx) => {
-    await writeStatsRows(trx, rows, report);
+    await writeStatsRows(trx, rows, report, null, opts.actorUserId);
     await recordAudit(trx, {
       actorUserId: opts.actorUserId,
       action: "official_stats_imported",

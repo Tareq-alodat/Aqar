@@ -9,7 +9,7 @@ import type { Route } from "./+types/backoffice-official-stats";
 
 /**
  * Official market statistics (SPEC §40.15): the super_admin uploads a CSV, approves or rejects pending rows (with a
- * reason, audited) and watches the sources' health. Staff only; nothing here is public. The writes go through
+ * reason, audited), retires an active row that turned out wrong (with a reason, audited) and watches the sources' health. Staff only; nothing here is public. The writes go through
  * `/api/v1/backoffice/official-stats` (same validation as the CLI importer).
  */
 
@@ -17,7 +17,7 @@ export function headers() {
   return BACKOFFICE_HEADERS;
 }
 
-const STATUSES = ["pending", "active", "superseded", "rejected"] as const;
+const STATUSES = ["pending", "active", "superseded", "rejected", "retired"] as const;
 const querySchema = z.object({ status: z.enum(STATUSES).default("pending"), page: z.coerce.number().int().min(1).max(100_000).default(1) });
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -40,7 +40,8 @@ export default function OfficialStats() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [report, setReport] = useState<{ dryRun: boolean; report: Report } | null>(null);
-  const [rejecting, setRejecting] = useState<number | null>(null);
+  // The row whose reason field is open, and for which decision (reject a pending row, retire an active one).
+  const [reasonFor, setReasonFor] = useState<{ id: number; kind: "reject" | "retire" } | null>(null);
   const [reason, setReason] = useState("");
   const number = (v: string | null) => (v === null ? "" : Number(v).toLocaleString("en", { maximumFractionDigits: 6 }));
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(locale === "ar" ? "ar-u-nu-latn" : "en", { dateStyle: "medium" }) : t("officialStats.sources.never"));
@@ -66,15 +67,17 @@ export default function OfficialStats() {
     }
   }
 
-  async function decide(id: number, kind: "approve" | "reject") {
+  async function decide(id: number, kind: "approve" | "reject" | "retire") {
     setBusy(true);
     setMessage(null);
     try {
-      const res = await call(`/${id}/${kind}`, kind === "reject" ? { reason } : undefined);
+      const res = await call(`/${id}/${kind}`, kind === "approve" ? undefined : { reason });
       if (!res.ok) throw new Error(String(res.status));
       const body = (await res.json()) as { supersededCount?: number };
-      setMessage(kind === "reject" ? t("officialStats.rejected") : body.supersededCount ? t("officialStats.approvedSuperseded", { count: body.supersededCount }) : t("officialStats.approved"));
-      setRejecting(null);
+      setMessage(
+        kind === "reject" ? t("officialStats.rejected") : kind === "retire" ? t("officialStats.retiredDone") : body.supersededCount ? t("officialStats.approvedSuperseded", { count: body.supersededCount }) : t("officialStats.approved"),
+      );
+      setReasonFor(null);
       setReason("");
       await revalidator.revalidate();
     } catch {
@@ -203,29 +206,47 @@ export default function OfficialStats() {
                 </a>
               </p>
               {r.derivation === "derived" && <p className="text-muted">{t("officialStats.derived", { note: r.derivationNote ?? "" })}</p>}
-              {r.status === "pending" &&
-                (rejecting === r.id ? (
-                  <div className="flex flex-col gap-2">
-                    <TextField label={t("officialStats.rejectReason")} name="reason" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
-                    <div className="flex gap-2">
-                      <Button variant="danger" size="sm" disabled={busy || !reason.trim()} onClick={() => void decide(r.id, "reject")}>
-                        {t("officialStats.rejectConfirm")}
-                      </Button>
-                      <TextButton tone="muted" onClick={() => setRejecting(null)}>
-                        {t("officialStats.cancel")}
-                      </TextButton>
-                    </div>
-                  </div>
-                ) : (
+              {r.statusReason && r.status !== "pending" && <p className="text-muted">{t("officialStats.statusReason", { reason: r.statusReason })}</p>}
+              {reasonFor?.id === r.id ? (
+                <div className="flex flex-col gap-2">
+                  <TextField
+                    label={t(reasonFor.kind === "reject" ? "officialStats.rejectReason" : "officialStats.retireReason")}
+                    name="reason"
+                    value={reason}
+                    maxLength={500}
+                    onChange={(e) => setReason(e.target.value)}
+                  />
                   <div className="flex gap-2">
-                    <Button size="sm" disabled={busy} onClick={() => void decide(r.id, "approve")}>
-                      {t("officialStats.approve")}
+                    <Button variant="danger" size="sm" disabled={busy || !reason.trim()} onClick={() => void decide(r.id, reasonFor.kind)}>
+                      {t(reasonFor.kind === "reject" ? "officialStats.rejectConfirm" : "officialStats.retireConfirm")}
                     </Button>
-                    <Button variant="secondary" size="sm" disabled={busy} onClick={() => setRejecting(r.id)}>
-                      {t("officialStats.reject")}
-                    </Button>
+                    <TextButton tone="muted" onClick={() => setReasonFor(null)}>
+                      {t("officialStats.cancel")}
+                    </TextButton>
                   </div>
-                ))}
+                </div>
+              ) : r.status === "pending" ? (
+                <div className="flex gap-2">
+                  <Button size="sm" disabled={busy} onClick={() => void decide(r.id, "approve")}>
+                    {t("officialStats.approve")}
+                  </Button>
+                  <Button variant="secondary" size="sm" disabled={busy} onClick={() => setReasonFor({ id: r.id, kind: "reject" })}>
+                    {t("officialStats.reject")}
+                  </Button>
+                </div>
+              ) : r.status === "superseded" ? (
+                <div className="flex gap-2">
+                  <Button variant="secondary" size="sm" disabled={busy} onClick={() => void decide(r.id, "approve")}>
+                    {t("officialStats.approve")}
+                  </Button>
+                </div>
+              ) : r.status === "active" ? (
+                <div className="flex gap-2">
+                  <Button variant="secondary" size="sm" disabled={busy} onClick={() => setReasonFor({ id: r.id, kind: "retire" })}>
+                    {t("officialStats.retire")}
+                  </Button>
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>

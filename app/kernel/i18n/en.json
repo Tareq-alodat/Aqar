@@ -1424,7 +1424,7 @@
   "officialStats": {
     "heading": "Official market statistics",
     "intro": "Official aggregate figures (tier T3) used later as priors for trends, liquidity and supply. Staff only: nothing here is shown to the public, and a figure is never a price of a property. A row counts only after you approve it.",
-    "statuses": { "pending": "Pending", "active": "Active", "superseded": "Superseded", "rejected": "Rejected" },
+    "statuses": { "pending": "Pending", "active": "Active", "superseded": "Superseded", "rejected": "Rejected", "retired": "Retired" },
     "tabsLabel": "Status",
     "empty": "No rows with this status.",
     "metric": "Metric",
@@ -1440,6 +1440,11 @@
     "reject": "Reject",
     "rejectReason": "Reason for rejecting",
     "rejectConfirm": "Reject this row",
+    "retire": "Retire",
+    "retireReason": "Reason for retiring (what is wrong with this value)",
+    "retireConfirm": "Retire this row",
+    "retiredDone": "Retired. Import the corrected value to replace it.",
+    "statusReason": "Note: {reason}",
     "cancel": "Cancel",
     "approved": "Approved.",
     "approvedSuperseded": "Approved; {count} lower-precedence row(s) superseded.",
@@ -1457,9 +1462,9 @@
     },
     "sources": {
       "heading": "Sources",
-      "stale": "No new data for more than {days} days",
+      "stale": "No data for a period ending in the last {days} days",
       "lastError": "Last error",
-      "lastData": "Last new data",
+      "lastData": "Latest period ends",
       "lastChecked": "Last checked",
       "never": "never",
       "inactive": "Inactive"

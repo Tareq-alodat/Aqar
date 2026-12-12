@@ -13,5 +13,13 @@ export const precedence = (kind: SourceKind): number => RANK[kind];
 /** True when `a` outranks `b`. */
 export const outranks = (a: SourceKind, b: SourceKind): boolean => RANK[a] > RANK[b];
 
+/**
+ * True when an ACTIVE row of kind `active` keeps its place against a newcomer of kind `incoming`: the newcomer is stored
+ * `superseded` unless it strictly outranks the active row. There is only ever one active row per series (a partial unique
+ * index), so for equal ranks — official_pdf and official_api — the row that became active first stays; to replace it, a
+ * super_admin retires it first (with a reason) and then approves the other.
+ */
+export const keepsPlace = (active: SourceKind, incoming: SourceKind): boolean => !outranks(incoming, active);
+
 /** The columns that make two rows "the same metric and period" (the unique key without `source_kind`). */
 export const SERIES_KEY = ["country_code", "source_code", "metric_code", "geography", "property_type", "period_type", "period_start", "period_end"] as const;

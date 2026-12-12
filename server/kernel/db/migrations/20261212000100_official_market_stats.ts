@@ -5,9 +5,12 @@ import type { Knex } from "knex";
  *
  * - `official_sources`: the registry of where the numbers come from (the columns of docs/intelligence/seed/source_registry.csv)
  *   plus the ingestion state (`last_checked_at`, `last_success_at`, `last_error`).
- * - `official_market_stats`: one row per number with its full origin. Aggregates only (tier T3): never a unit price. Rows
- *   arrive `pending` and become `active` only when a super_admin approves them; a higher-precedence active row marks the
- *   others `superseded` (precedence is in the service, `official/precedence.ts`).
+ * - `official_market_stats`: one row per number with its full origin. Aggregates only (tier T3, enforced by a CHECK): never
+ *   a unit price. Rows arrive `pending` and become `active` only when a super_admin approves them; a higher-precedence
+ *   active row marks the others `superseded` (precedence is in the service, `official/precedence.ts`). At most ONE active
+ *   row per series (the unique key without `source_kind`), enforced by a partial unique index. A wrong active row is
+ *   `retired` by a super_admin with a reason (and can then be corrected by a re-import). Every status change is written to
+ *   `status_history` (entity type `official_stat`). `source_code` must be a registered source (FK).
  * - `official_source_files`: the original files a fetcher downloaded (private, encrypted; only the hash and the key here).
  *
  * Staff only. Nothing reads these tables for a public page or an engine yet (12b reads `active` rows as priors).
@@ -40,7 +43,7 @@ export async function up(knex: Knex): Promise<void> {
   await knex.schema.createTable("official_market_stats", (t) => {
     t.bigIncrements("id");
     t.text("country_code").notNullable();
-    t.text("source_code").notNullable();
+    t.text("source_code").notNullable().references("source_code").inTable("official_sources").onDelete("RESTRICT");
     t.text("publisher").notNullable();
     t.text("source_url").notNullable();
     t.text("source_kind").notNullable();
@@ -72,8 +75,9 @@ export async function up(knex: Knex): Promise<void> {
     t.check("source_kind IN ('official_pdf','official_api','official_site','secondary_press','aggregator','manual')", [], "official_stats_source_kind");
     t.check("period_type IN ('month','months','quarter','ytd','year','stock')", [], "official_stats_period_type");
     t.check("derivation IN ('reported','derived')", [], "official_stats_derivation");
-    t.check("verification_tier IN ('T1','T2','T3','T4','T5','T6')", [], "official_stats_tier");
-    t.check("status IN ('pending','active','superseded','rejected')", [], "official_stats_status");
+    // Official aggregates are tier T3 only: a T1/T2/T5 tag here would let an aggregate pass the valuation-input guard.
+    t.check("verification_tier = 'T3'", [], "official_stats_tier");
+    t.check("status IN ('pending','active','superseded','rejected','retired')", [], "official_stats_status");
     t.check("period_end >= period_start", [], "official_stats_period");
     t.check("derivation = 'reported' OR coalesce(btrim(derivation_note), '') <> ''", [], "official_stats_derived_note");
     t.check("metric_code ~ '^[a-z0-9_]+$'", [], "official_stats_metric_code");
@@ -84,6 +88,13 @@ export async function up(knex: Knex): Promise<void> {
     t.index(["status", "created_at"]);
     t.index(["country_code", "metric_code", "period_start"]);
   });
+  // One active value per series (the unique key without source_kind). The approval also takes an advisory lock per series,
+  // so a concurrent second approval waits and is then stored `superseded` instead of failing on this index.
+  await knex.raw(
+    `CREATE UNIQUE INDEX official_market_stats_one_active ON official_market_stats
+       (country_code, source_code, metric_code, geography, property_type, period_type, period_start, period_end)
+       WHERE status = 'active'`,
+  );
 
   await knex.schema.createTable("official_source_files", (t) => {
     t.bigIncrements("id");

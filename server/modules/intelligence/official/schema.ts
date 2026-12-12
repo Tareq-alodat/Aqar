@@ -74,7 +74,8 @@ export const statsRowSchema = z
     change_vs: optionalText,
     derivation: z.enum(["reported", "derived"]),
     derivation_note: optionalText,
-    verification_tier: z.enum(TIERS),
+    // Official aggregates are T3 only (SPEC §40.2): any other tag could slip an aggregate past the valuation-input guard.
+    verification_tier: z.literal("T3", { error: "official statistics are tier T3 only" }),
     verification_note: optionalText,
     published_at: optionalDate,
     collected_at: optionalDate,

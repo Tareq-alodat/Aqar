@@ -9,7 +9,8 @@
  */
 export { officialStatsRouter, type OfficialStatsApiDeps } from "./official/api";
 export { importRegistryCsv, importStatsCsv, validateStatsCsv, type ImportReport } from "./official/importService";
-export { approveStat, listSources, listStats, OfficialStatsError, rejectStat, statusCounts, type PendingStat, type SourceView } from "./official/reviewService";
+export { approveStat, listSources, listStats, OfficialStatsError, rejectStat, retireStat, statusCounts, type PendingStat, type SourceView } from "./official/reviewService";
 export { runOfficialIngest, startOfficialIngestScheduler, FAILED_KIND as OFFICIAL_STATS_FAILED_KIND, type Fetcher, type HttpClient } from "./official/ingest";
+export { createIngestHttpClient, ingestStartupProblems } from "./official/http";
 export { dlsMonthlyFetcher } from "./official/fetchers/dlsMonthly";
 export { assertValuationInputTier } from "./official/valuationGuard";

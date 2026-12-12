@@ -8,7 +8,7 @@ import type { PrivateStorage } from "../../../kernel";
 import { dlsMonthlyFetcher } from "./fetchers/dlsMonthly";
 import { importRegistryCsv, importStatsCsv } from "./importService";
 import { runOfficialIngest, type Fetcher, type HttpClient } from "./ingest";
-import { approveStat, listSources, listStats, OfficialStatsError, rejectStat, statusCounts } from "./reviewService";
+import { approveStat, d as dateOf, listSources, listStats, OfficialStatsError, rejectStat, retireStat, statusCounts } from "./reviewService";
 import { STATS_COLUMNS } from "./schema";
 
 /**
@@ -21,6 +21,11 @@ const SEED_DIR = path.resolve(__dirname, "../../../../docs/intelligence/seed");
 const seedCsv = (f: string) => readFileSync(path.join(SEED_DIR, f), "utf8");
 let db: Knex;
 let admin: number;
+// status_history and audit_log are append-only and stats ids restart in every test: only look at rows this test wrote.
+let historyFloor = 0;
+let auditFloor = 0;
+const history = () => db("status_history").where("id", ">", historyFloor).where({ entity_type: "official_stat" });
+const audits = () => db("audit_log").where("id", ">", auditFloor);
 
 const row = (o: Record<string, string> = {}): Record<string, string> => ({
   country_code: "JO", source_code: "TEST_SRC", publisher: "Test publisher", source_url: "https://example.org/x", source_kind: "official_pdf",
@@ -54,6 +59,8 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await db.raw("TRUNCATE official_market_stats, official_source_files, official_sources RESTART IDENTITY CASCADE");
+  historyFloor = Number((await db("status_history").max({ m: "id" }).first())?.m ?? 0);
+  auditFloor = Number((await db("audit_log").max({ m: "id" }).first())?.m ?? 0);
   await db("official_sources").insert({ source_code: "TEST_SRC", publisher: "Test", country_code: "JO", dataset: "Test", frequency: "monthly", expected_lag_days: 10, status: "active" });
 });
 
@@ -70,7 +77,7 @@ describe("import", () => {
     expect([dls.inserted, dls.invalid.length]).toEqual([72, 0]);
     expect([dos.inserted, dos.invalid.length]).toEqual([9, 0]);
     expect([macro.inserted, macro.invalid.length]).toEqual([3, 1]);
-    expect(await statusCounts(db)).toEqual({ pending: 84, active: 0, superseded: 0, rejected: 0 });
+    expect(await statusCounts(db)).toEqual({ pending: 84, active: 0, superseded: 0, rejected: 0, retired: 0 });
     // The seed has the official PDF row and a press row for different series; no pending row is active.
     expect(await stats().where({ status: "active" }).count({ n: "*" }).first()).toMatchObject({ n: "0" });
   });
@@ -90,7 +97,7 @@ describe("import", () => {
     const id = (await stats().first("id")).id as number;
     await approveStat(db, id, admin);
     const r = await importStatsCsv(db, csvOf([row({ value: "999" })]), { actorUserId: admin, origin: "t" });
-    expect(r.invalid).toEqual([{ line: 2, reason: "already active with different content; reject it first" }]);
+    expect(r.invalid).toEqual([{ line: 2, reason: "already active with different content; retire it first (back office, with a reason)" }]);
     expect(Number((await stats().where({ id }).first("value")).value)).toBe(100);
     // audit_log is append-only: other runs leave rows, so look at this actor's newest two.
     const audits = await db("audit_log").where({ action: "official_stats_imported", actor_user_id: admin }).orderBy("id", "desc").limit(2);
@@ -103,10 +110,38 @@ describe("import", () => {
     expect(r.inserted).toBe(1);
   });
 
-  it("the database refuses a derived row without a note and an unknown tier", async () => {
-    const base = { country_code: "JO", source_code: "X", publisher: "p", source_url: "u", source_kind: "manual", metric_code: "m", metric_ar: "a", metric_en: "e", geography_level: "country", geography: "Jordan", property_type: "all", period_type: "month", period_start: "2024-01-01", period_end: "2024-01-31", unit: "count" };
+  it("the database refuses a derived row without a note, any tier but T3, and an unregistered source", async () => {
+    const base = { country_code: "JO", source_code: "TEST_SRC", publisher: "p", source_url: "u", source_kind: "manual", metric_code: "m", metric_ar: "a", metric_en: "e", geography_level: "country", geography: "Jordan", property_type: "all", period_type: "month", period_start: "2024-01-01", period_end: "2024-01-31", unit: "count" };
     await expect(stats().insert({ ...base, derivation: "derived", verification_tier: "T3" })).rejects.toThrow();
     await expect(stats().insert({ ...base, derivation: "reported", verification_tier: "T9" })).rejects.toThrow();
+    // official aggregates are T3 only: a T1 / T5 tag would pass the valuation-input guard
+    await expect(stats().insert({ ...base, derivation: "reported", verification_tier: "T1" })).rejects.toThrow(/official_stats_tier/);
+    await expect(stats().insert({ ...base, derivation: "reported", verification_tier: "T5" })).rejects.toThrow(/official_stats_tier/);
+    // source_code is a foreign key to official_sources
+    await expect(stats().insert({ ...base, source_code: "NOT_REGISTERED", derivation: "reported", verification_tier: "T3" })).rejects.toThrow(/foreign key/);
+    await stats().insert({ ...base, derivation: "reported", verification_tier: "T3" }); // the same row, valid
+  });
+
+  it("the importer refuses a non-T3 row and a row naming an unregistered source, with the reason", async () => {
+    const r = await importStatsCsv(db, csvOf([row({ verification_tier: "T1" }), row({ source_code: "NOPE", geography: "Irbid" }), row({ geography: "Zarqa" })]), { actorUserId: admin, origin: "t" });
+    expect(r.invalid).toEqual([
+      { line: 2, reason: expect.stringContaining("tier T3 only") },
+      { line: 3, reason: "source_code: NOPE is not a registered source (load the registry first)" },
+    ]);
+    expect(r.inserted).toBe(1);
+  });
+
+  it("every status a row gets is written to status_history (import, re-import)", async () => {
+    await importStatsCsv(db, csvOf([row()]), { actorUserId: admin, origin: "t" });
+    const id = (await stats().first("id")).id as number;
+    await rejectStat(db, id, admin, "typo");
+    await importStatsCsv(db, csvOf([row({ value: "101" })]), { actorUserId: admin, origin: "t" });
+    const h = await history().where({ entity_id: id }).orderBy("id");
+    expect(h.map((x) => [x.from_status, x.to_status, x.reason])).toEqual([
+      [null, "pending", "imported"],
+      ["pending", "rejected", "typo"],
+      ["rejected", "pending", "re-imported with new content"],
+    ]);
   });
 });
 
@@ -135,10 +170,72 @@ describe("precedence and approval", () => {
     expect((await stats().where({ source_kind: "secondary_press" }).first("status")).status).toBe("superseded");
   });
 
-  it("official_api and official_pdf have the same rank: neither supersedes the other", async () => {
-    await importStatsCsv(db, csvOf([official, row({ source_kind: "official_api", value: "100" })]), { actorUserId: admin, origin: "t" });
+  it("official_api and official_pdf have the same rank: the first one active stays, the second is stored superseded (one active value per series)", async () => {
+    await importStatsCsv(db, csvOf([official, row({ source_kind: "official_api", value: "101" })]), { actorUserId: admin, origin: "t" });
     await approveStat(db, await idOf("official_pdf"), admin);
+    expect(await approveStat(db, await idOf("official_api"), admin)).toEqual({ status: "superseded", supersededCount: 0 });
+    expect((await stats().where({ source_kind: "official_pdf" }).first("status")).status).toBe("active");
+    // to switch to the API value: retire the PDF row (with a reason), then approve the superseded API row.
+    await retireStat(db, await idOf("official_pdf"), admin, "the API publishes the revised figure");
+    expect(await stats().where({ status: "active" }).count({ n: "*" }).first()).toMatchObject({ n: "0" });
     expect(await approveStat(db, await idOf("official_api"), admin)).toEqual({ status: "active", supersededCount: 0 });
+    // a superseded row whose active rival is still there stays superseded when approved
+    await importStatsCsv(db, csvOf([press]), { actorUserId: admin, origin: "t" });
+    expect(await approveStat(db, await idOf("secondary_press"), admin)).toEqual({ status: "superseded", supersededCount: 0 });
+  });
+
+  it("the database keeps at most one active row per series (partial unique index)", async () => {
+    await importStatsCsv(db, csvOf([official, press]), { actorUserId: admin, origin: "t" });
+    await stats().where({ source_kind: "official_pdf" }).update({ status: "active" });
+    await expect(stats().where({ source_kind: "secondary_press" }).update({ status: "active" })).rejects.toThrow(/official_market_stats_one_active/);
+  });
+
+  it("two concurrent approvals of rival rows: exactly one active, whatever the order (advisory lock per series)", async () => {
+    for (let round = 0; round < 5; round++) {
+      await db.raw("TRUNCATE official_market_stats RESTART IDENTITY CASCADE");
+      // same rank: one wins, the other is superseded
+      await importStatsCsv(db, csvOf([official, row({ source_kind: "official_api", value: "101" })]), { actorUserId: admin, origin: "t" });
+      const [a, b] = [await idOf("official_pdf"), await idOf("official_api")];
+      const results = await Promise.all([approveStat(db, a, admin), approveStat(db, b, admin)]);
+      expect(results.map((x) => x.status).sort()).toEqual(["active", "superseded"]);
+      expect(await stats().where({ status: "active" }).count({ n: "*" }).first()).toMatchObject({ n: "1" });
+      // different rank: the official row ends active and the press row superseded, in either order
+      await db.raw("TRUNCATE official_market_stats RESTART IDENTITY CASCADE");
+      await importStatsCsv(db, csvOf([press, official]), { actorUserId: admin, origin: "t" });
+      const [p, o] = [await idOf("secondary_press"), await idOf("official_pdf")];
+      await Promise.all(round % 2 ? [approveStat(db, p, admin), approveStat(db, o, admin)] : [approveStat(db, o, admin), approveStat(db, p, admin)]);
+      expect((await stats().where({ id: o }).first("status")).status).toBe("active");
+      expect((await stats().where({ id: p }).first("status")).status).toBe("superseded");
+    }
+  });
+
+  it("approval writes status_history for the approved row and for every row it supersedes", async () => {
+    await importStatsCsv(db, csvOf([press, official]), { actorUserId: admin, origin: "t" });
+    const [p, o] = [await idOf("secondary_press"), await idOf("official_pdf")];
+    await approveStat(db, p, admin);
+    await approveStat(db, o, admin);
+    const hist = async (id: number) => (await history().where({ entity_id: id }).orderBy("id")).map((x) => [x.from_status, x.to_status]);
+    expect(await hist(p)).toEqual([[null, "pending"], ["pending", "active"], ["active", "superseded"]]);
+    expect(await hist(o)).toEqual([[null, "pending"], ["pending", "active"]]);
+  });
+
+  it("a wrong ACTIVE row is retired with a reason (audited, status_history), then corrected by a re-import and a new approval", async () => {
+    await importStatsCsv(db, csvOf([official]), { actorUserId: admin, origin: "t" });
+    const id = await idOf("official_pdf");
+    // reject stays pending-only; retire is active-only and needs a reason
+    await approveStat(db, id, admin);
+    await expect(rejectStat(db, id, admin, "x")).rejects.toMatchObject({ code: "not_pending" });
+    await expect(retireStat(db, id, admin, " ")).rejects.toMatchObject({ code: "reason_required" });
+    await retireStat(db, id, admin, "the report was revised: 120, not 100");
+    await expect(retireStat(db, id, admin, "again")).rejects.toMatchObject({ code: "not_active" });
+    expect(await stats().where({ id }).first("status", "status_reason")).toMatchObject({ status: "retired", status_reason: "the report was revised: 120, not 100" });
+    expect(await audits().where({ action: "official_stats_retired", entity_id: id }).first("reason", "before")).toMatchObject({ reason: "the report was revised: 120, not 100", before: { status: "active", value: "100.000000" } });
+    // the corrected value: the retired row takes it and is pending again; approving it makes it active
+    expect(await importStatsCsv(db, csvOf([row({ value: "120" })]), { actorUserId: admin, origin: "t" })).toMatchObject({ updated: 1, invalid: [] });
+    expect(await approveStat(db, id, admin)).toMatchObject({ status: "active" });
+    expect(Number((await stats().where({ id }).first("value")).value)).toBe(120);
+    const h = await history().where({ entity_id: id }).orderBy("id");
+    expect(h.map((x) => `${x.from_status ?? "∅"}→${x.to_status}`)).toEqual(["∅→pending", "pending→active", "active→retired", "retired→pending", "pending→active"]);
   });
 
   it("a different metric, area or period is not the same series", async () => {
@@ -153,7 +250,7 @@ describe("precedence and approval", () => {
     await expect(rejectStat(db, id, admin, "  ")).rejects.toMatchObject({ code: "reason_required" });
     await rejectStat(db, id, admin, "wrong table");
     expect(await stats().where({ id }).first("status", "status_reason", "approved_by")).toMatchObject({ status: "rejected", status_reason: "wrong table", approved_by: admin });
-    expect(await db("audit_log").where({ action: "official_stats_rejected", entity_id: id }).first("reason")).toMatchObject({ reason: "wrong table" });
+    expect(await audits().where({ action: "official_stats_rejected", entity_id: id }).first("reason")).toMatchObject({ reason: "wrong table" });
     await expect(approveStat(db, id, admin)).rejects.toBeInstanceOf(OfficialStatsError);
     await expect(approveStat(db, 999_999, admin)).rejects.toMatchObject({ code: "not_found" });
     // a rejected row can be re-imported (it becomes pending again)
@@ -241,12 +338,12 @@ describe("scheduled ingestion", () => {
     expect(d.storage.files.size).toBe(0);
   });
 
-  it("one invalid row fails the whole fetch: nothing is written and the stored file is removed", async () => {
+  it("one invalid row skips its whole file (here the only one, so the run fails): nothing is written, no file kept", async () => {
     const bad: Fetcher = {
       sourceCode: "DLS_MONTHLY",
       async fetch() {
         const good = row({ source_code: "DLS_MONTHLY" });
-        return { records: [good, { ...good, geography: "Irbid", period_type: "weekly" }], files: [{ url: "u", bytes: pdf, extension: "pdf" }] };
+        return { files: [{ url: "u", bytes: pdf, extension: "pdf", records: [good, { ...good, geography: "Irbid", period_type: "weekly" }] }] };
       },
     };
     const d = deps({ fetchers: [bad], attempts: 1 });
@@ -260,17 +357,83 @@ describe("scheduled ingestion", () => {
       sourceCode: "DLS_MONTHLY",
       async fetch() {
         const a = row({ source_code: "DLS_MONTHLY" });
-        return { records: [a], files: [{ url: "u", bytes: pdf, extension: "pdf" }] };
+        return { files: [{ url: "u", bytes: pdf, extension: "pdf", records: [a] }] };
       },
     };
     const d = deps({ fetchers: [clash], attempts: 1 });
-    // an approved row with different content makes the write refuse its row → the whole transaction fails
+    // an approved row with different content makes the write refuse its row → that file is rolled back; it was the only one
     await importStatsCsv(db, csvOf([row({ source_code: "DLS_MONTHLY", value: "5" })]), { actorUserId: admin, origin: "t" });
     await approveStat(db, (await stats().first("id")).id as number, admin);
     expect((await runOfficialIngest(d))[0]!.result).toBe("failed");
     expect(await stats().count({ n: "*" }).first()).toMatchObject({ n: "1" });
     expect(await db("official_source_files").count({ n: "*" }).first()).toMatchObject({ n: "0" });
     expect(d.storage.files.size).toBe(0);
+  });
+
+  it("several files in one run: a bad file and a second report for the same period are skipped, the others go in, each row with its own file", async () => {
+    const aug = row({ source_code: "DLS_MONTHLY" });
+    const sep = row({ source_code: "DLS_MONTHLY", period_start: "2024-09-01", period_end: "2024-09-30", value: "120" });
+    const [fa, fb, fc, fd] = ["a", "b", "c", "d"].map((x) => Buffer.from(`%PDF-1.4 ${x}`));
+    let calls = 0;
+    const many: Fetcher = {
+      sourceCode: "DLS_MONTHLY",
+      async fetch() {
+        calls++;
+        return {
+          files: [
+            { url: "https://x/aug.pdf", bytes: fa!, extension: "pdf", records: [aug] },
+            { url: "https://x/old.pdf", bytes: fb!, extension: "pdf", error: "governorate row not found or incomplete" },
+            { url: "https://x/aug-again.pdf", bytes: fc!, extension: "pdf", records: [{ ...aug, value: "101" }] },
+            { url: "https://x/sep.pdf", bytes: fd!, extension: "pdf", records: [sep] },
+          ],
+        };
+      },
+    };
+    const d = deps({ fetchers: [many], attempts: 1 });
+    const [out] = await runOfficialIngest(d);
+    expect(out).toMatchObject({ result: "ingested", report: { inserted: 2 } });
+    expect(out!.skippedFiles!.map((f) => f.url)).toEqual(["https://x/old.pdf", "https://x/aug-again.pdf"]);
+    expect(out!.skippedFiles![1]!.reason).toContain("same period as https://x/aug.pdf");
+    // provenance: each row records the file it came from
+    const files = await db("official_source_files").orderBy("id").select("id", "url");
+    expect(files.map((f) => f.url)).toEqual(["https://x/aug.pdf", "https://x/sep.pdf"]);
+    const byPeriod = Object.fromEntries((await stats().select("period_start", "source_file_id")).map((x) => [x.period_start, Number(x.source_file_id)]));
+    expect(byPeriod).toEqual({ "2024-08-01": Number(files[0]!.id), "2024-09-01": Number(files[1]!.id) });
+    // skipped originals are not kept (so a later run tries them again)
+    expect(d.storage.files.size).toBe(2);
+    // a partial run: success AND the skipped files named in last_error, the super_admin told once
+    const src = await db("official_sources").where({ source_code: "DLS_MONTHLY" }).first("last_error", "last_success_at");
+    expect(src.last_success_at).not.toBeNull();
+    expect(src.last_error).toMatch(/^2 file\(s\) skipped: https:\/\/x\/old\.pdf/);
+    expect(await db("notifications").where({ kind: "official_stats_fetch_failed", user_id: admin })).toHaveLength(1);
+    // the next run: the stored files are known; the old file is tried again (still skipped, not stored)
+    const [again] = await runOfficialIngest(d);
+    expect(calls).toBe(2);
+    expect(again!.skippedFiles!.map((f) => f.url)).toEqual(["https://x/old.pdf"]);
+    expect(d.storage.files.size).toBe(3); // aug-again is no longer a clash inside the run: its rows are compared with the stored ones
+  });
+
+  it("a file whose rows the database refuses is rolled back alone; the other files of the run still go in", async () => {
+    await importStatsCsv(db, csvOf([row({ source_code: "DLS_MONTHLY", value: "5" })]), { actorUserId: admin, origin: "t" });
+    await approveStat(db, (await stats().first("id")).id as number, admin);
+    const two: Fetcher = {
+      sourceCode: "DLS_MONTHLY",
+      async fetch() {
+        return {
+          files: [
+            { url: "https://x/conflict.pdf", bytes: Buffer.from("c"), extension: "pdf", records: [row({ source_code: "DLS_MONTHLY", value: "6" })] },
+            { url: "https://x/sep.pdf", bytes: Buffer.from("s"), extension: "pdf", records: [row({ source_code: "DLS_MONTHLY", period_start: "2024-09-01", period_end: "2024-09-30" })] },
+          ],
+        };
+      },
+    };
+    const d = deps({ fetchers: [two], attempts: 1 });
+    const [out] = await runOfficialIngest(d);
+    expect(out).toMatchObject({ result: "ingested", report: { inserted: 1 } });
+    expect(out!.skippedFiles).toEqual([{ url: "https://x/conflict.pdf", reason: expect.stringContaining("already active with different content") }]);
+    expect((await db("official_source_files").select("url")).map((f) => f.url)).toEqual(["https://x/sep.pdf"]);
+    expect([...d.storage.files.keys()]).toHaveLength(1);
+    expect(Number((await stats().where({ period_start: "2024-08-01" }).first("value")).value)).toBe(5);
   });
 
   it("skips a source that is not active, and a source with no fetcher is never touched", async () => {
@@ -280,19 +443,60 @@ describe("scheduled ingestion", () => {
 });
 
 describe("source health", () => {
-  it("a source is stale when no new row arrived for interval + expected lag + 15 days; only active sources", async () => {
+  it("a source is stale when its newest data period ended more than interval + expected lag + 15 days ago; only active sources", async () => {
     const now = new Date("2026-12-12T00:00:00Z");
     await db("official_sources").update({ created_at: new Date("2026-01-01T00:00:00Z") });
-    // monthly: 31 + 10 + 15 = 56 days
+    // monthly: 31 + 10 + 15 = 56 days; no data yet → measured from the registration (2026-01-01)
     let [s] = await listSources(db, now);
-    expect(s).toMatchObject({ sourceCode: "TEST_SRC", stale: true, staleAfterDays: 56 });
-    await importStatsCsv(db, csvOf([row()]), { actorUserId: admin, origin: "t" });
+    expect(s).toMatchObject({ sourceCode: "TEST_SRC", stale: true, staleAfterDays: 56, lastDataAt: null });
+    // importing OLD data today does not make the source look fresh: staleness follows period_end, not the import time
+    await importStatsCsv(db, csvOf([row()]), { actorUserId: admin, origin: "t" }); // period ends 2024-08-31
     [s] = await listSources(db, now);
-    expect(s!.stale).toBe(false); // a row arrived just now
-    [s] = await listSources(db, new Date(Date.now() + 57 * 86_400_000));
+    expect(s).toMatchObject({ stale: true, lastDataAt: "2024-08-31T00:00:00.000Z" });
+    // data for November 2026 (ends 2026-11-30): fresh on 2026-12-12, stale 57 days after its period end
+    await importStatsCsv(db, csvOf([row({ period_start: "2026-11-01", period_end: "2026-11-30" })]), { actorUserId: admin, origin: "t" });
+    [s] = await listSources(db, now);
+    expect(s!.stale).toBe(false);
+    [s] = await listSources(db, new Date("2027-01-25T00:00:00Z")); // 56 days after 2026-11-30
+    expect(s!.stale).toBe(false);
+    [s] = await listSources(db, new Date("2027-01-26T00:00:00Z")); // 57 days
+    expect(s!.stale).toBe(true);
+    // a rejected or retired row does not count as data
+    await rejectStat(db, (await stats().where({ period_start: "2026-11-01" }).first("id")).id as number, admin, "wrong");
+    [s] = await listSources(db, now);
     expect(s!.stale).toBe(true);
     await db("official_sources").update({ status: "inactive_until_7g" });
-    [s] = await listSources(db, new Date(Date.now() + 400 * 86_400_000));
+    [s] = await listSources(db, new Date("2028-01-01T00:00:00Z"));
     expect(s!.stale).toBe(false);
+  });
+});
+
+describe("dates do not shift on a server east of UTC (TZ=Asia/Amman)", () => {
+  const original = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = "Asia/Amman";
+  });
+  afterAll(() => {
+    if (original === undefined) delete process.env.TZ;
+    else process.env.TZ = original;
+  });
+
+  it("runs in UTC+3 (the guard itself)", () => {
+    expect(new Date(2024, 7, 31).getTimezoneOffset()).toBe(-180);
+    // what node-pg would build for DATE '2024-08-31' without the type parser, and what toISOString made of it
+    expect(new Date(2024, 7, 31).toISOString().slice(0, 10)).toBe("2024-08-30");
+    expect(dateOf(new Date(2024, 7, 31))).toBe("2024-08-31");
+  });
+  it("DATE columns come back as the plain string; re-imports stay idempotent; the listed period does not move", async () => {
+    const csv = csvOf([row(), row({ geography: "Irbid" })]);
+    expect(await importStatsCsv(db, csv, { actorUserId: admin, origin: "t" })).toMatchObject({ inserted: 2 });
+    const raw = await stats().first("period_start", "period_end", "published_at");
+    expect(raw).toEqual({ period_start: "2024-08-01", period_end: "2024-08-31", published_at: "2024-09-09" });
+    expect(await importStatsCsv(db, csv, { actorUserId: admin, origin: "t" })).toMatchObject({ inserted: 0, updated: 0, unchanged: 2 });
+    // an approved row is not refused as "different content" on a re-import of the same file
+    await approveStat(db, (await stats().where({ geography: "Amman" }).first("id")).id as number, admin);
+    expect(await importStatsCsv(db, csv, { actorUserId: admin, origin: "t" })).toMatchObject({ unchanged: 2, invalid: [] });
+    const listed = await listStats(db, { status: "active", page: 1 });
+    expect([listed.items[0]!.periodStart, listed.items[0]!.periodEnd]).toEqual(["2024-08-01", "2024-08-31"]);
   });
 });

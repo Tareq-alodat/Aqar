@@ -7,13 +7,14 @@ import { seed, TEST_SEED } from "../../../db/seeds/01_dev_data";
 import { createTestDb } from "../../../db/test/testDb";
 import { officialStatsRouter } from "./api";
 import { STATS_COLUMNS } from "./schema";
+import type { Role } from "../../../../app/kernel/shared";
 
 /** /api/v1/backoffice/official-stats: super_admin only, no-store, upload report, approve and reject. */
 
 let db: Knex;
 let server: Server;
 let base: string;
-let role: string | null = "super_admin";
+let role: Role | null = "super_admin";
 let userId = 0;
 
 const row = (o: Record<string, string> = {}) => ({
@@ -31,7 +32,7 @@ beforeAll(async () => {
   const app = express();
   app.use(express.json());
   app.use((_req, res, next) => {
-    res.locals.session = role ? { user: { id: userId, role } } : undefined;
+    res.locals.session = role ? { familyId: "test-family", user: { id: userId, name: "Admin", email: "admin@aqar.test", role, locale: "ar", companyId: null, mustChangePassword: false } } : undefined;
     next();
   });
   app.use("/official-stats", officialStatsRouter({ db }));
@@ -45,13 +46,14 @@ afterAll(async () => {
 beforeEach(async () => {
   role = "super_admin";
   await db.raw("TRUNCATE official_market_stats, official_source_files, official_sources RESTART IDENTITY CASCADE");
+  await db("official_sources").insert({ source_code: "API_SRC", publisher: "p", country_code: "JO", dataset: "d", frequency: "monthly", expected_lag_days: 10, status: "active" });
 });
 
 describe("official-stats API", () => {
   it("answers 401 without a session and 403 to any other role, always no-store", async () => {
     role = null;
     expect((await fetch(base)).status).toBe(401);
-    for (const r of ["supervisor", "agent", "owner"]) {
+    for (const r of ["supervisor", "agent", "owner"] as const) {
       role = r;
       const res = await fetch(base);
       expect(res.status).toBe(403);

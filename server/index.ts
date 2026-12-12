@@ -5,7 +5,7 @@ import { appEnv, companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning
 import { assertLaunchReady, assertStagingReady, productionEnvProblems } from "./kernel";
 import { startAvailabilityScheduler } from "./modules/moderation";
 import { activeSuperAdminIds } from "./modules/identity";
-import { dlsMonthlyFetcher, startOfficialIngestScheduler } from "./modules/intelligence";
+import { createIngestHttpClient, dlsMonthlyFetcher, ingestStartupProblems, startOfficialIngestScheduler } from "./modules/intelligence";
 import { EncryptedDiskStorage } from "./kernel";
 
 // Auth keys are required: refuse to start without them (SPEC §13).
@@ -38,6 +38,16 @@ console.log(isProduction ? `Starting (${appEnv})` : "Starting development server
 // The dev quick login stays off on a server reachable under a real domain (SPEC §20.2).
 const quickLoginWarning = devQuickLoginWarning();
 if (quickLoginWarning) console.warn(quickLoginWarning);
+// Official statistics ingestion (SPEC §40.15): when it is on, refuse to start rather than fail every night (listing URL
+// over https, download size cap, pdftotext installed).
+if (env.OFFICIAL_STATS_INGEST === "true") {
+  const problems = await ingestStartupProblems(env);
+  if (problems.length) {
+    console.error(`Refusing to start: OFFICIAL_STATS_INGEST=true but\n- ${problems.join("\n- ")}`);
+    process.exit(1);
+  }
+}
+
 const { app } = await createServer({
   isProduction,
   port: env.PORT,
@@ -67,13 +77,7 @@ if (env.OFFICIAL_STATS_INGEST === "true") {
   startOfficialIngestScheduler({
     db: getDb(),
     storage: new EncryptedDiskStorage(env.PRIVATE_UPLOAD_DIR, () => requireSecrets().encryptionKey),
-    http: {
-      async get(url) {
-        const res = await fetch(url, { signal: AbortSignal.timeout(60_000), headers: { "user-agent": "AqarestOfficialStats/1.0" } });
-        const bytes = Buffer.from(await res.arrayBuffer());
-        return { status: res.status, bytes, text: () => bytes.toString("utf8") };
-      },
-    },
+    http: createIngestHttpClient({ maxBytes: env.OFFICIAL_STATS_MAX_DOWNLOAD_MB * 1024 * 1024 }),
     fetchers: [dlsMonthlyFetcher({ listingUrl: env.OFFICIAL_DLS_LISTING_URL })],
     superAdminIds: () => activeSuperAdminIds(getDb()),
     log: (m) => console.log(m),
