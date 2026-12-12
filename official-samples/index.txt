@@ -1,0 +1,46 @@
+# file | bytes on disk | HTTP status | content type | source URL (POST where noted)
+dos_root_en.json | 753 | 200 | application/json; charset=utf-8 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database
+dos_prices_folder.json | 683 | 200 | application/json; charset=utf-8 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database/15
+dos_cpi_meta.json | 6769 | 200 | application/json; charset=utf-8 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database/15/CPI_T1
+dos_cpi_rent.json | 15751 | 200 | application/json; charset=utf-8 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database/15/CPI_T1 [POST]
+dos_cpi_rent.csv | 6705 | 200 | text/csv; charset=Windows-1252 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database/15/CPI_T1 [POST]
+dos_permits_folder.json | 574 | 200 | application/json; charset=utf-8 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database/19
+dos_permits_meta_BUILD_T1.json | 1343 | 200 | application/json; charset=utf-8 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database/19/BUILD_T1
+dos_permits_BUILD_T1.json | 2979 | 200 | application/json; charset=utf-8 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database/19/BUILD_T1 [POST]
+dos_permits_meta_BUILD_T2.json | 1287 | 200 | application/json; charset=utf-8 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database/19/BUILD_T2
+dos_permits_BUILD_T2.json | 2892 | 200 | application/json; charset=utf-8 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database/19/BUILD_T2 [POST]
+dos_permits_meta_BUILD_T3.json | 1400 | 200 | application/json; charset=utf-8 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database/19/BUILD_T3
+dos_permits_BUILD_T3.json | 2394 | 200 | application/json; charset=utf-8 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database/19/BUILD_T3 [POST]
+dos_permits_page.html | 569 | 500 | text/html; charset=iso-8859-1 | https://dosweb.dos.gov.jo/economic/building-licenses/
+dos_prices_page.html | 569 | 500 | text/html; charset=iso-8859-1 | https://dosweb.dos.gov.jo/economic/price-indices/
+dos_cpi_rent.jsonstat1.json | 15005 | 200 | application/json; charset=utf-8 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database/15/CPI_T1 [POST]
+dos_permits_BUILD_T1_full.jsonstat1.json | 19305 | 200 | application/json; charset=utf-8 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database/19/BUILD_T1 [POST]
+dos_permits_BUILD_T1_full.csv | 37249 | 200 | text/csv; charset=Windows-1252 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database/19/BUILD_T1 [POST]
+dos_permits_BUILD_T2_full.jsonstat1.json | 11621 | 200 | application/json; charset=utf-8 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database/19/BUILD_T2 [POST]
+dos_permits_BUILD_T2_full.csv | 20242 | 200 | text/csv; charset=Windows-1252 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database/19/BUILD_T2 [POST]
+dos_permits_BUILD_T3_full.jsonstat1.json | 21940 | 200 | application/json; charset=utf-8 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database/19/BUILD_T3 [POST]
+dos_permits_BUILD_T3_full.csv | 34226 | 200 | text/csv; charset=Windows-1252 | https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database/19/BUILD_T3 [POST]
+cbj_bulletin_page.html | 323391 | 200 | text/html; charset=utf-8 | https://www.cbj.gov.jo/AR/List/%D8%A7%D9%84%D9%86%D8%B4%D8%B1%D8%A9_%D8%A7%D9%84%D8%A7%D8%AD%D8%B5%D8%A7%D8%A6%D9%8A%D8%A9_%D8%A7%D9%84%D8%B4%D9%87%D8%B1%D9%8A%D8%A9
+cbj_deposit_companies.xlsx | 1780970 | 200 | application/vnd.openxmlformats-officedocument.spreadsheetml.sheet | https://www.cbj.gov.jo/ebv4.0/root_storage/ar/eb_list_page/%D8%A5%D8%AD%D8%B5%D8%A7%D8%A1%D8%A7%D8%AA_%D8%B4%D8%B1%D9%83%D8%A7%D8%AA_%D8%A7%D9%84%D8%A5%D9%8A%D8%AF%D8%A7%D8%B9-8.xlsx
+cbj_bulletin_page_en.html | 307561 | 200 | text/html; charset=utf-8 | https://www.cbj.gov.jo/EN/List/Monthly_Statistical_Bulletin_
+cbj_statdb.html | 25956 | 200 | text/html; charset=utf-8 | https://statisticaldb.cbj.gov.jo/
+cbj_deposit_companies_en.xlsx | 1780970 | 200 | application/vnd.openxmlformats-officedocument.spreadsheetml.sheet | https://www.cbj.gov.jo/ebv4.0/root_storage/en/eb_list_page/%D8%A5%D8%AD%D8%B5%D8%A7%D8%A1%D8%A7%D8%AA_%D8%B4%D8%B1%D9%83%D8%A7%D8%AA_%D8%A7%D9%84%D8%A5%D9%8A%D8%AF%D8%A7%D8%B9.xlsx
+cbj_extra_residential_price_index.xlsx | 25703 | 200 | application/vnd.openxmlformats-officedocument.spreadsheetml.sheet | https://www.cbj.gov.jo/ebv4.0/root_storage/ar/eb_list_page/%D9%85%D8%A4%D8%B4%D8%B1_%D8%A3%D8%B3%D8%B9%D8%A7%D8%B1_%D8%A7%D9%84%D8%A7%D8%B5%D9%88%D9%84_%D8%A7%D9%84%D8%B9%D9%82%D8%A7%D8%B1%D9%8A%D8%A9_%D8%A7%D9%84%D8%B3%D9%83%D9%86%D9%8A%D8%A9_%D9%81%D9%8A_%D8%A7%D9%84%D9%85%D9%85%D9%84%D9%83%D8%A9.xlsx
+cbj_extra_prices_permits.xlsx | 633743 | 200 | application/vnd.openxmlformats-officedocument.spreadsheetml.sheet | https://www.cbj.gov.jo/ebv4.0/root_storage/ar/eb_list_page/%D8%A7%D8%AD%D8%B5%D8%A7%D8%A1%D8%A7%D8%AA_%D8%A7%D9%84%D8%A3%D8%B3%D8%B9%D8%A7%D8%B1_%D9%88%D8%B3%D9%88%D9%82_%D8%A7%D9%84%D8%B9%D9%85%D9%84_%D9%88%D8%A7%D9%84%D8%A7%D8%AD%D8%B5%D8%A7%D8%A1%D8%A7%D8%AA_%D8%A7%D9%84%D9%85%D8%AA%D9%86%D9%88%D8%B9%D8%A9_-_%D8%A7%D9%84%D8%A3%D8%AE%D8%B1%D9%89-9.xlsx
+
+# FAILED (no file saved)
+ckan_search.json, ckan_search_ar.json, ckan_pkg_*, ckan_res_*, ckan_ds_* | https://opendata.gov.jo/api/3/... and /en/api/3/... | port 443: connection timed out after ~21 s (curl 28), repeated over several minutes; port 80 opens but sends no bytes
+
+# NOTES
+dos_permits_page.html, dos_prices_page.html: the server answered HTTP 500; these are its error pages. Same in a real browser, so no linked xlsx/pdf could be collected.
+dos_cpi_rent.json, dos_permits_BUILD_T?.json: json-stat2 as served is BROKEN (value is [1.0] whatever the query). Use *.jsonstat1.json ("format":"json-stat") or the .csv files.
+cbj_statdb.html: gzip-compressed as served (the server ignores the missing Accept-Encoding).
+.headers.txt files include anonymous Set-Cookie values; do not copy those into fixtures.
+cbj_bulletin_page_en.html: the URL in the brief (no trailing underscore) redirects to an "Expired" page; the live page is the one listed, with a trailing underscore.
+cbj_deposit_companies_en.xlsx is byte-identical to cbj_deposit_companies.xlsx (bilingual workbook).
+cbj_extra_* were not in the brief. cbj_extra_prices_permits.xlsx: sheet 97 = monthly building permits (source DOS), sheet 90b = monthly CPI incl. rents. cbj_extra_residential_price_index.xlsx = CBJ monthly residential price index (2023=100).
+CBJ housing-loan RATE: not found in any of the 13 workbooks on the bulletin page. Sheet 37 has the average rate on all "Loans and Advances"; sheet 29 has residential loan BALANCES (JD million).
+CBJ dates are Excel serials, not always the 1st of the month (46140 = 2026-04-28); year-header rows and "relative importance" rows are mixed into the data; some sheet 36 cells hold two values or footnote asterisks.
+BUILD_T1-T3: year + quarter (ROUND), no monthly figures; 2024 is absent from TIME and a request for it is silently dropped; 2026 Q4 cells are 0, not null. An empty query drops the dimensions that can be eliminated (ROUND, GOV).
+CPI 04 and 041: null (CSV "-") for 2010-2015 and 2017; 2016 present; "0 All Items" has no gaps.
+DOS API ids: folders are 15 and 19 (START__15 is 404); table is CPI_T1 without .px.

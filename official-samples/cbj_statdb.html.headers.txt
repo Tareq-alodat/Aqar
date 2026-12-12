@@ -1,0 +1,13 @@
+HTTP/1.1 200 OK
+Cache-Control: private
+Content-Type: text/html; charset=utf-8
+Content-Encoding: gzip
+Referrer-Policy: origin
+X-Content-Type-Options: nosniff
+X-Frame-Options: deny
+Content-Security-Policy: default-src 'unsafe-inline' 'self'; script-src 'unsafe-inline' 'self' 'unsafe-eval';script-src-elem 'unsafe-inline' 'self'; style-src 'unsafe-inline' 'self';font-src 'unsafe-inline' 'self'; worker-src 'self' blob: ;img-src 'unsafe-inline' 'self' data: ;
+X-XSS-Protection: 1; mode=block
+SERVER: 
+Date: Sat, 12 Dec 2026 16:53:22 GMT
+Content-Length: 25956
+

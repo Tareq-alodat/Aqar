@@ -1,0 +1,8 @@
+HTTP/1.1 500 Internal Server Error
+Date: Sat, 12 Dec 2026 16:51:20 GMT
+Server: Apache
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+Content-Length: 569
+Connection: close
+Content-Type: text/html; charset=iso-8859-1
+
