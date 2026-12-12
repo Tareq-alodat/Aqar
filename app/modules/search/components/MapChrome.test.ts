@@ -98,7 +98,7 @@ describe("market items (SPEC §5.7)", () => {
 
   it("the expand-map button is desktop only and named", () => {
     const out = render(createElement(ExpandMapButton, { onExpand: () => {} }));
-    expect(out).toContain("lg:inline-flex");
+    expect(out).toMatch(/<span class="hidden[^"]*lg:contents"><button/);
     expect(out).toContain('aria-label="Hide the list (full-width map)"');
   });
 });

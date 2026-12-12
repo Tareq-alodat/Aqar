@@ -14,9 +14,12 @@ type Ready = Partial<Record<NotYetFeature, boolean>>;
 export function ExpandMapButton({ onExpand }: { onExpand(): void }) {
   const t = useT();
   return (
-    <IconButton label={t("map.hideList")} onClick={onExpand} className="hidden shrink-0 border border-input-border bg-card lg:inline-flex" data-expand-map>
-      <Maximize2 aria-hidden="true" className="size-4" strokeWidth={1.75} />
-    </IconButton>
+    // Desktop only: the wrapper hides it below lg (IconButton's own inline-flex would win over a `hidden` on it).
+    <span className="hidden shrink-0 lg:contents">
+      <IconButton label={t("map.hideList")} onClick={onExpand} className="shrink-0 border border-input-border bg-card" data-expand-map>
+        <Maximize2 aria-hidden="true" className="size-4" strokeWidth={1.75} />
+      </IconButton>
+    </span>
   );
 }
 

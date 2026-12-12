@@ -116,7 +116,8 @@ export function ResultsList({
           calm "no paid ranking" line. */}
       <div className="flex flex-col gap-2 px-4 pb-3 pt-1 lg:pt-4">
         {(breadcrumb || headEnd) && (
-          <div className="order-first flex items-center justify-between gap-3">
+          // Without a breadcrumb (the mobile sheet) the row would hold only the desktop-only expand button.
+          <div className={`order-first flex items-center justify-between gap-3 ${breadcrumb ? "" : "max-lg:hidden"}`}>
             <div className="min-w-0">{breadcrumb}</div>
             {headEnd}
           </div>
@@ -218,7 +219,7 @@ export function ResultsList({
                 return (
                   <div key={run.key ?? `run-${n}`} className="mb-3 last:mb-0">
                     {label && (
-                      <h2 data-day-header className="sticky top-0 z-10 -mx-1 mb-2 bg-background/95 px-1 py-1 text-sm font-semibold text-muted backdrop-blur">
+                      <h2 data-day-header className="sticky top-0 z-10 -mx-1 mb-2 bg-surface/95 px-1 lg:bg-background/95 py-1 text-sm font-semibold text-muted backdrop-blur">
                         {label.kind === "date" ? label.text : t(`list.day.${label.kind}`)}
                       </h2>
                     )}
