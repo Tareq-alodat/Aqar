@@ -755,6 +755,7 @@ Offers moved into phase 1 (§21). Larger later-phase items are in §27 (and fina
 
   On hover the border goes to `input-border` with `shadow-md`, and the matching pin pulses. When selected, a 1 px primary border.
 - **Skeletons:** the card layout with a 1.4 s linear shimmer between `sk1` and `sk2`; off under `prefers-reduced-motion`.
+- **Menu** (phone header): one icon button opening a panel of 44 px rows (links and actions); a disclosure, not an ARIA `menu` (Tab moves through it); closes on Escape (focus back to the button), outside click, focus leaving and navigation. An action that submits a form (log out, theme) does not close it itself.
 - **Bottom sheet** (mobile map):
   - radius 22 at the top, with a grab handle;
   - three snap points: **peek 96 px** (count and sort), **half 352 px** (two cards) and **full** (list only, map hidden);
@@ -812,7 +813,7 @@ Offers moved into phase 1 (§21). Larger later-phase items are in §27 (and fina
   - `aqarest-mark-mono-ink.svg` / `-mono-white.svg` (one colour: stamps, contracts, single-colour print; the dot takes the roof background);
   - `aqarest-favicon-16.svg` (16 px: no dot, roof stroke 5).
 - **Wordmark:** "Aqar" (700) + "est" (400), IBM Plex Sans, letter-spacing −0.015em, `dir="ltr"` (`Wordmark` in `app/kernel/components/layout/Brand.tsx`). Beneath it "شركة الذكاء العقاري" (IBM Plex Sans Arabic 500), and "Real Estate Intelligence" in the stacked and full lockups.
-- **Header lockup** (`HeaderLockup`): the mark on navy, the wordmark and the Arabic company name below, **no English descriptor line**. Below 28 px mark height, the mark alone (the header shows only the mark below 400 px wide).
+- **Header lockup** (`HeaderLockup`): the mark on navy, the wordmark and the Arabic company name below, **no English descriptor line**. The mark alone below 28 px mark height; the phone header (360 px and up) is wide enough for the full lockup, so it always shows the wordmark.
 - **Stacked lockup** (`StackedLockup`): centred; used on login, splash, print and social.
 - **Colours:** navy `#154E75` (the pin on light; the header), amber `#F2A93B` (only ever the dot), white (the roof on navy), ink `#15202B` (the wordmark on light).
 - **Clearspace and size:**
@@ -831,7 +832,18 @@ Offers moved into phase 1 (§21). Larger later-phase items are in §27 (and fina
   - `<meta name="theme-color">` follows the header per theme: `#154E75` light, `#0D2434` dark.
 
 ### 14.7 Header
-The `header` colour with `on-header` text and icons, the country as a translucent chip, and the amber **"أضف إعلانك / Add listing"** button (`accent`, `on-accent`). Below it on the map page, the filter bar on `card` with a subtle bottom border. On mobile, a row of listing-type chips with the filters button. UI-1 / UI-2 bring the one-row filter bar of the design.
+The `header` colour with `on-header` text and icons, 56 px on a phone and 64 px from `md`, gutters 16 / 24, `z-40` (its menu panel must stay above the map's overlays and the bottom nav).
+- **From `md`:** the lockup, the country as a translucent chip, and at the end the amber **"أضف إعلانك / Add listing"** button (`accent`, `on-accent`), the back-office link (staff), the language and theme switches and the user menu (bell, office link, name, log out or log in).
+- **Below `md` (phones, 360 px and up):** the bar holds **only** the full lockup at the inline-start edge and, at the inline-end edge, the notifications bell (signed in only) and **one menu button** (the `Menu` primitive, an `onHeader` icon button, 44 px). Nothing else is in the bar, so nothing can crowd or overlap it. **The menu** holds, in order:
+  - who is signed in;
+  - Add listing, as a plain row (off the map page: its bottom nav has Add);
+  - the back office (staff);
+  - the office / become-an-agent link (owners and agents);
+  - the language switch and the theme switch;
+  - log in or log out.
+  - It is a disclosure (`aria-expanded`, `aria-controls`); Escape, a click outside, focus leaving it and any navigation close it, and Escape returns focus to the button.
+- **The staging strip** (staging only, docs/deploy/staging.md): 24 px, full width, in the normal flow **above** the header, never over it. The body sets `--aqar-banner-h: 1.5rem` on staging, and the layouts that fill the viewport (the page shell, the map page, the error page) subtract it, so no full-height page scrolls because of it.
+- **Below the header on the map page,** the filter bar on `card` with a subtle bottom border. On mobile, a row of listing-type chips with the filters button. UI-1 / UI-2 bring the one-row filter bar of the design.
 
 ### 14.8 Map
 - **Today:** the OpenFreeMap basemap follows the theme (`positron` light, `dark` dark), with water tinted `map-water` and parks `map-green`. Pins are callouts in the type colour with a white 2 px outline (exchange: `ink`) and a soft shadow. Clusters are neutral (`cluster`, `on-cluster`). Selected, hovered and drawn areas use a 2 px `primary` outline with an 8 % fill.

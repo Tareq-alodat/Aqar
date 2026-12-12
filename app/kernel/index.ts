@@ -16,6 +16,7 @@ export * from "./components/ui/Badge";
 export * from "./components/ui/Button";
 export * from "./components/ui/Chip";
 export * from "./components/ui/classes";
+export * from "./components/ui/Menu";
 export * from "./components/ui/PropertyCardSkeleton";
 export * from "./components/ui/Skeleton";
 export * from "./components/ui/TextField";

@@ -11,6 +11,7 @@
   },
   "header": {
     "home": "Home",
+    "menu": "Menu",
     "country": "Country: {country}",
     "switchLanguage": "العربية",
     "switchLanguageLabel": "التبديل إلى العربية",

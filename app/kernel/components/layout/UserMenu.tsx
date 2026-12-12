@@ -7,14 +7,35 @@ import { HEADER_ICON_CONTROL, HEADER_TEXT_CONTROL } from "./headerStyles";
 import { canonicalSearch } from "~/kernel/shared/locales";
 
 /**
- * Header: the user's name and a logout button, or a login link that returns here.
+ * The notifications bell with the unread count (a number only: the notifications load on their own page). The count
+ * is the one amber mark besides "Add listing" (SPEC §14.3). `className` sets the control: the bar's square icon
+ * control on desktop, the round `onHeader` icon button on a phone.
+ */
+export function NotificationsLink({ className }: { className: string }) {
+  const t = useT();
+  const locale = useLocale();
+  const unread = useRootData()?.unreadNotifications ?? 0;
+  const label = unread > 0 ? t("notifications.bell", { count: unread }) : t("notifications.title");
+  return (
+    <Link to={`/${locale}/account/notifications`} aria-label={label} title={label} data-header-bell className={className}>
+      <Bell aria-hidden="true" className="size-5" strokeWidth={1.75} />
+      {unread > 0 && (
+        <span aria-hidden="true" className="absolute end-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold leading-none text-on-accent">
+          {unread > 99 ? "99+" : unread}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+/**
+ * Header (from `md`): the user's name and a logout button, or a login link that returns here.
  * `hideLoginLink`: below lg the page's bottom nav has the account link (map page).
  */
 export function UserMenu({ hideLoginLink = false }: { hideLoginLink?: boolean }) {
   const t = useT();
   const locale = useLocale();
   const user = useAuth();
-  const rootData = useRootData();
   const location = useLocation();
   const here = location.pathname + canonicalSearch(location.search);
 
@@ -28,22 +49,9 @@ export function UserMenu({ hideLoginLink = false }: { hideLoginLink?: boolean })
     );
   }
 
-  const unread = rootData?.unreadNotifications ?? 0;
   return (
-    <div className="flex items-center gap-1 md:gap-2">
-      <Link
-        to={`/${locale}/account/notifications`}
-        aria-label={unread > 0 ? t("notifications.bell", { count: unread }) : t("notifications.title")}
-        title={unread > 0 ? t("notifications.bell", { count: unread }) : t("notifications.title")}
-        className={`${HEADER_ICON_CONTROL} relative`}
-      >
-        <Bell aria-hidden="true" className="size-5" strokeWidth={1.75} />
-        {unread > 0 && (
-          <span aria-hidden="true" className="absolute end-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold leading-none text-on-accent">
-            {unread > 99 ? "99+" : unread}
-          </span>
-        )}
-      </Link>
+    <div className="flex items-center gap-2">
+      <NotificationsLink className={`${HEADER_ICON_CONTROL} relative`} />
       {(user.role === "owner" || user.role === "agent") && (
         <Link
           to={`/${locale}/account/agent-application`}

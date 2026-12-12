@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import knexFactory, { type Knex } from "knex";
 import config from "../knexfile";
 import { e2eDatabaseUrl } from "./database";
@@ -31,6 +31,33 @@ export async function quickLogin(page: Page, email: string, lang: "ar" | "en" = 
     }
   }
   throw new Error(`quick login as ${email} did not leave the login page`);
+}
+
+/** Waits until React has hydrated the page (it puts its props on the DOM nodes it manages): before that, clicks do nothing. */
+export async function waitHydrated(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const el = document.querySelector("header, main");
+    return el !== null && Object.keys(el).some((k) => k.startsWith("__reactProps"));
+  });
+}
+
+/**
+ * Opens the phone header's menu and returns its panel. A click before the page has hydrated does nothing, so it
+ * clicks again until the button says it is expanded (the way `quickLogin` does).
+ */
+export async function openMenu(page: Page): Promise<Locator> {
+  await waitHydrated(page);
+  const trigger = page.locator("header").first().getByRole("button", { name: /^(Menu|القائمة)$/ });
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+    try {
+      await expect(trigger).toHaveAttribute("aria-expanded", "true", { timeout: 2_500 });
+      return page.locator(`#${await trigger.getAttribute("aria-controls")}`);
+    } catch {
+      // not hydrated yet: click again
+    }
+  }
+  throw new Error("the header menu did not open");
 }
 
 /** Pins drawn and the results total on the map page (data attributes), once the list has loaded. */
