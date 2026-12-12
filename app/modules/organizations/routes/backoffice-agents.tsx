@@ -1,7 +1,7 @@
-import { BadgeCheck, Building2, User } from "lucide-react";
+import { BadgeCheck, Building2, Check, User } from "lucide-react";
 import { data, Link, useLoaderData } from "react-router";
 import { LicenseBadge, LicenseDates } from "~/modules/organizations/components/AgentForms";
-import { Flag, Waiting } from "~/kernel";
+import { chipClasses, Flag, Waiting } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { agentQueueQuerySchema } from "~/modules/organizations/schemas/agents";
 import { agentQueueCounts, listAgentQueue, listCompanyLicenses, type AgentQueue } from "~/modules/organizations/agents.server";
@@ -69,10 +69,9 @@ export default function AgentsQueue() {
               key={tab.key}
               to={tab.key === "licenses" ? `${base}?view=licenses` : `${base}?queue=${tab.key}`}
               aria-current={active ? "page" : undefined}
-              className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors duration-150 ${
-                active ? "border-primary bg-primary text-on-primary" : "border-muted/60 bg-background hover:border-foreground"
-              }`}
+              className={chipClasses(active)}
             >
+              {active && <Check aria-hidden="true" className="size-4" strokeWidth={1.75} />}
               {tab.label}
               {tab.count !== null && <span className="ms-1.5 tabular-nums">({tab.count.toLocaleString("en")})</span>}
             </Link>

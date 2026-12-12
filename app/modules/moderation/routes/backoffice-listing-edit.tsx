@@ -1,12 +1,12 @@
 import { useRef, useState } from "react";
 import { data, Link, useLoaderData } from "react-router";
-import { Notice } from "~/kernel";
+import { Button, Notice } from "~/kernel";
 import type { FieldErrors } from "~/modules/listings";
 import { StepDetails } from "~/modules/listings";
 import { StepLocation } from "~/modules/listings";
 import { StepPhotos, type PhotoApi } from "~/modules/listings";
 import { TypeChoices } from "~/modules/listings";
-import { card, primaryButton } from "~/modules/listings";
+import { card } from "~/modules/listings";
 import { useLocale, useT } from "~/kernel";
 import type { DetailsStep, DraftView, LocationStep, TypeStep } from "~/modules/listings/shared";
 import { langParamsSchema } from "~/kernel/shared";
@@ -127,9 +127,9 @@ export default function StaffListingEdit() {
           <span aria-live="polite" className={`text-sm ${status === "error" || status === "conflict" ? "text-error-text" : "text-muted"}`}>
             {status !== "idle" && t(`staffEdit.status.${status}`)}
           </span>
-          <button type="button" onClick={() => void save()} disabled={status !== "dirty"} className={primaryButton}>
+          <Button size="sm" onClick={() => void save()} disabled={status !== "dirty"}>
             {t("staffEdit.save")}
-          </button>
+          </Button>
         </div>
       </header>
       {status === "conflict" && <Notice tone="error">{t("staffEdit.conflict")}</Notice>}
@@ -151,9 +151,9 @@ export default function StaffListingEdit() {
       <StepPhotos draft={draft} api={photoApi} onImages={(images) => setDraft((d) => ({ ...d, images }))} />
 
       <div className="flex justify-end">
-        <button type="button" onClick={() => void save()} disabled={status !== "dirty"} className={primaryButton}>
+        <Button size="sm" onClick={() => void save()} disabled={status !== "dirty"}>
           {t("staffEdit.save")}
-        </button>
+        </Button>
       </div>
     </article>
   );

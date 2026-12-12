@@ -1,5 +1,5 @@
 import { Form, Link } from "react-router";
-import { useLocale, useT } from "~/kernel";
+import { inputClasses, useLocale, useT } from "~/kernel";
 import { formatNumber, formatPrice } from "~/kernel";
 import { backofficeErrorText, Card, Notice, PrimaryButton, TextAreaField } from "../../../kernel";
 
@@ -39,7 +39,7 @@ export interface IdentifierItem {
 
 type Result = { intent: string; ok: boolean; error?: string; fields?: Record<string, string> } | undefined;
 
-const field = "w-full rounded-lg border border-input-border bg-background px-3 py-2 text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring";
+const field = inputClasses(false, "w-full", "sm");
 
 /** Warnings for the top of the review screen. */
 export function identifierWarnings(items: IdentifierItem[]): Array<"duplicate" | "area" | "pin" | "needsDls"> {

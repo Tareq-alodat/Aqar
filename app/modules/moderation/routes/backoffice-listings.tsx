@@ -1,7 +1,7 @@
-import { ImageOff } from "lucide-react";
+import { Check, ImageOff } from "lucide-react";
 import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
 import { Flag, Waiting } from "~/modules/moderation/components/moderation";
-import { Notice, SelectField } from "~/kernel";
+import { Button, buttonClasses, chipClasses, Notice, SelectField } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { bulkApproveSchema, queueQuerySchema } from "~/modules/moderation/schemas/backoffice";
 import { formatPrice } from "~/kernel";
@@ -91,10 +91,9 @@ export default function ListingsQueue() {
               key={tab.queue}
               to={`${base}?queue=${tab.queue}`}
               aria-current={active ? "page" : undefined}
-              className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors duration-150 ${
-                active ? "border-primary bg-primary text-on-primary" : "border-muted/60 bg-background hover:border-foreground"
-              }`}
+              className={chipClasses(active)}
             >
+              {active && <Check aria-hidden="true" className="size-4" strokeWidth={1.75} />}
               {tab.label}
               {tab.count !== null && <span className="ms-1.5 tabular-nums">({tab.count.toLocaleString("en")})</span>}
             </Link>
@@ -115,9 +114,9 @@ export default function ListingsQueue() {
               ))}
             </SelectField>
           </div>
-          <button type="submit" className="rounded-lg border border-muted px-3 py-2 text-sm font-medium hover:bg-surface">
+          <Button type="submit" variant="secondary" size="sm">
             {t("moderation.queue.apply")}
-          </button>
+          </Button>
         </Form>
       )}
 
@@ -141,9 +140,9 @@ export default function ListingsQueue() {
       {bulk && !bulk.ok && <Notice tone="error">{t("bulk.none")}</Notice>}
       {canBulk && (
         <Form method="post" id="bulk-approve" className="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={navigation.state !== "idle"} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60">
+          <Button type="submit" size="sm" loading={navigation.state !== "idle"}>
             {t("bulk.approve")}
-          </button>
+          </Button>
           <span className="text-xs text-muted">{t("bulk.hint")}</span>
         </Form>
       )}
@@ -183,7 +182,7 @@ export default function ListingsQueue() {
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                       <h2 className="min-w-0 font-semibold">{title}</h2>
-                      <span className="font-semibold tabular-nums text-primary-text">
+                      <span className="font-semibold tabular-nums text-foreground">
                         {item.price === null ? t("listing.types.exchange") : <bdi>{formatPrice(item.price, item.currency, item.currencyDecimals, locale)}</bdi>}
                       </span>
                     </div>
@@ -231,7 +230,7 @@ export default function ListingsQueue() {
       {pages > 1 && (
         <nav aria-label={t("moderation.queue.pagination")} className="flex items-center justify-between gap-3 text-sm">
           {result.page > 1 ? (
-            <Link to={pageLink(result.page - 1)} className="rounded-lg border border-muted px-3 py-1.5 hover:bg-surface">
+            <Link to={pageLink(result.page - 1)} className={buttonClasses({ variant: "secondary", size: "sm" })}>
               {t("moderation.queue.prev")}
             </Link>
           ) : (
@@ -239,7 +238,7 @@ export default function ListingsQueue() {
           )}
           <span className="text-muted">{t("moderation.queue.pageOf", { page: result.page, pages })}</span>
           {result.page < pages ? (
-            <Link to={pageLink(result.page + 1)} className="rounded-lg border border-muted px-3 py-1.5 hover:bg-surface">
+            <Link to={pageLink(result.page + 1)} className={buttonClasses({ variant: "secondary", size: "sm" })}>
               {t("moderation.queue.next")}
             </Link>
           ) : (

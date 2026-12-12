@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { data, Form, useActionData, useLoaderData, useNavigation } from "react-router";
-import { backofficeErrorText, Card, Notice, PrimaryButton } from "~/kernel";
+import { backofficeErrorText, Card, inputClasses, Notice, PrimaryButton } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { countrySettingsSchema, issueCodes } from "~/modules/moderation/schemas/backoffice";
 import { auditContext, BACKOFFICE_HEADERS, requireStaff } from "~/kernel/index.server";
@@ -100,7 +100,7 @@ function NumberSetting({ name, label, hint, value, min, max, step, error }: { na
         required
         aria-invalid={error ? true : undefined}
         aria-describedby={`${id}-hint`}
-        className={`w-full rounded-lg border border-input-border bg-background px-3 py-2 text-start text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring ${error ? "border-error-text" : ""}`}
+        className={inputClasses(Boolean(error), "w-full text-start", "sm")}
       />
       <p id={`${id}-hint`} className={`text-xs ${error ? "text-error-text" : "text-muted"}`}>
         {error ?? hint}
