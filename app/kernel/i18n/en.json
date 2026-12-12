@@ -615,6 +615,7 @@
       "availability": "My availability",
       "supervisors": "Supervisors",
       "agents": "Agent registrations",
+      "officialStats": "Official statistics",
       "settings": "Settings"
     },
     "home": {
@@ -994,6 +995,7 @@
       "agent_application_assigned": "Agent registration to review: “{title}”",
       "agent_application_answered": "The applicant answered: “{title}”",
       "license_expiring": "The office licence of “{title}” expires on {expiresOn}",
+      "official_stats_fetch_failed": "Fetching official statistics from “{title}” failed",
       "license_grace": "The office licence of “{title}” expired on {expiresOn}: you can submit listings until {graceUntil}",
       "listing_edited_by_staff": "Aqarest edited your listing “{title}”",
       "price_proposal": "A new price is proposed for your listing “{title}”",
@@ -1006,6 +1008,7 @@
     "viewListing": "View the listing",
     "editListing": "Edit and resubmit",
     "reviewApplication": "Open the application",
+    "openOfficialStats": "Open the official statistics",
     "viewApplication": "View the registration",
     "renewLicense": "Renew the licence",
     "viewProposal": "View the proposal"
@@ -1416,6 +1419,55 @@
       "duplicate_identifier": "duplicate land parcel",
       "dls_warning": "DLS check warning",
       "needs_dls_numbers": "DLS numbers missing"
+    }
+  },
+  "officialStats": {
+    "heading": "Official market statistics",
+    "intro": "Official aggregate figures (tier T3) used later as priors for trends, liquidity and supply. Staff only: nothing here is shown to the public, and a figure is never a price of a property. A row counts only after you approve it.",
+    "statuses": { "pending": "Pending", "active": "Active", "superseded": "Superseded", "rejected": "Rejected", "retired": "Retired" },
+    "tabsLabel": "Status",
+    "empty": "No rows with this status.",
+    "metric": "Metric",
+    "area": "Area",
+    "type": "Type",
+    "period": "Period",
+    "value": "Value",
+    "source": "Source",
+    "kind": "Source kind",
+    "kinds": { "official_pdf": "Official report (PDF)", "official_api": "Official API", "official_site": "Official site", "secondary_press": "Press report of an official figure", "aggregator": "Data aggregator", "manual": "Entered by hand" },
+    "derived": "Derived: {note}",
+    "approve": "Approve",
+    "reject": "Reject",
+    "rejectReason": "Reason for rejecting",
+    "rejectConfirm": "Reject this row",
+    "retire": "Retire",
+    "retireReason": "Reason for retiring (what is wrong with this value)",
+    "retireConfirm": "Retire this row",
+    "retiredDone": "Retired. Import the corrected value to replace it.",
+    "statusReason": "Note: {reason}",
+    "cancel": "Cancel",
+    "approved": "Approved.",
+    "approvedSuperseded": "Approved; {count} lower-precedence row(s) superseded.",
+    "rejected": "Rejected.",
+    "failed": "That did not work. Reload the page and try again.",
+    "upload": {
+      "heading": "Upload a CSV",
+      "help": "UTF-8 CSV with the columns of the template (docs/intelligence/seed). Rows arrive as pending; importing the same file again changes nothing.",
+      "file": "CSV file",
+      "check": "Check only",
+      "import": "Import",
+      "report": "{total} rows: {inserted} new, {updated} updated, {unchanged} unchanged, {superseded} superseded, {invalid} invalid.",
+      "dryRun": "Check only (nothing was written).",
+      "line": "Line {line}: {reason}"
+    },
+    "sources": {
+      "heading": "Sources",
+      "stale": "No data for a period ending in the last {days} days",
+      "lastError": "Last error",
+      "lastData": "Latest period ends",
+      "lastChecked": "Last checked",
+      "never": "never",
+      "inactive": "Inactive"
     }
   },
   "settings": {

@@ -22,6 +22,12 @@ const envSchema = z.object({
   UPLOAD_DIR: z.string().min(1).default("./uploads"),
   /** Private files (SPEC §13): encrypted, never served by URL; outside UPLOAD_DIR (checked at startup). */
   PRIVATE_UPLOAD_DIR: z.string().min(1).default("./private-uploads"),
+  /** Scheduled fetching of official market statistics (SPEC §40.15); off by default, becomes a 7f flag later. */
+  OFFICIAL_STATS_INGEST: z.enum(["true", "false"]).default("false"),
+  /** The page that links the DLS monthly report PDFs (portal.jordan.gov.jo/OD/files/<id>.pdf); required when the ingest is on. */
+  OFFICIAL_DLS_LISTING_URL: optional(z.url()),
+  /** Size cap of one download by the scheduled ingestion, in MB (checked at startup when the ingest is on). */
+  OFFICIAL_STATS_MAX_DOWNLOAD_MB: z.coerce.number().positive().max(500).default(25),
   /** Listing submissions allowed per user per rolling 24 h (SPEC §7). */
   SUBMISSIONS_PER_DAY: z.coerce.number().int().min(1).max(1000).default(10),
   // Optional at startup so the app can boot without them; services that need them call requireSecrets().

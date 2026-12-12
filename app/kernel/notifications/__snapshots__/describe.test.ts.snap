@@ -790,6 +790,65 @@ exports[`notification rendering (all kinds, ar and en) > listing_returned 1`] = 
 }
 `;
 
+exports[`notification rendering (all kinds, ar and en) > official_stats_fetch_failed 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "تعذّر جلب الإحصاءات الرسمية من «Villa»",
+    "link": {
+      "label": "فتح الإحصاءات الرسمية",
+      "to": "/ar/backoffice/official-stats",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: price، photos",
+    "heading": "تعذّر جلب الإحصاءات الرسمية من «شقة في عبدون»",
+    "link": {
+      "label": "فتح الإحصاءات الرسمية",
+      "to": "/ar/backoffice/official-stats",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "تعذّر جلب الإحصاءات الرسمية من «(بلا عنوان)»",
+    "link": {
+      "label": "فتح الإحصاءات الرسمية",
+      "to": "/ar/backoffice/official-stats",
+    },
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "Fetching official statistics from “Villa” failed",
+    "link": {
+      "label": "Open the official statistics",
+      "to": "/en/backoffice/official-stats",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: price, photos",
+    "heading": "Fetching official statistics from “Apartment in Abdoun” failed",
+    "link": {
+      "label": "Open the official statistics",
+      "to": "/en/backoffice/official-stats",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "Fetching official statistics from “(no title)” failed",
+    "link": {
+      "label": "Open the official statistics",
+      "to": "/en/backoffice/official-stats",
+    },
+    "reason": null,
+  },
+}
+`;
+
 exports[`notification rendering (all kinds, ar and en) > price_proposal 1`] = `
 {
   "ar/entityOnly": {

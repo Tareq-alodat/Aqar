@@ -649,6 +649,7 @@
       "availability": "توفّري",
       "supervisors": "المشرفون",
       "agents": "تسجيلات الوسطاء",
+      "officialStats": "الإحصاءات الرسمية",
       "settings": "الإعدادات"
     },
     "home": {
@@ -1058,6 +1059,7 @@
       "agent_application_assigned": "تسجيل وسيط للمراجعة: «{title}»",
       "agent_application_answered": "ردّ مقدّم الطلب: «{title}»",
       "license_expiring": "تنتهي رخصة مكتب «{title}» في {expiresOn}",
+      "official_stats_fetch_failed": "تعذّر جلب الإحصاءات الرسمية من «{title}»",
       "license_grace": "انتهت رخصة مكتب «{title}» في {expiresOn}: يمكنك إرسال الإعلانات حتى {graceUntil}",
       "listing_edited_by_staff": "عدّل فريق \u2068Aqarest\u2069 إعلانك «{title}»",
       "price_proposal": "اقتراح سعر جديد لإعلانك «{title}»",
@@ -1070,6 +1072,7 @@
     "viewListing": "عرض الإعلان",
     "editListing": "التعديل وإعادة الإرسال",
     "reviewApplication": "فتح الطلب",
+    "openOfficialStats": "فتح الإحصاءات الرسمية",
     "viewApplication": "عرض التسجيل",
     "renewLicense": "جدّد الرخصة",
     "viewProposal": "عرض الاقتراح"
@@ -1488,6 +1491,55 @@
       "duplicate_identifier": "قطعة الأرض مكررة",
       "dls_warning": "تحذير من تحقق دائرة الأراضي",
       "needs_dls_numbers": "أرقام دائرة الأراضي ناقصة"
+    }
+  },
+  "officialStats": {
+    "heading": "إحصاءات السوق الرسمية",
+    "intro": "أرقام رسمية مجمّعة (مستوى T3) تُستخدم لاحقاً كقيم ابتدائية للاتجاه والسيولة والعرض. للموظفين فقط: لا يظهر شيء منها للعموم، ولا يُعدّ أي رقم منها سعر عقار بعينه. لا يُحتسب الصف إلا بعد اعتمادك له.",
+    "statuses": { "pending": "بانتظار الاعتماد", "active": "معتمد", "superseded": "مستبدل", "rejected": "مرفوض", "retired": "مسحوب الاعتماد" },
+    "tabsLabel": "الحالة",
+    "empty": "لا توجد صفوف بهذه الحالة.",
+    "metric": "المقياس",
+    "area": "المنطقة",
+    "type": "النوع",
+    "period": "الفترة",
+    "value": "القيمة",
+    "source": "المصدر",
+    "kind": "نوع المصدر",
+    "kinds": { "official_pdf": "تقرير رسمي (PDF)", "official_api": "واجهة رسمية", "official_site": "موقع رسمي", "secondary_press": "خبر صحفي ينقل رقماً رسمياً", "aggregator": "مجمّع بيانات", "manual": "إدخال يدوي" },
+    "derived": "محسوب: {note}",
+    "approve": "اعتماد",
+    "reject": "رفض",
+    "rejectReason": "سبب الرفض",
+    "rejectConfirm": "رفض هذا الصف",
+    "retire": "سحب الاعتماد",
+    "retireReason": "سبب سحب الاعتماد (ما الخطأ في هذه القيمة)",
+    "retireConfirm": "سحب اعتماد هذا الصف",
+    "retiredDone": "تم سحب الاعتماد. استورد القيمة المصححة لتحل محلها.",
+    "statusReason": "ملاحظة: {reason}",
+    "cancel": "إلغاء",
+    "approved": "تم الاعتماد.",
+    "approvedSuperseded": "تم الاعتماد، واستُبدل {count} من الصفوف الأدنى أولوية.",
+    "rejected": "تم الرفض.",
+    "failed": "لم تنجح العملية. أعد تحميل الصفحة وحاول مرة أخرى.",
+    "upload": {
+      "heading": "رفع ملف CSV",
+      "help": "ملف CSV بترميز UTF-8 بأعمدة القالب (docs/intelligence/seed). تدخل الصفوف بحالة «بانتظار الاعتماد»، واستيراد الملف نفسه مرة ثانية لا يغيّر شيئاً.",
+      "file": "ملف CSV",
+      "check": "فحص فقط",
+      "import": "استيراد",
+      "report": "{total} صفاً: {inserted} جديد، {updated} محدَّث، {unchanged} دون تغيير، {superseded} مستبدل، {invalid} غير صالح.",
+      "dryRun": "فحص فقط (لم يُكتب شيء).",
+      "line": "السطر {line}: {reason}"
+    },
+    "sources": {
+      "heading": "المصادر",
+      "stale": "لا بيانات لفترة تنتهي خلال آخر {days} يوماً",
+      "lastError": "آخر خطأ",
+      "lastData": "نهاية آخر فترة",
+      "lastChecked": "آخر فحص",
+      "never": "لم يحدث",
+      "inactive": "غير مفعّل"
     }
   },
   "settings": {
