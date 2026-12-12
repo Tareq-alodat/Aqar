@@ -762,6 +762,7 @@ Offers moved into phase 1 (§21). Larger later-phase items are in §27 (and fina
   - three snap points: **peek 96 px** (count and sort), **half 352 px** (two cards) and **full** (list only, map hidden);
   - a 280 ms spring with at most 4 % overshoot;
   - the content scrolls only at full; at peek and half, dragging moves the sheet.
+  - **UI-2b (built):** `app/modules/search/components/BottomSheet.tsx` (`SHEET_PEEK_PX`, `SHEET_HALF_PX`, `snapAfterDrag`: a drag of 40 px or more moves one snap point; tapping the handle cycles them). At full only the handle drags, so the list can scroll. `prefers-reduced-motion` turns the spring off.
 - **Pins:**
   - **sale** = a solid pill in `type-sale` with a house glyph;
   - **rent** = an outlined box (card fill, 2 px `type-rent` outline, radius 8) with a key glyph;
@@ -883,7 +884,7 @@ Implemented **after M-arch, before 7g**, one PR per phase. Each PR has before/af
   - **States and basemap:** empty and error states as designed; a custom MapLibre style from the `map-*` tokens on OpenFreeMap tiles.
   - **Buildings** (§4.3, §5.2): restyle the building pin, the building preview and the building card to the design (built functionally with the buildings change).
   - **From the market review** (§5.7): **save search** (entry point; hidden until milestone 8); the **"How we order" page**; **day headers** under the newest sort; **price-per-m² and price-change filters**; the **expand-map button**; the **layers control**; **zoom-dependent dots**; the **closed-prices tab** (hidden until milestone 12b).
-  - **UI-2 is split into three PRs:** **2a (built)** pins, clusters, dots and the custom basemap; **2b** the filter bar, preview card, interactions, mobile sheet, states and the building preview/card; **2c** the market-review items (save search and the closed-prices tab behind a "not yet" constant until 7f-flags provides their flags).
+  - **UI-2 is split into three PRs:** **2a (built)** pins, clusters, dots and the custom basemap; **2b (built)** the filter bar (search, a type control, price / bedrooms / category panels, "More filters" with a count), the preview card at every width, "Search as I move" as a switch in one pill with Draw area, the legend, the mobile sheet, the states (a progress line while loading, the empty-map card with "Zoom out", the list's error card with Retry, the empty list with one Remove per filter, a notice when the basemap tiles fail) and the building preview restyle; **2c** the market-review items (save search and the closed-prices tab behind a "not yet" constant until 7f-flags provides their flags).
 - **UI-3 Listing, wizard and login:**
   - the price indicator (icon + text + 3-bar confidence; the marker animates once);
   - the "زارها مندوب Aqarest / Visited by an Aqarest supervisor" badge (§22.4);

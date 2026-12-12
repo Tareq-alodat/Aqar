@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { data, useLoaderData, useNavigate } from "react-router";
 import { Button, Chip, IconButton, MobileNav } from "~/kernel";
 import { ListingCard } from "~/modules/listings";
@@ -8,7 +8,7 @@ import { SlidersHorizontal, X } from "lucide-react";
 import { FilterPanel } from "~/modules/search/components/FilterPanel";
 import { LISTING_TYPES } from "~/kernel/shared";
 import { fetchCountryAt } from "~/modules/search/components/api";
-import { AreaChip, AreaPath, JumpTo, MapToolbar, MapToolsMenu, NearUnavailable, Notice } from "~/modules/search/components/MapChrome";
+import { AreaChip, AreaPath, EmptyMapCard, JumpTo, MapLegend, MapToolbar, MapToolsMenu, NearUnavailable, Notice, ProgressLine } from "~/modules/search/components/MapChrome";
 import { ResultsList } from "~/modules/search/components/ResultsList";
 import { NearMe, SearchBox } from "~/modules/search/components/SearchBar";
 import { countUnits } from "~/modules/search/components/pointsCache";
@@ -316,8 +316,9 @@ export default function MapPage() {
     };
   }, [selectedId, search.listings.items, search.points.features, t]);
 
-  const list = (
+  const renderList = (breadcrumb?: ReactNode) => (
     <ResultsList
+      breadcrumb={breadcrumb}
       listings={search.listings}
       total={search.total}
       loading={search.listingsLoading}
@@ -337,8 +338,18 @@ export default function MapPage() {
       onPage={onPage}
     />
   );
+  const areaPath = <AreaPath country={data.country} countryBBox={countryBBox} path={search.path} />;
+  // No results in the view: a card over the map zooms out (four times the area around the same centre).
+  const zoomOut = () => {
+    const v = search.view;
+    if (!v) return;
+    const [w, so, e, n] = v.bbox;
+    const dx = (e - w) / 2;
+    const dy = (n - so) / 2;
+    fitTo([Math.max(-180, w - dx), Math.max(-85, so - dy), Math.min(180, e + dx), Math.min(85, n + dy)]);
+  };
+  const showEmptyMap = !search.listingsLoading && !search.listingsError && search.total === 0 && search.scope === "view" && !drawing;
   const activeFilters = countFilters(state.filters);
-  const countKey = search.scope === "country" || search.scope === "near" ? "map.resultsCountSearch" : "map.resultsCount";
   const areaChip = selectedArea.area && <AreaChip area={selectedArea.area} onRemove={clearArea} jump={Boolean(state.jump)} />;
   const searchRow = (
     <>
@@ -346,16 +357,26 @@ export default function MapPage() {
       <NearMe near={state.near} radius={state.radius} onNear={onNear} onRadius={onRadius} />
     </>
   );
+  const tilesFailed = useCallback(() => setNotice("tiles_failed"), [setNotice]);
 
   return (
     <div className="flex h-[calc(100dvh-3.5rem-var(--aqar-banner-h,0rem))] flex-col md:h-[calc(100dvh-4rem-var(--aqar-banner-h,0rem))]">
-      {/* Filter bar above both panes (desktop). */}
-      <div className="hidden border-b border-border bg-card px-4 py-3 lg:block">
-        <div className="mb-3 flex max-w-3xl items-center gap-2">
-          {searchRow}
-          {areaChip}
-        </div>
-        <FilterPanel filters={state.filters} areas={data.jumpAreas} selectedPath={selectedArea.path} onChange={onFilters} onArea={onArea} layout="bar" />
+      {/* The one-row filter bar above both panes (desktop, SPEC §14.10 UI-2). */}
+      <div className="hidden border-b border-border bg-card px-6 py-3 lg:block">
+        <FilterPanel
+          filters={state.filters}
+          areas={data.jumpAreas}
+          selectedPath={selectedArea.path}
+          onChange={onFilters}
+          onArea={onArea}
+          layout="bar"
+          search={
+            <>
+              {searchRow}
+              {areaChip}
+            </>
+          }
+        />
       </div>
 
       {/* Mobile: search box and "near me" above the type chips. */}
@@ -384,9 +405,12 @@ export default function MapPage() {
         </IconButton>
       </div>
 
+      {/* While the pins or the list load: a 2 px line under the filter bar (never loops). */}
+      <ProgressLine active={search.loading} />
+
       <div className="relative grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[29.25rem_minmax(0,1fr)]">
         {/* Results on the start side (right in Arabic, left in English). */}
-        <aside className="hidden min-h-0 flex-col border-e border-border bg-background lg:flex">{list}</aside>
+        <aside className="hidden min-h-0 flex-col border-e border-border bg-background lg:flex">{renderList(<AreaPath country={data.country} countryBBox={countryBBox} path={search.path} plain />)}</aside>
 
         {/* Pins drawn and the results total, for the dev hydration check (both are public counts). */}
         <div
@@ -423,6 +447,7 @@ export default function MapPage() {
                 }}
                 onBuildingHover={setHoveredGroup}
                 onDrawFinish={onDrawFinish}
+                onTileError={tilesFailed}
               />
             </Suspense>
           ) : (
@@ -440,15 +465,11 @@ export default function MapPage() {
                   <MapToolbar show="controls" {...toolbarProps} />
                 </MapToolsMenu>
               </div>
-              <div className="min-w-0">
-                <AreaPath country={data.country} countryBBox={countryBBox} path={search.path} />
-              </div>
+              {/* From lg the path heads the results list instead. */}
+              <div className="min-w-0 lg:hidden">{areaPath}</div>
             </div>
             <div className="pointer-events-auto flex flex-wrap items-start gap-2 max-md:hidden lg:max-xl:hidden">
               <JumpTo areas={data.jumpAreas} selectedPath={selectedArea.path} onArea={onArea} />
-            </div>
-            <div className="pointer-events-auto max-md:hidden lg:max-xl:hidden">
-              <MapToolbar {...toolbarProps} />
             </div>
             <div className="pointer-events-auto md:max-lg:hidden xl:hidden">
               <MapToolbar show="prompts" {...toolbarProps} />
@@ -466,20 +487,38 @@ export default function MapPage() {
             )}
           </div>
 
+          {/* Draw area and "search as I move": one pill, centred at the top of the map (from md; below it the tools menu). */}
+          <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center max-md:hidden lg:max-xl:hidden">
+            <div className="pointer-events-auto">
+              <MapToolbar {...toolbarProps} />
+            </div>
+          </div>
+
+          {showEmptyMap && (
+            <div className="pointer-events-none absolute inset-x-3 top-1/3 z-10 flex justify-center">
+              <EmptyMapCard onZoomOut={zoomOut} />
+            </div>
+          )}
+
+          {/* The legend, collapsed, at the map's bottom start (desktop; the sheet covers it on mobile). */}
+          <div className="pointer-events-none absolute bottom-10 start-3 z-10 hidden lg:flex">
+            <MapLegend />
+          </div>
+
           <div className="pointer-events-none absolute inset-x-3 bottom-24 z-10 lg:bottom-10">
             {nearUnavailable && <NearUnavailable countries={data.activeCountries} onDismiss={() => setNearUnavailable(false)} />}
             <Notice />
           </div>
 
-          {/* A building pin's preview (SPEC §4.3): above the sheet on mobile, at the map's bottom start on desktop. */}
-          <div className="pointer-events-none absolute inset-x-3 bottom-24 z-30 flex lg:inset-x-auto lg:bottom-10 lg:start-3">
+          {/* A building pin's preview (SPEC §4.3): the same place as a listing's preview card. */}
+          <div className="pointer-events-none absolute inset-x-3 bottom-28 z-30 flex justify-center lg:bottom-6">
             <BuildingPreview filters={state.filters} q={state.q} currencyDecimals={data.currencyDecimals} />
           </div>
 
-          {/* Mobile: mini card for a clicked pin, above the sheet. */}
+          {/* One preview card for a clicked pin (no popups): above the sheet on mobile, at the map's bottom centre on desktop. */}
           {selected && (
-            <div className="absolute inset-x-3 bottom-24 z-30 lg:hidden">
-              <div className="relative">
+            <div className="absolute inset-x-3 bottom-28 z-30 flex justify-center lg:bottom-6" data-pin-preview={selected.id}>
+              <div className="relative w-full max-w-[30rem] shadow-lg">
                 <ListingCard item={selected} currencyDecimals={data.currencyDecimals} active />
                 <IconButton onClick={() => select(null)} label={t("map.closeCard")} className="absolute -top-2 end-2 border border-border bg-surface shadow">
                   <X aria-hidden="true" className="size-4" />
@@ -489,9 +528,7 @@ export default function MapPage() {
           )}
 
           <div className="lg:hidden">
-            <BottomSheet summary={<span className="text-sm font-semibold">{search.listingsError ? t("list.loadError") : t(countKey, { count: search.total })}</span>}>
-              {list}
-            </BottomSheet>
+            <BottomSheet>{renderList()}</BottomSheet>
           </div>
         </div>
       </div>

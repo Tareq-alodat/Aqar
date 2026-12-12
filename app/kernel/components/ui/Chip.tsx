@@ -1,20 +1,28 @@
-import { Check } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { Check, ChevronDown } from "lucide-react";
+import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import { chipClasses, cx, FOCUS_RING } from "./classes";
 
 interface ChipProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "value"> {
   selected?: boolean;
   /** A chosen value ("3+ beds") shown after the label. */
   value?: ReactNode;
+  /**
+   * A chip that opens a panel (the map's one-row filter bar): a disclosure with `aria-expanded` and a chevron
+   * instead of `aria-pressed`. `selected` still shows the check and tint when its filter is set.
+   */
+  expanded?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 /** A filter chip: selected shows a check and a tint (never colour alone), with `aria-pressed`. */
-export function Chip({ selected = false, value, className, children, type = "button", ...rest }: ChipProps) {
+export function Chip({ selected = false, value, expanded, className, children, type = "button", ...rest }: ChipProps) {
+  const disclosure = expanded !== undefined;
   return (
-    <button type={type} aria-pressed={selected} className={chipClasses(selected, className)} {...rest}>
+    <button type={type} aria-pressed={disclosure ? undefined : selected} aria-expanded={disclosure ? expanded : undefined} className={chipClasses(selected, className)} {...rest}>
       {selected && <Check aria-hidden="true" data-check className="size-4" strokeWidth={1.75} />}
       <span>{children}</span>
       {value != null && <span className="font-semibold tabular-nums">{value}</span>}
+      {disclosure && <ChevronDown aria-hidden="true" className={`size-4 transition-transform duration-150 motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`} strokeWidth={1.75} />}
     </button>
   );
 }

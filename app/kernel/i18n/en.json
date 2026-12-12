@@ -74,7 +74,18 @@
     "countryMap": "Open the {country} map",
     "nearClearedByArea": "Near me is off: you chose an area.",
     "areaClearedByNear": "The area filter was removed: searching near you.",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "neutralNote": "Every listing is reviewed by an Aqarest supervisor. No paid ranking.",
+    "emptyMap": "No properties within the current map with these filters",
+    "zoomOut": "Expand the map",
+    "tilesFailed": "Some map tiles didn't load",
+    "legend": {
+      "title": "Legend",
+      "sale": "For sale — house icon, solid pill",
+      "rent": "For rent — key icon, outlined",
+      "exchange": "Exchange — swap icon, hexagon",
+      "cluster": "Cluster — tap to zoom in"
+    }
   },
   "list": {
     "empty": "No properties in this part of the map. Try zooming out or moving the map.",
@@ -93,7 +104,7 @@
     "loading": "Updating results…",
     "loadError": "Couldn't load the results.",
     "retry": "Try again",
-    "emptyFiltered": "No properties match. These filters narrow the results:",
+    "emptyFiltered": "These filters narrow the results. Remove one to see more:",
     "removeFilter": "Remove: {filter}",
     "clearAll": "Clear all filters",
     "narrowing": {
@@ -108,7 +119,11 @@
       "size": "Size",
       "amenities": "Amenities",
       "age": "Building age"
-    }
+    },
+    "emptyTitle": "No matching results",
+    "remove": "Remove",
+    "errorTitle": "Couldn't load the properties",
+    "errorHint": "Check your connection and try again. Your search and filters are kept."
   },
   "filters": {
     "title": "Filters",
@@ -149,7 +164,8 @@
     "onlyIn": "Only in",
     "allTypes": "All",
     "group": "Property group",
-    "propertyType": "Property type"
+    "propertyType": "Property type",
+    "category": "Category"
   },
   "listing": {
     "types": {
