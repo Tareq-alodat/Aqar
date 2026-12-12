@@ -41,6 +41,8 @@ export interface HttpResponse {
 }
 export interface HttpClient {
   get(url: string): Promise<HttpResponse>;
+  /** A POST with a body (the DoS PxWeb API answers data queries only to POST); same timeout and size cap as `get`. */
+  post?(url: string, body: string, contentType: string): Promise<HttpResponse>;
 }
 export interface Fetcher {
   sourceCode: string;

@@ -91,7 +91,7 @@ describe("the seed files in docs/intelligence/seed", () => {
   });
   it("the registry rows are valid", () => {
     const rows = parseCsv(seed("source_registry.csv"));
-    expect(rows).toHaveLength(13);
+    expect(rows).toHaveLength(14);
     for (const r of rows) expect(registryRowSchema.safeParse(r).success, r.source_code).toBe(true);
   });
 });

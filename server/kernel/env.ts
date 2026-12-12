@@ -26,6 +26,12 @@ const envSchema = z.object({
   OFFICIAL_STATS_INGEST: z.enum(["true", "false"]).default("false"),
   /** The page that links the DLS monthly report PDFs (portal.jordan.gov.jo/OD/files/<id>.pdf); required when the ingest is on. */
   OFFICIAL_DLS_LISTING_URL: optional(z.url()),
+  /** DoS PxWeb API root (…/Databank/api/v1/en/DOS_Database): CPI rents and building licences; each fetcher runs only when its URL is set. */
+  OFFICIAL_DOS_PXWEB_URL: optional(z.url()),
+  /** CBJ monthly statistical bulletin list page (the loans-and-advances rate workbook). */
+  OFFICIAL_CBJ_BULLETIN_URL: optional(z.url()),
+  /** CBJ residential property price index list page. */
+  OFFICIAL_CBJ_RPI_URL: optional(z.url()),
   /** Size cap of one download by the scheduled ingestion, in MB (checked at startup when the ingest is on). */
   OFFICIAL_STATS_MAX_DOWNLOAD_MB: z.coerce.number().positive().max(500).default(25),
   /** Listing submissions allowed per user per rolling 24 h (SPEC §7). */

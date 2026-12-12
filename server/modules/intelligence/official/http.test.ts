@@ -16,6 +16,21 @@ describe("ingest HTTP client", () => {
     const http = createIngestHttpClient({ maxBytes: 10, fetchImpl: async () => response(new Uint8Array(5), { "content-length": "11" }) });
     await expect(http.get("https://example.org/big.pdf")).rejects.toThrow(/over the 10-byte cap/);
   });
+  it("POSTs a body with its content type, under the same cap", async () => {
+    const seen: Array<{ method?: string; body?: unknown; type?: string | null }> = [];
+    const http = createIngestHttpClient({
+      maxBytes: 10,
+      fetchImpl: async (_url, init) => {
+        seen.push({ method: init?.method, body: init?.body, type: new Headers(init?.headers).get("content-type") });
+        return response(new TextEncoder().encode("{}"));
+      },
+    });
+    const r = await http.post!("https://example.org/api", '{"query":[]}', "application/json");
+    expect([r.status, r.text()]).toEqual([200, "{}"]);
+    expect(seen).toEqual([{ method: "POST", body: '{"query":[]}', type: "application/json" }]);
+    const big = createIngestHttpClient({ maxBytes: 10, fetchImpl: async () => response(new Uint8Array(11)) });
+    await expect(big.post!("https://example.org/api", "{}", "application/json")).rejects.toThrow(/over the 10-byte cap/);
+  });
   it("cuts off a body that grows over the cap without (or despite) a Content-Length", async () => {
     const http = createIngestHttpClient({ maxBytes: 10, fetchImpl: async () => response(new Uint8Array(11)) });
     await expect(http.get("https://example.org/endless")).rejects.toThrow(/over the 10-byte cap/);
