@@ -67,9 +67,9 @@ beforeEach(async () => {
 describe("import", () => {
   it("loads the seed registry as is and the seed statistics as pending, reporting the one placeholder as invalid", async () => {
     const reg = await importRegistryCsv(db, seedCsv("source_registry.csv"));
-    expect(reg).toMatchObject({ total: 13, inserted: 13, updated: 0, invalid: [] });
+    expect(reg).toMatchObject({ total: 14, inserted: 14, updated: 0, invalid: [] });
     expect(await db("official_sources").where({ source_code: "DXB_DLD" }).first("status")).toMatchObject({ status: "inactive_until_7g" });
-    expect(await importRegistryCsv(db, seedCsv("source_registry.csv"))).toMatchObject({ inserted: 0, updated: 13 });
+    expect(await importRegistryCsv(db, seedCsv("source_registry.csv"))).toMatchObject({ inserted: 0, updated: 14 });
 
     const dls = await importStatsCsv(db, seedCsv("jo_dls_monthly_market.csv"), { actorUserId: admin, origin: "test" });
     const dos = await importStatsCsv(db, seedCsv("jo_dos_building_permits.csv"), { actorUserId: admin, origin: "test" });
@@ -102,6 +102,17 @@ describe("import", () => {
     // audit_log is append-only: other runs leave rows, so look at this actor's newest two.
     const audits = await db("audit_log").where({ action: "official_stats_imported", actor_user_id: admin }).orderBy("id", "desc").limit(2);
     expect(audits.map((a) => a.after.invalid)).toEqual([1, 0]);
+  });
+
+  it("an approved row whose figures are unchanged but whose provenance differs (a newer file of the same series) is left as it is", async () => {
+    await importStatsCsv(db, csvOf([row()]), { actorUserId: admin, origin: "t" });
+    const id = (await stats().first("id")).id as number;
+    await approveStat(db, id, admin);
+    const newer = row({ published_at: "2024-10-07", source_url: "https://example.org/y", verification_note: "newer file" });
+    expect(await importStatsCsv(db, csvOf([newer]), { actorUserId: admin, origin: "t" })).toMatchObject({ unchanged: 1, updated: 0, invalid: [] });
+    expect(await stats().where({ id }).first("status", "source_url", "published_at")).toMatchObject({ status: "active", source_url: "https://example.org/x", published_at: "2024-09-09" });
+    // a changed figure is still refused
+    expect((await importStatsCsv(db, csvOf([row({ value: "101", published_at: "2024-10-07" })]), { actorUserId: admin, origin: "t" })).invalid).toHaveLength(1);
   });
 
   it("writes nothing for invalid rows and says why", async () => {
@@ -439,6 +450,60 @@ describe("scheduled ingestion", () => {
   it("skips a source that is not active, and a source with no fetcher is never touched", async () => {
     await db("official_sources").where({ source_code: "DLS_MONTHLY" }).update({ status: "inactive_until_7g" });
     expect((await runOfficialIngest(deps()))[0]!.result).toBe("skipped");
+  });
+});
+
+describe("scheduled ingestion of series files (real DoS and CBJ answers)", () => {
+  const cpi = readFileSync(path.join(__dirname, "fixtures/dos-cpi-rent.jsonstat.json"), "utf8");
+  const workbook = readFileSync(path.join(__dirname, "fixtures/cbj-deposit-companies.xlsx"));
+  const page = readFileSync(path.join(__dirname, "fixtures/cbj-bulletin-page-excerpt.html"), "utf8");
+  const apiBase = "https://jorinfo.dos.gov.jo/Databank/api/v1/en/DOS_Database";
+  const listUrl = "https://www.cbj.gov.jo/AR/List/bulletin";
+  const fileUrl = "https://www.cbj.gov.jo/ebv4.0/root_storage/ar/eb_list_page/%D8%A5%D8%AD%D8%B5%D8%A7%D8%A1%D8%A7%D8%AA_%D8%B4%D8%B1%D9%83%D8%A7%D8%AA_%D8%A7%D9%84%D8%A5%D9%8A%D8%AF%D8%A7%D8%B9-8.xlsx";
+  const deps = (http: HttpClient, fetchers: Fetcher[]) => ({
+    db, storage: new MemoryStorage(), http, fetchers, superAdminIds: async () => [admin], sleep: async () => undefined, force: true, now: () => new Date("2026-12-12T09:00:00Z"),
+  }) as Parameters<typeof runOfficialIngest>[0] & { storage: MemoryStorage };
+  const pxweb = (answer: () => string): HttpClient => ({
+    get: async () => ({ status: 404, bytes: Buffer.alloc(0), text: () => "" }),
+    post: async () => { const body = answer(); return { status: 200, bytes: Buffer.from(body), text: () => body }; },
+  });
+  const cbj = (bytes: Buffer, lastModified: string): HttpClient => ({
+    async get(url) {
+      const body = url === listUrl ? Buffer.from(page) : url === fileUrl ? bytes : Buffer.alloc(0);
+      return { status: body.length ? 200 : 404, bytes: body, text: () => body.toString("utf8"), header: (n) => (n === "last-modified" ? lastModified : null) };
+    },
+  });
+  beforeEach(async () => {
+    await db("official_sources").where({ source_code: "TEST_SRC" }).delete();
+    for (const code of ["DOS_CPI_RENT", "CBJ_RATES"]) await db("official_sources").insert({ source_code: code, publisher: "Test", country_code: "JO", dataset: code, frequency: "monthly", expected_lag_days: 45, status: "active" });
+  });
+
+  it("DoS CPI rents: 200 pending rows with the answer kept; the next day's answer (same data, new query time) brings nothing new", async () => {
+    const { dosCpiRentFetcher } = await import("./fetchers/dosCpiRent");
+    const d = deps(pxweb(() => cpi), [dosCpiRentFetcher({ apiBase })]);
+    const [out] = await runOfficialIngest(d);
+    expect(out).toMatchObject({ sourceCode: "DOS_CPI_RENT", result: "ingested", report: { inserted: 200 } });
+    expect(await statusCounts(db)).toMatchObject({ pending: 200, active: 0 });
+    expect(Number((await stats().where({ metric_code: "rent_inflation_yoy", period_start: "2026-02-01" }).first("value")).value)).toBe(3.9);
+    const file = await db("official_source_files").where({ source_code: "DOS_CPI_RENT" }).first();
+    expect(JSON.parse(d.storage.files.get(file.storage_key)!.toString("utf8")).dataset.updated).toBeUndefined();
+    const nextDay = deps(pxweb(() => cpi.replace(/"updated":"[^"]*"/, '"updated":"2026-12-13T08:00:00Z"')), [dosCpiRentFetcher({ apiBase })]);
+    expect((await runOfficialIngest(nextDay))[0]!.result).toBe("no_new_data");
+  });
+
+  it("CBJ rate: a newer workbook repeating the same history goes in; approved months stay as approved, the pending ones take the new file date", async () => {
+    const { cbjRatesFetcher } = await import("./fetchers/cbjRates");
+    const fetchers = [cbjRatesFetcher({ listUrl })];
+    expect((await runOfficialIngest(deps(cbj(workbook, "Mon, 07 Dec 2026 07:48:40 GMT"), fetchers)))[0]).toMatchObject({ result: "ingested", report: { inserted: 106 } });
+    const oct = (await stats().where({ metric_code: "loans_advances_rate", period_start: "2026-10-01" }).first("id")).id as number;
+    await approveStat(db, oct, admin);
+    // the next release: other bytes (here: the same workbook with bytes after its ZIP directory), a new date, the same figures.
+    const next = Buffer.concat([workbook, Buffer.from("next release")]);
+    const [out] = await runOfficialIngest(deps(cbj(next, "Thu, 07 Jan 2027 07:48:40 GMT"), fetchers));
+    expect(out).toMatchObject({ result: "ingested", report: { unchanged: 1, updated: 105, invalid: [] }, skippedFiles: [] });
+    expect(await stats().where({ id: oct }).first("status", "published_at")).toMatchObject({ status: "active", published_at: "2026-12-07" });
+    expect(await stats().where({ period_start: "2026-09-01", metric_code: "loans_advances_rate" }).first("status", "published_at")).toMatchObject({ status: "pending", published_at: "2027-01-07" });
+    expect(await db("official_source_files").where({ source_code: "CBJ_RATES" }).count({ n: "*" }).first()).toMatchObject({ n: "2" });
   });
 });
 

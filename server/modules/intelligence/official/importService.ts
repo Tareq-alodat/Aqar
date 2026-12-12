@@ -21,6 +21,12 @@ const emptyReport = (): ImportReport => ({ total: 0, inserted: 0, updated: 0, un
 
 const KEY_FIELDS = ["country_code", "source_code", "metric_code", "geography", "property_type", "period_type", "period_start", "period_end", "source_kind"] as const;
 const CONTENT_FIELDS = ["publisher", "source_url", "metric_ar", "metric_en", "geography_level", "value", "unit", "change_pct", "change_vs", "derivation", "derivation_note", "verification_tier", "verification_note", "published_at"] as const;
+/**
+ * Where a row came from, not what it says. A series file (a CBJ workbook, a DoS table) repeats the whole history every month
+ * with a new file date: an approved row whose figures are unchanged is left as it is (with the provenance it was approved
+ * with), never refused, so the new months of the file still go in.
+ */
+const PROVENANCE_FIELDS = new Set<string>(["publisher", "source_url", "verification_note", "published_at"]);
 
 const issueText = (error: { issues: Array<{ path: PropertyKey[]; message: string }> }): string =>
   error.issues.map((i) => `${i.path.length ? String(i.path[0]) + ": " : ""}${i.message}`).join("; ");
@@ -80,8 +86,8 @@ async function activeKeepsPlace(db: Db, row: StatsRow): Promise<boolean> {
 /**
  * Writes already-validated rows, idempotently on the unique key. New rows are `pending` (never active: only a super_admin
  * approval activates). Existing `pending` / `rejected` / `retired` rows with different content are updated and become
- * `pending` again (that is how a retired value is corrected); `active` / `superseded` rows with different content are
- * refused (retire the active row first). Every status a row gets or changes is written to `status_history`.
+ * `pending` again (that is how a retired value is corrected); `active` / `superseded` rows with different figures are
+ * refused (retire the active row first), and those that differ only in provenance (`PROVENANCE_FIELDS`) are unchanged. Every status a row gets or changes is written to `status_history`.
  */
 export async function writeStatsRows(db: Db, rows: Array<{ line: number; row: StatsRow }>, report: ImportReport, fileId: number | null = null, actorUserId: number | null = null): Promise<void> {
   for (const { line, row } of rows) {
@@ -101,6 +107,10 @@ export async function writeStatsRows(db: Db, rows: Array<{ line: number; row: St
       continue;
     }
     if (CONTENT_FIELDS.every((f) => same(existing[f], row[f]))) {
+      report.unchanged++;
+      continue;
+    }
+    if ((existing.status === "active" || existing.status === "superseded") && CONTENT_FIELDS.every((f) => PROVENANCE_FIELDS.has(f) || same(existing[f], row[f]))) {
       report.unchanged++;
       continue;
     }

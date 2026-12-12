@@ -1,6 +1,9 @@
 import { execFile } from "node:child_process";
 import type { Fetcher, FetchResult, HttpClient } from "../ingest";
 import { STATS_COLUMNS } from "../schema";
+import { httpDate } from "./common";
+
+export { httpDate };
 
 
 /**
@@ -227,13 +230,6 @@ export async function pdfToText(bytes: Buffer): Promise<string> {
     child.stdin?.end(bytes);
   });
   return stdout;
-}
-
-/** "Mon, 02 Sep 2024 10:00:00 GMT" → "2024-09-02" (UTC); "" when absent or unreadable. */
-export function httpDate(value: string | null | undefined): string {
-  if (!value) return "";
-  const t = Date.parse(value);
-  return Number.isNaN(t) ? "" : new Date(t).toISOString().slice(0, 10);
 }
 
 /**

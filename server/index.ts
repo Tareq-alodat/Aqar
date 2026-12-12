@@ -5,7 +5,7 @@ import { appEnv, companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning
 import { assertLaunchReady, assertStagingReady, productionEnvProblems } from "./kernel";
 import { startAvailabilityScheduler } from "./modules/moderation";
 import { activeSuperAdminIds } from "./modules/identity";
-import { createIngestHttpClient, dlsMonthlyFetcher, ingestStartupProblems, startOfficialIngestScheduler } from "./modules/intelligence";
+import { createIngestHttpClient, ingestStartupProblems, officialFetchers, startOfficialIngestScheduler } from "./modules/intelligence";
 import { EncryptedDiskStorage } from "./kernel";
 
 // Auth keys are required: refuse to start without them (SPEC §13).
@@ -78,7 +78,7 @@ if (env.OFFICIAL_STATS_INGEST === "true") {
     db: getDb(),
     storage: new EncryptedDiskStorage(env.PRIVATE_UPLOAD_DIR, () => requireSecrets().encryptionKey),
     http: createIngestHttpClient({ maxBytes: env.OFFICIAL_STATS_MAX_DOWNLOAD_MB * 1024 * 1024 }),
-    fetchers: [dlsMonthlyFetcher({ listingUrl: env.OFFICIAL_DLS_LISTING_URL })],
+    fetchers: officialFetchers(env),
     superAdminIds: () => activeSuperAdminIds(getDb()),
     log: (m) => console.log(m),
   });

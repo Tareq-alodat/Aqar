@@ -13,4 +13,5 @@ export { approveStat, listSources, listStats, OfficialStatsError, rejectStat, re
 export { runOfficialIngest, startOfficialIngestScheduler, FAILED_KIND as OFFICIAL_STATS_FAILED_KIND, type Fetcher, type HttpClient } from "./official/ingest";
 export { createIngestHttpClient, ingestStartupProblems } from "./official/http";
 export { dlsMonthlyFetcher } from "./official/fetchers/dlsMonthly";
+export { officialFetchers } from "./official/fetchers";
 export { assertValuationInputTier } from "./official/valuationGuard";
