@@ -31,6 +31,8 @@ const CSS_ALLOWED_PHYSICAL_UNITS = ["vh", "vw", "dvh", "dvw", "lvh", "lvw", "svh
 
 export default defineConfig(
   globalIgnores(["build/", ".react-router/", "node_modules/", "coverage/", "uploads/", "tmp/"]),
+  // An `eslint-disable` comment that no longer suppresses anything fails lint, so stale ones are removed.
+  { linterOptions: { reportUnusedDisableDirectives: "error" } },
   {
     // JS/TS presets are scoped so they never run against CSS files.
     files: ["**/*.{ts,tsx}"],
@@ -45,7 +47,18 @@ export default defineConfig(
       "@typescript-eslint/consistent-type-imports": "error",
     },
   },
-  { ...reactHooks.configs.flat.recommended, files: ["app/**/*.{ts,tsx}"] },
+  {
+    ...reactHooks.configs.flat.recommended,
+    files: ["app/**/*.{ts,tsx}"],
+    // The preset's warnings are errors: a new hook-dependency gap fails lint (a deliberate one says why in an
+    // `eslint-disable-line` comment).
+    rules: {
+      ...reactHooks.configs.flat.recommended.rules,
+      "react-hooks/exhaustive-deps": "error",
+      "react-hooks/incompatible-library": "error",
+      "react-hooks/unsupported-syntax": "error",
+    },
+  },
   {
     // Modules own their tables (docs/architecture/modules.md §3.2): a warning until the last M-arch move,
     // then an error. `npm run check:architecture` counts them against docs/architecture/violations.json.
@@ -69,7 +82,7 @@ export default defineConfig(
   {
     // UI-1d: in the screens already moved onto the primitives a `<button>` with its own styling is an error.
     // UI-1d-i: the public screens. UI-1d-ii: the listing wizard (all of `listings`), the account pages and the agent forms,
-    // login/register/password. UI-1d-iii: the back office.
+    // login/register/password. UI-1d-iii: the back office. Then all route modules of the app kernel and the composition root.
     files: [
       "app/modules/search/**/*.tsx",
       "app/modules/listings/**/*.tsx",
@@ -77,9 +90,9 @@ export default defineConfig(
       "app/modules/identity/**/*.tsx",
       "app/modules/organizations/**/*.tsx",
       "app/modules/moderation/**/*.tsx",
-      "app/kernel/routes/account-*.tsx",
+      "app/kernel/routes/**/*.tsx",
       "app/kernel/components/backoffice/**/*.tsx",
-      "app/routes/backoffice*.tsx",
+      "app/routes/**/*.tsx",
     ],
     plugins: { aqar },
     rules: { "aqar/no-raw-button": "error" },
