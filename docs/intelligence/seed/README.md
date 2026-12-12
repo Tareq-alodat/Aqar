@@ -23,6 +23,13 @@
 - الصفوف `derived` محسوبة من الفرق بين أرقام تراكمية منشورة، وتحققتُ من أن المجاميع تتطابق مع الأرقام التراكمية.
 - شباط وآذار 2026 غير منشورين منفصلين، فهما صف واحد (`months`).
 
+## الأولوية بين المصادر (Source precedence)
+
+- الترتيب لنفس المقياس والفترة: `official_pdf` = `official_api` > `official_site` > `secondary_press` > `aggregator` > `manual`.
+- صف معتمد واحد فقط لكل سلسلة (نفس المقياس والمنطقة ونوع العقار والفترة)، وتفرضه قاعدة البيانات.
+- **عند التعادل بين `official_pdf` و`official_api`: الصف الذي اعتُمد أولاً يبقى معتمداً، والآخر يُحفظ `superseded`.** للانتقال إلى الآخر: يسحب super_admin اعتماد الصف الحالي مع ذكر السبب، ثم يعتمد الصف الآخر. (قرار المالك، 2026-12-12)
+- **Tie-break (owner's decision, 2026-12-12):** when an `official_pdf` row and an `official_api` row tie in precedence, whichever was approved first stays active; the other is stored `superseded`. To switch, a super_admin retires the active row with a reason and then approves the other.
+
 ## ما ينقص ويُملأ بالأتمتة
 
 - التقارير الأصلية لدائرة الأراضي لعام 2026 (PDF) وفيها تفصيل عمّان مقابل باقي المحافظات وشرائح مساحة الشقق كل شهر.

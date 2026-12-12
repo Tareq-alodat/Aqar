@@ -1,6 +1,11 @@
 /**
  * Which source kind wins when the same metric and period comes from several (SPEC §40.15):
  * official_pdf / official_api > official_site > secondary_press > aggregator > manual.
+ *
+ * Tie-break (owner's decision, 2026-12-12; also in docs/intelligence/seed/README.md): when an official_pdf row and an
+ * official_api row tie, whichever was APPROVED FIRST stays active and the other is stored `superseded`. To switch, a
+ * super_admin retires the active row (with a reason) and approves the other. One active row per series is enforced by
+ * the partial unique index `official_market_stats_one_active`.
  */
 export const SOURCE_KINDS = ["official_pdf", "official_api", "official_site", "secondary_press", "aggregator", "manual"] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
