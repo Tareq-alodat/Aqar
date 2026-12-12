@@ -35,9 +35,10 @@ const PI: Record<AreaMatch, number> = { preferred: 1, adjacent: 0.5, other: 0 };
 
 export interface Anchor { weight: number; minutes: number }
 
-/** Weighted mean travel time to the anchors, minutes. */
-export function anchorMinutes(anchors: readonly Anchor[]): number {
+/** Weighted mean travel time to the anchors, minutes. null with no anchor (or no positive weight): vLoc then drops the C term. */
+export function anchorMinutes(anchors: readonly Anchor[]): number | null {
   const w = anchors.reduce((a, x) => a + x.weight, 0);
+  if (anchors.length === 0 || !(w > 0)) return null;
   return anchors.reduce((a, x) => a + x.weight * x.minutes, 0) / w;
 }
 
@@ -68,6 +69,8 @@ export interface AmenityRequest { category: string; weight: number; distanceM: n
 /** v_amen = Σ (u_c/Σu)·exp(−d_c/τ_c). distanceM null = nothing within 2 km: 0 in a well-covered area, 0.5 "missing" where OSM coverage is poor. */
 export function vAmen(requests: readonly AmenityRequest[], coverage: "well" | "poor"): { v: number; missing: boolean } {
   const total = requests.reduce((a, r) => a + r.weight, 0);
+  // No amenity requested = no request for the criterion: the caller drops it from K_u (SPEC §40.2); it is not a 0.5 "missing".
+  if (requests.length === 0 || !(total > 0)) throw new Error("vAmen: no amenity requested; drop the amenities criterion instead");
   let missing = false;
   let v = 0;
   for (const r of requests) {

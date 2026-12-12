@@ -19,7 +19,11 @@ export function ndcgAtK(relevanceInRankedOrder: readonly number[], k = 10): numb
   const ideal = dcg([...relevanceInRankedOrder].sort((a, b) => b - a));
   return ideal === 0 ? 0 : dcg(relevanceInRankedOrder) / ideal;
 }
-/** Promotion rule: better on the held-out period and no governorate worse than the margin (lower MdAPE is better). */
-export function mayPromote(args: { candidate: number; current: number; perGovernorate: readonly { candidate: number; current: number }[]; margin: number }): boolean {
-  return args.candidate < args.current && args.perGovernorate.every((g) => g.candidate <= g.current + args.margin);
+/**
+ * Promotion rule: better MdAPE on the held-out period (lower is better), no governorate worse than the margin, AND the
+ * candidate's 80 % interval coverage on the held-out period within 0.80 ± 0.03 — a model with a better MdAPE but a broken
+ * interval is not promoted.
+ */
+export function mayPromote(args: { candidate: number; current: number; perGovernorate: readonly { candidate: number; current: number }[]; margin: number; candidateCoverage: number }): boolean {
+  return args.candidate < args.current && args.perGovernorate.every((g) => g.candidate <= g.current + args.margin) && coverageOk(args.candidateCoverage);
 }

@@ -30,6 +30,9 @@ describe("indicators", () => {
     expect(dscr(deal)).toBeCloseTo(1.5011, 3); // 5,400 / 3,597.3
     expect(cashOnCash(deal)).toBeCloseTo(0.036054, 4); // 1,802.7 / 50,000
     expect(breakEvenOccupancy(deal)).toBeCloseTo(0.69955, 4); // (600 + 3,597.3) / 6,000
+    // management at 10 % of the rent collected: (600 + 3,597.3) / (6,000 · 0.9) = 0.77728; NOI = 6,000 · 0.9 − 600 = 4,800.
+    expect(breakEvenOccupancy({ ...deal, mgmtRate: 0.1 })).toBeCloseTo(0.77728, 4);
+    expect(noi({ ...deal, mgmtRate: 0.1 })).toBeCloseTo(4800, 9);
     expect(ltv(deal)).toBe(0.5);
   });
   it("cap rate uses the price; yield on cost uses the total cost", () => {
@@ -69,6 +72,20 @@ describe("IRR", () => {
     expect(r).toBeLessThan(0);
     expect(npv([-100, 50, 40], r)).toBeCloseTo(0, 8);
     expect(irrMonthly([100, 50, 40])).toBeNull(); // no sign change
+  });
+  it("a 20-year negative-carry levered deal: brackets near 0, not at the upper bound (regression)", () => {
+    // −50,000 equity, −100 a month for 239 months, then −100 + 120,000 exit in month 240.
+    // At r = −0.99 the old code divided by 0.01^m (underflow → NaN) and returned ≈ 1.0/month. The root is ≈ 0.00235/month
+    // (checked by a sign scan of NPV in steps of 1e-6: the sign changes between 0.002348 and 0.002350).
+    const cf = [-50_000, ...Array<number>(239).fill(-100), -100 + 120_000];
+    const r = irrMonthly(cf)!;
+    expect(r).toBeCloseTo(0.00235, 5);
+    expect(Math.abs(npv(cf, r))).toBeLessThan(1e-4);
+  });
+  it("a non-finite NPV is 'no bracket', never a walk to the bound", () => {
+    expect(irrMonthly([-1, Number.POSITIVE_INFINITY])).toBeNull();
+    // a flow whose only root is below the −0.5 floor: −100 then +1 → r = −0.99, outside the searched range.
+    expect(irrMonthly([-100, 1])).toBeNull();
   });
   it("counts sign changes and falls back to MIRR", () => {
     expect(signChanges([-100, 50, 80])).toBe(1);

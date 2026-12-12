@@ -43,6 +43,8 @@ describe("v_loc", () => {
   it("weights anchors and estimates travel before routing exists", () => {
     // (5·10 + 5·20 + 1·40)/11 = 190/11 = 17.2727
     expect(anchorMinutes([{ weight: 5, minutes: 10 }, { weight: 5, minutes: 20 }, { weight: 1, minutes: 40 }])).toBeCloseTo(17.2727, 4);
+    expect(anchorMinutes([])).toBeNull(); // no anchor: vLoc drops the C term (was NaN)
+    expect(anchorMinutes([{ weight: 0, minutes: 10 }])).toBeNull();
     // 15 km straight line: 1.3·15 = 19.5 km at 30 km/h = 0.65 h = 39 min.
     expect(estimateMinutes(15)).toBeCloseTo(39, 10);
   });
@@ -73,6 +75,8 @@ describe("v_amen", () => {
     // well: 0.5·0.367879 + 0.5·0 = 0.18394
     expect(vAmen(req, "well").v).toBeCloseTo(0.18394, 5);
     // poor: 0.5·0.367879 + 0.5·0.5 = 0.43394
+    expect(() => vAmen([], "well")).toThrow(/drop the amenities criterion/); // no request: drop it, not NaN
+    expect(() => vAmen([{ category: "school", weight: 0, distanceM: 100 }], "well")).toThrow(/drop the amenities criterion/);
     const poor = vAmen(req, "poor");
     expect(poor.v).toBeCloseTo(0.43394, 5);
     expect(poor.missing).toBe(true);

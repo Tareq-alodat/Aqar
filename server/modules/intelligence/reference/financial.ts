@@ -14,14 +14,17 @@ export interface Deal {
   /** Vacancy as a fraction of the year. */
   vacancy: number;
   opex: number;
+  /** Fixed annual management cost. */
   mgmt: number;
+  /** Management as a fraction of the rent collected (0 when management is a fixed cost only). Default 0. */
+  mgmtRate?: number;
   tax: number;
 }
 
 export const totalCost = (d: Deal): number => d.price + d.acquisitionCosts + d.renovation;
 export const equity = (d: Deal): number => totalCost(d) - d.loan;
-/** NOI = 12R(1−v) − OpEx − Mgmt − Tax (annual) */
-export const noi = (d: Deal): number => 12 * d.monthlyRent * (1 - d.vacancy) - d.opex - d.mgmt - d.tax;
+/** NOI = 12R(1−v)(1−m) − OpEx − Mgmt − Tax (annual); m = management as a share of the rent collected (default 0). */
+export const noi = (d: Deal): number => 12 * d.monthlyRent * (1 - d.vacancy) * (1 - (d.mgmtRate ?? 0)) - d.opex - d.mgmt - d.tax;
 export const grossYield = (d: Deal): number => (12 * d.monthlyRent) / d.price;
 /** Cap rate uses the PRICE, yield on cost uses the total cost. */
 export const capRate = (d: Deal): number => noi(d) / d.price;
@@ -43,8 +46,8 @@ export function paybackLevered(d: Deal): number | null {
   const free = noi(d) - debtService(d);
   return free <= 0 ? null : equity(d) / free;
 }
-/** Break-even occupancy = (OpEx + Mgmt + Tax + DS) / (12R) */
-export const breakEvenOccupancy = (d: Deal): number => (d.opex + d.mgmt + d.tax + debtService(d)) / (12 * d.monthlyRent);
+/** Break-even occupancy = (OpEx + Mgmt + Tax + DS) / (12R·(1−m)): a rent-based management fee scales with occupancy, so it divides; a fixed one adds. */
+export const breakEvenOccupancy = (d: Deal): number => (d.opex + d.mgmt + d.tax + debtService(d)) / (12 * d.monthlyRent * (1 - (d.mgmtRate ?? 0)));
 export const ltv = (d: Deal): number => d.loan / d.price;
 
 /** NPV of monthly flows [CF0, CF1, …] at monthly rate r_m; CF0 is the (negative) outlay at t = 0. */
@@ -62,20 +65,59 @@ export function loanBalance(loan: number, annualRate: number, years: number, pai
   return loan * (1 + i) ** paid - pmt * (((1 + i) ** paid - 1) / i);
 }
 
-/** IRR by bisection on the monthly rate in [−0.99, 1]. null when NPV has no sign change on the interval. */
+/**
+ * IRR on the monthly rate: bracket outward from 0, then bisect.
+ *
+ * The bracket is searched on 0, ±0.001, ±0.002, ±0.004, … up to +1 and down to −0.5, nearest to 0 first. The lower
+ * bound is −0.5, not −0.99: at r = −0.99 the discount factor 0.01^m underflows to 0 after ~160 months and the NPV turns
+ * into ±Infinity or NaN, which used to walk the bisection to the upper bound (a 20-year negative-carry deal came back at
+ * ~100 %/month). A non-finite NPV ends the search in that direction ("no bracket"). null when no sign change is found.
+ */
+export const IRR_MIN = -0.5;
+export const IRR_MAX = 1;
 export function irrMonthly(cashflows: readonly number[], tol = 1e-12): number | null {
-  let lo = -0.99;
-  let hi = 1;
-  let flo = npv(cashflows, lo);
-  const fhi = npv(cashflows, hi);
-  if (flo === 0) return lo;
-  if (fhi === 0) return hi;
-  if (flo * fhi > 0) return null;
+  const f = (r: number) => npv(cashflows, r);
+  const f0 = f(0);
+  if (!Number.isFinite(f0)) return null;
+  if (f0 === 0) return 0;
+  const grid = (limit: number, sign: 1 | -1): number[] => {
+    const out: number[] = [];
+    for (let s = 0.001; s < Math.abs(limit); s *= 2) out.push(sign * s);
+    out.push(limit);
+    return out;
+  };
+  const up = grid(IRR_MAX, 1);
+  const down = grid(IRR_MIN, -1);
+  const sides = [
+    { pts: up, prev: 0, fprev: f0, open: true },
+    { pts: down, prev: 0, fprev: f0, open: true },
+  ];
+  let bracket: [number, number, number] | null = null; // lo, hi, f(lo)
+  for (let k = 0; k < Math.max(up.length, down.length) && !bracket; k++) {
+    for (const side of sides) {
+      const r = side.pts[k];
+      if (!side.open || r === undefined) continue;
+      const fr = f(r);
+      if (!Number.isFinite(fr)) {
+        side.open = false;
+        continue;
+      }
+      if (fr === 0) return r;
+      if (Math.sign(fr) !== Math.sign(side.fprev)) {
+        bracket = side.prev < r ? [side.prev, r, side.fprev] : [r, side.prev, fr];
+        break;
+      }
+      side.prev = r;
+      side.fprev = fr;
+    }
+  }
+  if (!bracket) return null;
+  let [lo, hi, flo] = bracket;
   for (let k = 0; k < 200 && hi - lo > tol; k++) {
     const mid = (lo + hi) / 2;
-    const fm = npv(cashflows, mid);
+    const fm = f(mid);
     if (fm === 0) return mid;
-    if (flo * fm < 0) hi = mid;
+    if (Math.sign(fm) !== Math.sign(flo)) hi = mid;
     else {
       lo = mid;
       flo = fm;

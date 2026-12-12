@@ -91,6 +91,7 @@ describe("where to live", () => {
     // C = 0.7·17.2727 + 0.3·40 = 12.0909 + 12 = 24.0909.
     const trips = [{ weight: 5, peakMinutes: 20 }, { weight: 5, peakMinutes: 10 }, { weight: 1, peakMinutes: 40 }];
     expect(commuteCost(trips)).toBeCloseTo(24.0909, 4);
+    expect(() => commuteCost([])).toThrow(/at least one anchor/); // was NaN / −Infinity
     expect(peakMinutes(10)).toBeCloseTo(13, 12); // × 1.3
   });
   it("needs ≥ 3 eligible listings, honours the travel limit and returns the best 5", () => {

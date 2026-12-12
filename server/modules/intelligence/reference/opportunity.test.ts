@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { momentumScore, opportunityScore, overallRisk, sellThrough, vacancyRate, valueScore, yieldScore } from "./opportunity";
+import { momentumScore, opportunityMissing, opportunityScore, overallRisk, sellThrough, vacancyRate, valueScore, yieldScore } from "./opportunity";
 
 describe("opportunity components", () => {
-  it("v_value = Φ((ln V − ln P)/σ_eff)", () => {
-    expect(valueScore(1000, 1000, 0.2)).toBeCloseTo(0.5, 7);
+  it("v_value = Φ((ln V − ĝ − ln P)/σ_eff): the asking price against the asking equivalent of V", () => {
+    expect(valueScore(1000, 1000, 0.2, 0)).toBeCloseTo(0.5, 7);
     // σ_eff = q_eff/1.2816; ln(V/P) = σ_eff → z = 1 → Φ(1) = 0.841345.
     const qEff = 0.2;
     const sigma = qEff / 1.2816;
-    expect(valueScore(1000 * Math.exp(sigma), 1000, qEff)).toBeCloseTo(0.841345, 5);
+    expect(valueScore(1000 * Math.exp(sigma), 1000, qEff, 0)).toBeCloseTo(0.841345, 5);
+    // ĝ = −0.05: an asking price exactly at V·e^0.05 is "fair" (0.5), not below value.
+    expect(valueScore(1000, 1000 * Math.exp(0.05), qEff, -0.05)).toBeCloseTo(0.5, 7);
   });
   it("v_yield = σ((Y_net − Y_ref)/0.01)", () => {
     expect(yieldScore(0.06, 0.06)).toBe(0.5);
@@ -24,11 +26,12 @@ describe("opportunity components", () => {
 
 describe("OpportunityScore", () => {
   const ok = { reliability: "high" as const, openRiskFlags: 0 };
-  it("100·(0.40 v_value + 0.40 v_yield + 0.20 v_mom)/Σ weights present", () => {
+  it("100·(0.40 v_value + 0.40 v_yield + 0.20 v_mom); a missing part scores 0.5, never renormalised (SPEC §40.2)", () => {
     // 100·(0.4·0.8 + 0.4·0.6 + 0.2·1) = 100·(0.32 + 0.24 + 0.2) = 76.
     expect(opportunityScore({ value: 0.8, yield: 0.6, momentum: 1, ...ok })).toBeCloseTo(76, 10);
-    // momentum missing: 100·(0.32 + 0.24)/0.8 = 70.
-    expect(opportunityScore({ value: 0.8, yield: 0.6, momentum: null, ...ok })).toBeCloseTo(70, 10);
+    // momentum missing → 0.5: 100·(0.32 + 0.24 + 0.2·0.5) = 66 (the renormalised 70 is gone).
+    expect(opportunityScore({ value: 0.8, yield: 0.6, momentum: null, ...ok })).toBeCloseTo(66, 10);
+    expect(opportunityMissing({ value: 0.8, yield: 0.6, momentum: null })).toEqual(["momentum"]);
   });
   it("is NULL when reliability is below medium or a risk flag is open", () => {
     expect(opportunityScore({ value: 0.8, yield: 0.6, momentum: 1, reliability: "low", openRiskFlags: 0 })).toBeNull();

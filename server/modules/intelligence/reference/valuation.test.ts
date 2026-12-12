@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { kishNeff, normalCdf, weightedMedian } from "./math";
 import {
-  adjustedLogPrice, askingToClosedGap, blend, closedFromAsking, comparablesValue, comparableWeight, conformalQuantile, effectiveQ, interval, intervalQ, priceLabel, reliability, shrinkArea, shrinkGap, tierWeight,
+  adjustedLogPrice, askingToClosedGap, blend, closedFromAsking, comparablesValue, comparableWeight, conformalQuantile, effectiveQ, interval, intervalQ, priceLabel, askingEquivalent, reliability, shrinkArea, shrinkGap, tierWeight,
   type Comparable,
 } from "./valuation";
 
@@ -41,12 +41,20 @@ describe("comparables", () => {
   });
   it("adjusts each comparable to the subject and to today", () => {
     const c: Comparable = { price: 1_000_000, area: 100, distanceM: 0, ageDays: 0, tier: "T1", attrAdjust: 0.02, indexAdjust: -0.01 };
-    expect(adjustedLogPrice(c)).toBeCloseTo(Math.log(1_000_000) + 0.01, 12);
+    expect(adjustedLogPrice(c, -0.05)).toBeCloseTo(Math.log(1_000_000) + 0.01, 12); // T1: a closed price, no gap
+  });
+  it("a T5 (asking) comparable enters only after the asking → closed gap ĝ (SPEC §40.2)", () => {
+    const c: Comparable = { price: 1_000_000, area: 100, distanceM: 0, ageDays: 0, tier: "T5", attrAdjust: 0, indexAdjust: 0 };
+    // ln P̂ = ln 1,000,000 + ĝ (−0.05) → P̂ = 1,000,000·e^−0.05 = 951,229.42.
+    expect(Math.exp(adjustedLogPrice(c, -0.05))).toBeCloseTo(951229.42, 1);
+    expect(comparablesValue(100, [c], -0.05).value).toBeCloseTo(951229.42, 1);
+    // T2 is a closed reference deal: unchanged.
+    expect(adjustedLogPrice({ ...c, tier: "T2" }, -0.05)).toBeCloseTo(Math.log(1_000_000), 12);
   });
   it("V_comps is the weighted median price per m² × the subject area; N_eff by Kish", () => {
     const comp = (price: number): Comparable => ({ price, area: 100, distanceM: 0, ageDays: 0, tier: "T1", attrAdjust: 0, indexAdjust: 0 });
     // equal weights → the middle value: 1,000,000 for a 100 m² subject. N_eff = 3.
-    const r = comparablesValue(100, [comp(900_000), comp(1_000_000), comp(1_100_000)]);
+    const r = comparablesValue(100, [comp(900_000), comp(1_000_000), comp(1_100_000)], -0.05);
     expect(r.value).toBeCloseTo(1_000_000, 4);
     expect(r.nEff).toBeCloseTo(3, 12);
   });
@@ -98,12 +106,21 @@ describe("conformal interval", () => {
     expect(iv.high).toBeCloseTo(1221402.76, 1);
     expect(iv.width).toBeCloseTo(0.4, 12);
   });
-  it("labels the asking price against the range (SPEC §28.2 wording)", () => {
+  it("labels the asking price against the range (SPEC §28.2 wording); with ĝ = 0 the bounds are the interval's", () => {
     const iv = { low: 900, high: 1100 };
-    expect(priceLabel(899, iv)).toBe("below_range");
-    expect(priceLabel(900, iv)).toBe("within_range");
-    expect(priceLabel(1100, iv)).toBe("within_range");
-    expect(priceLabel(1101, iv)).toBe("above_range");
+    expect(priceLabel(899, iv, 0)).toBe("below_range");
+    expect(priceLabel(900, iv, 0)).toBe("within_range");
+    expect(priceLabel(1100, iv, 0)).toBe("within_range");
+    expect(priceLabel(1101, iv, 0)).toBe("above_range");
+  });
+  it("compares the asking price with the interval on the asking basis, V·e^−ĝ (regression: no 5 % push to 'above')", () => {
+    // closed-price interval 900 … 1100, ĝ = −0.05 → asking bounds 900·e^0.05 = 946.14 … 1100·e^0.05 = 1156.39.
+    const iv = { low: 900, high: 1100 };
+    expect(askingEquivalent(1000, -0.05)).toBeCloseTo(1051.27, 2);
+    expect(priceLabel(1150, iv, -0.05)).toBe("within_range"); // was "above_range" against the closed interval
+    expect(priceLabel(1157, iv, -0.05)).toBe("above_range");
+    expect(priceLabel(940, iv, -0.05)).toBe("below_range");
+    expect(priceLabel(947, iv, -0.05)).toBe("within_range");
   });
 });
 

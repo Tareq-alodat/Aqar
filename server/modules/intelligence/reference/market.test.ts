@@ -20,6 +20,7 @@ describe("market index and demand", () => {
     expect(competitiveness(0.05, peers)).toBe(25); // 3 of 4 are ≤ 0.05
     expect(competitiveness(-0.2, peers)).toBe(100);
     expect(competitiveness(0.2, peers)).toBe(0);
+    expect(competitiveness(0.2, [])).toBeNull(); // no competitor: not shown (was an undocumented 50)
   });
 });
 
@@ -48,13 +49,20 @@ describe("price–time curve", () => {
     expect(needsPriceCut(4, h, 2, 0.3)).toBe(true);
   });
   it("before the data gate: three ranges only", () => {
-    const r = gateRanges(1_000_000, 0.2);
+    const r = gateRanges(1_000_000, 0.2, 0); // ĝ = 0: centred on V itself
     expect(r.quick[0]).toBeCloseTo(818730.75, 1);
     expect(r.quick[1]).toBe(1_000_000);
     expect(r.balanced[0]).toBeCloseTo(904837.42, 1); // e^−0.1
     expect(r.balanced[1]).toBeCloseTo(1105170.92, 1); // e^0.1
     expect(r.patient[0]).toBe(1_000_000);
     expect(r.patient[1]).toBeCloseTo(1221402.76, 1);
+  });
+  it("the three ranges are ASKING prices: centred on V·e^−ĝ (regression: not on the closed-price V)", () => {
+    // ĝ = −0.05 → V_a = 1,000,000·e^0.05 = 1,051,271.10; quick [V_a·e^−0.2, V_a] = [860,707.98, 1,051,271.10].
+    const r = gateRanges(1_000_000, 0.2, -0.05);
+    expect(r.quick[1]).toBeCloseTo(1051271.1, 1);
+    expect(r.quick[0]).toBeCloseTo(860707.98, 1);
+    expect(r.patient[0]).toBeCloseTo(1051271.1, 1);
   });
   it("negotiation range needs ≥ 20 deals", () => {
     expect(negotiationRange(Array.from({ length: 19 }, (_, i) => i + 1))).toBeNull();

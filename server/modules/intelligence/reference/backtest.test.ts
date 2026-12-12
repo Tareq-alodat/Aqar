@@ -34,10 +34,12 @@ describe("backtesting metrics (SPEC §40.12)", () => {
     expect(ndcgAtK([1, 1, 0])).toBeCloseTo(1, 12);
     expect(ndcgAtK([0, 0])).toBe(0);
   });
-  it("promotion needs a better held-out score and no governorate worse than the margin", () => {
+  it("promotion needs a better held-out score, no governorate worse than the margin, and 80 % coverage within ± 0.03", () => {
     const g = (candidate: number, current: number) => ({ candidate, current });
-    expect(mayPromote({ candidate: 0.1, current: 0.12, perGovernorate: [g(0.1, 0.12), g(0.14, 0.13)], margin: 0.02 })).toBe(true);
-    expect(mayPromote({ candidate: 0.1, current: 0.12, perGovernorate: [g(0.16, 0.13)], margin: 0.02 })).toBe(false);
-    expect(mayPromote({ candidate: 0.13, current: 0.12, perGovernorate: [], margin: 0.02 })).toBe(false);
+    expect(mayPromote({ candidate: 0.1, current: 0.12, perGovernorate: [g(0.1, 0.12), g(0.14, 0.13)], margin: 0.02, candidateCoverage: 0.81 })).toBe(true);
+    expect(mayPromote({ candidate: 0.1, current: 0.12, perGovernorate: [g(0.16, 0.13)], margin: 0.02, candidateCoverage: 0.81 })).toBe(false);
+    expect(mayPromote({ candidate: 0.13, current: 0.12, perGovernorate: [], margin: 0.02, candidateCoverage: 0.81 })).toBe(false);
+    // better MdAPE but a broken interval (coverage 0.70): not promoted.
+    expect(mayPromote({ candidate: 0.1, current: 0.12, perGovernorate: [], margin: 0.02, candidateCoverage: 0.7 })).toBe(false);
   });
 });

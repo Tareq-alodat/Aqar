@@ -15,8 +15,16 @@ export function signalStrength(signal: Signal, purpose: Purpose): number {
 /** c = ln(1 + s) / ln(11): 0 at s = 0, 1 at s = 10. */
 export const confidence = (s: number): number => Math.log(1 + s) / Math.log(11);
 
-/** ψ = min(5, log2(pos + 1)): a skip of an item shown low in the list counts more (position bias correction). */
-export const positionWeight = (pos: number): number => Math.min(5, Math.log2(pos + 1));
+/**
+ * ψ = min(5, log2(pos + 1)), where pos is the **1-based** position of **p+** (the engaged item) in the list the user saw:
+ * the first card is position 1 (ψ = 1), never 0. A click on a lower-ranked item while the user skipped higher-ranked ones
+ * is the strong signal (the user passed over what the order put first), so it counts more; a click on the top card,
+ * which users click partly because it is first, counts least.
+ */
+export function positionWeight(pos: number): number {
+  if (!Number.isInteger(pos) || pos < 1) throw new Error(`positionWeight: positions are 1-based integers (got ${pos})`);
+  return Math.min(5, Math.log2(pos + 1));
+}
 
 export type Vector = Record<Criterion, number>;
 
@@ -28,24 +36,39 @@ export function margin(w: Weights, vPlus: Vector, vMinus: Vector): number {
 /** g = c·ψ·(1 − σ(10Δ)): near 0 when the current weights already rank p+ well above p−. */
 export const gradientScale = (c: number, psi: number, delta: number): number => c * psi * (1 - sigmoid(10 * delta));
 
-/** w_k = 0.02 + 0.90 · max(0, w̃_k) / Σ max(0, w̃_j): every weight ≥ 0.02 and the sum is exactly 1 (5 criteria). */
+export const WEIGHT_FLOOR = 0.02;
+
+/**
+ * Projection onto the allowed weights: every weight ≥ 0.02 and the sum exactly 1 (5 criteria).
+ * w_k = 0.02 + 0.90 · max(0, w̃_k − 0.02) / Σ_j max(0, w̃_j − 0.02); everything at or below the floor → uniform.
+ *
+ * It is the identity on a vector that is already allowed (each ≥ 0.02, sum 1), so applying it again changes nothing.
+ * The v7 draft's `0.02 + 0.90·max(0, w̃)/Σ max(0, w̃)` mapped a valid w to 0.02 + 0.9·w and, applied after every update,
+ * pulled every profile toward uniform 0.2 (formulas-v7.md §11.1, fixed).
+ */
 export function floorAndNormalise(raw: Weights): Weights {
-  const pos = CRITERIA.map((k) => Math.max(0, raw[k]));
+  const pos = CRITERIA.map((k) => Math.max(0, raw[k] - WEIGHT_FLOOR));
   const total = pos.reduce((a, b) => a + b, 0);
+  const free = 1 - WEIGHT_FLOOR * CRITERIA.length;
   const out = {} as Weights;
   CRITERIA.forEach((k, i) => {
-    out[k] = 0.02 + (0.9 * (total === 0 ? 1 / CRITERIA.length : pos[i]! / total));
+    out[k] = WEIGHT_FLOOR + free * (total === 0 ? 1 / CRITERIA.length : pos[i]! / total);
   });
   return out;
 }
 
-/** One BPR step for the pair (p+, p−): w̃_k = w_k + η·g·(v_k(p+) − v_k(p−)), then floor and normalise. */
-export function bprUpdate(args: { w: Weights; vPlus: Vector; vMinus: Vector; c: number; psi: number; eta: number }): Weights {
-  const delta = margin(args.w, args.vPlus, args.vMinus);
+/**
+ * One BPR step for the pair (p+, p−). The stored learned state is the **raw** vector w̃ (unconstrained); the margin Δ uses
+ * the projected weights (what the user's order actually used), and the floor is applied only when the weights are used
+ * (`effectiveWeights`), never written back into the state:
+ *   Δ = Σ proj(w̃)_k (v_k(p+) − v_k(p−)),  w̃_k ← w̃_k + η·g·(v_k(p+) − v_k(p−)).
+ */
+export function bprUpdate(args: { raw: Weights; vPlus: Vector; vMinus: Vector; c: number; psi: number; eta: number }): Weights {
+  const delta = margin(floorAndNormalise(args.raw), args.vPlus, args.vMinus);
   const g = gradientScale(args.c, args.psi, delta);
-  const raw = {} as Weights;
-  for (const k of CRITERIA) raw[k] = args.w[k] + args.eta * g * (args.vPlus[k] - args.vMinus[k]);
-  return floorAndNormalise(raw);
+  const next = {} as Weights;
+  for (const k of CRITERIA) next[k] = args.raw[k] + args.eta * g * (args.vPlus[k] - args.vMinus[k]);
+  return next;
 }
 
 export interface SignalEvent { s: number; ageDays: number }
@@ -59,10 +82,14 @@ export const learningRate = (N: number): number => 0.05 / (1 + 0.02 * N);
 /** τ = N / (N + 15): trust in the learned weights. */
 export const trust = (N: number): number => N / (N + 15);
 
-/** w_eff = (1−τ)·w_prior + τ·w_learned, except a weight the user set explicitly, which is used as is and never learned. */
-export function effectiveWeights(args: { prior: Weights; learned: Weights; N: number; explicit?: Partial<Weights> }): Weights {
+/**
+ * w_eff = (1−τ)·w_prior + τ·proj(w̃_learned), except a weight the user set explicitly, which is used as is and never learned.
+ * `learnedRaw` is the stored raw state from `bprUpdate`; the floor/normalisation is applied here, at use.
+ */
+export function effectiveWeights(args: { prior: Weights; learnedRaw: Weights; N: number; explicit?: Partial<Weights> }): Weights {
   const t = trust(args.N);
+  const learned = floorAndNormalise(args.learnedRaw);
   const out = {} as Weights;
-  for (const k of CRITERIA) out[k] = args.explicit?.[k] ?? (1 - t) * args.prior[k] + t * args.learned[k];
+  for (const k of CRITERIA) out[k] = args.explicit?.[k] ?? (1 - t) * args.prior[k] + t * learned[k];
   return out;
 }

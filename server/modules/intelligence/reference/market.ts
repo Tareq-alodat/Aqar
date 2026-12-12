@@ -17,9 +17,9 @@ export function demand(events: readonly UserEvent[]): { D: number; users: number
 /** R = D / (S + 1), S = active comparable listings. */
 export const demandRatio = (D: number, activeComparable: number): number => D / (activeComparable + 1);
 
-/** Competitiveness = 100·(1 − F̂(ln(P/V))), F̂ the empirical CDF over active competing listings' ln(P/V). */
-export function competitiveness(logRatio: number, competitors: readonly number[]): number {
-  if (competitors.length === 0) return 50;
+/** Competitiveness = 100·(1 − F̂(ln(P/V))), F̂ the empirical CDF over active competing listings' ln(P/V). null (not shown) with no competitor. */
+export function competitiveness(logRatio: number, competitors: readonly number[]): number | null {
+  if (competitors.length === 0) return null;
   const F = competitors.filter((x) => x <= logRatio).length / competitors.length;
   return 100 * (1 - F);
 }
@@ -53,9 +53,13 @@ export function optimalPrice(args: { candidates: readonly number[]; F: (p: numbe
 /** Price-cut advice: the close probability conditional on surviving to t0 has dropped below φ. */
 export const needsPriceCut = (weeks: number, h: (t: number) => number, t0: number, phi: number): boolean => closeProbability(weeks, h, t0) < phi;
 
-/** Before the data gate: three ranges only, from the interval half-width q. quick [V·e^−q, V], balanced [V·e^−q/2, V·e^q/2], patient [V, V·e^q]. */
-export function gateRanges(V: number, q: number): Record<"quick" | "balanced" | "patient", [number, number]> {
-  return { quick: [V * Math.exp(-q), V], balanced: [V * Math.exp(-q / 2), V * Math.exp(q / 2)], patient: [V, V * Math.exp(q)] };
+/**
+ * Before the data gate: three ASKING-price ranges, from the interval half-width q, centred on the asking equivalent of the
+ * closed-price value, V_a = V·e^−ĝ: quick [V_a·e^−q, V_a], balanced [V_a·e^−q/2, V_a·e^q/2], patient [V_a, V_a·e^q].
+ */
+export function gateRanges(V: number, q: number, gap: number): Record<"quick" | "balanced" | "patient", [number, number]> {
+  const Va = V * Math.exp(-gap);
+  return { quick: [Va * Math.exp(-q), Va], balanced: [Va * Math.exp(-q / 2), Va * Math.exp(q / 2)], patient: [Va, Va * Math.exp(q)] };
 }
 
 /** Expected negotiation range: 25th–75th percentile of the area's asking→closed gap, only with ≥ 20 deals. */

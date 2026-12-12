@@ -43,7 +43,11 @@ describe("best-fit order (SPEC §40.3)", () => {
 });
 
 describe("neutrality invariance (CLAUDE.md: no featured state; SPEC §40.3)", () => {
-  it("lister, plan, quality, photo, commission and payment fields cannot change a score or the order", () => {
+  // Scope of this guard: it proves that the ranking reads only the allow-listed RankInput (the projection drops every other
+  // field). It cannot prove that the criterion VALUES were built without a forbidden field, because they arrive here already
+  // computed. That second guard belongs where OR-1 builds the values from the database row (SPEC §40.2): mutate the
+  // forbidden columns of the row and assert the values, the scores and the order are identical.
+  it("the projection drops lister, plan, quality, photo, commission and payment fields, so they cannot change a score or the order", () => {
     const base = synthetic(60);
     const mutated = base.map((l, i) => ({
       ...l,

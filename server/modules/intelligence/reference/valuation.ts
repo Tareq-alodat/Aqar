@@ -41,13 +41,18 @@ export function comparableWeight(c: Pick<Comparable, "distanceM" | "area" | "age
   return Math.exp(-c.distanceM / 1000) * Math.exp(-Math.abs(Math.log(c.area / subjectArea)) / 0.15) * Math.exp(-c.ageDays / 180) * tierWeight(c.tier);
 }
 
-/** ln P̂_c = ln P_c + βᵀ(x_p − x_c) + (I_now − I_tc) */
-export const adjustedLogPrice = (c: Comparable): number => Math.log(c.price) + c.attrAdjust + c.indexAdjust;
+/**
+ * ln P̂_c = ln P_c + βᵀ(x_p − x_c) + (I_now − I_tc) + [tier = T5]·ĝ
+ * A T5 comparable is an approved ASKING price: it enters only after the asking → closed gap ĝ (SPEC §40.2), so every
+ * comparable is on the closed-price basis of V. T1 / T2 are closed prices already. `gap` is required so that a caller
+ * cannot forget it.
+ */
+export const adjustedLogPrice = (c: Comparable, gap: number): number => Math.log(c.price) + c.attrAdjust + c.indexAdjust + (c.tier === "T5" ? gap : 0);
 
-/** V_comps = A_p · exp(weighted median of ln(P̂_c / A_c)); N_eff by Kish. */
-export function comparablesValue(subjectArea: number, comps: readonly Comparable[]): { value: number; nEff: number } {
+/** V_comps = A_p · exp(weighted median of ln(P̂_c / A_c)); N_eff by Kish. `gap` = ĝ of the subject's area (applied to T5 comps). */
+export function comparablesValue(subjectArea: number, comps: readonly Comparable[], gap: number): { value: number; nEff: number } {
   const ws = comps.map((c) => comparableWeight(c, subjectArea));
-  const ys = comps.map((c) => adjustedLogPrice(c) - Math.log(c.area));
+  const ys = comps.map((c) => adjustedLogPrice(c, gap) - Math.log(c.area));
   return { value: subjectArea * Math.exp(weightedMedian(ys, ws)), nEff: kishNeff(ws) };
 }
 
@@ -82,7 +87,12 @@ export function interval(V: number, qEff: number): Interval {
 }
 
 export type Reliability = "high" | "medium" | "low" | "insufficient";
-/** high: N_eff ≥ 6 and W ≤ 0.25; medium: N_eff ≥ 3 and W ≤ 0.40; insufficient: N_eff < 3 and area sample < 10 (numbers NULL by DB CHECK); otherwise low. */
+/**
+ * high: N_eff ≥ 6 and W ≤ 0.25; medium: N_eff ≥ 3 and W ≤ 0.40; insufficient: N_eff < 3 and area sample < 10 (numbers NULL
+ * by DB CHECK); otherwise low.
+ * By design "high" cannot be reached before 30 calibration deals: the fallback q = 1.2816·max(σ, 0.10) ≥ 0.128 gives
+ * W = 2·q·sqrt(1 + 1/N_eff) > 0.256 > 0.25 for any N_eff.
+ */
 export function reliability(args: { nEff: number; width: number; areaSample: number }): Reliability {
   if (args.nEff < 3 && args.areaSample < 10) return "insufficient";
   if (args.nEff >= 6 && args.width <= 0.25) return "high";
@@ -90,10 +100,22 @@ export function reliability(args: { nEff: number; width: number; areaSample: num
   return "low";
 }
 
+/**
+ * The asking-price equivalent of a closed-price value: V_ask = V·e^−ĝ. V (and its interval) is on the closed-price basis
+ * (asking + ĝ, ĝ ≈ −0.05), so an asking price is compared with V·e^−ĝ, never with V itself — otherwise every listing would be
+ * pushed about 5 % toward "above range".
+ */
+export const askingEquivalent = (closedValue: number, gap: number): number => closedValue * Math.exp(-gap);
+
 export type PriceLabel = "below_range" | "within_range" | "above_range";
-/** The only public classification (SPEC §28.2): ضمن النطاق / أقل من النطاق / أعلى من النطاق. */
-export function priceLabel(asking: number, iv: Pick<Interval, "low" | "high">): PriceLabel {
-  return asking < iv.low ? "below_range" : asking > iv.high ? "above_range" : "within_range";
+/**
+ * The only public classification (SPEC §28.2): ضمن النطاق / أقل من النطاق / أعلى من النطاق.
+ * The asking price is compared with the interval moved to the asking basis: [low·e^−ĝ, high·e^−ĝ].
+ */
+export function priceLabel(asking: number, iv: Pick<Interval, "low" | "high">, gap: number): PriceLabel {
+  const low = askingEquivalent(iv.low, gap);
+  const high = askingEquivalent(iv.high, gap);
+  return asking < low ? "below_range" : asking > high ? "above_range" : "within_range";
 }
 
 /** Residual spread helper for the pre-calibration fallback. */

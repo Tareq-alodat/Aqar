@@ -11,7 +11,10 @@ export interface RankInput {
 
 export const RANK_INPUT_KEYS = ["propertyId", "values"] as const;
 
-/** Project any listing-shaped object onto the allow-list. Everything else is dropped. */
+/**
+ * Project any listing-shaped object onto the allow-list. Everything else is dropped.
+ * This guards the ranking step only; the builder of `values` (OR-1) must carry its own neutrality test on the source row.
+ */
 export function toRankInput(listing: { propertyId: string; values: Partial<Record<Criterion, number | null>> } & Record<string, unknown>): RankInput {
   return { propertyId: listing.propertyId, values: { ...listing.values } };
 }
