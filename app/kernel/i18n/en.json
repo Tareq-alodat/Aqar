@@ -366,7 +366,10 @@
       "location": "Location",
       "details": "Details",
       "photos": "Photos",
-      "review": "Review"
+      "review": "Review",
+      "ownership": "Ownership & price",
+      "payment": "Payment plan",
+      "finishes": "Finishes"
     },
     "stepOf": "Step {n} of {total}",
     "stepsLabel": "Listing steps",
@@ -471,7 +474,8 @@
       "landArea": "Land area (m²)",
       "landAreaHint": "The plot the property stands on (optional).",
       "landZoning": "Zoning",
-      "apartmentStyle": "Apartment style"
+      "apartmentStyle": "Apartment style",
+      "headingNoPrice": "Details"
     },
     "photos": {
       "heading": "Photos",
@@ -505,7 +509,16 @@
         "images": "At least one photo",
         "landZoning": "The land's zoning",
         "listingType": "A listing type that suits the property type",
-        "rentPeriod": "A rent period that suits the property (daily and weekly: furnished apartments only)"
+        "rentPeriod": "A rent period that suits the property (daily and weekly: furnished apartments only)",
+        "areaBasis": "How the area was measured (enter the area too)",
+        "landAreaBasis": "How the land area was measured (enter the land area too)",
+        "constructionStatus": "Construction status (not used for this type)",
+        "expectedDeliveryDate": "Expected delivery (only while under construction)",
+        "sharedFraction": "The share being sold (for example 2/15)",
+        "sharedCoOwnersCount": "The number of owners",
+        "priceState": "Price terms: \"reduced\" needs a lower price than before",
+        "paymentPlan": "The payment plan's down payment, instalment and months",
+        "finishes": "Finishes (not used for this type)"
       },
       "fix": "Fix",
       "summary": "Summary",
@@ -556,6 +569,85 @@
       "supervisorCurrent": "Current supervisor",
       "supervisorKept": "Your listing stays with its current supervisor (the one change has been used).",
       "commissionRate": "Commission if the property is sold or rented through Aqarest: {rate} of the final price (of the annual rent for rentals), plus general sales tax where applicable. This rate is stored with your listing."
+    },
+    "stepBlocked": "Fix the marked fields on this step before moving on.",
+    "intake": {
+      "errors": {
+        "required": "Required.",
+        "invalid": "Check this value.",
+        "fraction": "The share must be less than the whole (for example 2/15).",
+        "decimals": "Use at most {decimals} decimal places.",
+        "reduced_needs_history": "\"Reduced\" needs an earlier, higher asking price for this listing.",
+        "over_price": "The down payment can't be more than the price.",
+        "not_applicable": "Not used for this property or listing type.",
+        "area_missing": "Enter the area first, then say how it was measured."
+      },
+      "specs": {
+        "heading": "Measurement and construction",
+        "hint": "Say where each area comes from. Optional, but it helps the reviewer.",
+        "areaBasis": "The area above is",
+        "landAreaBasisOfLand": "The land area above is",
+        "landAreaBasis": "The land area is",
+        "separateAreas": "Building, land and title-deed areas are kept as separate numbers and never added together.",
+        "construction": "Construction",
+        "expectedDelivery": "Expected delivery",
+        "expectedDeliveryHint": "Optional. Leave empty if there is no date yet."
+      },
+      "ownership": {
+        "heading": "Ownership",
+        "hint": "Is the property owned outright, or a share in a jointly owned title?",
+        "status": "Ownership",
+        "fraction": "Share being sold",
+        "numerator": "Shares",
+        "denominator": "Out of",
+        "fractionHint": "As on the title deed, for example 2 / 15.",
+        "coOwners": "Number of owners",
+        "coOwnersHint": "Everyone on the title, including you.",
+        "listerType": "You are listing as",
+        "listerTypeHint": "For our team only. It never affects where the listing appears."
+      },
+      "price": {
+        "heading": "Price",
+        "state": "Price terms",
+        "reducedHint": "\"Reduced\" becomes available once the asking price is lower than an earlier one.",
+        "previous": "Earlier asking price: {price}",
+        "feeExempt": "Exempt from the registration fee",
+        "feeExemptHint": "Tick only if the sale is exempt from the land registration fee.",
+        "feeExemptShort": "Registration fee exempt"
+      },
+      "payment": {
+        "heading": "Payment plan",
+        "saleOnly": "Payment plans apply to properties for sale only.",
+        "hint": "If the buyer can pay in instalments, add the plan's terms.",
+        "has": "This property has a payment plan",
+        "downPayment": "Down payment",
+        "monthly": "Monthly instalment",
+        "months": "Number of months",
+        "deliveryPct": "Due at delivery (%)",
+        "deliveryPctHint": "Optional: the share of the price paid on handover.",
+        "moneyHint": "In {currency}, up to {decimals} decimal places.",
+        "total": "Plan total: {total}",
+        "summary": "{down} down, {monthly} × {months} months"
+      },
+      "finishes": {
+        "heading": "Finishes",
+        "notForLand": "Finishes don't apply to land.",
+        "hint": "All optional. Fill in what you know.",
+        "fixtureBrand": "Bathroom and kitchen fixtures brand",
+        "mixerOrigin": "Mixer taps",
+        "securityDoor": "Front door",
+        "quality": "Home systems quality",
+        "qualityHint": "One overall score from 1 (basic) to 5 (excellent) for heating, cooling, water and electrics.",
+        "furnitureHeading": "Furniture",
+        "furnishing": "Furnishing",
+        "furnitureBrand": "Furniture brand",
+        "warranty": "Furniture under warranty",
+        "warrantyYes": "Yes",
+        "warrantyNo": "No",
+        "notes": "Other finishing details",
+        "notesHint": "For example air conditioning per room or water tank sizes. No phone numbers or links."
+      },
+      "reviewHeading": "Ownership, payment and finishes (stated by the lister)"
     }
   },
   "terms": {
@@ -1572,5 +1664,44 @@
     "otherApartments": "Other apartments listed in this building",
     "otherUnits": "Other units listed in this building",
     "showAllOnMap": "Show all on the map ({count})"
+  },
+  "listingIntake": {
+    "ownershipStatus": {
+      "full": "Full ownership",
+      "shared": "Shared (a share of the title)"
+    },
+    "areaBasis": {
+      "registered_title": "As registered on the title deed",
+      "computed_estimate": "Measured or estimated"
+    },
+    "constructionStatus": {
+      "ready": "Ready",
+      "under_construction": "Under construction"
+    },
+    "priceState": {
+      "fixed": "Fixed",
+      "negotiable": "Negotiable",
+      "slightly_negotiable": "Slightly negotiable",
+      "reduced": "Reduced"
+    },
+    "listerType": {
+      "developer": "Developer",
+      "owner": "Owner",
+      "broker": "Broker"
+    },
+    "mixerOrigin": {
+      "local": "Local",
+      "imported": "Imported"
+    },
+    "securityDoorType": {
+      "standard": "Standard",
+      "reinforced_turkish": "Reinforced (Turkish security door)",
+      "other": "Other"
+    },
+    "furnishing": {
+      "no": "Unfurnished",
+      "partial": "Semi-furnished",
+      "yes": "Fully furnished"
+    }
   }
 }

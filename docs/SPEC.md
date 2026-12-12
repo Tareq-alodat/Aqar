@@ -499,6 +499,8 @@ The `{type}-for-{sale|rent}` landing pages above stay as they are. Each area als
 4. **Photos:** upload, reorder, choose cover.
 5. **Contact & review:** confirm phone (shown with note "لن يظهر رقمك للعامة"), summary, from milestone 10b the **commission box** (the matching commission rule as it applies to this listing and the expected Aqarest commission; for companies and brokers their declared commission and the rule's share of it with its minimum; for short-term rentals the package and how many listings it has left; link to the terms; hidden from an organization's assistants, who can't submit, §3.1) and the **consent checkbox**, unticked by default, without which submit stays disabled and the server refuses (`terms_consent_required`, §19.4), **accept the listing terms** (required checkbox, link to the terms page in Arabic and English: commission §19, and data sharing with financiers §25), submit → `pending` and assigned to the area's supervisor (§4.2). (The offers-visibility setting is removed, §21.) The listing stores `commission_payer_type`, `commission_terms_version` and `commission_terms_accepted_at`.
 
+**Intake facts (phase 1, approved 2026-12-12 ahead of the §18 order; flag `LISTING_INTAKE` until 7f-flags registers it, on in development, off elsewhere):** with the flag on the wizard has eight steps: type → location & parcel (the 7d DLS parcel key and its auto-fill, unchanged) → details (with each area's basis and the construction status) → **ownership & price** (full / shared with the fraction, e.g. 2/15, and the number of owners; who is listing: developer / owner / broker; the price; the price terms fixed / negotiable / slightly negotiable / reduced; registration-fee exemption) → **payment plan** (sale only: down payment, monthly instalment, months, optional share due at delivery) → **finishes** (fixtures brand, mixer taps local / imported, front door standard / reinforced Turkish / other, furnishing — the existing `furnished` field, not a second one — furniture brand and warranty, one 1–5 home-systems score, free-text notes) → photos → review. Every fact is optional ("not stated"); what is stated must be complete and consistent, checked with Zod before the lister moves on and again at submit (`app/modules/listings/schemas/intake.ts`). Each area keeps its own basis (`area_basis` for `area_sqm`, `land_area_basis` for `land_area_sqm`: title deed or measured/estimated); building, land and title-deed areas are never merged into one number. **`reduced`** is accepted only when the asking price is below an earlier one in the listing's own `price_history` (§28.2); there is no stored "old price". The fit-out notes and brands are checked for contact details at submit like the title and description (§8.1). The facts are private (owner, staff in scope; the supervisor's review shows them) and are not on public pages yet. Data: `properties` columns plus `listing_payment_plans` and `listing_finishes` (1:1). No price weight yet (§37.3a). Free-text / AI extraction of these facts is phase 2 (§37.3).
+
 **From milestone 8 (prepared for the listing assistant, §37.3):** the review step marks the fields the assistant filled or translated, and the `*_machine_translated` flags are kept (§4.1). The assistant itself comes after launch.
 
 **From milestone 12b:** the details step shows the lister the listing's indicators (§28.2), with the friendly notice above +25 %.
@@ -2002,6 +2004,26 @@ Called **only when the rule-based parser fails on an important part** of the que
 - **Never invents values**: a field it cannot read stays empty.
 - **Free, with a daily limit** per lister.
 - **Prepared in milestone 8:** the primary language with the other optional, the `*_machine_translated` flags, and the review step showing which fields the assistant filled (§4.1, §7).
+
+### 37.3a Appendix — listing intake fields and their future price weight (forward documentation)
+
+**No runtime effect yet.** The listing intake facts (§7, phase 1) exist in the schema with **no price weight assigned**: OR (§40) has not shipped, so no indicator, estimate, ranking or report reads them. This appendix records how they are to be classified once **OR-0a onward** ship.
+
+| Field(s) | Stored in | Classification (decide at OR-0a+) |
+|---|---|---|
+| `ownership_status`, `shared_fraction_numerator/denominator`, `shared_co_owners_count` | `properties` | to classify |
+| `area_basis`, `land_area_basis` | `properties` | to classify |
+| `construction_status`, `expected_delivery_date` | `properties` | to classify |
+| `price_state` | `properties` (`reduced` read against `price_history`) | to classify |
+| `payment_plan` (down payment, monthly instalment, months, delivery-linked balance %) | `listing_payment_plans` | to classify |
+| `registration_fee_exempt` | `properties` | to classify |
+| `fixture_brand`, `mixer_origin`, `security_door_type`, `furniture_brand`, `furniture_has_warranty`, `home_systems_quality_index`, `finishes_notes`; furnishing = `properties.furnished` | `listing_finishes` | to classify |
+| `lister_type` (developer / owner / broker) | `properties` | **no price weight (operational only), fixed now** |
+
+- **When OR-0a onward ship, each field above gets exactly one of:** (1) a **hedonic regressor** in the §40.5 valuation model, (2) a fixed **`intelligence_params` adjustment** (versioned, OR-0e), or (3) **no price weight** (operational only). The classification and its reason are recorded here and in the model's rules version.
+- **`lister_type` is decided now:** operational only. It never enters `rank_inputs_v` / `badge_inputs_v` (OR-0e), MatchScore, any ranking or ordering, or any price computation (§40 neutrality); `server/modules/search/neutrality.test.ts` fails if the search or intelligence code reads it. It is separate from the §19.1 lister types (direct owner / real-estate company / broker, milestone 10b), which are about registration and commission.
+- Per-room details (air conditioning per room, water-tank sizes) stay free text in `finishes_notes` until a later version splits them; `home_systems_quality_index` is the single rolled-up 1–5 score.
+- Free-text / AI extraction of these fields (the listing assistant, §37.3) is phase 2 and follows §37.3: the lister confirms each field and the assistant never invents a value.
 
 ### 37.4 AI restyling of listing photos (deferred, not planned for phase 1)
 Virtual staging or redecorating a listing's photos with an image model is **deferred**, with no milestone:

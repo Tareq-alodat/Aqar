@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Chip, chipClasses, useT } from "~/kernel";
 import { AMENITY_TAGS, FURNISHED_OPTIONS, type AmenityTag, type Furnished } from "~/kernel/shared";
 import { toWesternDigits } from "~/kernel/shared";
@@ -14,7 +14,7 @@ const DECIMAL_KEYS: readonly NumKey[] = ["price", "areaSqm", "landAreaSqm"];
 const BOOL_KEYS = ["parking", "garden", "pool", "elevator"] as const;
 
 /** "1,250.5" / "١٢٥٠" → 1250.5; "" → null; anything else → NaN. */
-function parseNumber(raw: string): number | null {
+export function parseNumber(raw: string): number | null {
   const s = toWesternDigits(raw)
     .replace(/[,\s٬]/g, "")
     .replace("٫", ".");
@@ -34,6 +34,9 @@ export function StepDetails({
   errors,
   onSave,
   priceLocked = false,
+  showPrice = true,
+  showFurnished = true,
+  onValidity,
 }: {
   draft: DraftView;
   currency: string;
@@ -42,6 +45,11 @@ export function StepDetails({
   onSave: (v: DetailsStep) => void;
   /** Staff on a published listing: the price changes only through a proposal the lister accepts (SPEC §9). */
   priceLocked?: boolean;
+  /** The listing-intake wizard asks the price on its ownership & price step and furnishing on its finishes step (SPEC §7). */
+  showPrice?: boolean;
+  showFurnished?: boolean;
+  /** Told whether a typed value is invalid (not saved), so the wizard does not move on past it. */
+  onValidity?: (invalid: boolean) => void;
 }) {
   const t = useT();
   const d = draft.details;
@@ -73,6 +81,9 @@ export function StepDetails({
     if (!DECIMAL_KEYS.includes(key) && !Number.isInteger(v)) return t("wizard.location.fieldErrors.invalid");
     return null;
   };
+
+  const invalid = (Object.keys(nums) as NumKey[]).some((k) => (k !== "price" || showPrice) && numError(k) !== null);
+  useEffect(() => onValidity?.(invalid), [invalid, onValidity]);
 
   const setNum = (key: NumKey, raw: string) => {
     setNums((prev) => ({ ...prev, [key]: raw }));
@@ -136,10 +147,10 @@ export function StepDetails({
     <div className="flex flex-col gap-5">
       <section className={card} aria-labelledby="details-price-heading">
         <h2 id="details-price-heading" className="mb-3 text-lg font-semibold">
-          {t("wizard.details.heading")}
+          {t(showPrice ? "wizard.details.heading" : "wizard.details.headingNoPrice")}
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          {priceLocked ? (
+          {!showPrice ? null : priceLocked ? (
             <div className="flex flex-col gap-1.5">
               <span className="text-sm font-medium">{priceLabel}</span>
               <p dir="ltr" className="text-start font-semibold">
@@ -215,7 +226,7 @@ export function StepDetails({
             {has("floors") && numInput("floors", t("detail.features.floors"))}
             {has("floorNumber") && numInput("floorNumber", t("detail.features.floorNumber"))}
             {has("ageYears") && numInput("ageYears", t("detail.features.age"))}
-            {has("furnished") && (
+            {showFurnished && has("furnished") && (
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="details-furnished" className="text-sm font-medium">
                   {t("detail.features.furnished")}

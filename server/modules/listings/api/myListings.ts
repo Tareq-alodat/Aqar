@@ -62,6 +62,7 @@ const STATUS: Record<SubmissionError["code"], number> = {
   agent_approval_pending: 403,
   license_expired: 403,
   country_inactive: 409,
+  invalid_input: 400,
 };
 
 const lister = (res: Response): Lister => {
