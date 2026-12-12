@@ -769,6 +769,7 @@ Offers moved into phase 1 (§21). Larger later-phase items are in §27 (and fina
   - **Pin labels:** the compact price ("119K"). The selected pin is 1.15× with a 4 px `ring` halo, always on top. Visited pins fade to 72 %.
   - **Prices are always ink (`foreground`)**, never coloured.
   - **UI-0** applied only the token parts: the type colours, the ink outline on amber and the label colours. The shapes and glyphs come with UI-2.
+  - **UI-2a (built):** the shapes and glyphs (`app/kernel/components/map/pins.ts`, an image per direction with the glyph at the inline start), the selected pin 1.15× with the halo, visited pins at 72 % (listings opened on the map, kept in localStorage only), dots per type below zoom 15 and about 40 labelled pins from zoom 15, chosen by distance from the centre only (`app/modules/search/components/pinLabels.ts`). The rent pin's label is ink, not the rent colour of the design mock-up.
 - **Clusters:** **neutral** `cluster` discs with an `on-cluster` count and a two-step halo; never a type colour. Sizes 36 / 44 / 58 px (< 10, < 50, 50+). Above zoom 15, pins replace clusters; about 40 labelled pins at most, and the rest collapse to dots.
 - **Icons:** `lucide-react` (ISC) only:
   - 1.75 px stroke; 16 px inline, 18 px on buttons, 24 px in navigation;
@@ -848,7 +849,7 @@ The `header` colour with `on-header` text and icons, 56 px on a phone and 64 px 
 
 ### 14.8 Map
 - **Today:** the OpenFreeMap basemap follows the theme (`positron` light, `dark` dark), with water tinted `map-water` and parks `map-green`. Pins are callouts in the type colour with a white 2 px outline (exchange: `ink`) and a soft shadow. Clusters are neutral (`cluster`, `on-cluster`). Selected, hovered and drawn areas use a 2 px `primary` outline with an 8 % fill.
-- **UI-2** replaces this with a custom MapLibre style built from the `map-*` tokens on OpenFreeMap tiles, and the pin shapes of §14.3.
+- **UI-2** replaces this with a custom MapLibre style built from the `map-*` tokens on OpenFreeMap tiles, and the pin shapes of §14.3. **Built in UI-2a:** `transformStyle(locale, basemapPalette())` redraws the basemap layers in the tokens by source layer (all maps).
 
 ### 14.9 Listing cards
 - **Before UI-1c:** cards were vertical, in two columns:
@@ -882,6 +883,7 @@ Implemented **after M-arch, before 7g**, one PR per phase. Each PR has before/af
   - **States and basemap:** empty and error states as designed; a custom MapLibre style from the `map-*` tokens on OpenFreeMap tiles.
   - **Buildings** (§4.3, §5.2): restyle the building pin, the building preview and the building card to the design (built functionally with the buildings change).
   - **From the market review** (§5.7): **save search** (entry point; hidden until milestone 8); the **"How we order" page**; **day headers** under the newest sort; **price-per-m² and price-change filters**; the **expand-map button**; the **layers control**; **zoom-dependent dots**; the **closed-prices tab** (hidden until milestone 12b).
+  - **UI-2 is split into three PRs:** **2a (built)** pins, clusters, dots and the custom basemap; **2b** the filter bar, preview card, interactions, mobile sheet, states and the building preview/card; **2c** the market-review items (save search and the closed-prices tab behind a "not yet" constant until 7f-flags provides their flags).
 - **UI-3 Listing, wizard and login:**
   - the price indicator (icon + text + 3-bar confidence; the marker animates once);
   - the "زارها مندوب Aqarest / Visited by an Aqarest supervisor" badge (§22.4);

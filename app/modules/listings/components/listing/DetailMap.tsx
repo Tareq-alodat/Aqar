@@ -1,7 +1,7 @@
 import { AttributionControl, Map as MapLibreMap, NavigationControl } from "maplibre-gl";
 import "~/kernel/map"; // the map kit: MapLibre worker and CSS
 import { useEffect, useRef } from "react";
-import { ATTRIBUTION, controlPosition, isTouchOnly, transformStyle } from "~/kernel/map";
+import { ATTRIBUTION, basemapPalette, controlPosition, isTouchOnly, transformStyle } from "~/kernel/map";
 import { themeColor } from "~/kernel/map";
 import { circleRing } from "~/kernel/shared";
 import type { Locale } from "~/kernel/shared";
@@ -32,7 +32,7 @@ export default function DetailMap({ lng, lat, styleUrl, locale, dir, controlLabe
     const map = new MapLibreMap({
       container: containerRef.current,
       style: styleUrl,
-      transformStyle: transformStyle(locale),
+      transformStyle: transformStyle(locale, basemapPalette()),
       center: [lng, lat],
       zoom: 14,
       attributionControl: false,
