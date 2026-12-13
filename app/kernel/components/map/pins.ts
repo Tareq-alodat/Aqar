@@ -275,10 +275,22 @@ export function makeBuildingImage(id: string): PinImage | null {
 
 // ── Dots (SPEC §5.7): same size and shape for every listing of a type, no label ─────────────────────────
 
-const DOT = 12;
+const DOT = 14;
 const DOT_PAD = 3;
+/** The light ring around every dot (`pin-outline`) that separates it from the basemap and its neighbours. */
+const DOT_RING = 1.5;
+/**
+ * The outline width on the outlined styles: the rent and neutral boxes' outline is their colour cue, so it is thick;
+ * the exchange hexagon keeps a 1.75 px ink edge around the amber fill.
+ */
+const DOT_EDGE: Record<MarkerStyle, number> = { sale: 0, rent: 2.5, neutral: 2.5, exchange: 1.75 };
 
-/** Draws a dot image, or null when `id` is not one: the type's shape cue at dot size (circle, box, hexagon). */
+/**
+ * Draws a dot image, or null when `id` is not one: the type's shape cue at dot size (circle, box, hexagon) in the
+ * pin's colours, as nested fills so the colour carries at a glance: a light `pin-outline` ring, then the sale fill, or
+ * the type's thick outline around its pin fill (rent: card box, rent edge; exchange: amber hexagon, ink edge). The
+ * same image for every listing of a style (SPEC §14.4).
+ */
 export function makeDotImage(id: string): PinImage | null {
   const m = /^aqar-dot-(sale|rent|exchange|neutral)$/.exec(id);
   if (!m) return null;
@@ -292,8 +304,6 @@ export function makeDotImage(id: string): PinImage | null {
   if (!ctx) return null;
   ctx.scale(pr, pr);
   const c = colours(style);
-  // Sale has no outline in the pin; at dot size it takes the pin outline token so it separates from the basemap.
-  const outline = c.outline ?? token("--color-pin-outline");
   const path = (inset: number) => {
     const x0 = DOT_PAD + inset;
     const x1 = DOT_PAD + DOT - inset;
@@ -301,27 +311,36 @@ export function makeDotImage(id: string): PinImage | null {
     ctx.beginPath();
     if (style === "sale") ctx.arc(mid, mid, DOT / 2 - inset, 0, Math.PI * 2);
     else if (style === "exchange") {
-      const s = 3.5 - inset * 0.4;
-      ctx.moveTo(x0 + s, x0 + 1);
-      ctx.lineTo(x1 - s, x0 + 1);
+      // A hexagon as wide as the box and nearly as tall, so it weighs as much as the circle and the box.
+      const s = 3.5 - inset * 0.45;
+      const v = Math.max(0, 0.5 - inset * 0.1);
+      ctx.moveTo(x0 + s, x0 + v);
+      ctx.lineTo(x1 - s, x0 + v);
       ctx.lineTo(x1, mid);
-      ctx.lineTo(x1 - s, x1 - 1);
-      ctx.lineTo(x0 + s, x1 - 1);
+      ctx.lineTo(x1 - s, x1 - v);
+      ctx.lineTo(x0 + s, x1 - v);
       ctx.lineTo(x0, mid);
-    } else ctx.roundRect(x0, x0, DOT - 2 * inset, DOT - 2 * inset, Math.max(1, 3 - inset));
+    } else ctx.roundRect(x0, x0, DOT - 2 * inset, DOT - 2 * inset, Math.max(1, 3.5 - inset * 0.6));
     ctx.closePath();
   };
+  // The ring, with a short crisp shadow so the dot sits on the map rather than in it.
   ctx.save();
-  ctx.shadowColor = "rgba(0, 0, 0, 0.25)";
-  ctx.shadowBlur = 2;
+  ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
+  ctx.shadowBlur = 1.5;
   ctx.shadowOffsetY = 1;
   path(0);
-  ctx.fillStyle = outline;
+  ctx.fillStyle = token("--color-pin-outline");
   ctx.fill();
   ctx.restore();
-  path(style === "sale" ? 1.5 : 2);
-  ctx.fillStyle = c.fill;
+  // Sale is a solid fill (as its pin); the outlined styles draw their outline, then their fill inside it.
+  path(DOT_RING);
+  ctx.fillStyle = c.outline ?? c.fill;
   ctx.fill();
+  if (c.outline) {
+    path(DOT_RING + DOT_EDGE[style]);
+    ctx.fillStyle = c.fill;
+    ctx.fill();
+  }
   return { data: ctx.getImageData(0, 0, canvas.width, canvas.height), options: { pixelRatio: pr } };
 }
 

@@ -5,7 +5,7 @@ import { formatPrice, shortNumber, shortPrice } from "~/kernel";
 import { controlPosition, nameExpression, transformStyle } from "../../../kernel/map";
 import { basemapPaint, pinStretchX, PIN_TIP_OFFSET_PX, type BasemapPalette } from "../../../kernel/map";
 import { canReuse, countInView, padBBox, pinsDisagree, pinsToDraw, roundBBox, searchBBoxAfterMove, type PointsCacheEntry } from "./pointsCache";
-import { featureKey, LABEL_MAX, LABEL_ZOOM, pickLabelled } from "./pinLabels";
+import { CLUSTER_MAX_ZOOM, featureKey, LABEL_MAX, LABEL_ZOOM, pickLabelled } from "./pinLabels";
 import { addSeen, parseSeen, SEEN_MAX } from "./seenListings";
 import type { PointFeature } from "./types";
 
@@ -276,11 +276,11 @@ describe("zoom-dependent dots: which pins get a price label (SPEC §5.7)", () =>
   });
   const view = { zoom: LABEL_ZOOM, center: [35.9, 31.95] as [number, number], bbox: [35.8, 31.9, 36.0, 32.0] as [number, number, number, number] };
 
-  it("labels nothing below zoom 15: every unclustered listing is a dot", () => {
+  it("labels nothing below zoom 13: every unclustered listing is a dot", () => {
     expect(pickLabelled([listing(1, 35.9, 31.95)], { ...view, zoom: LABEL_ZOOM - 0.01 }).size).toBe(0);
   });
 
-  it("from zoom 15 labels at most about 40, nearest the centre first, and only those in view", () => {
+  it("from zoom 13 labels at most about 40, nearest the centre first, and only those in view", () => {
     const features = Array.from({ length: 60 }, (_, i) => listing(i + 1, 35.9 + (i + 1) * 0.001, 31.95));
     features.push(listing(999, 36.5, 31.95)); // outside the view
     const picked = pickLabelled(features, view);
@@ -296,6 +296,19 @@ describe("zoom-dependent dots: which pins get a price label (SPEC §5.7)", () =>
     const b = [listing(2, 35.95, 31.95, { price: 1, listing_type: "exchange" }), listing(1, 35.901, 31.95, { price: 99_999_999, listing_type: "rent" })];
     expect([...pickLabelled(a, view, 1)]).toEqual(["l:1"]);
     expect([...pickLabelled(b, view, 1)]).toEqual(["l:1"]);
+  });
+
+  it("starts at zoom 13 (neighbourhood view), below the last clustering zoom", () => {
+    expect(LABEL_ZOOM).toBe(13);
+    expect(LABEL_ZOOM).toBeLessThanOrEqual(CLUSTER_MAX_ZOOM);
+  });
+
+  it("while the map clusters, only points drawn on their own take a pin: no slot goes to a clustered listing", () => {
+    const features = Array.from({ length: 5 }, (_, i) => listing(i + 1, 35.9 + (i + 1) * 0.001, 31.95));
+    // 1 and 2 are nearest the centre but inside a cluster; 3, 4 and 5 are drawn alone.
+    const alone = new Set(["l:3", "l:4", "l:5"]);
+    expect([...pickLabelled(features, view, 2, alone)]).toEqual(["l:3", "l:4"]);
+    expect(pickLabelled(features, view, LABEL_MAX, new Set()).size).toBe(0);
   });
 
   it("keys listings and buildings apart", () => {
