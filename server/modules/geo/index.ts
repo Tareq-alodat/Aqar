@@ -46,3 +46,20 @@ export {
   type BoundaryFeatureCollection,
   type BoundaryLevelSummary,
 } from "./services/geoAdminService";
+export {
+  APPROXIMATE_AREA_ALIASES,
+  AREA_ALIASES,
+  GOVERNORATE_ALIASES,
+  activeAreaRef,
+  areaRefs,
+  createAreaMatcher,
+  listAreaOptions,
+  listGovernorates,
+  foldAreaName,
+  type AreaAliasTarget,
+  type AreaMatchResult,
+  type AreaMatcher,
+  type AreaNames,
+  type AreaOption,
+  type AreaRef,
+} from "./services/areaMatchService";

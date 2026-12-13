@@ -6,6 +6,6 @@
 export { authRouter, type AuthApiDeps } from "./api/auth";
 export { devQuickLoginRouter, type DevQuickLoginDeps } from "./api/devQuickLogin";
 export { stagingCaller, type QuickLoginStaging } from "./services/devQuickLoginService";
-export { activeSuperAdminIds } from "./services/staffLookup";
+export { activeSuperAdminIds, userRole } from "./services/staffLookup";
 export { usersAdminRouter, type UsersAdminDeps } from "./api/usersAdmin";
 export { getUserDetail, identityUserDirectory, searchUsers, setUserStatus, UserAdminError, USERS_PAGE_SIZE, type UserDetail, type UserRow } from "./services/userAdminService";

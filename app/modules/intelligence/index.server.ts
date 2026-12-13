@@ -1,2 +1,18 @@
 /** Intelligence — loader entry (server-only helpers for route loaders, like `~/kernel/index.server`). */
-export { listSources, listStats, statusCounts } from "../../../server/modules/intelligence";
+export {
+  getBatch,
+  listBatches,
+  listLinkableCompanies,
+  listOffices,
+  listSources,
+  listStats,
+  referenceAreaOptions,
+  referenceDealsEnabled,
+  referenceFormDownload,
+  referenceTemplateDownload,
+  statusCounts,
+  type BatchDetail,
+  type BatchSummary,
+  type DealView,
+  type OfficeView,
+} from "../../../server/modules/intelligence";

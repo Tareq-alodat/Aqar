@@ -5,6 +5,7 @@ import { identityUserDirectory } from "../modules/identity";
 import { listingAuditScopes, listingsAddressValueProbe } from "../modules/listings";
 import { moderationStaffDirectory, onListingSubmitted, supervisorReadinessCheck } from "../modules/moderation";
 import { agentAuditScope } from "../modules/organizations";
+import { referenceAuditScopes } from "../modules/intelligence";
 
 /**
  * Everything the kernel needs from the modules, registered once (docs/architecture/modules.md §3.3): the ports
@@ -18,5 +19,5 @@ export function registerModuleWiring(): void {
   registerAddressValueProbe(listingsAddressValueProbe);
   registerEventHandler("listing.submitted", onListingSubmitted);
   for (const check of [...geoReadinessChecks, supervisorReadinessCheck, ...dealsReadinessChecks]) registerReadinessCheck(check);
-  for (const scope of [...listingAuditScopes, agentAuditScope]) registerAuditScope(scope);
+  for (const scope of [...listingAuditScopes, agentAuditScope, ...referenceAuditScopes]) registerAuditScope(scope);
 }

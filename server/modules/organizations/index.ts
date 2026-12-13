@@ -31,3 +31,4 @@ export {
 } from "./services/agentReviewService";
 export { agentLicense, companyLicense, companyLicenses, listingSubmitBlock, runLicenseReminders, type CompanyLicense } from "./services/licenseService";
 export { agentAuditScope } from "./services/agentReviewService";
+export { officeCompaniesInScope, type OfficeCompany } from "./services/companyLookup";
