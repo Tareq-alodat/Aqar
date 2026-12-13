@@ -6,3 +6,8 @@
 
 - After a jump-to, breadcrumb or area click, a pin at the edge of the fitted area could land under the legend (bottom start), the zoom buttons (top end) or the address path / jump-to row and the draw toolbar (top). Fits only padded 48 px and, on desktop, the map had no padding at all. Each fixed control now marks the side it takes room from (`data-map-reserve`), and every fit keeps 48 px beyond them, measured when the fit runs (`overlayInsets.ts`), less what the map's own padding (phones' top overlay and results sheet) already keeps clear. The map's centre is unchanged: `setPadding` still covers only the phone overlays and the sheet, so a notice or button that appears never shifts the map.
 - Checked in the app at 1366, 1100, 900 and 390 px wide, in `/en` and `/ar`, with a listing at each corner of the fitted area: before, the legend, the zoom buttons and the top row covered it; after, nothing does.
+
+## Fix — a building with sale and rent units no longer looks like a rent building (2026-12-13)
+
+- Traced on the seeded mixed Abdoun building (sale, rent, sale): `/map/points` returns `listing_types: ["rent","sale"]`, `/map/groups/:groupId` lists the same three units, and the client picks the neutral style, so the data path was right. The neutral style itself was drawn with rent's rounded box, so only the outline colour told them apart, and in dark mode its `ink` outline vanished on the dark card.
+- The neutral (mixed) building pin is now a square-cornered box (radius 2, rent keeps 8) with a `foreground` outline (unchanged in light, visible in dark); its dot is square-cornered too. SPEC §5.2 and §14.3 updated. `buildingLabel.test.ts` checks that every pin style has its own shape (it failed before the fix).
