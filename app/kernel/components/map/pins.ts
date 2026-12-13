@@ -6,7 +6,8 @@ import type { ListingType } from "~/kernel/shared/constants";
  * - **sale** = a solid pill in `type-sale` with a house glyph;
  * - **rent** = an outlined box (card fill, 2 px `type-rent` outline, radius 8) with a key glyph;
  * - **exchange** = an amber hexagon with an `ink` outline and a swap glyph;
- * - **buildings** (SPEC §4.3) take their type's shape with a building glyph; mixed types are a neutral box.
+ * - **buildings** (SPEC §4.3) take their type's shape with a building glyph; mixed types are a neutral square-cornered
+ *   box (card fill, `foreground` outline: ink in light, light in dark), its own shape so it never reads as rent.
  * MapLibre stretches the middle around the label (`icon-text-fit: both`); the glyph sits at the inline start
  * (one image per direction). The selected pin is the same image drawn 1.15× with a 4 px `ring` halo. Listing types
  * differ by shape, glyph and label, with colour as a third cue (SPEC §14.5); every listing of a type gets the same
@@ -45,8 +46,9 @@ function token(name: string): string {
 
 // ── Geometry (logical px; drawn at devicePixelRatio) ──────────────────────────────────────────────────────
 
-type Shape = "pill" | "box" | "hex";
-const SHAPE: Record<MarkerStyle, Shape> = { sale: "pill", rent: "box", exchange: "hex", neutral: "box" };
+type Shape = "pill" | "box" | "square" | "hex";
+/** Shape is the type cue (SPEC §5.2: shape, glyph and label carry the meaning, not colour), so every style has its own. */
+export const SHAPE: Record<MarkerStyle, Shape> = { sale: "pill", rent: "box", exchange: "hex", neutral: "square" };
 
 const H = 30; // shape height
 const PAD = 7; // room for the 4 px halo and the shadow
@@ -56,12 +58,15 @@ const ZONE = 4; // each stretch zone's width before stretching
 const GLYPH = 15; // glyph size
 const CONTENT_INSET_Y = 7; // label box inset from the shape's top and bottom
 const BOX_RADIUS = 8;
+/** The neutral (mixed building) box: square corners against rent's rounded ones. */
+const SQUARE_RADIUS = 2;
 const HEX_SLANT = 9;
 
 /** Fixed (unstretched) widths at the glyph side and the other end, per shape: each holds that end's curve or slant. */
 const SIDES: Record<Shape, { glyphInset: number; glyph: number; end: number }> = {
   pill: { glyphInset: 10, glyph: 10 + GLYPH + 5, end: H / 2 },
   box: { glyphInset: 9, glyph: 9 + GLYPH + 5, end: 10 },
+  square: { glyphInset: 9, glyph: 9 + GLYPH + 5, end: 10 },
   hex: { glyphInset: 12, glyph: 12 + GLYPH + 5, end: 12 },
 };
 
@@ -123,7 +128,7 @@ function contour(ctx: CanvasRenderingContext2D, l: Layout, inset: number) {
     ctx.lineTo(x0 + s, y1);
     ctx.lineTo(x0, mid);
   } else {
-    const r = Math.max(1, (l.shape === "pill" ? H / 2 : BOX_RADIUS) - inset);
+    const r = Math.max(1, (l.shape === "pill" ? H / 2 : l.shape === "square" ? SQUARE_RADIUS : BOX_RADIUS) - inset);
     ctx.moveTo(x0 + r, y0);
     ctx.lineTo(x1 - r, y0);
     ctx.arcTo(x1, y0, x1, y0 + r, r);
@@ -184,7 +189,8 @@ function colours(style: MarkerStyle): { outline: string | null; fill: string; gl
     case "exchange":
       return { outline: token("--color-ink"), fill: token("--color-exchange"), glyph: token("--color-on-accent") };
     default:
-      return { outline: token("--color-ink"), fill: token("--color-card"), glyph: token("--color-foreground") };
+      // `foreground`, not `ink`: ink is near-black in both themes, so on the dark card the outline vanished.
+      return { outline: token("--color-foreground"), fill: token("--color-card"), glyph: token("--color-foreground") };
   }
 }
 
@@ -264,7 +270,7 @@ export function makePinImage(id: string): PinImage | null {
 
 /**
  * Draws a building pin image (2+ matching units, SPEC §4.3): its listing type's shape when every matching unit
- * shares one type, else a neutral box (card fill, ink outline), always with the building glyph. Null when `id`
+ * shares one type, else the neutral square-cornered box (card fill, foreground outline), always with the building glyph. Null when `id`
  * is not one.
  */
 export function makeBuildingImage(id: string): PinImage | null {
@@ -320,7 +326,7 @@ export function makeDotImage(id: string): PinImage | null {
       ctx.lineTo(x1 - s, x1 - v);
       ctx.lineTo(x0 + s, x1 - v);
       ctx.lineTo(x0, mid);
-    } else ctx.roundRect(x0, x0, DOT - 2 * inset, DOT - 2 * inset, Math.max(1, 3.5 - inset * 0.6));
+    } else ctx.roundRect(x0, x0, DOT - 2 * inset, DOT - 2 * inset, style === "neutral" ? 0.5 : Math.max(1, 3.5 - inset * 0.6));
     ctx.closePath();
   };
   // The ring, with a short crisp shadow so the dot sits on the map rather than in it.

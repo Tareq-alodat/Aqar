@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getT } from "~/kernel/i18n";
+import { SHAPE } from "~/kernel/map";
 import { buildingCount, buildingNoun, buildingPinLabel, buildingStyle, floorLabel } from "./buildingLabel";
 
 /** Building labels (SPEC §4.3, §5.4): nouns by unit type, Arabic plural forms by Intl.PluralRules("ar"). */
@@ -30,6 +31,14 @@ describe("building labels", () => {
   it("the pin style follows a shared listing type, else neutral", () => {
     expect(buildingStyle(["rent"])).toBe("rent");
     expect(buildingStyle(["rent", "sale"])).toBe("neutral");
+  });
+
+  it("a mixed building's pin has its own shape, never rent's box (SPEC §5.2: shape carries the meaning)", () => {
+    // `listing_types` as /map/points returns it for the seeded Abdoun building (sale, rent, sale units).
+    const mixed = buildingStyle(["rent", "sale"]);
+    expect(SHAPE[mixed]).not.toBe(SHAPE.rent);
+    // Every style is told apart by shape alone.
+    expect(new Set(Object.values(SHAPE)).size).toBe(Object.keys(SHAPE).length);
   });
 
   it("floors: الأرضي for 0, the number otherwise, nothing when unknown", () => {

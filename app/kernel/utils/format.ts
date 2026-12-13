@@ -59,9 +59,21 @@ export function shortPrice(
 ): string {
   if (price === null) return t("listing.types.exchange");
   const base = shortNumber(price);
-  if (rentPeriod) return `${base}${t(`map.per.${rentPeriod}`)}`;
-  return base;
+  if (!rentPeriod) return base;
+  const per = t(`map.per.${rentPeriod}`);
+  return RTL_CHAR.test(per) ? `${LRI}${base}${PDI}${per}` : `${base}${per}`;
 }
+
+/**
+ * Left-to-right isolate (U+2066 … U+2069) around the number of an Arabic rent label. A map label has no
+ * page direction: MapLibre takes the direction from the label's first strong character, so "450/شهر"
+ * (first strong: ش) was laid out right to left and "1.2K/شهر" (first strong: K) left to right, putting
+ * the number on a different side of "شهر" from pin to pin. Isolated, the number is skipped when the
+ * direction is chosen, so every Arabic rent label is right to left. English labels need no marks.
+ */
+const LRI = "\u2066";
+const PDI = "\u2069";
+const RTL_CHAR = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/;
 
 /** A calendar day (`YYYY-MM-DD`, no time zone) in the reader's language, Western digits (e.g. licence expiry). */
 export function formatDay(day: string, locale: Locale): string {
