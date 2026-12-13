@@ -3,6 +3,7 @@ import type { LicenseStatus, OrganizationErrorCode, OrganizationKind, Organizati
 import { todayIn } from "../../../../app/modules/organizations/shared";
 import { emit, notify, recordAudit, recordStatusChange, userDirectory, whereAreaInScope, type Actor } from "../../../kernel";
 import { organizationLicense, organizationLicenses } from "./licenseService";
+import { getAreaPath } from "../../geo";
 
 /**
  * Organization members (SPEC §3.1, milestone 7h; the flat model approved 2026-12-13).
@@ -56,6 +57,14 @@ async function scopedOrganization(db: Db, actor: Actor, id: number, lock = false
   return row;
 }
 
+/** The organization, locked, for a staff actor whose right was checked elsewhere (registration review). */
+async function lockedOrganization(db: Knex.Transaction, actor: Actor, id: number): Promise<OrganizationRow> {
+  if (!isStaff(actor)) throw new OrganizationError("not_found");
+  const row = (await db("organizations as o").where("o.id", id).forUpdate().first(ORG_COLUMNS)) as OrganizationRow | undefined;
+  if (!row) throw new OrganizationError("not_found");
+  return row;
+}
+
 /** The organization a user is an active member of, or null. */
 export async function activeOrganizationId(db: Db, userId: number): Promise<number | null> {
   const row = await db("organization_members").where({ user_id: userId }).whereNull("removed_at").first("organization_id");
@@ -80,6 +89,12 @@ export async function organizationSeatLimit(_db: Db, _organizationId: number): P
 export interface AddMemberOptions {
   /** The registration approval notifies the applicant itself (approved), so the "you were added" notice is skipped. */
   notifyUser?: boolean;
+  /**
+   * Registration approval only: the actor's right comes from deciding the application (its assignee or the
+   * super_admin, checked by the review), so the organization's own office area need not be in their scope — the
+   * applicant's office area may differ from the organization's (SPEC §3.1). Every other check still applies.
+   */
+  viaRegistrationReview?: boolean;
 }
 
 /**
@@ -89,7 +104,7 @@ export interface AddMemberOptions {
  */
 export async function addMember(trx: Knex.Transaction, actor: Actor, organizationId: number, userId: number, ctx: MembershipContext = {}, opts: AddMemberOptions = {}): Promise<{ membershipId: number }> {
   // The organization's row lock serializes adds and removes of one organization (seat counting).
-  const org = await scopedOrganization(trx, actor, organizationId, true);
+  const org = opts.viaRegistrationReview ? await lockedOrganization(trx, actor, organizationId) : await scopedOrganization(trx, actor, organizationId, true);
   const account = await userDirectory().account(trx, userId, true);
   if (!account) throw new OrganizationError("user_not_found");
   if (account.status !== "active" || (account.role !== "owner" && account.role !== "agent")) throw new OrganizationError("user_not_eligible");
@@ -115,7 +130,7 @@ export async function addMember(trx: Knex.Transaction, actor: Actor, organizatio
   });
   await emit(trx, "organization.member_added", { organizationId, userId, memberIds: [...members, userId], actorUserId: actor.id });
   if (opts.notifyUser !== false) {
-    await notify(trx, userId, "org_member_added", { type: "organization", id: organizationId }, { organizationNameAr: org.name_ar, organizationNameEn: org.name_en });
+    await notify(trx, userId, "org_member_added", { type: "organization", id: organizationId }, { companyNameAr: org.name_ar, companyNameEn: org.name_en });
   }
   return { membershipId };
 }
@@ -151,7 +166,7 @@ export async function removeMember(db: Knex, actor: Actor, organizationId: numbe
       ipHash: ctx.ipHash ?? null,
     });
     await emit(trx, "organization.member_removed", { organizationId, userId: input.userId, reassignTo: input.reassignTo, actorUserId: actor.id });
-    await notify(trx, input.userId, "org_member_removed", { type: "organization", id: organizationId }, { organizationNameAr: org.name_ar, organizationNameEn: org.name_en });
+    await notify(trx, input.userId, "org_member_removed", { type: "organization", id: organizationId }, { companyNameAr: org.name_ar, companyNameEn: org.name_en });
   });
 }
 
@@ -169,6 +184,16 @@ export interface OrganizationListItem {
   areaEn: string | null;
   members: number;
   license: LicenseStatus;
+}
+
+/** Office area names by id (the geo module's area path; its last item is the area itself). */
+async function officeAreaNames(db: Knex, ids: Array<number | null>): Promise<Map<number, { nameAr: string; nameEn: string }>> {
+  const out = new Map<number, { nameAr: string; nameEn: string }>();
+  for (const id of new Set(ids.filter((v): v is number => v !== null))) {
+    const self = (await getAreaPath(db, id)).at(-1);
+    if (self) out.set(id, { nameAr: self.name_ar, nameEn: self.name_en });
+  }
+  return out;
 }
 
 const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -189,7 +214,6 @@ export async function listOrganizations(db: Knex, actor: Actor, query: Organizat
     return q;
   };
   const rows = (await base()
-    .leftJoin("admin_areas as ar", "ar.id", "o.office_admin_area_id")
     .orderBy("o.name_ar")
     .orderBy("o.id")
     .limit(ORGANIZATIONS_PAGE_SIZE)
@@ -197,20 +221,19 @@ export async function listOrganizations(db: Knex, actor: Actor, query: Organizat
     .select(
       ...ORG_COLUMNS,
       "o.license_number",
-      "ar.name_ar as area_ar",
-      "ar.name_en as area_en",
       db.raw("(SELECT count(*)::int FROM organization_members m WHERE m.organization_id = o.id AND m.removed_at IS NULL) AS members"),
-    )) as Array<OrganizationRow & { license_number: string | null; area_ar: string | null; area_en: string | null; members: number }>;
+    )) as Array<OrganizationRow & { license_number: string | null; members: number }>;
   const total = await base().count({ n: "*" }).first();
   const licenses = await organizationLicenses(db, rows.map((r) => r.id), today);
+  const areas = await officeAreaNames(db, rows.map((r) => r.office_admin_area_id));
   const items: OrganizationListItem[] = rows.map((r) => ({
     id: r.id,
     kind: r.kind,
     nameAr: r.name_ar,
     nameEn: r.name_en,
     licenseNumber: r.license_number,
-    areaAr: r.area_ar,
-    areaEn: r.area_en,
+    areaAr: areas.get(r.office_admin_area_id ?? 0)?.nameAr ?? null,
+    areaEn: areas.get(r.office_admin_area_id ?? 0)?.nameEn ?? null,
     members: r.members,
     license: licenses.get(r.id)!.status,
   }));
@@ -253,7 +276,7 @@ export interface OrganizationDetail {
 export async function getOrganization(db: Knex, actor: Actor, id: number, today = todayIn()): Promise<OrganizationDetail> {
   const org = await scopedOrganization(db, actor, id);
   const [extra, license, rows, formerRows, seatLimit] = await Promise.all([
-    db("organizations as o").leftJoin("admin_areas as ar", "ar.id", "o.office_admin_area_id").where("o.id", id).first("o.license_number", "ar.name_ar as area_ar", "ar.name_en as area_en"),
+    db("organizations").where({ id }).first("license_number"),
     organizationLicense(db, id, today),
     db("organization_members").where({ organization_id: id }).whereNull("removed_at").orderBy("joined_at").orderBy("id").select("user_id", "joined_at", "added_by"),
     db("organization_members").where({ organization_id: id }).whereNotNull("removed_at").orderBy("removed_at", "desc").orderBy("id", "desc").limit(20).select("user_id", "joined_at", "removed_at", "removed_by", "removal_reason"),
@@ -261,6 +284,7 @@ export async function getOrganization(db: Knex, actor: Actor, id: number, today 
   ]);
   const members = rows as Array<{ user_id: number; joined_at: Date; added_by: number | null }>;
   const former = formerRows as Array<{ user_id: number; joined_at: Date; removed_at: Date; removed_by: number | null; removal_reason: string }>;
+  const area = (await officeAreaNames(db, [org.office_admin_area_id])).get(org.office_admin_area_id ?? 0) ?? null;
   const directory = userDirectory();
   const accounts = await Promise.all(members.map((m) => directory.account(db, m.user_id)));
   const names = await directory.displayNames(db, [...new Set([...members.map((m) => m.added_by), ...former.flatMap((f) => [f.user_id, f.removed_by])].filter((v): v is number => v !== null))]);
@@ -270,7 +294,7 @@ export async function getOrganization(db: Knex, actor: Actor, id: number, today 
     nameAr: org.name_ar,
     nameEn: org.name_en,
     licenseNumber: extra?.license_number ?? null,
-    officeArea: extra?.area_ar ? { nameAr: extra.area_ar, nameEn: extra.area_en } : null,
+    officeArea: area,
     license: license!.status,
     members: members.map((m, i) => ({
       userId: m.user_id,

@@ -893,6 +893,7 @@
       "availability": "My availability",
       "supervisors": "Supervisors",
       "agents": "Agent registrations",
+      "organizations": "Organization members",
       "officialStats": "Official statistics",
       "settings": "Settings",
       "reports": "Reports",
@@ -1321,6 +1322,8 @@
       "license_expiring": "The office licence of “{title}” expires on {expiresOn}",
       "official_stats_fetch_failed": "Fetching official statistics from “{title}” failed",
       "license_grace": "The office licence of “{title}” expired on {expiresOn}: you can submit listings until {graceUntil}",
+      "org_member_added": "You were added to “{title}” as a member",
+      "org_member_removed": "You are no longer a member of “{title}”",
       "listing_edited_by_staff": "Aqarest edited your listing “{title}”",
       "price_proposal": "A new price is proposed for your listing “{title}”",
       "price_proposal_accepted": "The lister accepted the proposed price for “{title}”",
@@ -1336,6 +1339,7 @@
     "openOfficialStats": "Open the official statistics",
     "viewApplication": "View the registration",
     "renewLicense": "Renew the licence",
+    "viewOrganization": "View the organization",
     "viewProposal": "View the proposal",
     "openReports": "Open the reports"
   },
@@ -1345,6 +1349,88 @@
     "salesTaxRegistered": "Registered for general sales tax",
     "salesTaxNotRegistered": "Not registered for general sales tax",
     "dlsLicense": "Real-estate office licence (Department of Lands and Survey) no. {number}"
+  },
+  "organizations": {
+    "kinds": {
+      "company": "Company office",
+      "office": "Agent's own office",
+      "broker": "Broker"
+    },
+    "memberCount": {
+      "one": "{count} member",
+      "other": "{count} members"
+    },
+    "joined": "Joined",
+    "verified": "Verified office",
+    "seats": {
+      "unlimited": "No seat limit for now.",
+      "limit": "Seats: {used} of {limit}."
+    },
+    "errors": {
+      "invalid_input": "Check this field.",
+      "forbidden": "You can't do this.",
+      "not_found": "Organization not found.",
+      "reason_required": "Write the reason.",
+      "user_not_found": "Choose a user from the search results.",
+      "user_not_eligible": "Only an active owner or agent account can be a member (never a staff or suspended account).",
+      "already_member": "This user is already a member of this organization.",
+      "member_elsewhere": "This user is a member of another organization: remove them there first.",
+      "broker_single_member": "A broker's organization has one member.",
+      "subscription_limit_reached": "The organization has no free seat.",
+      "reassign_required": "Choose the member who takes over the listings.",
+      "reassign_invalid": "Choose another member of this organization.",
+      "not_member": "This user is not a member of this organization."
+    },
+    "backoffice": {
+      "heading": "Organization members",
+      "intro": "Offices and their members. Every member has the same rights; only Aqarest staff add or remove members.",
+      "search": "Find an organization",
+      "searchHint": "Name, licence number or id",
+      "searchSubmit": "Search",
+      "empty": "No organizations found.",
+      "previous": "Previous",
+      "next": "Next",
+      "back": "All organizations",
+      "membersHeading": {
+        "one": "Members ({count})",
+        "other": "Members ({count})"
+      },
+      "equalRights": "Every member can manage the organization's listings, see its commission, renew its licence and manage its subscription.",
+      "dormant": "This organization has no members. Its listings and licence stay; the next member added takes over its listings.",
+      "addedBy": "added by {name}",
+      "remove": "Remove {name}",
+      "reason": "Reason",
+      "reasonHint": "Recorded in the history. The member is told only that they were removed.",
+      "reassignTo": "Their listings go to",
+      "lastMember": "This is the last member: the listings stay with the organization until someone is added.",
+      "removeSubmit": "Remove member",
+      "addHeading": "Add a member",
+      "addHint": "Find an existing account (an owner or agent who is not in another organization). They become an agent of this organization and are signed out once.",
+      "findUser": "Find a user",
+      "findUserHint": "Name, email or id",
+      "noUsers": "No matching owner or agent accounts.",
+      "addSubmit": "Add",
+      "candidate": {
+        "member_here": "Already a member",
+        "member_elsewhere": "In another organization"
+      },
+      "added": "Member added.",
+      "removed": "Member removed.",
+      "formerHeading": "Former members"
+    },
+    "account": {
+      "title": "My organization",
+      "link": "Organization and members",
+      "membersHeading": {
+        "one": "Members ({count})",
+        "other": "Members ({count})"
+      },
+      "membersIntro": "Every member has the same rights over the organization's listings, commission, licence and subscription.",
+      "you": "(you)",
+      "licenseHeading": "Office licence",
+      "renewLink": "Licence renewal",
+      "staffOnly": "To add or remove a member, contact Aqarest: members are managed by our staff."
+    }
   },
   "agents": {
     "errors": {
@@ -1384,7 +1470,11 @@
       "license_taken": "An office with this licence already exists: link the agent to it instead.",
       "license_mismatch": "The chosen office has a different licence number.",
       "invalid_assignee": "This supervisor can't take it (not active, on leave, or outside their areas).",
-      "already_in_state": "Nothing to change."
+      "already_in_state": "Nothing to change.",
+      "member_elsewhere": "The applicant is already a member of another organization: remove them there first.",
+      "broker_single_member": "A broker's organization has one member.",
+      "subscription_limit_reached": "The organization has no free seat.",
+      "user_not_eligible": "This account can't join an organization."
     },
     "fields": {
       "company_name": "Office name",
@@ -2280,6 +2370,7 @@
         "country": "Country",
         "official_stat": "Official statistic",
         "listing_report": "Listing report",
+        "organization": "Organization",
         "contact_number": "Contact number"
       }
     },

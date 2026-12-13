@@ -438,7 +438,7 @@ export async function approveAgentApplication(deps: AgentDeps, actor: Actor, id:
         if (url) await trx("organizations").where({ id: organizationId }).update({ logo_url: url, updated_at: trx.fn.now() });
       }
       try {
-        await addMember(trx, actor, organizationId, row.user_id, ctx, { notifyUser: false });
+        await addMember(trx, actor, organizationId, row.user_id, ctx, { notifyUser: false, viaRegistrationReview: true });
       } catch (error) {
         if (error instanceof OrganizationError) throw new AgentError(LINK_ERRORS[error.code] ?? "not_reviewable");
         throw error;

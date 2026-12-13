@@ -21,6 +21,7 @@ export default [
     route("account/password", "modules/identity/routes/account-password.tsx"),
     route("account/notifications", "kernel/routes/account-notifications.tsx"),
     route("account/agent-application", "modules/organizations/routes/account-agent.tsx"),
+    route("account/organization", "modules/organizations/routes/account-organization.tsx"),
     route("account/price-proposals/:id", "modules/moderation/routes/account-price-proposal.tsx"),
     route("backoffice", "routes/backoffice.tsx", [
       index("routes/backoffice-home.tsx"),
@@ -30,6 +31,8 @@ export default [
       route("reports", "modules/listings/routes/backoffice-reports.tsx"),
       route("agents", "modules/organizations/routes/backoffice-agents.tsx"),
       route("agents/:id", "modules/organizations/routes/backoffice-agent.tsx"),
+      route("organizations", "modules/organizations/routes/backoffice-organizations.tsx"),
+      route("organizations/:id", "modules/organizations/routes/backoffice-organization.tsx"),
       route("official-stats", "modules/intelligence/routes/backoffice-official-stats.tsx"),
       route("availability", "modules/moderation/routes/backoffice-availability.tsx"),
       route("supervisors", "modules/moderation/routes/backoffice-supervisors.tsx"),

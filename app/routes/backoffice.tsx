@@ -1,4 +1,4 @@
-import { BadgeCheck, BarChart3, CalendarClock, ClipboardCheck, Flag, Globe, LayoutDashboard, ListChecks, Map as MapIcon, MapPinned, PhoneCall, ScrollText, Settings, UserCog, Users } from "lucide-react";
+import { BadgeCheck, BarChart3, Building2, CalendarClock, ClipboardCheck, Flag, Globe, LayoutDashboard, ListChecks, Map as MapIcon, MapPinned, PhoneCall, ScrollText, Settings, UserCog, Users } from "lucide-react";
 import { data, NavLink, Outlet, useLoaderData } from "react-router";
 import { BackofficeDensityProvider, getT } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
@@ -43,6 +43,7 @@ export default function BackofficeLayout() {
     { to: `${base}/listings`, label: t("backoffice.nav.listings"), icon: ClipboardCheck, end: false },
     ...(openReports !== null ? [{ to: `${base}/reports`, label: t("backoffice.nav.reports"), icon: Flag, end: false, count: openReports }] : []),
     { to: `${base}/agents`, label: t("backoffice.nav.agents"), icon: BadgeCheck, end: false },
+    { to: `${base}/organizations`, label: t("backoffice.nav.organizations"), icon: Building2, end: false },
     ...(role === "supervisor" ? [{ to: `${base}/availability`, label: t("backoffice.nav.availability"), icon: CalendarClock, end: false }] : []),
     ...(role === "super_admin" ? [{ to: `${base}/supervisors`, label: t("backoffice.nav.supervisors"), icon: Users, end: false }] : []),
     ...(role === "super_admin" ? [{ to: `${base}/official-stats`, label: t("backoffice.nav.officialStats"), icon: BarChart3, end: false }] : []),

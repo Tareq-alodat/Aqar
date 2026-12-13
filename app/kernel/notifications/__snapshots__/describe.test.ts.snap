@@ -908,6 +908,106 @@ exports[`notification rendering (all kinds, ar and en) > official_stats_fetch_fa
 }
 `;
 
+exports[`notification rendering (all kinds, ar and en) > org_member_added 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "أُضفت عضوًا في «Villa»",
+    "link": {
+      "label": "عرض المنظمة",
+      "to": "/ar/account/organization",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: price، photos",
+    "heading": "أُضفت عضوًا في «مكتب رنا للعقارات»",
+    "link": {
+      "label": "عرض المنظمة",
+      "to": "/ar/account/organization",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "أُضفت عضوًا في «(بلا عنوان)»",
+    "link": {
+      "label": "عرض المنظمة",
+      "to": "/ar/account/organization",
+    },
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "You were added to “Villa” as a member",
+    "link": {
+      "label": "View the organization",
+      "to": "/en/account/organization",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: price, photos",
+    "heading": "You were added to “Rana Real Estate Office” as a member",
+    "link": {
+      "label": "View the organization",
+      "to": "/en/account/organization",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "You were added to “(no title)” as a member",
+    "link": {
+      "label": "View the organization",
+      "to": "/en/account/organization",
+    },
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > org_member_removed 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "لم تعد عضوًا في «Villa»",
+    "link": null,
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: price، photos",
+    "heading": "لم تعد عضوًا في «مكتب رنا للعقارات»",
+    "link": null,
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "لم تعد عضوًا في «(بلا عنوان)»",
+    "link": null,
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "You are no longer a member of “Villa”",
+    "link": null,
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: price, photos",
+    "heading": "You are no longer a member of “Rana Real Estate Office”",
+    "link": null,
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "You are no longer a member of “(no title)”",
+    "link": null,
+    "reason": null,
+  },
+}
+`;
+
 exports[`notification rendering (all kinds, ar and en) > price_proposal 1`] = `
 {
   "ar/entityOnly": {

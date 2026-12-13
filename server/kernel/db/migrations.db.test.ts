@@ -128,6 +128,77 @@ describe("migrations", () => {
     await truncateForDev(db, ["users"]);
   });
 
+  it("turn companies into organizations with their agents as members and their listings (SPEC §3.1), and back", async () => {
+    const organizations = await import("./migrations/20261217000100_organizations");
+    await truncateForDev(db, ["users"]);
+    let down = false;
+    try {
+      await organizations.down(db);
+      down = true;
+      expect(await db.schema.hasTable("companies")).toBe(true);
+      const [office] = await db("companies").insert({ name_ar: "مكتب", slug: "mig-office", kind: "individual", license_number: "MIG-1" }).returning("id");
+      const [company] = await db("companies").insert({ name_ar: "شركة", slug: "mig-company", kind: "company", license_number: "MIG-2" }).returning("id");
+      const user = async (email: string, role: string, companyId: number | null) =>
+        (await db("users").insert({ email, name: email, password_hash: "x", role, company_id: companyId }).returning("id"))[0].id as number;
+      const reviewer = await user("mig-sup@aqar.test", "super_admin", null);
+      const a1 = await user("mig-a1@aqar.test", "agent", office.id);
+      const a2 = await user("mig-a2@aqar.test", "agent", office.id);
+      const owner = await user("mig-owner@aqar.test", "owner", null);
+      // a1 was approved by a reviewer: that is their joining date and who added them.
+      const [area] = await db("admin_areas")
+        .insert({
+          country_code: "JO", level: "governorate", name_ar: "منطقة", name_en: "Area", slug: "mig-area", source: "manual",
+          boundary: db.raw("ST_GeogFromText('MULTIPOLYGON(((35 31,35.1 31,35.1 31.1,35 31.1,35 31)))')"),
+          centroid: db.raw("ST_GeogFromText('POINT(35.05 31.05)')"),
+        })
+        .returning("id");
+      await db("agent_applications").insert({
+        kind: "registration", user_id: a1, applicant_type: "individual", company_name_ar: "مكتب", license_number: "MIG-1", license_expires_on: "2030-01-01",
+        contact_phone_encrypted: "x", contact_phone_hash: "x", office_admin_area_id: area.id, status: "approved",
+        company_id: office.id, decided_by: reviewer, decided_at: "2026-12-01T10:00:00Z", submitted_at: "2026-11-30T10:00:00Z",
+      });
+      const base = { country_code: "JO", listing_type: "sale", property_type: "house", status: "draft" };
+      const listing = async (ownerId: number, payer: string | null) => (await db("properties").insert({ ...base, owner_id: ownerId, commission_payer_type: payer }).returning("id"))[0].id as number;
+      const agentListing = await listing(a1, "agent");
+      const draftOfAgent = await listing(a2, null);
+      const ownerListingOfAgent = await listing(a2, "owner");
+      const ownerListing = await listing(owner, "owner");
+
+      await organizations.up(db);
+      down = false;
+      expect(await db.schema.hasTable("companies")).toBe(false);
+      expect(await db.schema.hasColumn("users", "company_id")).toBe(false);
+      expect(await db("organizations").whereIn("id", [office.id, company.id]).orderBy("id").select("id", "kind")).toEqual([
+        { id: office.id, kind: "office" },
+        { id: company.id, kind: "company" },
+      ]);
+      // Members, no roles, no owner: a company with no agent has no members.
+      const members = await db("organization_members").orderBy("user_id").select("organization_id", "user_id", "added_by", "removed_at", db.raw("to_char(joined_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS joined"));
+      expect(members).toEqual([
+        { organization_id: office.id, user_id: a1, added_by: reviewer, removed_at: null, joined: "2026-12-01" },
+        { organization_id: office.id, user_id: a2, added_by: null, removed_at: null, joined: expect.any(String) },
+      ]);
+      expect(await db("properties").whereIn("id", [agentListing, draftOfAgent, ownerListingOfAgent, ownerListing]).orderBy("id").pluck("organization_id")).toEqual([office.id, office.id, null, null]);
+      expect(await db("agent_applications").where({ user_id: a1 }).first("organization_id")).toEqual({ organization_id: office.id });
+      // At most one active membership per user.
+      await expect(db("organization_members").insert({ organization_id: company.id, user_id: a1 })).rejects.toThrow(/organization_members_one_active/);
+      await expect(db("organizations").where({ id: office.id }).update({ kind: "individual" })).rejects.toThrow(/organizations_kind/);
+
+      await organizations.down(db);
+      down = true;
+      expect(await db("users").whereIn("id", [a1, a2, owner]).orderBy("id").pluck("company_id")).toEqual([office.id, office.id, null]);
+      expect(await db("companies").where({ id: office.id }).first("kind")).toEqual({ kind: "individual" });
+      await organizations.up(db);
+      down = false;
+      await db("properties").whereIn("id", [agentListing, draftOfAgent, ownerListingOfAgent, ownerListing]).delete();
+      await truncateForDev(db, ["users", "organizations", "agent_applications"]);
+      await db("admin_areas").where({ id: area.id }).delete();
+    } finally {
+      // Never leave the schema rolled back for the tests that follow.
+      if (down) await organizations.up(db);
+    }
+  });
+
   it("insert the reference data", async () => {
     expect(await db("countries").orderBy("code").pluck("code")).toEqual(["AE", "JO", "KW", "SA"]);
     expect(await db("countries").where({ is_active: true }).pluck("code")).toEqual(["JO"]);
