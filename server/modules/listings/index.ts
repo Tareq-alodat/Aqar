@@ -6,6 +6,10 @@
  */
 export * from "./api/listing";
 export * from "./api/myListings";
+export * from "./api/reportsBackoffice";
+export { listingReportsEnabled } from "./reportsFlag";
+export { listingIntakeEnabled } from "./intakeFlag";
+export { listReports, openReportCount } from "./services/reportService";
 export * from "./services/buildingService";
 export * from "./services/contactService";
 export * from "./services/dlsService";

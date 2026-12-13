@@ -1,17 +1,26 @@
+import { MapPin } from "lucide-react";
 import { useEffect } from "react";
 import { data, Link, useLoaderData } from "react-router";
 import {
   AreaBreadcrumb,
   ContactBox,
+  distinctAreaPath,
   FavoriteButton,
   FeatureGrid,
   LazyDetailMap,
   OwnerCard,
+  pageCard,
   ShareButtons,
 } from "~/modules/listings/components/listing/DetailParts";
 import { Gallery } from "~/modules/listings/components/listing/Gallery";
-import { ListingCard, PriceText, TYPE_BADGE } from "~/modules/listings/components/listing/ListingCard";
-import { useTheme } from "~/kernel";
+import { ListingCard, PriceText, TYPE_GLYPH, TYPE_ICON, TYPE_TONE } from "~/modules/listings/components/listing/ListingCard";
+import { PriceIndicator } from "~/modules/listings/components/listing/PriceIndicator";
+import type { PriceIndicatorData } from "~/modules/listings/components/listing/priceIndicator";
+import { ReportProblem } from "~/modules/listings/components/listing/ReportProblem";
+import { VisitedBadge, VisitedSection, type ListingVisit } from "~/modules/listings/components/listing/Visited";
+import { WatchButton } from "~/modules/listings/components/listing/WatchButton";
+import { isReady } from "~/modules/listings/notYet";
+import { Badge, useTheme } from "~/kernel";
 import { getT } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { DEFAULT_COUNTRY } from "~/kernel/shared";
@@ -47,8 +56,15 @@ export function meta({ data: d, params }: Route.MetaArgs) {
   ];
 }
 
+/**
+ * Parts built in UI-3 whose data comes with later milestones (SPEC §10): the price indicator (12b), the visit badge
+ * (9) and "Watch listing" (8). They stay hidden by `NOT_YET` until then; the loader sends no data for them.
+ */
+const indicator = null as PriceIndicatorData | null;
+const visit = null as ListingVisit | null;
+
 export default function ListingPage() {
-  const { listing, access, similar, saved, canonical, styles } = useLoaderData<typeof loader>();
+  const { listing, access, similar, saved, canonical, styles, reportsEnabled } = useLoaderData<typeof loader>();
   const t = useT();
   const locale = useLocale();
   const theme = useTheme();
@@ -64,56 +80,94 @@ export default function ListingPage() {
   const mapHref = listing.location
     ? `/${locale}/${DEFAULT_COUNTRY}/map?lat=${listing.location.lat}&lng=${listing.location.lng}&z=15`
     : `/${locale}/${DEFAULT_COUNTRY}/map`;
+  const place = [...distinctAreaPath(listing.areaPath)].reverse().map((a) => a.name);
+  const shownVisit = isReady("visitedBadge") ? visit : null;
+  const shownIndicator = isReady("priceIndicator") && listing.price !== null ? indicator : null;
+  const CategoryIcon = TYPE_ICON[listing.propertyType];
 
   return (
-    <div className={`mx-auto w-full max-w-6xl px-4 py-5 ${listing.contact ? "pb-24 lg:pb-8" : ""}`}>
+    <div className={`mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5 md:px-6 ${listing.contact ? "pb-24 lg:pb-8" : ""}`}>
       <AreaBreadcrumb path={listing.areaPath} />
 
       {access === "preview" && (
-        <p role="status" className="mt-3 rounded-xl border border-primary/50 bg-primary/10 px-4 py-2 text-sm">
+        <p role="status" className="rounded-aq-md border border-primary/50 bg-primary-tint px-4 py-2 text-sm">
           {t("detail.preview", { status: t(`detail.status.${listing.status}`) })}
         </p>
       )}
       {access === "public" && listing.status !== "published" && (
-        <p role="status" className="mt-3 rounded-xl border border-border bg-card px-4 py-2 text-sm font-semibold">
+        <p role="status" className="rounded-aq-md border border-border bg-card px-4 py-2 text-sm font-semibold">
           {t(`detail.statusBanner.${listing.status}`)}
         </p>
       )}
 
-      <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <article className="flex min-w-0 flex-col gap-6">
-          {listing.images.length > 0 ? (
-            <Gallery images={listing.images} alt={listing.title} />
-          ) : (
-            <div className="flex aspect-[3/2] items-center justify-center rounded-xl bg-card text-sm text-muted">{t("listing.noPhoto")}</div>
-          )}
+      <header className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={TYPE_TONE[listing.listingType]} icon={TYPE_GLYPH[listing.listingType]}>
+            {t(`listing.types.${listing.listingType}`)}
+          </Badge>
+          <Badge icon={CategoryIcon}>{t(`propertyTypes.${listing.propertyType}`)}</Badge>
+          {shownVisit && <VisitedBadge visit={shownVisit} />}
+          <span className="text-sm text-muted">
+            {t("detail.reference")} <bdi className="tabular-nums">{listing.id}</bdi>
+          </span>
+        </div>
+        <h1 className="text-[28px] font-bold leading-[1.4]">{listing.title}</h1>
+        {place.length > 0 && (
+          <p className="flex items-center gap-1.5 text-muted">
+            <MapPin aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+            {place.join(locale === "ar" ? "، " : ", ")}
+          </p>
+        )}
+      </header>
 
-          <header className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${TYPE_BADGE[listing.listingType]}`}>
-                {t(`listing.types.${listing.listingType}`)}
-              </span>
-              <span className="rounded-full bg-card px-2.5 py-0.5 text-xs">{t(`propertyTypes.${listing.propertyType}`)}</span>
+      {listing.images.length > 0 || listing.floorPlans.length > 0 ? (
+        <Gallery images={listing.images} floorPlans={listing.floorPlans} alt={listing.title} />
+      ) : (
+        <div className="flex aspect-[3/2] items-center justify-center rounded-aq-lg bg-card text-sm text-muted">{t("listing.noPhoto")}</div>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <article className="flex min-w-0 flex-col gap-5">
+          <section aria-labelledby="price-title" className={`${pageCard} flex flex-col gap-4`}>
+            <div className="flex flex-wrap items-end gap-4">
+              <div className="flex flex-col">
+                <h2 id="price-title" className="text-xs font-semibold text-muted">
+                  {t("detail.askingPrice")}
+                </h2>
+                <PriceText
+                  price={listing.price}
+                  currency={listing.currency}
+                  decimals={listing.currencyDecimals}
+                  rentPeriod={listing.rentPeriod}
+                  className="text-price-lg font-bold text-foreground tabular-nums"
+                />
+              </div>
+              <span className="grow" />
+              {listing.pricePerSqm !== null && listing.rentPeriod === null && (
+                <div className="flex flex-col text-end">
+                  <span className="text-xs font-semibold text-muted">{t("detail.pricePerSqmLabel")}</span>
+                  <bdi className="text-xl font-semibold tabular-nums">
+                    {t("detail.perSqmValue", { price: formatPrice(listing.pricePerSqm, listing.currency, listing.currencyDecimals, locale) })}
+                  </bdi>
+                </div>
+              )}
             </div>
-            <h1 className="text-2xl font-bold">{listing.title}</h1>
-            <PriceText
-              price={listing.price}
-              currency={listing.currency}
-              decimals={listing.currencyDecimals}
-              rentPeriod={listing.rentPeriod}
-              className="text-2xl font-bold text-foreground tabular-nums"
-            />
-            {listing.pricePerSqm !== null && listing.rentPeriod === null && (
-              <p className="text-sm text-muted">
-                {t("detail.pricePerSqm", { price: formatPrice(listing.pricePerSqm, listing.currency, listing.currencyDecimals, locale) })}
-              </p>
+            {shownIndicator && listing.price !== null && (
+              <>
+                <hr className="border-border" />
+                <PriceIndicator data={shownIndicator} asking={listing.price} currency={listing.currency} decimals={listing.currencyDecimals} />
+              </>
             )}
             <p className="text-xs text-muted">{t("detail.views", { count: listing.viewCount, formatted: formatNumber(listing.viewCount, locale) })}</p>
-          </header>
+          </section>
+
+          <FeatureGrid v={listing} description={listing.description} />
+
+          {shownVisit && <VisitedSection visit={shownVisit} />}
 
           {listing.address.length > 0 && (
-            <section aria-labelledby="address-title">
-              <h2 id="address-title" className="mb-2 text-lg font-semibold">
+            <section aria-labelledby="address-title" className={pageCard}>
+              <h2 id="address-title" className="mb-3 text-xl font-semibold">
                 {t("detail.address")}
               </h2>
               <dl className="grid gap-1 text-sm sm:grid-cols-2">
@@ -127,21 +181,10 @@ export default function ListingPage() {
             </section>
           )}
 
-          <FeatureGrid v={listing} />
-
-          {listing.description && (
-            <section aria-labelledby="description-title">
-              <h2 id="description-title" className="mb-2 text-lg font-semibold">
-                {t("detail.description")}
-              </h2>
-              <p className="whitespace-pre-line leading-relaxed">{listing.description}</p>
-            </section>
-          )}
-
           {listing.location && (
-            <section aria-labelledby="location-title" className="flex flex-col gap-2">
+            <section aria-labelledby="location-title" className={`${pageCard} flex flex-col gap-2`}>
               <div className="flex items-center justify-between gap-2">
-                <h2 id="location-title" className="text-lg font-semibold">
+                <h2 id="location-title" className="text-xl font-semibold">
                   {t("detail.location.title")}
                 </h2>
                 <Link to={mapHref} className="text-sm text-primary-text hover:underline">
@@ -161,19 +204,21 @@ export default function ListingPage() {
           {listing.contact ? (
             <ContactBox phone={listing.contact.phone} whatsapp={listing.contact.whatsapp} message={contactMessage} />
           ) : (
-            listing.status !== "published" && <p className="rounded-2xl border border-border bg-surface p-4 text-sm text-muted">{t("detail.contact.unavailable")}</p>
+            listing.status !== "published" && <p className="rounded-aq-lg border border-border bg-surface p-4 text-sm text-muted">{t("detail.contact.unavailable")}</p>
           )}
           <div className="flex flex-wrap gap-2">
             {access === "public" && <FavoriteButton listingId={listing.id} initial={saved} />}
+            {access === "public" && isReady("watchListing") && <WatchButton watching={false} onToggle={() => {}} />}
           </div>
           <ShareButtons url={canonical} title={listing.title} />
           <OwnerCard owner={listing.owner} />
+          {reportsEnabled && <ReportProblem listingId={listing.id} />}
         </aside>
       </div>
 
       {similar.length > 0 && (
-        <section aria-labelledby="similar-title" className="mt-10">
-          <h2 id="similar-title" className="mb-3 text-lg font-semibold">
+        <section aria-labelledby="similar-title" className="mt-5">
+          <h2 id="similar-title" className="mb-3 text-xl font-semibold">
             {t("detail.similar")}
           </h2>
           <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">

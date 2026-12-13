@@ -737,6 +737,65 @@ exports[`notification rendering (all kinds, ar and en) > listing_rejected 1`] = 
 }
 `;
 
+exports[`notification rendering (all kinds, ar and en) > listing_report 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "بلاغ عن إعلان «Villa»",
+    "link": {
+      "label": "افتح البلاغات",
+      "to": "/ar/backoffice/reports",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: price، photos",
+    "heading": "بلاغ عن إعلان «شقة في عبدون»",
+    "link": {
+      "label": "افتح البلاغات",
+      "to": "/ar/backoffice/reports",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "بلاغ عن إعلان «(بلا عنوان)»",
+    "link": {
+      "label": "افتح البلاغات",
+      "to": "/ar/backoffice/reports",
+    },
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "A problem was reported with “Villa”",
+    "link": {
+      "label": "Open the reports",
+      "to": "/en/backoffice/reports",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: price, photos",
+    "heading": "A problem was reported with “Apartment in Abdoun”",
+    "link": {
+      "label": "Open the reports",
+      "to": "/en/backoffice/reports",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "A problem was reported with “(no title)”",
+    "link": {
+      "label": "Open the reports",
+      "to": "/en/backoffice/reports",
+    },
+    "reason": null,
+  },
+}
+`;
+
 exports[`notification rendering (all kinds, ar and en) > listing_returned 1`] = `
 {
   "ar/entityOnly": {

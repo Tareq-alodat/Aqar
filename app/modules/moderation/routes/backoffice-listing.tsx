@@ -226,8 +226,8 @@ export default function ListingReview() {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-5">
-          {l.images.length > 0 ? (
-            <Gallery images={l.images} alt={title} />
+          {l.images.length > 0 || l.floorPlans.length > 0 ? (
+            <Gallery images={l.images} floorPlans={l.floorPlans} alt={title} />
           ) : (
             <p className="rounded-2xl border border-border bg-card p-6 text-center text-muted">{t("moderation.review.noPhotos")}</p>
           )}
@@ -237,6 +237,7 @@ export default function ListingReview() {
               <Row k={t("moderation.fields.price")} v={d.price === null ? t("listing.types.exchange") : <bdi>{formatPrice(d.price, r.currency, r.currencyDecimals, locale)}</bdi>} />
               {l.rentPeriod && <Row k={t("moderation.review.rentPeriod")} v={t(`listing.per.${l.rentPeriod}`)} />}
               <Row k={t("moderation.review.photos")} v={String(l.images.length)} />
+              {l.floorPlans.length > 0 && <Row k={t("moderation.review.floorPlans")} v={String(l.floorPlans.length)} />}
             </dl>
             <div className="mt-4 flex flex-col gap-4">
               {(
@@ -261,26 +262,24 @@ export default function ListingReview() {
             </div>
           </Card>
 
-          {/* FeatureGrid brings its own heading. */}
-          <div className="rounded-2xl border border-border bg-card p-5">
-            <FeatureGrid
-              v={{
-                propertyType: l.propertyType,
-                areaSqm: d.areaSqm,
-                landAreaSqm: d.landAreaSqm,
-                landZoning: d.landZoning,
-                apartmentStyle: d.apartmentStyle,
-                bedrooms: d.bedrooms,
-                bathrooms: d.bathrooms,
-                floors: d.floors,
-                floorNumber: d.floorNumber,
-                ageYears: d.ageYears,
-                furnished: d.furnished,
-                features: { parking: d.parking, garden: d.garden, pool: d.pool, elevator: d.elevator },
-                amenities: d.amenities,
-              }}
-            />
-          </div>
+          {/* FeatureGrid brings its own card and heading. */}
+          <FeatureGrid
+            v={{
+              propertyType: l.propertyType,
+              areaSqm: d.areaSqm,
+              landAreaSqm: d.landAreaSqm,
+              landZoning: d.landZoning,
+              apartmentStyle: d.apartmentStyle,
+              bedrooms: d.bedrooms,
+              bathrooms: d.bathrooms,
+              floors: d.floors,
+              floorNumber: d.floorNumber,
+              ageYears: d.ageYears,
+              furnished: d.furnished,
+              features: { parking: d.parking, garden: d.garden, pool: d.pool, elevator: d.elevator },
+              amenities: d.amenities,
+            }}
+          />
 
           {/* Listing intake facts (SPEC §7, phase 1): what the lister stated about ownership, price terms, payment plan and fit-out. */}
           {intakeStated(l.intake) && (

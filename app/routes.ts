@@ -1,7 +1,8 @@
 import { type RouteConfig, index, route } from "@react-router/dev/routes";
 
-/** The UI kit page exists outside production builds only (`npm run check:client` fails if it is in one). */
-const DEV_ROUTES = process.env.NODE_ENV === "production" ? [] : [route("dev/ui", "kernel/routes/dev-ui.tsx")];
+/** The UI kit pages exist outside production builds only (`npm run check:client` fails if one is in a production build). */
+const DEV_ROUTES =
+  process.env.NODE_ENV === "production" ? [] : [route("dev/ui", "kernel/routes/dev-ui.tsx"), route("dev/listing-ui", "modules/listings/routes/dev-listing-ui.tsx")];
 
 export default [
   index("modules/content/routes/home.tsx"),
@@ -26,6 +27,7 @@ export default [
       route("listings", "modules/moderation/routes/backoffice-listings.tsx"),
       route("listings/:id", "modules/moderation/routes/backoffice-listing.tsx"),
       route("listings/:id/edit", "modules/moderation/routes/backoffice-listing-edit.tsx"),
+      route("reports", "modules/listings/routes/backoffice-reports.tsx"),
       route("agents", "modules/organizations/routes/backoffice-agents.tsx"),
       route("agents/:id", "modules/organizations/routes/backoffice-agent.tsx"),
       route("official-stats", "modules/intelligence/routes/backoffice-official-stats.tsx"),

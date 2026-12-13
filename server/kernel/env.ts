@@ -36,6 +36,8 @@ const envSchema = z.object({
   OFFICIAL_STATS_MAX_DOWNLOAD_MB: z.coerce.number().positive().max(500).default(25),
   /** Listing intake steps in the submit wizard (SPEC §7, phase 1). Unset: on in development, off elsewhere; becomes a 7f flag later. */
   LISTING_INTAKE: optional(z.enum(["true", "false"])),
+  /** "Report a problem with this listing" and the supervisors' report queue (SPEC §10, flag `listing_reports`). Unset: on in development, off elsewhere. */
+  LISTING_REPORTS: optional(z.enum(["true", "false"])),
   /**
    * Listing assistant (SPEC §37.3, listing intake phase 2): free-text extraction in the submit wizard. Unset: on in
    * development, off elsewhere; becomes a 7f flag later. Off anyway without LLM_API_KEY (SPEC §16, §37).

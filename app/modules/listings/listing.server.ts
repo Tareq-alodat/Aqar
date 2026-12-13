@@ -4,6 +4,7 @@ import { listingPath, parseListingParam } from "~/modules/listings/listingUrl";
 import type { Locale } from "~/kernel/shared";
 import { env } from "../../../server/kernel";
 import { getListingDetail, isSaved, similarListings, type Viewer } from "../../../server/modules/listings/services/listingService";
+import { listingReportsEnabled } from "../../../server/modules/listings/reportsFlag";
 import { looksLikeVisitorId, newVisitorId, VISITOR_COOKIE, visitorCookie } from "../../../server/modules/listings/services/viewService";
 
 /**
@@ -51,6 +52,8 @@ export async function loadListingPage(context: AppLoadContext, request: Request,
       saved,
       canonical: `${context.services.publicOrigin}${listingPath(locale, listing.id, listing.slug)}`,
       styles: { dark: env.MAP_STYLE_URL_DARK, light: env.MAP_STYLE_URL_LIGHT },
+      // "Report a problem with this listing" (flag `listing_reports`): public listings that take enquiries only.
+      reportsEnabled: listingReportsEnabled() && access === "public" && (listing.status === "published" || listing.status === "reserved"),
     },
     { headers },
   );

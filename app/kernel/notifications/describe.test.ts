@@ -30,6 +30,7 @@ const KINDS = [
   "price_proposal_accepted",
   "price_proposal_declined",
   "official_stats_fetch_failed",
+  "listing_report",
 ];
 
 const variants = (kind: string): Record<string, NotificationLike> => ({

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { TFunction } from "~/kernel";
-import { useLocale, useT } from "~/kernel";
+import { Button, useLocale, useT } from "~/kernel";
 import { DEV_QUICK_LOGIN_PATH, type QuickLoginFact, type QuickLoginUser } from "~/modules/identity/devQuickLogin";
 import type { Locale } from "~/kernel/shared";
 
@@ -63,42 +63,61 @@ export function DevQuickLoginPanel({ users, next }: { users: QuickLoginUser[]; n
     }
   }
 
+  // Styled as designed (UI-3, docs/design/2026-12-redesign/screens/Login-AR-*.html): a dashed warning panel below the
+  // login card, one row per seeded account with its initial, name, e-mail, role and a "Sign in" button.
   return (
-    <section data-dev-quick-login className="mx-auto mb-10 w-full max-w-3xl rounded-2xl border-2 border-dashed border-accent bg-surface p-5" aria-labelledby="dev-quick-login-title">
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <span className="rounded bg-accent px-2 py-0.5 text-xs font-bold tracking-wide text-on-accent">{t("dev.quickLogin.badge")}</span>
-        <h2 id="dev-quick-login-title" className="text-lg font-bold">
+    <section
+      data-dev-quick-login
+      className="mx-auto mb-10 flex w-full max-w-[41.25rem] flex-col gap-3 rounded-[18px] border-[1.5px] border-dashed border-warning bg-accent-tint p-4 md:px-5"
+      aria-labelledby="dev-quick-login-title"
+    >
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-warning bg-card px-2.5 text-xs font-semibold text-warning">
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+          <span className="text-foreground">{t("dev.quickLogin.badge")}</span>
+        </span>
+        <h2 id="dev-quick-login-title" className="text-base font-semibold">
           {t("dev.quickLogin.title")}
         </h2>
+        <span className="grow" />
+        <span className="text-xs text-foreground">{t("dev.quickLogin.note")}</span>
       </div>
-      <p className="mb-4 text-sm text-muted">{t("dev.quickLogin.note")}</p>
       {failed && (
-        <p role="alert" className="mb-3 rounded-lg border border-error/40 bg-error/10 px-3 py-2 text-sm text-error-text">
+        <p role="alert" className="rounded-aq-sm border border-error/40 bg-card px-3 py-2 text-sm text-error-text">
           {t("dev.quickLogin.failed")}
         </p>
       )}
-      <ul className="grid gap-2 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {users.map((u) => {
           const line = u.facts.map((f) => factText(t, locale, f)).filter(Boolean).join(" · ");
+          const initial = Array.from(u.name.trim())[0] ?? "?";
           return (
-            <li key={u.id}>
-              {/* eslint-disable-next-line aqar/no-raw-button -- the development-only quick-login card (name + role in a column); never in the production build */}
-              <button
-                type="button"
-                onClick={() => void loginAs(u.id)}
-                disabled={busyId !== null}
-                aria-busy={busyId === u.id || undefined}
-                className="flex h-full w-full flex-col items-start gap-0.5 rounded-lg border border-border bg-card px-3 py-2 text-start transition-colors hover:border-primary disabled:opacity-60"
-              >
-                <span className="flex w-full items-center justify-between gap-2">
-                  <span className="font-semibold">{u.name}</span>
-                  <span className="rounded bg-secondary px-1.5 py-0.5 text-xs text-on-secondary">{t(`moderation.roles.${u.role}`)}</span>
-                </span>
-                <span className="text-xs text-muted" dir="ltr">
+            <li key={u.id} className="flex min-w-0 items-center gap-3 rounded-aq-md border border-border bg-card px-3 py-2.5">
+              <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-sm font-semibold">
+                {initial}
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm font-semibold">{u.name}</span>
+                <span className="truncate text-start text-xs text-muted tabular-nums" dir="ltr">
                   {u.email}
                 </span>
-                {line && <span className="text-xs">{line}</span>}
-              </button>
+                {line && <span className="line-clamp-2 text-xs text-muted">{line}</span>}
+              </div>
+              <span className="inline-flex h-5.5 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface px-2 text-xs font-semibold">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-muted" />
+                {t(`moderation.roles.${u.role}`)}
+              </span>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void loginAs(u.id)}
+                disabled={busyId !== null}
+                loading={busyId === u.id}
+                aria-label={t("dev.quickLogin.loginAs", { name: u.name, email: u.email })}
+                className="shrink-0"
+              >
+                {t("dev.quickLogin.login")}
+              </Button>
             </li>
           );
         })}

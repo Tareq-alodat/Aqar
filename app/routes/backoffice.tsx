@@ -1,9 +1,10 @@
-import { BadgeCheck, BarChart3, CalendarClock, ClipboardCheck, LayoutDashboard, Users, Settings } from "lucide-react";
+import { BadgeCheck, BarChart3, CalendarClock, ClipboardCheck, Flag, LayoutDashboard, Users, Settings } from "lucide-react";
 import { data, NavLink, Outlet, useLoaderData } from "react-router";
 import { getT } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { langParamsSchema } from "~/kernel/shared";
 import { BACKOFFICE_HEADERS, requireStaff } from "~/kernel/index.server";
+import { listingReportsEnabled, openReportCount } from "~/modules/listings/index.server";
 import type { Route } from "./+types/backoffice";
 
 /**
@@ -26,17 +27,20 @@ export function headers() {
 export async function loader({ params, request, context }: Route.LoaderArgs) {
   if (!langParamsSchema.safeParse(params).success) throw data(null, { status: 404 });
   const staff = await requireStaff(context, request);
-  return data({ role: staff.role }, { headers: BACKOFFICE_HEADERS });
+  // Listing reports (flag `listing_reports`): the queue's entry with its open count; absent while the flag is off.
+  const openReports = listingReportsEnabled() ? await openReportCount(context.services.backoffice.db, { id: staff.id, role: staff.role }) : null;
+  return data({ role: staff.role, openReports }, { headers: BACKOFFICE_HEADERS });
 }
 
 export default function BackofficeLayout() {
   const t = useT();
   const locale = useLocale();
-  const { role } = useLoaderData<typeof loader>();
+  const { role, openReports } = useLoaderData<typeof loader>();
   const base = `/${locale}/backoffice`;
-  const items = [
+  const items: Array<{ to: string; label: string; icon: typeof Flag; end: boolean; count?: number }> = [
     { to: base, label: t("backoffice.nav.home"), icon: LayoutDashboard, end: true },
     { to: `${base}/listings`, label: t("backoffice.nav.listings"), icon: ClipboardCheck, end: false },
+    ...(openReports !== null ? [{ to: `${base}/reports`, label: t("backoffice.nav.reports"), icon: Flag, end: false, count: openReports }] : []),
     { to: `${base}/agents`, label: t("backoffice.nav.agents"), icon: BadgeCheck, end: false },
     ...(role === "supervisor" ? [{ to: `${base}/availability`, label: t("backoffice.nav.availability"), icon: CalendarClock, end: false }] : []),
     ...(role === "super_admin" ? [{ to: `${base}/supervisors`, label: t("backoffice.nav.supervisors"), icon: Users, end: false }] : []),
@@ -49,7 +53,7 @@ export default function BackofficeLayout() {
       <nav aria-label={t("backoffice.navLabel")} className="shrink-0 lg:w-52">
         <p className="mb-2 hidden text-xs font-semibold uppercase tracking-wide text-muted lg:block">{t("backoffice.title")}</p>
         <ul className="flex gap-1 overflow-x-auto lg:flex-col">
-          {items.map(({ to, label, icon: Icon, end }) => (
+          {items.map(({ to, label, icon: Icon, end, count }) => (
             <li key={to}>
               <NavLink
                 to={to}
@@ -62,6 +66,12 @@ export default function BackofficeLayout() {
               >
                 <Icon aria-hidden="true" className="size-4" />
                 {label}
+                {count ? (
+                  <span className="ms-auto rounded-full bg-primary px-1.5 text-xs font-semibold text-on-primary tabular-nums">
+                    <span className="sr-only">{t("backoffice.nav.openCount", { count })}</span>
+                    <span aria-hidden="true">{count}</span>
+                  </span>
+                ) : null}
               </NavLink>
             </li>
           ))}

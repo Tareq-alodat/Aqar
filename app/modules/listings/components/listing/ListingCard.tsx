@@ -124,8 +124,8 @@ interface ListingCardProps {
 }
 
 /** Badge tone per listing type: the type is always an icon and a label, never colour alone (SPEC §14.3). */
-const TYPE_TONE: Record<ListingType, BadgeTone> = { sale: "primary", rent: "rent", exchange: "warning" };
-const TYPE_GLYPH: Record<ListingType, LucideIcon> = { sale: House, rent: KeyRound, exchange: Repeat };
+export const TYPE_TONE: Record<ListingType, BadgeTone> = { sale: "primary", rent: "rent", exchange: "warning" };
+export const TYPE_GLYPH: Record<ListingType, LucideIcon> = { sale: House, rent: KeyRound, exchange: Repeat };
 
 /**
  * Result card (SPEC §5.4, §14.3): horizontal, 150 px image, price 21/700 in ink, a one-line title, the location,

@@ -15,6 +15,8 @@ export const LIMITS = {
   areasAt: { points: 120, duration: 60 },
   /** POST /api/v1/listings/:id/view (the page's view beacon), per IP — its own limit (milestone 5). */
   views: { points: 30, duration: 60 },
+  /** POST /api/v1/listings/:id/reports ("Report a problem with this listing", SPEC §10), per IP. */
+  reports: { points: 5, duration: 60 * 60 },
   /** Photo uploads (POST /api/v1/my/listings/:id/images), per user — image processing is the expensive part (milestone 6). */
   uploads: { points: 30, duration: 60 },
   /** Login and register attempts (API and page forms share it), per IP. */
@@ -35,6 +37,7 @@ export function createLimiters(): Limiters {
     areasSuggest: new RateLimiterMemory({ keyPrefix: "areas_suggest", ...LIMITS.areasSuggest }),
     areasAt: new RateLimiterMemory({ keyPrefix: "areas_at", ...LIMITS.areasAt }),
     views: new RateLimiterMemory({ keyPrefix: "views", ...LIMITS.views }),
+    reports: new RateLimiterMemory({ keyPrefix: "reports", ...LIMITS.reports }),
     uploads: new RateLimiterMemory({ keyPrefix: "uploads", ...LIMITS.uploads }),
     authIp: new RateLimiterMemory({ keyPrefix: "auth_ip", ...LIMITS.authIp }),
     loginEmail: new RateLimiterMemory({ keyPrefix: "login_email", ...LIMITS.loginEmail }),

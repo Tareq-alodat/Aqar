@@ -58,13 +58,16 @@ export const AUDIT_ACTIONS = [
   "official_stats_rejected",
   "official_stats_retired",
   "official_stats_fetch_failed",
+  // Listing reports ("Report a problem with this listing", SPEC §10): staff handle or dismiss a report.
+  "listing_report_handled",
+  "listing_report_dismissed",
   // Development only (DEV_QUICK_LOGIN, SPEC §20): never written in production.
   "dev_quick_login",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export type AuditEntityType = "user" | "listing" | "agent_application" | "company" | "country" | "official_stat";
-export type StatusEntityType = "listing" | "agent_application" | "official_stat";
+export type AuditEntityType = "user" | "listing" | "agent_application" | "company" | "country" | "official_stat" | "listing_report";
+export type StatusEntityType = "listing" | "agent_application" | "official_stat" | "listing_report";
 
 export type AuditValue = string | number | boolean | null | number[] | string[];
 export type AuditValues = Record<string, AuditValue>;

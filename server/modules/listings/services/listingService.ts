@@ -63,7 +63,10 @@ export interface ListingDetail {
   areaPath: AreaCrumb[];
   /** Typed address fields allowed for this listing (§4.3), labelled in `locale`. */
   address: Array<{ key: string; label: string; value: string }>;
+  /** Photos only, cover first. */
   images: Array<{ url: string; thumbnailUrl: string; width: number; height: number }>;
+  /** Floor plans (SPEC §4.4), re-encoded like photos: no file name or metadata. Empty when the listing has none. */
+  floorPlans: Array<{ url: string; thumbnailUrl: string; width: number; height: number }>;
   owner: {
     /** Agents: full name. Individuals (owners, admins): first name only — see publicOwnerName. */
     name: string;
@@ -155,6 +158,7 @@ interface DetailRow {
 }
 
 const num = (v: string | number | null) => (v === null ? null : Number(v));
+const publicImage = (i: { url: string; thumbnail_url: string; width: number; height: number }) => ({ url: i.url, thumbnailUrl: i.thumbnail_url, width: i.width, height: i.height });
 /** Unpublished listings: the owner, the super_admin, or a supervisor (active profile) with the listing in scope. */
 async function canPreview(db: Knex, viewer: Viewer, row: { owner_id: number; admin_area_id: number | null }): Promise<boolean> {
   if (viewer.userId === row.owner_id) return true;
@@ -266,7 +270,7 @@ export async function getListingDetail(
   const [fields, path, images, contact] = await Promise.all([
     getCountryAddressFields(db, row.country_code),
     areaPath(db, row.admin_area_id, locale),
-    db("property_images").where({ property_id: row.id }).orderBy("order_index").select("url", "thumbnail_url", "width", "height"),
+    db("property_images").where({ property_id: row.id }).orderBy(["kind", "order_index"]).select("kind", "url", "thumbnail_url", "width", "height"),
     hasContact(row.status)
       ? resolveContactNumber(db, {
           id: row.id,
@@ -322,7 +326,8 @@ export async function getListingDetail(
       address: fields
         .filter((f) => visible[f.field_key] !== undefined)
         .map((f) => ({ key: f.field_key, label: locale === "ar" ? f.label_ar : f.label_en, value: visible[f.field_key]! })),
-      images: images.map((i) => ({ url: i.url, thumbnailUrl: i.thumbnail_url, width: i.width, height: i.height })),
+      images: images.filter((i) => i.kind === "photo").map(publicImage),
+      floorPlans: images.filter((i) => i.kind === "floor_plan").map(publicImage),
       owner: {
         name: publicOwnerName(row.owner_name, listedAs(row)),
         role: listedAs(row),

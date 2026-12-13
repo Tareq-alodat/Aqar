@@ -331,7 +331,13 @@
       "lightbox": "Photos, full screen",
       "close": "Close",
       "previous": "Previous photo",
-      "next": "Next photo"
+      "next": "Next photo",
+      "switchLabel": "Photos or floor plans",
+      "photosTab": "Photos",
+      "floorPlansTab": "Floor plans",
+      "floorPlanAlt": "Floor plan — {title}",
+      "planOf": "Floor plan {n} of {total}",
+      "planThumbnails": "Choose a floor plan"
     },
     "features": {
       "title": "Features",
@@ -348,7 +354,13 @@
         "one": "1 year",
         "other": "{count} years"
       },
-      "furnished": "Furnished"
+      "furnished": "Furnished",
+      "tenure": "Tenure",
+      "serviceCharge": "Service charge",
+      "yearsLeft": {
+        "one": "1 year left",
+        "other": "{count} years left"
+      }
     },
     "furnished": {
       "yes": "Furnished",
@@ -381,7 +393,88 @@
       "memberSince": "Member since {date}",
       "verified": "Verified"
     },
-    "saveError": "Could not update your saved properties. Try again."
+    "saveError": "Could not update your saved properties. Try again.",
+    "reference": "Ref.",
+    "askingPrice": "Asking price",
+    "pricePerSqmLabel": "Price per m²",
+    "perSqmValue": "{price} / m²",
+    "indicator": {
+      "title": "Asking-price index",
+      "class": {
+        "within": "Within the range",
+        "below": "Below the range",
+        "above": "Above the range"
+      },
+      "confidence": {
+        "high": "High confidence",
+        "medium": "Medium confidence",
+        "low": "Low confidence",
+        "insufficient": "Not enough data"
+      },
+      "range": "Estimated range:",
+      "markerLabel": "Asking price {price}; the marker shows where it falls in the range.",
+      "insufficient": "There is not enough data yet to show an estimate for this property.",
+      "basisAsking": {
+        "one": "Based on the asking price of 1 similar listing — updated {date}.",
+        "other": "Based on asking prices of {count} similar listings — updated {date}."
+      },
+      "basisDeals": {
+        "one": "Based on 1 completed deal — updated {date}.",
+        "other": "Based on {count} completed deals — updated {date}."
+      },
+      "disclaimer": "Reference estimate, not an official valuation."
+    },
+    "visited": {
+      "badge": "Visited by an Aqarest supervisor",
+      "on": "Visited on {date}",
+      "checks": {
+        "location": "The pin on the map is right",
+        "photos": "The photos match the property",
+        "specs": "Size, rooms and floor match the listing",
+        "condition": "The condition is as described"
+      },
+      "wording": "The visit confirms only the visible information on the visit date: not ownership, and not that the property is free of mortgage or seizure."
+    },
+    "watch": {
+      "watch": "Watch listing",
+      "watching": "Watching",
+      "hint": "We'll tell you when the price drops."
+    },
+    "report": {
+      "open": "Report a problem with this listing",
+      "title": "Report a problem with this listing",
+      "intro": "Your report goes to the area's supervisor, who checks it. A report never changes the listing by itself.",
+      "reasonLabel": "What is wrong?",
+      "reasons": {
+        "wrong_price": "Wrong price",
+        "wrong_details": "Wrong details",
+        "not_available": "No longer available",
+        "wrong_location": "Wrong location",
+        "other": "Something else"
+      },
+      "noteLabel": "Note",
+      "optional": "(optional)",
+      "privacy": "We never show the lister who reported.",
+      "sent": "Thank you. Your report has reached the supervisor.",
+      "close": "Close",
+      "cancel": "Cancel",
+      "submit": "Send report",
+      "errors": {
+        "already_reported": "You already reported this listing today. Thank you.",
+        "rate_limited": "Too many reports. Try again later.",
+        "generic": "The report couldn't be sent. Try again."
+      }
+    },
+    "tenure": {
+      "freehold": "Freehold",
+      "leasehold": "Leasehold",
+      "usufruct": "Usufruct",
+      "other": "Other"
+    },
+    "serviceChargePer": {
+      "monthly": "a month",
+      "yearly": "a year"
+    }
   },
   "errors": {
     "notFoundTitle": "Page not found",
@@ -688,6 +781,22 @@
         "notesHint": "For example air conditioning per room or water tank sizes. No phone numbers or links."
       },
       "reviewHeading": "Ownership, payment and finishes (stated by the lister)"
+    },
+    "floorPlans": {
+      "heading": "Floor plans",
+      "optional": "(optional)",
+      "count": "{count} of {max}",
+      "hint": "Add up to {max} floor-plan images. They don't count as photos, never become the cover, and must not show contact numbers.",
+      "add": "Add a floor plan",
+      "plan": "Floor plan {n}",
+      "errors": {
+        "unsupported": "{name}: only JPG, PNG and WebP images are accepted.",
+        "too_large": "{name}: larger than 10 MB.",
+        "too_many": "A listing can have at most {max} floor plans.",
+        "invalid": "{name}: couldn't be read as an image.",
+        "rate_limited": "Too many uploads. Wait a minute and try again.",
+        "generic": "{name}: upload failed. Try again."
+      }
     }
   },
   "terms": {
@@ -765,7 +874,12 @@
       "supervisors": "Supervisors",
       "agents": "Agent registrations",
       "officialStats": "Official statistics",
-      "settings": "Settings"
+      "settings": "Settings",
+      "reports": "Reports",
+      "openCount": {
+        "one": "1 open report",
+        "other": "{count} open reports"
+      }
     },
     "home": {
       "heading": "Overview",
@@ -1063,7 +1177,8 @@
       "assignee": "Supervisor",
       "phone": "Lister's phone",
       "showPhone": "Show the lister's phone",
-      "phoneAudited": "Every view of the phone is recorded."
+      "phoneAudited": "Every view of the phone is recorded.",
+      "floorPlans": "Floor plans"
     },
     "actions": {
       "heading": "Decision",
@@ -1149,7 +1264,8 @@
       "listing_edited_by_staff": "Aqarest edited your listing “{title}”",
       "price_proposal": "A new price is proposed for your listing “{title}”",
       "price_proposal_accepted": "The lister accepted the proposed price for “{title}”",
-      "price_proposal_declined": "The lister declined the proposed price for “{title}”"
+      "price_proposal_declined": "The lister declined the proposed price for “{title}”",
+      "listing_report": "A problem was reported with “{title}”"
     },
     "reviewListing": "Open the review",
     "reason": "Reviewer's note:",
@@ -1160,7 +1276,8 @@
     "openOfficialStats": "Open the official statistics",
     "viewApplication": "View the registration",
     "renewLicense": "Renew the licence",
-    "viewProposal": "View the proposal"
+    "viewProposal": "View the proposal",
+    "openReports": "Open the reports"
   },
   "legal": {
     "cr": "Commercial registration no. {number}",
@@ -1644,7 +1761,7 @@
     "quickLogin": {
       "badge": "DEVELOPMENT ONLY",
       "title": "Dev quick login",
-      "note": "Seeded demo accounts. One click signs in with a normal session, without a password. Development environment only; never available in production.",
+      "note": "No password · never in production",
       "failed": "Quick login failed. Is the database seeded?",
       "facts": {
         "allAreas": "All countries and areas",
@@ -1654,7 +1771,9 @@
         "agentApplication": "Agent registration: {status}",
         "registeredAsAgent": "Registered as an agent (can't list until approved)",
         "mustChangePassword": "Must change password"
-      }
+      },
+      "login": "Sign in",
+      "loginAs": "Sign in as {name} ({email})"
     }
   },
   "staging": {
@@ -1765,6 +1884,41 @@
       "partial": "Semi-furnished",
       "yes": "Fully furnished"
     }
+  },
+  "reports": {
+    "heading": "Listing reports",
+    "intro": "Visitors' reports about listings in your scope. A report never changes the listing: fix it from the review or a staff edit, then mark the report handled, or dismiss it.",
+    "tabsLabel": "Report status",
+    "statuses": {
+      "open": "Open",
+      "handled": "Handled",
+      "dismissed": "Dismissed"
+    },
+    "empty": {
+      "open": "No open reports.",
+      "handled": "No handled reports.",
+      "dismissed": "No dismissed reports."
+    },
+    "pagesLabel": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "reasons": {
+      "wrong_price": "Wrong price",
+      "wrong_details": "Wrong details",
+      "not_available": "No longer available",
+      "wrong_location": "Wrong location",
+      "other": "Something else"
+    },
+    "reporter": {
+      "user": "Signed-in user",
+      "visitor": "Visitor"
+    },
+    "noteLabel": "Note (optional)",
+    "markHandled": "Mark handled",
+    "dismiss": "Dismiss",
+    "cancel": "Cancel",
+    "resolve": "Handle this report",
+    "failed": "Couldn't save. Try again."
   },
   "listingAssistant": {
     "heading": "Listing assistant",

@@ -579,7 +579,7 @@ export function selectCards(db: Knex, q: Knex.QueryBuilder): Knex.QueryBuilder {
                            THEN json_build_object('old', lc.old_price, 'at', lc.changed_at) END
                  FROM ${latestPriceChange()} lc) AS price_drop`, [1 - PRICE_DROP_MIN]),
       db.raw(
-        "(SELECT i.thumbnail_url FROM property_images i WHERE i.property_id = p.id ORDER BY i.order_index LIMIT 1) AS thumbnail_url",
+        "(SELECT i.thumbnail_url FROM property_images i WHERE i.property_id = p.id AND i.kind = 'photo' ORDER BY i.order_index LIMIT 1) AS thumbnail_url",
       ),
     );
 }

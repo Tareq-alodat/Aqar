@@ -147,6 +147,7 @@ export function StepReview({
           <Row k={t("wizard.details.title")} v={title} />
           <Row k={t("wizard.location.area")} v={area} />
           <Row k={t("wizard.photos.heading")} v={String(draft.images.length)} />
+          {draft.floorPlans.length > 0 && <Row k={t("wizard.floorPlans.heading")} v={String(draft.floorPlans.length)} />}
           {intake && <IntakeSummary intake={draft.intake} currency={data.country.currency} decimals={data.country.currencyDecimals} row={(k, v) => <Row k={k} v={v} />} />}
         </dl>
       </section>
