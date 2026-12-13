@@ -239,7 +239,7 @@ export default function ListingsQueue() {
                       <bdi>{item.id}</bdi>
                     </td>
                     <td className={cell()}>
-                      <Link to={`${base}/${item.id}`} className="flex max-w-52 items-center gap-2.5 font-semibold text-foreground hover:text-primary-text hover:underline">
+                      <Link to={`${base}/${item.id}`} className="flex max-w-48 items-center gap-2.5 font-semibold text-foreground hover:text-primary-text hover:underline">
                         <span className={`${BO_THUMB[density]} flex shrink-0 items-center justify-center overflow-hidden rounded-aq-xs bg-surface text-muted`}>
                           {item.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" /> : <ImageOff aria-hidden="true" className="size-4" />}
                         </span>
@@ -264,8 +264,14 @@ export default function ListingsQueue() {
                     {openView ? (
                       <td className={cell("tabular-nums text-muted")}>{formatDate(item.updatedAt)}</td>
                     ) : (
-                      <td className={cell("text-muted")} title={t("moderation.queue.submittedAt", { date: formatDate(item.submittedAt) })}>
-                        <Waiting short hours={item.waitingHours} />
+                      <td className={cell()} title={t("moderation.queue.submittedAt", { date: formatDate(item.submittedAt) })}>
+                        {/* Two tight lines that fit a 40 px row: the waiting time, then the submitted date (visible, not only the tooltip). */}
+                        <span className="flex flex-col leading-tight">
+                          <span>
+                            <Waiting short hours={item.waitingHours} />
+                          </span>
+                          <span className="text-xs tabular-nums text-muted">{formatDate(item.submittedAt)}</span>
+                        </span>
                       </td>
                     )}
                     <td className={cell()}>{openView ? <StatusBadge status={item.status} /> : <QueueFlags item={item} />}</td>

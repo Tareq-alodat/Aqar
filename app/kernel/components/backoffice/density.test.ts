@@ -85,6 +85,13 @@ describe("calm status", () => {
   });
 });
 
+describe("pending queue dates", () => {
+  it("shows the submitted date as visible text, not only as a tooltip", () => {
+    const src = readFileSync(path.join(ROOT, "app/modules/moderation/routes/backoffice-listings.tsx"), "utf8");
+    expect(src).toMatch(/<span className="text-xs tabular-nums text-muted">\{formatDate\(item\.submittedAt\)\}<\/span>/);
+  });
+});
+
 describe("queue flag", () => {
   it("icon-only keeps its text for tooltips and screen readers", () => {
     const out = html(createElement(Flag, { icon: "overdue", iconOnly: true, children: "Overdue" }));
