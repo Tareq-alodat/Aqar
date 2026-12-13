@@ -11,3 +11,8 @@
 
 - Traced on the seeded mixed Abdoun building (sale, rent, sale): `/map/points` returns `listing_types: ["rent","sale"]`, `/map/groups/:groupId` lists the same three units, and the client picks the neutral style, so the data path was right. The neutral style itself was drawn with rent's rounded box, so only the outline colour told them apart, and in dark mode its `ink` outline vanished on the dark card.
 - The neutral (mixed) building pin is now a square-cornered box (radius 2, rent keeps 8) with a `foreground` outline (unchanged in light, visible in dark); its dot is square-cornered too. SPEC §5.2 and §14.3 updated. `buildingLabel.test.ts` checks that every pin style has its own shape (it failed before the fix).
+
+## Fix — map controls fade over pins; building pins keep their height (2026-12-13)
+
+- A fixed map control (legend, zoom buttons, layers control, the top row and draw toolbar, attribution: the ones marked `data-map-reserve`) now fades to 40 % while one of our pins is drawn under it after a pan or a direct link, so the pin shows through; it stays clickable and is back at full opacity while hovered or focused, and once no pin is under it. Checked once per frame while the map moves and once it settles (`syncControlFade` in `overlayInsets.ts`, CSS in `app.css`); e2e journey 11 covers it.
+- Pin labels never wrap (`PIN_TEXT_MAX_WIDTH`, 40 em). MapLibre's 10 em default wrapped "2 offices · from 600/yr" onto two lines, and `icon-text-fit` then stretched the pin image vertically through its glyph, so the building icon grew taller. Every pin, and its icon, is now one line high.
