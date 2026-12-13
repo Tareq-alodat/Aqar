@@ -64,7 +64,7 @@ export const AREAS: Array<[Area, ModuleDef]> = [
   [
     "geo",
     {
-      paths: [re("^server/modules/geo/")],
+      paths: [re("^(server|app)/modules/geo/")],
       entries: ["server/modules/geo/index.ts"],
       tables: ["admin_areas", "address_fields", "country_address_fields"],
     },
@@ -120,7 +120,7 @@ export const AREAS: Array<[Area, ModuleDef]> = [
       paths: [re("^(app|server)/")],
       // Entries: server (0b-1); app UI, isomorphic, loader helpers and the map kit (0b-2).
       entries: ["server/kernel/index.ts", "app/kernel/index.ts", "app/kernel/shared.ts", "app/kernel/index.server.ts", "app/kernel/map.ts", "app/kernel/phone.ts"],
-      tables: ["countries", "audit_log", "status_history", "notifications", "refresh_tokens", "supervisor_scopes", "feature_flags", "knex_migrations", "knex_migrations_lock"],
+      tables: ["countries", "country_legal_settings", "country_legal_settings_history", "audit_log", "status_history", "notifications", "refresh_tokens", "supervisor_scopes", "feature_flags", "knex_migrations", "knex_migrations_lock"],
     },
   ],
 ];

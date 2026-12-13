@@ -20,7 +20,7 @@ import { recordAudit, recordStatusChange } from "../../../kernel";
 import { decrypt } from "../../../kernel";
 import { companyLicense, companyLicenses } from "./licenseService";
 import { notify, type NotificationKind } from "../../../kernel";
-import { staffDirectory, whereAreaInScope, type Actor, type AssignableSupervisor } from "../../../kernel";
+import { staffDirectory, whereAreaInScope, type Actor, type AssignableSupervisor, type AuditScopeProvider } from "../../../kernel";
 
 /**
  * Agent registrations and licence renewals, staff side (SPEC §3, §9, milestone 7c).
@@ -630,3 +630,9 @@ export async function listCompanyLicenses(db: Db, actor: Actor, opts: { page?: n
   }));
   return { items, total: Number(total?.n ?? 0), page, pageSize: 50 };
 }
+
+/** The audit browser's scope for agent applications (SPEC §9): a supervisor sees entries for applications in scope. */
+export const agentAuditScope: AuditScopeProvider = {
+  entityType: "agent_application",
+  inScopeIds: (db, actor) => whereAreaInScope(db("agent_applications as a"), actor, "a.office_admin_area_id").select("a.id"),
+};

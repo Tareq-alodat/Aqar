@@ -3,6 +3,7 @@ import { data, redirect, type AppLoadContext } from "react-router";
 import { listingPath, parseListingParam } from "~/modules/listings/listingUrl";
 import type { Locale } from "~/kernel/shared";
 import { env } from "../../../server/kernel";
+import { loadCompanyLegal } from "~/kernel/index.server";
 import { getListingDetail, isSaved, similarListings, type Viewer } from "../../../server/modules/listings/services/listingService";
 import { listingReportsEnabled } from "../../../server/modules/listings/reportsFlag";
 import { looksLikeVisitorId, newVisitorId, VISITOR_COOKIE, visitorCookie } from "../../../server/modules/listings/services/viewService";
@@ -29,9 +30,11 @@ export async function loadListingPage(context: AppLoadContext, request: Request,
     throw redirect(listingPath(locale, listing.id, listing.slug) + url.search, 301);
   }
 
-  const [similar, saved] = await Promise.all([
+  const [similar, saved, pageLegal] = await Promise.all([
     access === "public" ? similarListings(db, listing.id, locale) : Promise.resolve([]),
     viewer ? isSaved(db, viewer.userId, listing.id) : Promise.resolve(false),
+    // The footer's legal details: the listing's country (SPEC §2.1).
+    loadCompanyLegal(context, listing.countryCode),
   ]);
 
   const headers = new Headers();
@@ -50,6 +53,7 @@ export async function loadListingPage(context: AppLoadContext, request: Request,
       access,
       similar,
       saved,
+      pageLegal,
       canonical: `${context.services.publicOrigin}${listingPath(locale, listing.id, listing.slug)}`,
       styles: { dark: env.MAP_STYLE_URL_DARK, light: env.MAP_STYLE_URL_LIGHT },
       // "Report a problem with this listing" (flag `listing_reports`): public listings that take enquiries only.

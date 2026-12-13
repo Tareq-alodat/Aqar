@@ -1,6 +1,5 @@
 import "dotenv/config";
 import { z } from "zod";
-import type { PartialCompanyLegal } from "../../app/kernel/shared/companyLegal";
 import { APP_ENVS, resolveAppEnv, type AppEnv } from "./appEnv";
 
 /** A base64 string that decodes to exactly 32 bytes (AES-256 key / HMAC key). */
@@ -12,7 +11,7 @@ const key32 = z
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === "" ? undefined : v), schema.optional());
 
-const envSchema = z.object({
+export const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   // Port the Node app listens on (Caddy proxies to it in production).
   PORT: z.coerce.number().int().positive().default(3000),
@@ -69,13 +68,6 @@ const envSchema = z.object({
   REFRESH_TOKEN_SECRET: optional(key32),
   // Public origin of the site: CSRF origin check and Secure cookies (https).
   PUBLIC_BASE_URL: z.url().default("http://localhost:3000"),
-  // Operating company's legal details (footer, invoices). Required in production (server/kernel/launchChecks.ts).
-  COMPANY_LEGAL_NAME_AR: optional(z.string().trim().min(2).max(200)),
-  COMPANY_LEGAL_NAME_EN: optional(z.string().trim().min(2).max(200)),
-  COMPANY_CR_NUMBER: optional(z.string().trim().regex(/^[0-9A-Za-z/-]{1,40}$/, "letters, digits, / or - only")),
-  COMPANY_TAX_NUMBER: optional(z.string().trim().regex(/^[0-9]{5,20}$/, "digits only")),
-  COMPANY_SALES_TAX_REGISTERED: optional(z.enum(["true", "false"])),
-  COMPANY_DLS_LICENSE_NUMBER: optional(z.string().trim().regex(/^[0-9A-Za-z/-]{1,40}$/, "letters, digits, / or - only")),
   // Development only: the "Dev quick login" panel on /:lang/login (one click per seeded @aqar.test user).
   // Never a feature flag. Ignored outside development; the server refuses to start in production when "true".
   DEV_QUICK_LOGIN: optional(z.enum(["true", "false"])),
@@ -212,14 +204,3 @@ export function devQuickLoginWarning(e: Env = env): string | null {
   return "WARNING: DEV_QUICK_LOGIN=true is ignored: PUBLIC_BASE_URL is not a localhost or 127.0.0.1 address. The dev quick login is off and its endpoint is not registered.";
 }
 
-/** The company's legal details that are set (any may be missing outside production). */
-export function companyLegalFromEnv(e: Env = env): PartialCompanyLegal {
-  const out: PartialCompanyLegal = {};
-  if (e.COMPANY_LEGAL_NAME_AR) out.nameAr = e.COMPANY_LEGAL_NAME_AR;
-  if (e.COMPANY_LEGAL_NAME_EN) out.nameEn = e.COMPANY_LEGAL_NAME_EN;
-  if (e.COMPANY_CR_NUMBER) out.commercialRegistrationNumber = e.COMPANY_CR_NUMBER;
-  if (e.COMPANY_TAX_NUMBER) out.taxNumber = e.COMPANY_TAX_NUMBER;
-  if (e.COMPANY_SALES_TAX_REGISTERED) out.salesTaxRegistered = e.COMPANY_SALES_TAX_REGISTERED === "true";
-  if (e.COMPANY_DLS_LICENSE_NUMBER) out.dlsLicenseNumber = e.COMPANY_DLS_LICENSE_NUMBER;
-  return out;
-}

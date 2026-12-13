@@ -1,20 +1,10 @@
-import type { CompanyLegal, PartialCompanyLegal } from "../../app/kernel/shared/companyLegal";
-
 /**
  * Production launch guard (SPEC §20): the server refuses to start in
- * production while the active terms are a draft, any of the company's
- * legal details is missing, or the dev quick login is switched on. Messages name the setting, never a value.
+ * production while the active terms are a draft, any active country's legal
+ * settings are incomplete (`country_legal_settings`, read from the database
+ * since milestone 7g: `activeCountriesLegalProblems`), or the dev quick login
+ * is switched on. Messages name the setting, never a value.
  */
-
-/** Env variable for each legal detail (what the operator must set). */
-export const COMPANY_LEGAL_ENV: Record<keyof CompanyLegal, string> = {
-  nameAr: "COMPANY_LEGAL_NAME_AR",
-  nameEn: "COMPANY_LEGAL_NAME_EN",
-  commercialRegistrationNumber: "COMPANY_CR_NUMBER",
-  taxNumber: "COMPANY_TAX_NUMBER",
-  salesTaxRegistered: "COMPANY_SALES_TAX_REGISTERED",
-  dlsLicenseNumber: "COMPANY_DLS_LICENSE_NUMBER",
-};
 
 export interface LaunchInput {
   termsVersion: string;
@@ -23,7 +13,8 @@ export interface LaunchInput {
    * `isDraftTermsVersion`) in the composition root: the kernel imports no module (docs/architecture/modules.md §3.3).
    */
   termsIsDraft: boolean;
-  company: PartialCompanyLegal;
+  /** Active countries whose legal record is incomplete, with the missing items (`activeCountriesLegalProblems`). */
+  legal: Array<{ code: string; missing: string[] }>;
   /** DEV_QUICK_LOGIN=true in the environment: development only, never in production. */
   devQuickLogin?: boolean;
 }
@@ -34,8 +25,8 @@ export function launchProblems(input: LaunchInput): string[] {
   if (input.termsIsDraft) {
     problems.push(`The active commission terms version (${input.termsVersion}) is a draft; publish the reviewed terms first.`);
   }
-  for (const [key, name] of Object.entries(COMPANY_LEGAL_ENV) as Array<[keyof CompanyLegal, string]>) {
-    if (input.company[key] === undefined) problems.push(`${name} is not set (company legal details are required in production).`);
+  for (const { code, missing } of input.legal) {
+    problems.push(`The legal settings of ${code} (an active country) are incomplete: ${missing.join(", ")}. Complete them on the back office's countries screen.`);
   }
   return problems;
 }

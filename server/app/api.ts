@@ -7,7 +7,8 @@ import type { SubmissionDeps } from "../modules/listings";
 import type { ViewConfig } from "../modules/listings";
 import { apiPasswordGate } from "../kernel";
 import { agentsBackofficeRouter, agentsRouter, type AgentDeps } from "../modules/organizations";
-import { authRouter, type AuthApiDeps } from "../modules/identity";
+import { authRouter, usersAdminRouter, type AuthApiDeps } from "../modules/identity";
+import { adminRouter } from "../kernel";
 import { backofficeRouter, type BackofficeDeps } from "../modules/moderation";
 import { devQuickLoginRouter, type DevQuickLoginDeps } from "../modules/identity";
 import { StorageQuotaError } from "../kernel";
@@ -65,6 +66,12 @@ export function createApiRouter(deps: ApiDeps): Router {
   if (deps.backoffice?.agents) {
     const { db, ipHashSecret, phoneSecrets, agents } = deps.backoffice;
     api.use("/backoffice", agentsBackofficeRouter({ db, ipHashSecret, phoneSecrets, agents }));
+  }
+  // Administration (milestone 7g): countries and the audit browser (kernel), the users screen (identity).
+  if (deps.backoffice) {
+    const { db, ipHashSecret, phoneSecrets } = deps.backoffice;
+    api.use("/backoffice", adminRouter({ db, ipHashSecret }));
+    api.use("/backoffice", usersAdminRouter({ db, ipHashSecret, phoneSecrets }));
   }
   // Listing reports (SPEC §10, flag `listing_reports`): the listings module's part of the back office.
   if (deps.backoffice) api.use("/backoffice", reportsBackofficeRouter({ db: deps.backoffice.db, ipHashSecret: deps.backoffice.ipHashSecret }));

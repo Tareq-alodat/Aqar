@@ -61,13 +61,25 @@ export const AUDIT_ACTIONS = [
   // Listing reports ("Report a problem with this listing", SPEC §10): staff handle or dismiss a report.
   "listing_report_handled",
   "listing_report_dismissed",
+  // Administration (milestone 7g, SPEC §2.1, §9): countries, legal settings, users, contact numbers, address fields.
+  "country_activated",
+  "country_deactivated",
+  "country_legal_settings_changed",
+  "country_tenure_options_changed",
+  "address_fields_changed",
+  "user_suspended",
+  "user_reactivated",
+  "contact_number_created",
+  "contact_number_changed",
   // Development only (DEV_QUICK_LOGIN, SPEC §20): never written in production.
   "dev_quick_login",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export type AuditEntityType = "user" | "listing" | "agent_application" | "company" | "country" | "official_stat" | "listing_report";
-export type StatusEntityType = "listing" | "agent_application" | "official_stat" | "listing_report";
+export type AuditEntityType = "user" | "listing" | "agent_application" | "company" | "country" | "official_stat" | "listing_report" | "contact_number";
+export const AUDIT_ENTITY_TYPES = ["user", "listing", "agent_application", "company", "country", "official_stat", "listing_report", "contact_number"] as const satisfies readonly AuditEntityType[];
+/** `country` and `user` from milestone 7g (activation, suspension); a country's `entity_id` is its ISO 3166 numeric code. */
+export type StatusEntityType = "listing" | "agent_application" | "official_stat" | "listing_report" | "country" | "user";
 
 export type AuditValue = string | number | boolean | null | number[] | string[];
 export type AuditValues = Record<string, AuditValue>;
@@ -99,11 +111,16 @@ export interface AuditEntry {
   after?: AuditValues;
   reason?: string | null;
   ipHash?: string | null;
+  /**
+   * The values are public company details, not personal data (the country's legal settings, SPEC §2.1: "these are
+   * company details"): recorded as they are, even where a key looks personal (a legal name, a licence number).
+   */
+  publicValues?: boolean;
 }
 
 export async function recordAudit(db: Db, entry: AuditEntry): Promise<void> {
-  const before = sanitizeAuditValues(entry.before);
-  const after = sanitizeAuditValues(entry.after);
+  const before = entry.publicValues ? (entry.before ?? null) : sanitizeAuditValues(entry.before);
+  const after = entry.publicValues ? (entry.after ?? null) : sanitizeAuditValues(entry.after);
   await db("audit_log").insert({
     actor_user_id: entry.actorUserId,
     action: entry.action,
@@ -134,4 +151,18 @@ export async function recordStatusChange(db: Db, change: StatusChange): Promise<
     actor_user_id: change.actorUserId,
     reason: change.reason ?? null,
   });
+}
+
+export interface StatusHistoryEntry {
+  from: string | null;
+  to: string;
+  actorUserId: number | null;
+  reason: string | null;
+  at: string;
+}
+
+/** The status history of one entity, newest first (the kernel's reader: modules never query `status_history`). */
+export async function readStatusHistory(db: Db, entityType: StatusEntityType, entityId: number, limit = 20): Promise<StatusHistoryEntry[]> {
+  const rows = await db("status_history").where({ entity_type: entityType, entity_id: entityId }).orderBy("id", "desc").limit(limit).select("from_status", "to_status", "actor_user_id", "reason", "created_at");
+  return rows.map((r) => ({ from: r.from_status as string | null, to: r.to_status as string, actorUserId: r.actor_user_id as number | null, reason: r.reason as string | null, at: (r.created_at as Date).toISOString() }));
 }

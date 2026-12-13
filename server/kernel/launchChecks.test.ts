@@ -1,43 +1,51 @@
 import { describe, expect, it } from "vitest";
-import type { CompanyLegal } from "../../app/kernel/shared/companyLegal";
+import { missingLegalItems } from "../../app/kernel/shared/companyLegal";
 import { COMMISSION_TERMS_VERSION } from "../../app/modules/deals/shared";
-import { companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning, type Env } from "./env";
-import { assertLaunchReady, COMPANY_LEGAL_ENV, launchProblems } from "./launchChecks";
+import { devQuickLoginEnabled, devQuickLoginWarning, envSchema, type Env } from "./env";
+import { assertLaunchReady, launchProblems } from "./launchChecks";
 import { CommissionRateError, listingCommissionRate, validateCommissionRate } from "../modules/deals";
 
-const company: CompanyLegal = {
-  nameAr: "شركة الذكاء العقاري",
-  nameEn: "Aqar Intelligence",
-  commercialRegistrationNumber: "12345",
-  taxNumber: "123456789",
-  salesTaxRegistered: false,
-  dlsLicenseNumber: "RE-778",
-};
+// Every active country's legal record is complete: nothing to report.
+const legal: Array<{ code: string; missing: string[] }> = [];
 
 describe("production launch guard (SPEC §20)", () => {
-  it("passes with reviewed terms and every legal detail (sales tax may be 'not registered')", () => {
-    expect(launchProblems({ termsVersion: COMMISSION_TERMS_VERSION, termsIsDraft: false, company })).toEqual([]);
-    expect(() => assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, termsIsDraft: false, company })).not.toThrow();
+  it("passes with reviewed terms and every active country's legal record complete", () => {
+    expect(launchProblems({ termsVersion: COMMISSION_TERMS_VERSION, termsIsDraft: false, legal })).toEqual([]);
+    expect(() => assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, termsIsDraft: false, legal })).not.toThrow();
   });
 
-  it("refuses draft terms and names each missing setting, never a value", () => {
-    const problems = launchProblems({ termsVersion: "2026-11-draft", termsIsDraft: true, company: { nameAr: company.nameAr, taxNumber: company.taxNumber } });
+  it("refuses draft terms and names each incomplete country and missing item, never a value (milestone 7g: from the database)", () => {
+    const missing = missingLegalItems("JO", { nameAr: "شركة الذكاء العقاري", taxNumber: "123456789", extra: {} });
+    expect(missing).toEqual(["nameEn", "commercialRegistrationNumber", "salesTaxRegistered", "dlsLicenseNumber"]);
+    const problems = launchProblems({ termsVersion: "2026-11-draft", termsIsDraft: true, legal: [{ code: "JO", missing }] });
     expect(problems[0]).toMatch(/draft/);
-    for (const name of ["COMPANY_LEGAL_NAME_EN", "COMPANY_CR_NUMBER", "COMPANY_SALES_TAX_REGISTERED", "COMPANY_DLS_LICENSE_NUMBER"]) {
-      expect(problems.join("\n")).toContain(name);
+    expect(problems[1]).toContain("JO");
+    for (const item of missing) expect(problems[1]).toContain(item);
+    expect(problems.join("\n")).not.toContain("123456789");
+    expect(problems).toHaveLength(2);
+    expect(() => assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, termsIsDraft: false, legal: [{ code: "JO", missing }] })).toThrow(/Refusing to start in production/);
+  });
+
+  it("checks the country's own required items (SPEC §2.1 extra) and accepts 'not registered' for sales tax", () => {
+    const full = { nameAr: "أ", nameEn: "A", commercialRegistrationNumber: "1", taxNumber: "12345", salesTaxRegistered: false, dlsLicenseNumber: "RE-1", extra: {} };
+    expect(missingLegalItems("JO", full)).toEqual([]);
+    expect(missingLegalItems("SA", full)).toEqual(["extra.fal_license_number"]);
+    expect(missingLegalItems("SA", { ...full, extra: { fal_license_number: "123" } })).toEqual([]);
+    expect(missingLegalItems("JO", null)).toHaveLength(6);
+  });
+
+  it("no longer reads the COMPANY_* variables (milestone 7g): they are not part of the env schema", () => {
+    for (const name of ["COMPANY_LEGAL_NAME_AR", "COMPANY_LEGAL_NAME_EN", "COMPANY_CR_NUMBER", "COMPANY_TAX_NUMBER", "COMPANY_SALES_TAX_REGISTERED", "COMPANY_DLS_LICENSE_NUMBER"]) {
+      expect(Object.keys(envSchema.shape)).not.toContain(name);
     }
-    expect(problems.join("\n")).not.toContain(company.taxNumber);
-    expect(problems).toHaveLength(5);
-    expect(() => assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, termsIsDraft: false, company: {} })).toThrow(/Refusing to start in production/);
-    expect(Object.keys(COMPANY_LEGAL_ENV).sort()).toEqual(Object.keys(company).sort());
   });
 
   it("refuses to start in production with the dev quick login switched on (SPEC §20)", () => {
-    expect(launchProblems({ termsVersion: COMMISSION_TERMS_VERSION, termsIsDraft: false, company, devQuickLogin: false })).toEqual([]);
-    const problems = launchProblems({ termsVersion: COMMISSION_TERMS_VERSION, termsIsDraft: false, company, devQuickLogin: true });
+    expect(launchProblems({ termsVersion: COMMISSION_TERMS_VERSION, termsIsDraft: false, legal, devQuickLogin: false })).toEqual([]);
+    const problems = launchProblems({ termsVersion: COMMISSION_TERMS_VERSION, termsIsDraft: false, legal, devQuickLogin: true });
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain("DEV_QUICK_LOGIN");
-    expect(() => assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, termsIsDraft: false, company, devQuickLogin: true })).toThrow(/Refusing to start in production/);
+    expect(() => assertLaunchReady({ termsVersion: COMMISSION_TERMS_VERSION, termsIsDraft: false, legal, devQuickLogin: true })).toThrow(/Refusing to start in production/);
   });
 
   it("enables the dev quick login only outside production AND with DEV_QUICK_LOGIN=true", () => {
@@ -64,19 +72,6 @@ describe("production launch guard (SPEC §20)", () => {
     expect(devQuickLoginWarning({ ...on, DEV_QUICK_LOGIN: "false", PUBLIC_BASE_URL: "https://aqar.example" })).toBeNull();
   });
 
-  it("reads the details from env; the sales-tax status is explicit true/false", () => {
-    const env = {
-      COMPANY_LEGAL_NAME_AR: company.nameAr,
-      COMPANY_LEGAL_NAME_EN: company.nameEn,
-      COMPANY_CR_NUMBER: "12345",
-      COMPANY_TAX_NUMBER: "123456789",
-      COMPANY_SALES_TAX_REGISTERED: "true",
-      COMPANY_DLS_LICENSE_NUMBER: "RE-778",
-    } as Env;
-    expect(companyLegalFromEnv(env)).toEqual({ ...company, salesTaxRegistered: true });
-    expect(companyLegalFromEnv({ ...env, COMPANY_SALES_TAX_REGISTERED: "false" }).salesTaxRegistered).toBe(false);
-    expect(companyLegalFromEnv({ ...env, COMPANY_SALES_TAX_REGISTERED: undefined }).salesTaxRegistered).toBeUndefined();
-  });
 });
 
 describe("commission rate rules (SPEC §19)", () => {

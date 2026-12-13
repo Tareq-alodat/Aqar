@@ -32,6 +32,8 @@ export interface AreaCrumb {
 
 export interface ListingDetail {
   id: number;
+  /** The listing's market (public: it is in the URL of the map); the footer shows that country's legal details. */
+  countryCode: string;
   slug: string | null;
   status: ListingStatus;
   title: string;
@@ -111,6 +113,7 @@ interface DetailRow {
   id: number;
   owner_id: number;
   country_code: string;
+  country_active: boolean;
   admin_area_id: number | null;
   assigned_supervisor_id: number | null;
   slug: string | null;
@@ -214,6 +217,7 @@ export async function getListingDetail(
       "p.id",
       "p.owner_id",
       "p.country_code",
+      "c.is_active as country_active",
       "p.admin_area_id",
       "p.assigned_supervisor_id",
       "p.slug",
@@ -262,7 +266,8 @@ export async function getListingDetail(
   if (!row) return null;
 
   let access: DetailAccess;
-  if (isPublicStatus(row.status)) access = "public";
+  // A deactivated country's listings leave every public output (SPEC §2.1); the owner and staff still preview them.
+  if (isPublicStatus(row.status) && row.country_active) access = "public";
   else if (viewer && (await canPreview(db, viewer, row))) access = "preview";
   else return null;
 
@@ -292,6 +297,7 @@ export async function getListingDetail(
     access,
     listing: {
       id: row.id,
+      countryCode: row.country_code.trim(),
       slug: row.slug,
       status: row.status,
       // Contact details written into listing text are masked in public output, previews included (§8.1).
