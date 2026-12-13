@@ -45,6 +45,7 @@ const draft = (over: Partial<DraftView> = {}): DraftView => ({
     descriptionEn: null,
   },
   intake: EMPTY_INTAKE,
+  assistantFilled: {},
   offersVisibility: "amounts_only",
   images: [{ id: 1, url: "/u/a.webp", thumbnailUrl: "/u/a-thumb.webp", width: 10, height: 10 }],
   floorPlans: [],

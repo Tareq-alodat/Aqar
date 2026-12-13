@@ -17,6 +17,7 @@ export default [
     route("listings/new", "modules/listings/routes/listing-new.tsx"),
     route("listings/:id/edit", "modules/listings/routes/listing-edit.tsx"),
     route("terms/commission", "modules/content/routes/terms-commission.tsx"),
+    route("how-we-order", "modules/content/routes/how-we-order.tsx"),
     route("account/password", "modules/identity/routes/account-password.tsx"),
     route("account/notifications", "kernel/routes/account-notifications.tsx"),
     route("account/agent-application", "modules/organizations/routes/account-agent.tsx"),

@@ -78,3 +78,15 @@ describe("expanding a building is user-triggered only", () => {
     expect(callers).toEqual(["app/modules/search/routes/map.tsx"]);
   });
 });
+
+describe("the price-reduced tag (SPEC §5.7)", () => {
+  it("is one muted line in the card's spare height: never coloured, never a badge or ribbon, and the card keeps its size", () => {
+    const start = card.indexOf("data-price-drop");
+    const tag = card.slice(start, card.indexOf("</p>", start));
+    expect(tag).toContain("text-muted");
+    expect(tag).toContain("truncate");
+    expect(tag).not.toMatch(/text-(?:error|success|primary|accent|type-)|bg-|Badge|ribbon/);
+    // The card's fixed height (CARD_HEIGHT) is unchanged by the tag: no size class of its own (checked above too).
+    expect(tag).not.toMatch(/\b(?:h|min-h)-/);
+  });
+});

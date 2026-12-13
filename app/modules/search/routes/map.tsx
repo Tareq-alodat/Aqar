@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { data, useLoaderData, useNavigate } from "react-router";
-import { Button, Chip, IconButton, MobileNav } from "~/kernel";
+import { data, useLoaderData, useLocation, useNavigate } from "react-router";
+import { Button, Chip, IconButton, MobileNav, useAuth } from "~/kernel";
 import { ListingCard } from "~/modules/listings";
 import { BottomSheet, SHEET_PEEK_PX } from "~/modules/search/components/BottomSheet";
 import { BuildingPreview } from "~/modules/search/components/Building";
@@ -10,6 +10,9 @@ import { LISTING_TYPES } from "~/kernel/shared";
 import { fetchCountryAt } from "~/modules/search/components/api";
 import { AreaChip, AreaPath, EmptyMapCard, JumpTo, MapLegend, MapToolbar, MapToolsMenu, NearUnavailable, Notice, ProgressLine } from "~/modules/search/components/MapChrome";
 import { ResultsList } from "~/modules/search/components/ResultsList";
+import { ClosedPricesPanel, ExpandMapButton, LayersControl, ListTabs, SaveSearchButton, ShowListButton } from "~/modules/search/components/MarketItems";
+import { COUNTRY_TIME_ZONE } from "~/modules/search/components/dayHeaders";
+import { isReady } from "~/modules/search/notYet";
 import { NearMe, SearchBox } from "~/modules/search/components/SearchBar";
 import { countUnits } from "~/modules/search/components/pointsCache";
 import { isBuildingPoint, type AreaSuggestion, type AreaSummary, type ListingCard as Card, type ViewChange } from "~/modules/search/components/types";
@@ -88,6 +91,15 @@ export default function MapPage() {
   const hoveredGroupId = useMapUi((s) => s.hoveredGroupId);
   const selectedGroupId = useMapUi((s) => s.selectedGroupId);
   const seenIds = useMapUi((s) => s.seen);
+  const listCollapsed = useMapUi((s) => s.listCollapsed);
+  const setListCollapsed = useMapUi((s) => s.setListCollapsed);
+  const outlines = useMapUi((s) => s.outlines);
+  const setOutlines = useMapUi((s) => s.setOutlines);
+  const listTab = useMapUi((s) => s.listTab);
+  const setListTab = useMapUi((s) => s.setListTab);
+  const signedIn = useAuth() !== null;
+  const location = useLocation();
+  const loginHref = `/${locale}/login?next=${encodeURIComponent(location.pathname + location.search)}`;
   const drawing = useMapUi((s) => s.drawing);
   const fit = useMapUi((s) => s.fit);
   const filtersOpen = useMapUi((s) => s.filtersOpen);
@@ -313,6 +325,8 @@ export default function MapPage() {
       bathrooms: null,
       areaSqm: null,
       thumbnailUrl: null,
+      publishedAt: null,
+      priceDrop: null,
     };
   }, [selectedId, search.listings.items, search.points.features, t]);
 
@@ -336,6 +350,10 @@ export default function MapPage() {
       onClearAll={onClearAll}
       onSort={onSort}
       onPage={onPage}
+      timeZone={COUNTRY_TIME_ZONE[data.country]}
+      headEnd={<ExpandMapButton onExpand={() => setListCollapsed(true)} />}
+      tabs={<ListTabs tab={listTab} onTab={setListTab} />}
+      replacement={listTab === "closed" && isReady("closedPrices") ? <ClosedPricesPanel summary={null} /> : undefined}
     />
   );
   const areaPath = <AreaPath country={data.country} countryBBox={countryBBox} path={search.path} />;
@@ -376,6 +394,7 @@ export default function MapPage() {
               {areaChip}
             </>
           }
+          end={<SaveSearchButton signedIn={signedIn} loginHref={loginHref} />}
         />
       </div>
 
@@ -408,9 +427,9 @@ export default function MapPage() {
       {/* While the pins or the list load: a 2 px line under the filter bar (never loops). */}
       <ProgressLine active={search.loading} />
 
-      <div className="relative grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[29.25rem_minmax(0,1fr)]">
-        {/* Results on the start side (right in Arabic, left in English). */}
-        <aside className="hidden min-h-0 flex-col border-e border-border bg-background lg:flex">{renderList(<AreaPath country={data.country} countryBBox={countryBBox} path={search.path} plain />)}</aside>
+      <div className={`relative grid min-h-0 flex-1 grid-cols-1 ${listCollapsed ? "" : "lg:grid-cols-[29.25rem_minmax(0,1fr)]"}`}>
+        {/* Results on the start side (right in Arabic, left in English); folded away by the expand-map button. */}
+        <aside className={`hidden min-h-0 flex-col border-e border-border bg-background ${listCollapsed ? "" : "lg:flex"}`}>{renderList(<AreaPath country={data.country} countryBBox={countryBBox} path={search.path} plain />)}</aside>
 
         {/* Pins drawn and the results total, for the dev hydration check (both are public counts). */}
         <div
@@ -448,6 +467,7 @@ export default function MapPage() {
                 onBuildingHover={setHoveredGroup}
                 onDrawFinish={onDrawFinish}
                 onTileError={tilesFailed}
+                outlines={outlines}
               />
             </Suspense>
           ) : (
@@ -458,6 +478,12 @@ export default function MapPage() {
               controls sit behind one menu button (also in the narrow split view, lg–xl), so they do not cover the
               pins; the map is padded below them. */}
           <div ref={overlayRef} className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-col items-start gap-2">
+            {/* The list is folded away (desktop): bring it back. */}
+            {listCollapsed && (
+              <div className="pointer-events-auto hidden lg:block">
+                <ShowListButton onShow={() => setListCollapsed(false)} count={t(search.scope === "country" || search.scope === "near" ? "map.resultsCountSearch" : "map.resultsCount", { count: search.total })} />
+              </div>
+            )}
             <div className="pointer-events-auto flex max-w-full items-start gap-2">
               <div className="md:max-lg:hidden xl:hidden">
                 <MapToolsMenu>
@@ -492,6 +518,11 @@ export default function MapPage() {
             <div className="pointer-events-auto">
               <MapToolbar {...toolbarProps} />
             </div>
+          </div>
+
+          {/* The layers control under the zoom buttons (hidden while it would have one entry, SPEC §5.7). */}
+          <div className="absolute end-3 top-24 z-10">
+            <LayersControl outlines={outlines} onOutlines={setOutlines} />
           </div>
 
           {showEmptyMap && (

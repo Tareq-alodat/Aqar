@@ -16,6 +16,7 @@ import type { Plugin } from "vite";
  *   `.env` values (CI, after the build).
  */
 export const SERVER_ONLY_PACKAGES = [
+  "@anthropic-ai/sdk",
   "@react-router/express",
   "@react-router/node",
   "compression",

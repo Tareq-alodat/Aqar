@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Knex } from "knex";
 import { AMENITY_TAGS, DEFAULT_SUBMISSIONS_PER_DAY, DRAFT_LIMIT, EDITABLE_LISTING_STATUSES, LISTER_ROLES, MAX_PHOTOS, RETURN_FIELDS, type AmenityTag, type CommissionPayerType, type Furnished, type ListingStatus, type ListingType, type OffersVisibility, type RentPeriod, type ReturnField, type Role } from "../../../../app/kernel/shared";
 import { MAX_FLOOR_PLANS, type ImageKind, type PropertyType } from "../../../../app/modules/listings/shared";
-import { detectContacts } from "../../../../app/modules/listings/shared";
+import { assistantFieldApplies, assistantFieldSchema, detectContacts, stillFilled } from "../../../../app/modules/listings/shared";
 import { maskPhone } from "../../../../app/kernel/shared";
 import { buildAddressSchema, type CountryAddressField } from "../../../../app/modules/listings/shared";
 import {
@@ -36,6 +36,8 @@ import {
   type PriceState,
 } from "../../../../app/modules/listings/shared";
 import { listingIntakeEnabled } from "../intakeFlag";
+import { listingAssistantConfig, type AssistantConfig } from "../assistant/config";
+import type { ExtractionProvider } from "../assistant/provider";
 import { COMMISSION_TERMS_VERSION } from "../../../../app/modules/deals/shared";
 import type { Secrets } from "../../../kernel";
 import { allQueries, getCountrySubmissionInfo, isCountryActive } from "../../../kernel";
@@ -112,6 +114,8 @@ export interface SubmissionDeps {
   submissionsPerDay?: number;
   /** Listing intake steps (SPEC §7); default from `LISTING_INTAKE` (on in development). */
   intakeEnabled?: boolean;
+  /** The listing assistant (SPEC §37.3): config (null = off) and provider overrides; default from env. */
+  assistant?: { config?: AssistantConfig | null; provider?: ExtractionProvider };
   now?: () => Date;
 }
 
@@ -235,6 +239,7 @@ export interface DraftRow {
   price_state: PriceState | null;
   registration_fee_exempt: boolean;
   lister_type: ListerType | null;
+  assistant_filled: Record<string, unknown> | null;
   offers_visibility: OffersVisibility;
   slug: string | null;
   updated_at: Date;
@@ -287,6 +292,7 @@ const DRAFT_COLUMNS = [
   "price_state",
   "registration_fee_exempt",
   "lister_type",
+  "assistant_filled",
   "offers_visibility",
   "slug",
   "updated_at",
@@ -327,7 +333,7 @@ export async function listingRow(db: Knex, id: number, lock = false): Promise<Dr
 }
 
 /** Applies one wizard step to a listing row (type, location, details); field problems go to `errors`. */
-export async function applyStep(trx: Knex, row: DraftRow, input: Exclude<SaveStep, { step: "review" | "intake" }>, errors: FieldErrors): Promise<void> {
+export async function applyStep(trx: Knex, row: DraftRow, input: Exclude<SaveStep, { step: "review" | "intake" | "assistant" }>, errors: FieldErrors): Promise<void> {
   if (input.step === "type") await saveType(trx, row, input.data);
   else if (input.step === "location") await saveLocation(trx, row, input.data, errors);
   else await saveDetails(trx, row, input.data, errors);
@@ -411,7 +417,7 @@ function toView(
     intake: Pick<IntakeView, "paymentPlan" | "finishes" | "previousAskingPrice">;
   },
 ): DraftView {
-  return {
+  const view: DraftView = {
     id: row.id,
     status: row.status,
     countryCode: row.country_code,
@@ -463,12 +469,16 @@ function toView(
       listerType: row.lister_type,
       ...extra.intake,
     },
+    assistantFilled: {},
     offersVisibility: row.offers_visibility,
     images: extra.images,
     floorPlans: extra.floorPlans,
     slug: row.slug,
     updatedAt: row.updated_at.toISOString(),
   };
+  // The "assistant filled" marks (SPEC §7, §37.3): only fields that still hold the value the lister confirmed.
+  view.assistantFilled = stillFilled(view, row.assistant_filled);
+  return view;
 }
 
 interface ImageRow {
@@ -702,12 +712,31 @@ export async function saveStep(deps: SubmissionDeps, user: Lister, id: number, i
         if (!(deps.intakeEnabled ?? listingIntakeEnabled())) throw new SubmissionError("invalid_input");
         await saveIntake(trx, row, input.data, fieldErrors);
         break;
+      case "assistant":
+        // While the assistant is off the step does not exist (SPEC §32).
+        if ((deps.assistant?.config === undefined ? listingAssistantConfig() : deps.assistant.config) === null) throw new SubmissionError("invalid_input");
+        await saveAssistantMarks(trx, row, input.data.filled);
+        break;
       case "review":
         if (input.data.offersVisibility) await trx("properties").where({ id }).update({ offers_visibility: input.data.offersVisibility });
         break;
     }
   });
   return { draft: await getDraft(deps.db, user, id), fieldErrors };
+}
+
+/**
+ * The fields the lister confirmed from the listing assistant (SPEC §37.3), with the values confirmed: replaces
+ * the stored map. Keys outside the assistant's catalog or not used by the listing's type are dropped. Only marks;
+ * the values themselves are saved by the details and intake steps, with their checks.
+ */
+async function saveAssistantMarks(trx: Knex, row: DraftRow, filled: Record<string, string | number | boolean>): Promise<void> {
+  const kept: Record<string, string | number | boolean> = {};
+  for (const [key, value] of Object.entries(filled)) {
+    const field = assistantFieldSchema.safeParse(key);
+    if (field.success && assistantFieldApplies(field.data, row.property_type, row.listing_type)) kept[field.data] = value;
+  }
+  await trx("properties").where({ id: row.id }).update({ assistant_filled: JSON.stringify(kept) });
 }
 
 /** Columns of the detail fields, cleared when the type no longer has them (SPEC §4.1). */

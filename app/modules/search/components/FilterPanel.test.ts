@@ -85,6 +85,26 @@ describe("FilterPanel on the primitives", () => {
   });
 });
 
+describe("price per m² and price change in the filters (SPEC §5.7)", () => {
+  it("the sheet has the per-m² range next to the price, and the price-change periods (7, 30, 90 days)", () => {
+    const out = html({ g: "residential" }, "sheet");
+    expect(out).toContain('name="ppm2Min"');
+    expect(out).toContain('name="ppm2Max"');
+    for (const label of ["Last 7 days", "Last 30 days", "Last 90 days"]) expect(pressed(out, label), label).toBe("false");
+    // 30 days is the default period: pc=reduced alone selects it.
+    expect(pressed(html({ pc: "reduced" }, "sheet"), "Last 30 days")).toBe("true");
+    expect(pressed(html({ pc: "reduced", pcDays: 7 }, "sheet"), "Last 7 days")).toBe("true");
+  });
+
+  it("the bar's Price chip shows the per-m² range too; the price change counts under More filters", async () => {
+    const out = html({ ppm2Max: 1200 });
+    expect(out.match(/<button[^>]*aria-expanded="false"[^>]*>.*?<\/button>/g)!.some((c) => c.includes("Price") && c.includes("0–1.2K/m²"))).toBe(true);
+    const { countExtraFilters } = await import("./FilterPanel");
+    expect(countExtraFilters({ pc: "reduced", pcDays: 90 })).toBe(1);
+    expect(countExtraFilters({ ppm2Min: 100 })).toBe(0);
+  });
+});
+
 describe("BottomSheet snap points (SPEC §14.3)", () => {
   it("peek 96 px, half 352 px, full", async () => {
     const { SHEET_HALF_PX, SHEET_PEEK_PX, SNAP_HEIGHT } = await import("./BottomSheet");

@@ -38,6 +38,27 @@ const envSchema = z.object({
   LISTING_INTAKE: optional(z.enum(["true", "false"])),
   /** "Report a problem with this listing" and the supervisors' report queue (SPEC §10, flag `listing_reports`). Unset: on in development, off elsewhere. */
   LISTING_REPORTS: optional(z.enum(["true", "false"])),
+  /**
+   * Listing assistant (SPEC §37.3, listing intake phase 2): free-text extraction in the submit wizard. Unset: on in
+   * development, off elsewhere; becomes a 7f flag later. Off anyway without LLM_API_KEY (SPEC §16, §37).
+   */
+  LISTING_ASSISTANT: optional(z.enum(["true", "false"])),
+  /** The LLM provider's key (SPEC §0 approved exception, §37): no key, no LLM feature, whatever the flags say. */
+  LLM_API_KEY: optional(z.string().trim().min(10).max(400)),
+  /**
+   * `mock`: an offline, rule-based stand-in for the LLM, so the assistant can be tried and tested in development
+   * without a key or network. Honoured only with APP_ENV=development; ignored elsewhere.
+   */
+  LLM_PROVIDER: optional(z.enum(["anthropic", "mock"])),
+  /** A small model (SPEC §37 common rules). */
+  LLM_MODEL: z.string().trim().min(3).max(100).default("claude-haiku-5-5"),
+  /** Monthly LLM spend cap in USD (SPEC §37): reaching it switches the LLM features off until the next month. */
+  LLM_MONTHLY_COST_CAP_USD: z.coerce.number().min(0).max(100_000).default(20),
+  /** The model's prices per million tokens (input, output) in USD, for the cost cap. */
+  LLM_PRICE_INPUT_PER_MTOK: z.coerce.number().min(0).max(1000).default(0.1),
+  LLM_PRICE_OUTPUT_PER_MTOK: z.coerce.number().min(0).max(1000).default(0.5),
+  /** Listing-assistant extractions per lister per rolling 24 h (SPEC §37.3 daily limit). */
+  LISTING_ASSISTANT_DAILY_LIMIT: z.coerce.number().int().min(1).max(1000).default(10),
   /** Listing submissions allowed per user per rolling 24 h (SPEC §7). */
   SUBMISSIONS_PER_DAY: z.coerce.number().int().min(1).max(1000).default(10),
   // Optional at startup so the app can boot without them; services that need them call requireSecrets().

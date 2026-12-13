@@ -1,5 +1,5 @@
 import { data, redirect, type AppLoadContext } from "react-router";
-import { LISTER_ROLES } from "~/kernel/shared";
+import { EDITABLE_LISTING_STATUSES, LISTER_ROLES } from "~/kernel/shared";
 import { DEFAULT_COUNTRY, toCountryCode } from "~/kernel/shared";
 import type { Locale } from "~/kernel/shared";
 import { typeStepSchema, wizardStepSchema, type WizardStep } from "~/modules/listings/schemas/listingForm";
@@ -10,6 +10,7 @@ import { getCountry, getCountrySubmissionInfo } from "../../../server/kernel";
 import { listingCommissionRate } from "../../../server/modules/deals";
 import { getIdentifierScheme } from "../../../server/modules/listings/services/identifierService";
 import { listingIntakeEnabled } from "../../../server/modules/listings/intakeFlag";
+import { assistantStatus } from "../../../server/modules/listings/services/assistantService";
 import {
   createDraft,
   getDraft,
@@ -111,6 +112,8 @@ export async function loadEditListing(context: AppLoadContext, request: Request,
       terms: { version: COMMISSION_TERMS_VERSION, draft: isDraftTermsVersion(COMMISSION_TERMS_VERSION), rate: listingCommissionRate(info) },
       styles: form.styles,
       intake: listingIntakeEnabled(),
+      // The listing assistant (SPEC §37.3): offered only while on and under the monthly cost cap; null hides it.
+      assistant: (EDITABLE_LISTING_STATUSES as readonly string[]).includes(draft.status) ? await assistantStatus({ db: submission.db }, lister) : null,
     },
     { headers: PRIVATE_HEADERS },
   );

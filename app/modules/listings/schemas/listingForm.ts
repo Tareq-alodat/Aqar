@@ -98,6 +98,14 @@ export type DetailsStep = z.infer<typeof detailsStepSchema>;
 /** Step 5 settings saved with the draft (the phone and the terms are only sent with the submit). */
 export const reviewStepSchema = z.object({ offersVisibility: z.enum(OFFERS_VISIBILITIES).optional() }).strict();
 
+/** A value the listing assistant filled, as the field holds it. */
+export const assistantValueSchema = z.union([z.string().max(200), z.number().finite(), z.boolean()]);
+/** PATCH step `assistant` (see `saveStepSchema`). At most one entry per catalog field. */
+export const assistantStepSchema = z
+  .object({ filled: z.record(z.string().max(64), assistantValueSchema).refine((r) => Object.keys(r).length <= 60, { message: "too_many" }) })
+  .strict();
+export type AssistantStepInput = z.infer<typeof assistantStepSchema>;
+
 /** PATCH /api/v1/my/listings/:id */
 export const saveStepSchema = z.discriminatedUnion("step", [
   z.object({ step: z.literal("type"), data: typeStepSchema }).strict(),
@@ -105,6 +113,12 @@ export const saveStepSchema = z.discriminatedUnion("step", [
   z.object({ step: z.literal("details"), data: detailsStepSchema }).strict(),
   /** Listing intake facts (SPEC §7, phase 1): saved only while the listing-intake flag is on. */
   z.object({ step: z.literal("intake"), data: intakeStepSchema }).strict(),
+  /**
+   * The fields the lister confirmed from the listing assistant (SPEC §37.3, intake phase 2), with the confirmed
+   * value: the whole map each time. Saved only while the assistant is on; keys outside its catalog
+   * (`schemas/assistant.ts`) are dropped by the server.
+   */
+  z.object({ step: z.literal("assistant"), data: assistantStepSchema }).strict(),
   z.object({ step: z.literal("review"), data: reviewStepSchema }).strict(),
 ]);
 export type SaveStep = z.infer<typeof saveStepSchema>;
@@ -193,6 +207,11 @@ export interface DraftView {
   };
   /** Listing intake facts (SPEC §7): ownership, area bases, construction, price state, payment plan, finishes. */
   intake: IntakeView;
+  /**
+   * Fields the lister confirmed from the listing assistant (SPEC §37.3) that still hold the confirmed value: the
+   * review step marks them "assistant filled" (SPEC §7). Empty when the assistant was not used.
+   */
+  assistantFilled: Record<string, string | number | boolean>;
   offersVisibility: OffersVisibility;
   images: Array<{ id: number; url: string; thumbnailUrl: string; width: number; height: number }>;
   /** Floor plans (SPEC §4.4): optional, at most 3, never the cover and not counted in the photo limit. */

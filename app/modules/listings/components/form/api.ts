@@ -1,4 +1,5 @@
 import { PHOTO_MAX_EDGE } from "~/kernel/shared";
+import type { AssistantProposal } from "~/modules/listings/schemas/assistant";
 import type { DraftView, MissingField, SaveStep, SubmitInput } from "~/modules/listings/schemas/listingForm";
 
 /** Client for /api/v1/my/listings (submit wizard). Errors carry the API's error code. */
@@ -33,6 +34,10 @@ export const deleteDraft = (id: number) => call<void>("DELETE", `/${id}`);
 export const deleteImage = (id: number, imageId: number) => call<void>("DELETE", `/${id}/images/${imageId}`);
 export const reorderImages = (id: number, ids: number[]) => call<void>("PUT", `/${id}/images/order`, { ids });
 export const submitDraft = (id: number, input: SubmitInput) => call<{ id: number; status: "pending" }>("POST", `/${id}/submit`, input);
+
+/** The listing assistant (SPEC §37.3): suggestions read from a pasted ad; nothing is saved by this call. */
+export const extractFromText = (id: number, text: string) =>
+  call<{ proposals: AssistantProposal[]; dropped: number; remainingToday: number }>("POST", `/${id}/assistant/extract`, { text });
 
 /** Supervisors the lister may choose (name and title only, SPEC §4.2). */
 export interface SupervisorChoice {

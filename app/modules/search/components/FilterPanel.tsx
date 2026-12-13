@@ -3,7 +3,16 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button, Chip, cx, inputClasses, Segmented, selectClasses, shortNumber, TextButton, useLocale, useT } from "~/kernel";
 import { LISTING_TYPES, type ListingType } from "~/kernel/shared";
 import { PROPERTY_GROUPS, typesInGroup } from "~/modules/listings/shared";
-import { AMENITIES, BED_OPTIONS, BEDS_OR_MORE, countFilters, type Amenity, type SearchFilters } from "~/modules/search/schemas/mapSearch";
+import {
+  AMENITIES,
+  BED_OPTIONS,
+  BEDS_OR_MORE,
+  countFilters,
+  PRICE_CHANGE_DAYS,
+  priceChangeDays,
+  type Amenity,
+  type SearchFilters,
+} from "~/modules/search/schemas/mapSearch";
 import type { AreaSummary } from "./types";
 
 interface FilterPanelProps {
@@ -22,6 +31,8 @@ interface FilterPanelProps {
   onDone?(): void;
   /** Bar only: the search box and "near me", at the bar's start. */
   search?: ReactNode;
+  /** Bar only: after "More filters" (UI-2c: "Save this search", hidden until milestone 8). */
+  end?: ReactNode;
 }
 
 const AGE_OPTIONS = [1, 5, 10, 20, 30];
@@ -30,7 +41,7 @@ const TYPE_ICON: Record<ListingType, typeof House> = { sale: House, rent: KeyRou
 
 /** Filters behind "More filters" (counted on its button). */
 export function countExtraFilters(f: SearchFilters): number {
-  return [f.baths, f.minArea ?? f.maxArea, f.amen?.length ? 1 : undefined, f.maxAge, f.area].filter((v) => v !== undefined).length;
+  return [f.baths, f.minArea ?? f.maxArea, f.amen?.length ? 1 : undefined, f.maxAge, f.pc, f.area].filter((v) => v !== undefined).length;
 }
 
 /** Number box applied on blur or Enter (no request per keystroke). */
@@ -116,7 +127,7 @@ export function FilterPopover({ label, value, selected, children, align = "start
 }
 
 /** Filters of SPEC §5.3. Every change goes straight to the URL (and so to the search). */
-export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, layout, onDone, search }: FilterPanelProps) {
+export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, layout, onDone, search, end }: FilterPanelProps) {
   const t = useT();
   const locale = useLocale();
   const [more, setMore] = useState(false);
@@ -177,10 +188,31 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
     </>
   );
   const price = (
-    <Group label={t("filters.price")}>
-      <NumberBox name="minPrice" label={t("filters.minPrice")} value={filters.minPrice} onCommit={(minPrice) => set({ minPrice })} />
-      <span className="text-muted">–</span>
-      <NumberBox name="maxPrice" label={t("filters.maxPrice")} value={filters.maxPrice} onCommit={(maxPrice) => set({ maxPrice })} />
+    <>
+      <Group label={t("filters.price")}>
+        <NumberBox name="minPrice" label={t("filters.minPrice")} value={filters.minPrice} onCommit={(minPrice) => set({ minPrice })} />
+        <span className="text-muted">–</span>
+        <NumberBox name="maxPrice" label={t("filters.maxPrice")} value={filters.maxPrice} onCommit={(maxPrice) => set({ maxPrice })} />
+      </Group>
+      {/* Price per m² (SPEC §5.7): listings without an area drop out only while it is set. */}
+      <Group label={t("filters.ppm2")}>
+        <NumberBox name="ppm2Min" label={t("filters.ppm2Min")} value={filters.ppm2Min} onCommit={(ppm2Min) => set({ ppm2Min })} />
+        <span className="text-muted">–</span>
+        <NumberBox name="ppm2Max" label={t("filters.ppm2Max")} value={filters.ppm2Max} onCommit={(ppm2Max) => set({ ppm2Max })} />
+      </Group>
+    </>
+  );
+  // Price change (SPEC §5.7): asking price lowered by 2 % or more within the period.
+  const priceChange = (
+    <Group label={t("filters.priceChange")}>
+      <Chip selected={!filters.pc} onClick={() => set({ pc: undefined, pcDays: undefined })}>
+        {t("filters.any")}
+      </Chip>
+      {PRICE_CHANGE_DAYS.map((d) => (
+        <Chip key={d} selected={filters.pc === "reduced" && priceChangeDays(filters) === d} onClick={() => set({ pc: "reduced", pcDays: d })}>
+          {t("filters.reducedIn", { count: d })}
+        </Chip>
+      ))}
     </Group>
   );
   const beds = (
@@ -224,6 +256,7 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
           </Chip>
         ))}
       </Group>
+      {priceChange}
       <Group label={t("filters.maxAge")}>
         <select
           id={`${uid}-maxAge`}
@@ -297,6 +330,16 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
         ? `${shortNumber(filters.minPrice!)}+`
         : `${filters.minPrice !== undefined ? shortNumber(filters.minPrice) : "0"}–${shortNumber(filters.maxPrice)}`
       : undefined;
+  const ppm2Value =
+    filters.ppm2Min !== undefined || filters.ppm2Max !== undefined
+      ? t("filters.ppm2Value", {
+          range:
+            filters.ppm2Max === undefined
+              ? `${shortNumber(filters.ppm2Min!)}+`
+              : `${filters.ppm2Min !== undefined ? shortNumber(filters.ppm2Min) : "0"}–${shortNumber(filters.ppm2Max)}`,
+        })
+      : undefined;
+  const priceChipValue = [priceValue, ppm2Value].filter(Boolean).join(" · ") || undefined;
   const bedsValue = filters.beds?.length ? filters.beds.map((b) => (b === BEDS_OR_MORE ? t("filters.bedsOrMore") : String(b))).join(", ") : undefined;
   const groupValue = filters.g ? t(`propertyGroups.${filters.g}`) : undefined;
   const extraCount = countExtraFilters(filters);
@@ -331,7 +374,7 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
             }),
           ]}
         />
-        <FilterPopover label={t("filters.price")} value={priceValue} selected={priceValue !== undefined}>
+        <FilterPopover label={t("filters.price")} value={priceChipValue} selected={priceChipValue !== undefined}>
           {price}
         </FilterPopover>
         <FilterPopover label={t("filters.beds")} value={bedsValue} selected={bedsValue !== undefined}>
@@ -350,6 +393,7 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
             </span>
           )}
         </Button>
+        {end}
       </div>
       {more && (
         <div id={moreId} className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-3 border-t border-border pt-3">
