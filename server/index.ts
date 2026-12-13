@@ -1,7 +1,7 @@
 import { createServer } from "./app/createServer";
 import { getDb } from "./kernel";
 import { COMMISSION_TERMS_VERSION, isDraftTermsVersion } from "../app/modules/deals/shared";
-import { appEnv, companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning, env, isProduction, requireAuthSecrets, requireSecrets, stagingConfig } from "./kernel";
+import { appEnv, companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning, env, isProduction, requireAuthSecrets, requireSecrets, stagingConfig, stagingRequiresAccess } from "./kernel";
 import { assertLaunchReady, assertStagingReady, productionEnvProblems } from "./kernel";
 import { startAvailabilityScheduler } from "./modules/moderation";
 import { activeSuperAdminIds } from "./modules/identity";
@@ -30,8 +30,14 @@ if (appEnv === "staging") {
     host: env.STAGING_HOST,
     accessTeamDomain: env.CF_ACCESS_TEAM_DOMAIN,
     accessAud: env.CF_ACCESS_AUD,
+    requireAccess: stagingRequiresAccess(),
     raw: process.env,
   });
+  if (!stagingRequiresAccess()) {
+    console.warn(
+      "WARNING: STAGING_REQUIRE_ACCESS=false: Cloudflare Access is off. The whole staging host, the quick login (super_admin included) and the demo back office are open to anyone with the link.",
+    );
+  }
 }
 
 console.log(isProduction ? `Starting (${appEnv})` : "Starting development server");

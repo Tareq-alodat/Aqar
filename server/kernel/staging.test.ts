@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { normalizePhone } from "../../app/kernel/shared/phone";
 import { demoPhonesOnlyActive, isDemoPhone, setDemoPhonesOnly } from "../../app/kernel/shared/phoneDemo";
 import { resolveAppEnv } from "./appEnv";
-import { devQuickLoginEnabled, stagingConfig, type Env } from "./env";
+import { devQuickLoginEnabled, stagingConfig, stagingRequiresAccess, type Env } from "./env";
 import { stagingProblems } from "./launchChecks";
 import { stagingCaller } from "../modules/identity";
 import { StorageQuotaError, UploadQuota, withQuota } from "./services/uploadQuota";
@@ -49,6 +49,26 @@ describe("APP_ENV", () => {
     expect(stagingConfig({ ...e, APP_ENV: "production" })).toBeNull();
     expect(stagingConfig({ ...e, CF_ACCESS_AUD: undefined })).toBeNull();
   });
+
+  it("STAGING_REQUIRE_ACCESS: only an explicit false drops the Access settings", () => {
+    const e = {
+      NODE_ENV: "production",
+      APP_ENV: "staging",
+      STAGING_HOST: "staging.example.test",
+      STAGING_ADMIN_EMAILS: [],
+      CF_ACCESS_TEAM_DOMAIN: "team.cloudflareaccess.com",
+      CF_ACCESS_AUD: "a".repeat(64),
+    } as unknown as Env;
+    expect(stagingRequiresAccess(e)).toBe(true);
+    expect(stagingRequiresAccess({ ...e, STAGING_REQUIRE_ACCESS: "true" })).toBe(true);
+    expect(stagingConfig({ ...e, STAGING_REQUIRE_ACCESS: "true" })?.access).toEqual({ teamDomain: "team.cloudflareaccess.com", aud: "a".repeat(64) });
+    const off = { ...e, STAGING_REQUIRE_ACCESS: "false", CF_ACCESS_TEAM_DOMAIN: undefined, CF_ACCESS_AUD: undefined } as Env;
+    expect(stagingRequiresAccess(off)).toBe(false);
+    expect(stagingConfig(off)).toMatchObject({ host: "staging.example.test", access: null });
+    // Set Access values are ignored when Access is off; the host is still required.
+    expect(stagingConfig({ ...e, STAGING_REQUIRE_ACCESS: "false" })?.access).toBeNull();
+    expect(stagingConfig({ ...off, STAGING_HOST: undefined })).toBeNull();
+  });
 });
 
 describe("staging start-up checks", () => {
@@ -72,6 +92,16 @@ describe("staging start-up checks", () => {
     for (const s of ["NODE_ENV=production", "CF_ACCESS_AUD", "PUBLIC_BASE_URL", "EMAIL_PROVIDER_API_KEY", "WHATSAPP_ACCESS_TOKEN"]) expect(problems).toContain(s);
     expect(problems).not.toContain("secret-value");
   });
+  it("with requireAccess false, no Access settings are needed but the host and base URL still are", () => {
+    const noAccess = { ...ok, accessTeamDomain: undefined, accessAud: undefined };
+    expect(stagingProblems({ ...noAccess, requireAccess: false })).toEqual([]);
+    // Omitted or true: today's behaviour.
+    expect(stagingProblems(noAccess).join("\n")).toMatch(/CF_ACCESS_TEAM_DOMAIN[\s\S]*CF_ACCESS_AUD/);
+    expect(stagingProblems({ ...noAccess, requireAccess: true })).toHaveLength(2);
+    const problems = stagingProblems({ ...noAccess, requireAccess: false, host: undefined }).join("\n");
+    expect(problems).toContain("STAGING_HOST");
+    expect(stagingProblems({ ...noAccess, requireAccess: false, publicBaseUrl: "https://aqar.example" }).join("\n")).toContain("PUBLIC_BASE_URL");
+  });
 });
 
 describe("staging quick-login caller", () => {
@@ -83,6 +113,16 @@ describe("staging quick-login caller", () => {
   it("allows the super_admin only for the listed emails, case-insensitively", () => {
     expect(stagingCaller(staging, "Staging.Example.Test", { email: "T.Admin@Example.test" })).toEqual({ allowSuperAdmin: true, accessEmail: "t.admin@example.test" });
     expect(stagingCaller(staging, "staging.example.test", { email: "friend@example.test" })).toEqual({ allowSuperAdmin: false, accessEmail: "friend@example.test" });
+  });
+  it("requireAccess true behaves like the default", () => {
+    const required = { ...staging, requireAccess: true };
+    expect(stagingCaller(required, "staging.example.test", null)).toBeNull();
+    expect(stagingCaller(required, "staging.example.test", { email: "friend@example.test" })).toEqual({ allowSuperAdmin: false, accessEmail: "friend@example.test" });
+  });
+  it("with Access not required: every account for anyone on the staging host, marked as such", () => {
+    const open = { ...staging, requireAccess: false };
+    expect(stagingCaller(open, "Staging.Example.Test", undefined)).toEqual({ allowSuperAdmin: true, accessEmail: null, accessDisabled: true });
+    expect(stagingCaller(open, "other.example.test", undefined)).toBeNull();
   });
 });
 

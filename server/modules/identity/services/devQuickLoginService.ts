@@ -81,6 +81,8 @@ export interface QuickLoginCaller {
   allowSuperAdmin: boolean;
   /** The verified Cloudflare Access email (staging), recorded in the audit entry. */
   accessEmail?: string | null;
+  /** Staging with STAGING_REQUIRE_ACCESS=false: nobody verified; the audit entry says so. */
+  accessDisabled?: boolean;
 }
 
 export const DEVELOPMENT_CALLER: QuickLoginCaller = { allowSuperAdmin: true };
@@ -125,7 +127,8 @@ export async function quickLogin(
     entityId: userId,
     ipHash: hashIp(meta.ip, deps.ipHashSecret),
     // Staging only: who used the demo account (the verified Cloudflare Access email; a tester, not a buyer or lister).
-    reason: caller.accessEmail ? `Cloudflare Access: ${caller.accessEmail}` : null,
+    // With Access off, the entry says it was an open-access login rather than a verified tester.
+    reason: caller.accessEmail ? `Cloudflare Access: ${caller.accessEmail}` : caller.accessDisabled ? "Cloudflare Access: disabled" : null,
   });
   return { ok: true, issued: result.issued, session: result.session };
 }
@@ -134,14 +137,20 @@ export async function quickLogin(
 export interface QuickLoginStaging {
   host: string;
   adminEmails: readonly string[];
+  /** False only when STAGING_REQUIRE_ACCESS=false; omitted means Access is required. */
+  requireAccess?: boolean;
 }
 
 /**
  * The caller on staging, or null when the quick login must not work for this request: another host, or no
  * verified Cloudflare Access identity. The super_admin only for STAGING_ADMIN_EMAILS (case-insensitive).
+ * With STAGING_REQUIRE_ACCESS=false (`requireAccess: false`) the host is the only check: anyone who reaches it
+ * may use every demo account, super_admin included, and the audit entry records "Cloudflare Access: disabled".
  */
 export function stagingCaller(staging: QuickLoginStaging, hostname: string, access: { email: string } | undefined | null): QuickLoginCaller | null {
-  if (hostname.toLowerCase() !== staging.host || !access?.email) return null;
+  if (hostname.toLowerCase() !== staging.host) return null;
+  if (staging.requireAccess === false) return { allowSuperAdmin: true, accessEmail: null, accessDisabled: true };
+  if (!access?.email) return null;
   const email = access.email.toLowerCase();
   return { allowSuperAdmin: staging.adminEmails.includes(email), accessEmail: email };
 }
