@@ -150,12 +150,19 @@ export const capacitySchema = z.object({
 
 // ── Moderation (SPEC §4.2, §9) ──────────────────────────────────────────────
 
-/** GET /backoffice/listings: which queue, an assignee filter (super_admin) and the page. */
-export const queueQuerySchema = z.object({
-  queue: z.enum(["mine", "all", "unassigned"]).optional(),
-  supervisor: z.preprocess(emptyToNull, idSchema.nullable()).optional(),
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
-});
+/**
+ * GET /backoffice/listings: which queue, an assignee filter (super_admin) and the page.
+ * `status`: `pending` (the moderation queue, default) or `open` (every open listing assigned to me:
+ * a personal workload view, so only with `queue=mine` and no supervisor filter).
+ */
+export const queueQuerySchema = z
+  .object({
+    queue: z.enum(["mine", "all", "unassigned"]).optional(),
+    status: z.enum(["pending", "open"]).default("pending"),
+    supervisor: z.preprocess(emptyToNull, idSchema.nullable()).optional(),
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+  })
+  .refine((v) => v.status === "pending" || (v.queue === "mine" && !v.supervisor), { path: ["status"], message: "invalid_input" });
 
 const decisionReasonSchema = z
   .string({ error: "reason_required" })

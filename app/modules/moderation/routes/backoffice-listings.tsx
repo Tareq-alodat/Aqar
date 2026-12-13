@@ -1,6 +1,6 @@
 import { Check, ImageOff } from "lucide-react";
 import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
-import { Flag, Waiting } from "~/modules/moderation/components/moderation";
+import { Flag, StatusBadge, Waiting } from "~/modules/moderation/components/moderation";
 import { Button, buttonClasses, chipClasses, Notice, SelectField } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { bulkApproveSchema, queueQuerySchema } from "~/modules/moderation/schemas/backoffice";
@@ -17,6 +17,7 @@ export function headers() {
 /**
  * Moderation queues (SPEC §9): pending listings assigned to me; the super_admin also sees
  * all pending listings, the unassigned queue and a filter by supervisor. Oldest first.
+ * `?queue=mine&status=open`: every open listing assigned to me (my workload), newest-updated first.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const staff = await requireStaff(context, request);
@@ -27,7 +28,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   if (q.data.queue === "unassigned" && staff.role !== "super_admin") throw data(null, { status: 403, headers: BACKOFFICE_HEADERS });
   const supervisorId = staff.role === "super_admin" ? (q.data.supervisor ?? null) : null;
   const [result, counts, supervisors] = await Promise.all([
-    listQueue(db, staff, { queue: q.data.queue, supervisorId, page: q.data.page }),
+    listQueue(db, staff, { queue: q.data.queue, status: q.data.status, supervisorId, page: q.data.page }),
     queueCounts(db, staff),
     staff.role === "super_admin"
       ? (db("users as u").join("supervisor_profiles as sp", "sp.user_id", "u.id").orderBy("u.name").select("u.id", "u.name") as Promise<Array<{ id: number; name: string }>>)
@@ -55,8 +56,10 @@ export default function ListingsQueue() {
   const { role, result, counts, supervisors, supervisorId } = useLoaderData<typeof loader>();
   const bulk = useActionData<typeof action>();
   const navigation = useNavigation();
+  // My open listings: a workload view, not a queue to clear (no waiting time, review flags or bulk approve).
+  const openView = result.status === "open";
   // Bulk approve where the actor decides: their own queue, or any queue for the super_admin.
-  const canBulk = result.items.length > 0 && (role === "super_admin" || result.queue === "mine");
+  const canBulk = !openView && result.items.length > 0 && (role === "super_admin" || result.queue === "mine");
   const base = `/${locale}/backoffice/listings`;
   const tabs: Array<{ queue: Queue; label: string; count: number | null }> =
     role === "super_admin"
@@ -72,6 +75,7 @@ export default function ListingsQueue() {
   const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
   const pageLink = (page: number) => {
     const sp = new URLSearchParams({ queue: result.queue, page: String(page) });
+    if (openView) sp.set("status", "open");
     if (supervisorId) sp.set("supervisor", String(supervisorId));
     return `${base}?${sp}`;
   };
@@ -79,13 +83,13 @@ export default function ListingsQueue() {
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-bold">{t("moderation.queue.heading")}</h1>
-        <p className="mt-1 text-sm text-muted">{t("moderation.queue.intro")}</p>
+        <h1 className="text-2xl font-bold">{t(openView ? "moderation.queue.open.heading" : "moderation.queue.heading")}</h1>
+        <p className="mt-1 text-sm text-muted">{t(openView ? "moderation.queue.open.intro" : "moderation.queue.intro")}</p>
       </div>
 
       <nav aria-label={t("moderation.queue.tabsLabel")} className="flex flex-wrap gap-2">
         {tabs.map((tab) => {
-          const active = tab.queue === result.queue;
+          const active = !openView && tab.queue === result.queue;
           return (
             <Link
               key={tab.queue}
@@ -148,7 +152,7 @@ export default function ListingsQueue() {
       )}
 
       {result.items.length === 0 ? (
-        <p className="rounded-2xl border border-border bg-card p-6 text-center text-muted">{t("moderation.queue.empty")}</p>
+        <p className="rounded-2xl border border-border bg-card p-6 text-center text-muted">{t(openView ? "moderation.queue.open.empty" : "moderation.queue.empty")}</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {result.items.map((item) => {
@@ -181,7 +185,10 @@ export default function ListingsQueue() {
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                      <h2 className="min-w-0 font-semibold">{title}</h2>
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <h2 className="min-w-0 font-semibold">{title}</h2>
+                        {openView && <StatusBadge status={item.status} />}
+                      </div>
                       <span className="font-semibold tabular-nums text-foreground">
                         {item.price === null ? t("listing.types.exchange") : <bdi>{formatPrice(item.price, item.currency, item.currencyDecimals, locale)}</bdi>}
                       </span>
@@ -196,29 +203,35 @@ export default function ListingsQueue() {
                         <span className="text-muted"> · {item.assignee ? t("moderation.queue.assignee", { name: item.assignee.name }) : t("moderation.queue.unassigned")}</span>
                       )}
                     </p>
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <span className="text-muted">
-                        {t("moderation.queue.submittedAt", { date: new Date(item.submittedAt).toLocaleDateString(locale === "ar" ? "ar-u-nu-latn" : "en") })} ·{" "}
-                        <Waiting hours={item.waitingHours} />
-                      </span>
-                      {item.overdue && <Flag icon="overdue">{t("moderation.queue.overdue")}</Flag>}
-                      {item.resubmitted && (
-                        <Flag icon="resubmitted" tone="info">
-                          {t("moderation.queue.resubmitted")}
-                        </Flag>
-                      )}
-                      {item.needsLocationReview && <Flag icon="location">{t("moderation.queue.locationFlag")}</Flag>}
-                      {item.contactDetails && <Flag icon="contact">{t("moderation.queue.contactFlag")}</Flag>}
-                      {item.needsTypeReview && <Flag icon="type">{t("moderation.flags.typeReview")}</Flag>}
-                      {item.duplicateIdentifier && <Flag icon="identifier">{t("moderation.flags.duplicateIdentifier")}</Flag>}
-                      {item.dlsWarning && <Flag icon="identifier">{t("moderation.flags.dlsWarning")}</Flag>}
-                      {item.needsDlsNumbers && (
-                        <Flag icon="identifier" tone="info">
-                          {t("moderation.flags.needsDlsNumbers")}
-                        </Flag>
-                      )}
-                      {item.licenseState && <Flag icon="license">{t(`agents.license.queueFlag.${item.licenseState}`)}</Flag>}
-                    </div>
+                    {openView ? (
+                      <p className="text-xs text-muted">
+                        {t("moderation.queue.open.updatedAt", { date: new Date(item.updatedAt).toLocaleDateString(locale === "ar" ? "ar-u-nu-latn" : "en") })}
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <span className="text-muted">
+                          {t("moderation.queue.submittedAt", { date: new Date(item.submittedAt).toLocaleDateString(locale === "ar" ? "ar-u-nu-latn" : "en") })} ·{" "}
+                          <Waiting hours={item.waitingHours} />
+                        </span>
+                        {item.overdue && <Flag icon="overdue">{t("moderation.queue.overdue")}</Flag>}
+                        {item.resubmitted && (
+                          <Flag icon="resubmitted" tone="info">
+                            {t("moderation.queue.resubmitted")}
+                          </Flag>
+                        )}
+                        {item.needsLocationReview && <Flag icon="location">{t("moderation.queue.locationFlag")}</Flag>}
+                        {item.contactDetails && <Flag icon="contact">{t("moderation.queue.contactFlag")}</Flag>}
+                        {item.needsTypeReview && <Flag icon="type">{t("moderation.flags.typeReview")}</Flag>}
+                        {item.duplicateIdentifier && <Flag icon="identifier">{t("moderation.flags.duplicateIdentifier")}</Flag>}
+                        {item.dlsWarning && <Flag icon="identifier">{t("moderation.flags.dlsWarning")}</Flag>}
+                        {item.needsDlsNumbers && (
+                          <Flag icon="identifier" tone="info">
+                            {t("moderation.flags.needsDlsNumbers")}
+                          </Flag>
+                        )}
+                        {item.licenseState && <Flag icon="license">{t(`agents.license.queueFlag.${item.licenseState}`)}</Flag>}
+                      </div>
+                    )}
                   </div>
                 </Link>
               </li>

@@ -289,7 +289,7 @@ export function backofficeRouter(deps: BackofficeDeps): Router {
     handle(async (req, res) => {
       const q = queueQuerySchema.safeParse(req.query);
       if (!q.success) return void invalid(res, q.error);
-      res.json(await listQueue(db, actor(res), { queue: q.data.queue, supervisorId: q.data.supervisor ?? null, page: q.data.page }));
+      res.json(await listQueue(db, actor(res), { queue: q.data.queue, status: q.data.status, supervisorId: q.data.supervisor ?? null, page: q.data.page }));
     }),
   );
 

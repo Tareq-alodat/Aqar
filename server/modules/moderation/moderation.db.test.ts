@@ -175,6 +175,33 @@ describe("queues (SPEC §9)", () => {
     expect(all.some((i) => i.overdue)).toBe(true);
     expect(all.some((i) => i.contactDetails)).toBe(true);
   });
+
+  it("status=open: every open listing assigned to me, newest-updated first; mine only", async () => {
+    const res = await bo(cookies.amman).queue("?queue=mine&status=open");
+    expect(res.status).toBe(200);
+    expect(res.headers["cache-control"]).toBe("private, no-store");
+    expect(res.body).toMatchObject({ queue: "mine", status: "open" });
+    const items = res.body.items as Array<{ id: number; status: string; updatedAt: string; assignee: { id: number } | null }>;
+    const open = await db("properties").where({ assigned_supervisor_id: ids.amman }).whereIn("status", ["pending", "returned", "published", "reserved"]).pluck("status");
+    expect(res.body.total).toBe(open.length);
+    // More than the pending queue: the seed assigns published listings to sup.amman too.
+    expect(open.some((s: string) => s !== "pending")).toBe(true);
+    for (const item of items) {
+      expect(["pending", "returned", "published", "reserved"]).toContain(item.status);
+      expect(item.assignee?.id).toBe(ids.amman);
+    }
+    const times = items.map((i) => i.updatedAt);
+    expect([...times].sort().reverse()).toEqual(times);
+    // The pending queue is unchanged by default and says so.
+    expect((await bo(cookies.amman).queue("?queue=mine")).body.status).toBe("pending");
+
+    // A personal workload view, not a moderation queue: other queues, a supervisor filter or no queue → 400.
+    for (const q of ["?queue=all&status=open", "?status=open", "?queue=unassigned&status=open", "?queue=mine&status=sold"]) {
+      expect((await bo(cookies.amman).queue(q)).status, q).toBe(400);
+    }
+    expect((await bo(cookies.admin).queue(`?queue=mine&status=open&supervisor=${ids.amman}`)).status).toBe(400);
+    expect((await bo(cookies.admin).queue("?queue=mine&status=open")).status).toBe(200);
+  });
 });
 
 describe("review view", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { issueCodes, reassignSchema, scopesSchema, supervisorActiveSchema, supervisorCreateSchema } from "./backoffice";
+import { issueCodes, queueQuerySchema, reassignSchema, scopesSchema, supervisorActiveSchema, supervisorCreateSchema } from "./backoffice";
 
 describe("back-office schemas", () => {
   it("normalizes the supervisor's work mobile to E.164 for the chosen country", () => {
@@ -25,5 +25,13 @@ describe("back-office schemas", () => {
     expect(scopesSchema.parse({ areaIds: ["5", 3, 5] }).areaIds).toEqual([3, 5]);
     expect(scopesSchema.safeParse({ areaIds: Array.from({ length: 501 }, (_, i) => i + 1) }).success).toBe(false);
     expect(scopesSchema.safeParse({ areaIds: ["x"] }).success).toBe(false);
+  });
+
+  it("queue query: status defaults to pending; status=open only with queue=mine and no supervisor filter", () => {
+    expect(queueQuerySchema.parse({}).status).toBe("pending");
+    expect(queueQuerySchema.parse({ queue: "mine", status: "open" })).toMatchObject({ queue: "mine", status: "open" });
+    for (const q of [{ status: "open" }, { queue: "all", status: "open" }, { queue: "unassigned", status: "open" }, { queue: "mine", status: "open", supervisor: "4" }, { queue: "mine", status: "sold" }]) {
+      expect(queueQuerySchema.safeParse(q).success, JSON.stringify(q)).toBe(false);
+    }
   });
 });

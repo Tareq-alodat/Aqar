@@ -1,5 +1,5 @@
 import type { Knex } from "knex";
-import { RETURN_FIELD_KEYS, type ListingStatus, type ListingType, type RentPeriod, type ReturnField, type Role } from "../../../../app/kernel/shared";
+import { OPEN_LISTING_STATUSES, RETURN_FIELD_KEYS, type ListingStatus, type ListingType, type RentPeriod, type ReturnField, type Role } from "../../../../app/kernel/shared";
 import { type PropertyType } from "../../../../app/modules/listings/shared";
 import { detectContacts, type ContactKind } from "../../../../app/modules/listings/shared";
 import type { AddressVisibility } from "../../../../app/kernel/shared";
@@ -42,7 +42,8 @@ export type ModerationErrorCode =
   | "confirm_location"
   | "confirm_contact_details"
   | "confirm_license"
-  | "type_conflict";
+  | "type_conflict"
+  | "invalid_input";
 
 export class ModerationError extends Error {
   constructor(readonly code: ModerationErrorCode) {
@@ -52,6 +53,9 @@ export class ModerationError extends Error {
 
 export const QUEUES = ["mine", "all", "unassigned"] as const;
 export type Queue = (typeof QUEUES)[number];
+/** `pending`: the moderation queue; `open`: the actor's own workload (every open listing assigned to them, `mine` only). */
+export const QUEUE_STATUSES = ["pending", "open"] as const;
+export type QueueStatus = (typeof QUEUE_STATUSES)[number];
 
 const isStaff = (role: Role) => role === "super_admin" || role === "supervisor";
 
@@ -78,6 +82,8 @@ export interface QueueItem {
   titleAr: string | null;
   titleEn: string | null;
   propertyType: PropertyType;
+  status: ListingStatus;
+  updatedAt: string;
   /** Migrated or guessed type/zoning the reviewer should check (SPEC §4.1). */
   needsTypeReview: boolean;
   /** Identifier flags (SPEC §2.4, milestone 7d): another listing has the same identifier; a DLS check disagrees; DLS numbers missing. */
@@ -106,6 +112,7 @@ export interface QueueItem {
 
 export interface QueueResult {
   queue: Queue;
+  status: QueueStatus;
   items: QueueItem[];
   total: number;
   page: number;
@@ -124,21 +131,27 @@ const SUBMITTED_AT = `COALESCE(p.review_started_at, (SELECT max(h.created_at) FR
  * - `all`: every pending listing the actor may see (the super_admin: all; a supervisor: their scope);
  * - `unassigned`: the super_admin's queue (`assigned_supervisor_id IS NULL`), super_admin only.
  * `supervisorId` filters by assignee (super_admin only).
+ * `status: "open"` (with `mine` only) lists every open listing assigned to the actor instead
+ * (OPEN_LISTING_STATUSES), most recently updated first: a workload view, not a queue to clear.
  */
 export async function listQueue(
   db: Db,
   actor: Actor,
-  opts: { queue?: Queue; supervisorId?: number | null; page?: number; now?: Date } = {},
+  opts: { queue?: Queue; status?: QueueStatus; supervisorId?: number | null; page?: number; now?: Date } = {},
 ): Promise<QueueResult> {
   if (!isStaff(actor.role)) throw new ModerationError("forbidden");
   const queue: Queue = opts.queue ?? (actor.role === "super_admin" ? "all" : "mine");
   if (queue === "unassigned" && actor.role !== "super_admin") throw new ModerationError("forbidden");
   if (opts.supervisorId && actor.role !== "super_admin") throw new ModerationError("forbidden");
+  const status: QueueStatus = opts.status ?? "pending";
+  if (status === "open" && (queue !== "mine" || opts.supervisorId)) throw new ModerationError("invalid_input");
   const page = Math.max(1, opts.page ?? 1);
   const now = opts.now ?? new Date();
 
   const base = () => {
-    const q = whereListingInScope(db("properties as p").where("p.status", "pending"), actor);
+    const q = whereListingInScope(db("properties as p"), actor);
+    if (status === "open") q.whereIn("p.status", [...OPEN_LISTING_STATUSES]);
+    else q.where("p.status", "pending");
     if (queue === "mine") q.where("p.assigned_supervisor_id", actor.id);
     if (queue === "unassigned") q.whereNull("p.assigned_supervisor_id");
     if (opts.supervisorId) q.where("p.assigned_supervisor_id", opts.supervisorId);
@@ -157,6 +170,8 @@ export async function listQueue(
         "p.description_ar",
         "p.description_en",
         "p.property_type",
+        "p.status",
+        "p.updated_at",
         "p.needs_type_review",
         db.raw(`${DUPLICATE_IDENTIFIER_SQL} AS duplicate_identifier`),
         db.raw(`${DLS_WARNING_SQL} AS dls_warning`),
@@ -180,8 +195,10 @@ export async function listQueue(
         db.raw(`EXISTS (SELECT 1 FROM status_history h WHERE h.entity_type = 'listing' AND h.entity_id = p.id AND h.from_status = 'returned') AS resubmitted`),
         db.raw("(SELECT i.thumbnail_url FROM property_images i WHERE i.property_id = p.id AND i.kind = 'photo' ORDER BY i.order_index LIMIT 1) AS thumbnail_url"),
       )
-      .orderBy("submitted_at", "asc")
-      .orderBy("p.id", "asc")
+      .modify((q) => {
+        if (status === "open") q.orderBy("p.updated_at", "desc").orderBy("p.id", "desc");
+        else q.orderBy("submitted_at", "asc").orderBy("p.id", "asc");
+      })
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE),
     base().count({ n: "*" }).first(),
@@ -207,6 +224,8 @@ export async function listQueue(
       titleAr: r.title_ar as string | null,
       titleEn: r.title_en as string | null,
       propertyType: r.property_type as PropertyType,
+      status: r.status as ListingStatus,
+      updatedAt: new Date(r.updated_at as string | Date).toISOString(),
       needsTypeReview: Boolean(r.needs_type_review),
       duplicateIdentifier: Boolean(r.duplicate_identifier),
       dlsWarning: Boolean(r.dls_warning),
@@ -231,7 +250,7 @@ export async function listQueue(
       licenseState,
     } satisfies QueueItem;
   });
-  return { queue, items, total: Number(total?.n ?? 0), page, pageSize: PAGE_SIZE };
+  return { queue, status, items, total: Number(total?.n ?? 0), page, pageSize: PAGE_SIZE };
 }
 
 /** Pending counts for the back-office navigation and home. */

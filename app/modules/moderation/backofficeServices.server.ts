@@ -22,6 +22,7 @@ export {
   returnListing,
   viewListerPhone,
   type Queue,
+  type QueueStatus,
 } from "../../../server/modules/moderation/services/moderationService";
 export {
   createSupervisor,

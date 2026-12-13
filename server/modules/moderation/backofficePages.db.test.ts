@@ -74,6 +74,10 @@ describe("back-office pages", () => {
     const home = await get("/ar/backoffice", sup);
     expect(home.status).toBe(200);
     expect(home.text).toContain("إعلانات قيد المراجعة مسندة إليّ");
+    // Every figure links to its list.
+    for (const href of ["/ar/backoffice/listings?queue=mine", "/ar/backoffice/listings?queue=mine&amp;status=open", "/ar/backoffice/agents?queue=mine"]) {
+      expect(home.text, href).toContain(`href="${href}"`);
+    }
     expect(home.text).not.toContain('href="/ar/backoffice/supervisors"');
     expect((await get("/ar/backoffice/supervisors", sup)).status).toBe(403);
     // A deactivated supervisor (fresh login) is refused.
@@ -187,6 +191,32 @@ describe("moderation pages (milestone 7b)", () => {
     expect(all.text).toContain("All pending");
     expectNamedControls(all.text, "queue en");
     expect((await get("/en/backoffice/listings?queue=unassigned", admin)).status).toBe(200);
+
+    // The overview's figures link to their lists.
+    const home = await get("/en/backoffice", admin);
+    for (const href of ["listings?queue=all", "listings?queue=unassigned", "supervisors", "agents?queue=all", "agents?queue=unassigned"]) {
+      expect(home.text, href).toContain(`href="/en/backoffice/${href}"`);
+    }
+  });
+
+  it("my open listings: status badges, no bulk approve or waiting time; only with queue=mine", async () => {
+    const sup = await login("sup.amman@aqar.test");
+    const supId = (await db("users").where({ email: "sup.amman@aqar.test" }).first("id")).id;
+    const open = await db("properties").where({ assigned_supervisor_id: supId }).whereIn("status", ["pending", "returned", "published", "reserved"]).orderBy("updated_at", "desc").orderBy("id", "desc").select("id", "status");
+    for (const lang of ["en", "ar"] as const) {
+      const page = await get(`/${lang}/backoffice/listings?queue=mine&status=open`, sup);
+      expect(page.status).toBe(200);
+      expect(page.headers["cache-control"]).toBe("private, no-store");
+      expect(page.text).toContain(lang === "en" ? "My open listings" : "إعلاناتي المفتوحة");
+      for (const { id } of open.slice(0, 20)) expect(page.text).toContain(`href="/${lang}/backoffice/listings/${id}"`);
+      expect(page.text).not.toContain('name="ids"');
+      expectNamedControls(page.text, `open ${lang}`);
+    }
+    const en = await get("/en/backoffice/listings?queue=mine&status=open", sup);
+    if (open.some((l: { status: string }) => l.status === "published")) expect(en.text).toContain(">Published<");
+    expect(en.text).not.toMatch(/waiting \d/);
+    expect((await get("/en/backoffice/listings?queue=all&status=open", sup)).status).toBe(400);
+    expect((await get("/en/backoffice/listings?status=open", sup)).status).toBe(400);
   });
 
   it("review page: the true pin and highlighted contact details for staff in scope; 404 outside the scope", async () => {
