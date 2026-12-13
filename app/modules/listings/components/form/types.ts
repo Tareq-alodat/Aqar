@@ -50,6 +50,8 @@ export interface WizardData {
   /** `rate`: the commission rate the listing is submitted with (fraction, e.g. 0.01). */
   terms: { version: string; draft: boolean; rate: number };
   styles: { dark: string; light: string };
+  /** The listing-intake steps (SPEC §7, phase 1) are on for this deployment. */
+  intake: boolean;
 }
 
 /** Shared control styles: the UI-1a primitives' classes (theme tokens only). */

@@ -3,7 +3,7 @@ import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "r
 import { HighlightedText, StatusBadge, Warning } from "~/modules/moderation/components/moderation";
 import { joinList } from "~/kernel";
 import { backofficeErrorText, Button, buttonClasses, Card, Chip, Notice, PrimaryButton, SelectField, TextAreaField } from "~/kernel";
-import { FeatureGrid } from "~/modules/listings";
+import { FeatureGrid, IntakeSummary, intakeStated } from "~/modules/listings";
 import { Gallery } from "~/modules/listings";
 import { useTheme } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
@@ -281,6 +281,15 @@ export default function ListingReview() {
               }}
             />
           </div>
+
+          {/* Listing intake facts (SPEC §7, phase 1): what the lister stated about ownership, price terms, payment plan and fit-out. */}
+          {intakeStated(l.intake) && (
+            <Card title={t("wizard.intake.reviewHeading")}>
+              <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                <IntakeSummary intake={l.intake} currency={r.currency} decimals={r.currencyDecimals} row={(k, v) => <Row k={k} v={v} />} />
+              </dl>
+            </Card>
+          )}
 
           <Card title={t("moderation.review.location")}>
             <p className="mb-2 text-sm">{l.location.areaPath.map((a) => lang(a.nameAr, a.nameEn)).join(" › ") || t("moderation.review.noArea")}</p>

@@ -46,7 +46,7 @@ export class StaffEditError extends Error {
 export interface StaffSaveInput {
   /** The listing's `updatedAt` the editor started from: a newer save by someone else is a conflict (409). */
   expectedUpdatedAt: string;
-  steps: Array<Exclude<SaveStep, { step: "review" }>>;
+  steps: Array<Exclude<SaveStep, { step: "review" | "intake" }>>;
 }
 
 interface ScopedRow {

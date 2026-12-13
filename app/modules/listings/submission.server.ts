@@ -9,6 +9,7 @@ import { getAreaTree, getCountryAddressFields } from "../../../server/modules/ge
 import { getCountry, getCountrySubmissionInfo } from "../../../server/kernel";
 import { listingCommissionRate } from "../../../server/modules/deals";
 import { getIdentifierScheme } from "../../../server/modules/listings/services/identifierService";
+import { listingIntakeEnabled } from "../../../server/modules/listings/intakeFlag";
 import {
   createDraft,
   getDraft,
@@ -109,6 +110,7 @@ export async function loadEditListing(context: AppLoadContext, request: Request,
       // The rate the listing will be submitted with (no agreements yet: the country default), shown before submitting (SPEC §19).
       terms: { version: COMMISSION_TERMS_VERSION, draft: isDraftTermsVersion(COMMISSION_TERMS_VERSION), rate: listingCommissionRate(info) },
       styles: form.styles,
+      intake: listingIntakeEnabled(),
     },
     { headers: PRIVATE_HEADERS },
   );
