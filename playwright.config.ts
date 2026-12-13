@@ -42,6 +42,8 @@ export default defineConfig({
       UPLOAD_DIR: path.join(tmpdir(), "aqar-e2e-uploads"),
       PRIVATE_UPLOAD_DIR: path.join(tmpdir(), "aqar-e2e-private"),
       SEED_PHOTOS: "placeholder",
+      // The listing-intake steps (SPEC §7): on, as in development, so the journeys walk all eight steps.
+      LISTING_INTAKE: "true",
     },
   },
 });

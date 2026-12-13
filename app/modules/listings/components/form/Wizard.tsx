@@ -1,10 +1,13 @@
+import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate, useRevalidator, useSearchParams } from "react-router";
-import { Button, useLocale, useT, TextButton } from "~/kernel";
+import { Button, Notice, useLocale, useT, TextButton } from "~/kernel";
 import { listingPath } from "~/modules/listings/listingUrl";
 import { EDITABLE_LISTING_STATUSES, RETURN_FIELDS } from "~/kernel/shared";
-import { missingForSubmit, WIZARD_STEPS, wizardStepSchema, type DraftView, type WizardStep } from "~/modules/listings/schemas/listingForm";
+import { INTAKE_STEPS, intakeStepIssues, type IntakeCheckInput, type IntakeIssues, type IntakeStepInput, type IntakeView } from "~/modules/listings/schemas/intake";
+import { missingForSubmit, WIZARD_STEPS, wizardStepSchema, wizardSteps, type DraftView, type MissingField, type WizardStep } from "~/modules/listings/schemas/listingForm";
 import { deleteDraft } from "./api";
 import { StepDetails } from "./StepDetails";
+import { SpecsIntake, StepFinishes, StepOwnership, StepPayment } from "./StepIntake";
 import { StepLocation } from "./StepLocation";
 import { StepPhotos } from "./StepPhotos";
 import { StepReview } from "./StepReview";
@@ -12,9 +15,38 @@ import { TypeChoices } from "./StepType";
 import { card, primaryButton, secondaryButton, type WizardData } from "./types";
 import { useDraftSaver, type SaveStatus } from "./useDraftSaver";
 
+/** Which wizard step shows an intake field (server errors and missing fields name the field). */
+const INTAKE_FIELD_STEP: Record<string, WizardStep> = {
+  areaBasis: "details",
+  landAreaBasis: "details",
+  constructionStatus: "details",
+  expectedDeliveryDate: "details",
+  ownershipStatus: "ownership",
+  sharedFraction: "ownership",
+  sharedFractionNumerator: "ownership",
+  sharedFractionDenominator: "ownership",
+  sharedCoOwnersCount: "ownership",
+  priceState: "ownership",
+  registrationFeeExempt: "ownership",
+  listerType: "ownership",
+  paymentPlan: "payment",
+};
+const intakeFieldStep = (field: string): WizardStep => INTAKE_FIELD_STEP[field.split(".")[0]!] ?? "finishes";
+
+const checkInputOf = (d: DraftView): IntakeCheckInput => ({
+  propertyType: d.propertyType,
+  listingType: d.listingType,
+  price: d.details.price,
+  areaSqm: d.details.areaSqm,
+  landAreaSqm: d.details.landAreaSqm,
+  intake: d.intake,
+});
+
 /**
- * Submit wizard (SPEC §7): five steps, the current one in the URL (`?step=`),
- * autosaved as the lister types. Drafts can be left at any point and resumed.
+ * Submit wizard (SPEC §7): the steps in the URL (`?step=`), autosaved as the lister types. Drafts can be left at
+ * any point and resumed. With the listing-intake flag on (phase 1) it has eight steps: type, location & parcel,
+ * details, ownership & price, payment plan, finishes, photos, review; each step's values are checked with Zod
+ * before the lister moves on (going back is always allowed).
  */
 export function Wizard({ data }: { data: WizardData }) {
   const t = useT();
@@ -22,14 +54,65 @@ export function Wizard({ data }: { data: WizardData }) {
   const navigate = useNavigate();
   const revalidator = useRevalidator();
   const [params, setParams] = useSearchParams();
-  const step = wizardStepSchema.safeParse(params.get("step")).data ?? data.step;
+  const steps = wizardSteps(data.intake);
+  const asked = wizardStepSchema.safeParse(params.get("step")).data ?? data.step;
+  const step: WizardStep = steps.includes(asked) ? asked : asked === "ownership" || asked === "payment" || asked === "finishes" ? "details" : "type";
   const saver = useDraftSaver(data.draft);
   const { draft } = saver;
-  const missing = missingForSubmit(draft, data.requirements);
-  const index = WIZARD_STEPS.indexOf(step);
+  const decimals = data.country.currencyDecimals;
+  // With the intake steps on, the price is asked on the ownership & price step.
+  const uiStep = useCallback((s: WizardStep, field: string): WizardStep => (data.intake && s === "details" && field === "price" ? "ownership" : s), [data.intake]);
+  const missing: MissingField[] = missingForSubmit(draft, data.requirements).map((m) => ({ ...m, step: uiStep(m.step, m.field) }));
+  const index = steps.indexOf(step);
+
+  // Live values for the step checks: what the lister typed, ahead of the autosave. Reset from the saved draft
+  // when the type or listing type changes (the server clears facts the new type cannot have).
+  const typeKey = `${draft.propertyType}/${draft.listingType}`;
+  const [live, setLive] = useState<IntakeCheckInput>(() => checkInputOf(data.draft));
+  const [liveKey, setLiveKey] = useState(typeKey);
+  if (liveKey !== typeKey) {
+    setLiveKey(typeKey);
+    setLive(checkInputOf(draft));
+  }
+  const checked: IntakeCheckInput = { ...live, intake: { ...live.intake, previousAskingPrice: draft.intake.previousAskingPrice } };
+
+  // Typed values that are not numbers (kept in the step, not saved), per step.
+  const [invalid, setInvalid] = useState<Partial<Record<WizardStep, boolean>>>({});
+  const validity = useMemo(
+    () => Object.fromEntries(WIZARD_STEPS.map((s) => [s, (v: boolean) => setInvalid((p) => (Boolean(p[s]) === v ? p : { ...p, [s]: v }))])) as Record<WizardStep, (v: boolean) => void>,
+    [],
+  );
+  // Steps the lister tried to leave with problems: their Zod issues are shown from then on.
+  const [attempted, setAttempted] = useState<Partial<Record<WizardStep, boolean>>>({});
+  const [blockedStep, setBlockedStep] = useState<WizardStep | null>(null);
+
+  const zodIssues = (s: WizardStep): IntakeIssues => (data.intake && (s === "details" || (INTAKE_STEPS as readonly string[]).includes(s)) ? intakeStepIssues(s as "details", checked, decimals) : {});
+  const serverIssues = (s: WizardStep, all = saver.fieldErrors): IntakeIssues => {
+    const out: IntakeIssues = {};
+    if (s === "type" || s === "location" || s === "details") Object.assign(out, all[s]);
+    for (const [k, v] of Object.entries(all.intake ?? {})) if (intakeFieldStep(k) === s) out[k] = v;
+    return out;
+  };
+  const shownIssues = (s: WizardStep): IntakeIssues => ({ ...serverIssues(s), ...(attempted[s] ? zodIssues(s) : {}) });
+
+  const setIntake = (patch: Partial<IntakeView>, save: IntakeStepInput, now = false) => {
+    setLive((l) => ({ ...l, intake: { ...l.intake, ...patch } }));
+    if (Object.keys(save).length) saver.schedule("intake", save, now);
+  };
 
   const go = async (next: WizardStep) => {
     await saver.flush();
+    // Moving on: the current step must pass its checks (Zod on its values, nothing refused by the server,
+    // no typed value that is not a number). Going back never is blocked.
+    if (steps.indexOf(next) > index) {
+      const problems = invalid[step] || Object.keys(zodIssues(step)).length > 0 || Object.keys(serverIssues(step, saver.latestErrors())).length > 0;
+      if (problems) {
+        setAttempted((a) => ({ ...a, [step]: true }));
+        setBlockedStep(step);
+        return;
+      }
+    }
+    setBlockedStep(null);
     setParams({ step: next }, { preventScrollReset: false });
     window.scrollTo({ top: 0 });
   };
@@ -44,14 +127,24 @@ export function Wizard({ data }: { data: WizardData }) {
   if (!(EDITABLE_LISTING_STATUSES as readonly string[]).includes(data.draft.status)) return <Submitted draft={data.draft} />;
   const returned = data.returned;
   // Steps holding a field the reviewer asked to change.
-  const flaggedSteps = new Set<WizardStep>(returned?.fields.map((f) => RETURN_FIELDS[f]) ?? []);
+  const flaggedSteps = new Set<WizardStep>(returned?.fields.map((f) => uiStep(RETURN_FIELDS[f], f)) ?? []);
+
+  const intakeProps = (s: WizardStep) => ({
+    draft,
+    live: checked,
+    issues: shownIssues(s),
+    currency: data.country.currency,
+    decimals,
+    onIntake: setIntake,
+    onValidity: validity[s],
+  });
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">{t(returned ? "wizard.returned.title" : "wizard.editTitle")}</h1>
-          <p className="text-sm text-muted">{t("wizard.stepOf", { n: index + 1, total: WIZARD_STEPS.length })}</p>
+          <p className="text-sm text-muted">{t("wizard.stepOf", { n: index + 1, total: steps.length })}</p>
         </div>
         <div className="flex items-center gap-3">
           <SaveIndicator status={saver.status} />
@@ -73,7 +166,7 @@ export function Wizard({ data }: { data: WizardData }) {
           <ul className="mt-1 flex flex-wrap gap-2">
             {returned.fields.map((f) => (
               <li key={f}>
-                <Button variant="secondary" size="sm" pill onClick={() => void go(RETURN_FIELDS[f])}>
+                <Button variant="secondary" size="sm" pill onClick={() => void go(uiStep(RETURN_FIELDS[f], f))}>
                   {t(`moderation.fields.${f}`)}
                 </Button>
               </li>
@@ -84,8 +177,8 @@ export function Wizard({ data }: { data: WizardData }) {
       )}
 
       <nav aria-label={t("wizard.stepsLabel")}>
-        <ol className="grid grid-cols-5 gap-1.5">
-          {WIZARD_STEPS.map((s, i) => {
+        <ol className={`grid gap-1.5 ${steps.length > 5 ? "grid-cols-4 sm:grid-cols-8" : "grid-cols-5"}`}>
+          {steps.map((s, i) => {
             const done = s !== "review" && !missing.some((m) => m.step === s);
             const current = s === step;
             return (
@@ -105,7 +198,8 @@ export function Wizard({ data }: { data: WizardData }) {
                   >
                     {done ? "✓" : i + 1}
                   </span>
-                  <span className="truncate">{t(`wizard.steps.${s}`)}</span>
+                  {/* Eight steps: long names wrap to two lines instead of being cut. */}
+                  <span className={`w-full text-center ${steps.length > 5 ? "line-clamp-2 leading-tight" : "truncate"}`}>{t(`wizard.steps.${s}`)}</span>
                   {flaggedSteps.has(s) && <span className="sr-only">{t("wizard.returned.stepFlag")}</span>}
                   {flaggedSteps.has(s) && <span aria-hidden="true" className="size-1.5 rounded-full bg-error" />}
                 </button>
@@ -123,21 +217,43 @@ export function Wizard({ data }: { data: WizardData }) {
       )}
       {step === "location" && <StepLocation data={data} draft={draft} errors={saver.fieldErrors.location ?? {}} onSave={(v, now) => saver.schedule("location", v, now)} />}
       {step === "details" && (
-        <StepDetails
-          key={draft.propertyType}
-          draft={draft}
-          currency={data.country.currency}
-          decimals={data.country.currencyDecimals}
-          errors={saver.fieldErrors.details ?? {}}
-          onSave={(v) => saver.schedule("details", v)}
+        <>
+          <StepDetails
+            key={draft.propertyType}
+            draft={draft}
+            currency={data.country.currency}
+            decimals={decimals}
+            errors={saver.fieldErrors.details ?? {}}
+            showPrice={!data.intake}
+            showFurnished={!data.intake}
+            onValidity={validity.details}
+            onSave={(v) => {
+              if (v.areaSqm !== undefined || v.landAreaSqm !== undefined) setLive((l) => ({ ...l, ...(v.areaSqm !== undefined ? { areaSqm: v.areaSqm } : {}), ...(v.landAreaSqm !== undefined ? { landAreaSqm: v.landAreaSqm } : {}) }));
+              saver.schedule("details", v);
+            }}
+          />
+          {data.intake && <SpecsIntake key={typeKey} {...intakeProps("details")} />}
+        </>
+      )}
+      {step === "ownership" && (
+        <StepOwnership
+          key={typeKey}
+          {...intakeProps("ownership")}
+          onPrice={(price) => {
+            setLive((l) => ({ ...l, price }));
+            saver.schedule("details", { price });
+          }}
         />
       )}
+      {step === "payment" && <StepPayment key={typeKey} {...intakeProps("payment")} />}
+      {step === "finishes" && <StepFinishes key={typeKey} {...intakeProps("finishes")} onFurnished={(furnished) => saver.schedule("details", { furnished }, true)} />}
       {step === "photos" && <StepPhotos draft={draft} onImages={(images) => saver.setDraft((d) => ({ ...d, images }))} />}
       {step === "review" && (
         <StepReview
           data={data}
           draft={draft}
           missing={missing}
+          intake={data.intake}
           onGo={(s) => void go(s)}
           onOffers={(v) => saver.schedule("review", { offersVisibility: v }, true)}
           beforeSubmit={saver.flush}
@@ -145,17 +261,17 @@ export function Wizard({ data }: { data: WizardData }) {
         />
       )}
 
+      {blockedStep === step && <Notice tone="error">{t("wizard.stepBlocked")}</Notice>}
+
       <div className="flex justify-between gap-3">
         {index > 0 ? (
-          <Button variant="secondary" onClick={() => void go(WIZARD_STEPS[index - 1]!)}>
+          <Button variant="secondary" onClick={() => void go(steps[index - 1]!)}>
             {t("wizard.back")}
           </Button>
         ) : (
           <span />
         )}
-        {index < WIZARD_STEPS.length - 1 && (
-          <Button onClick={() => void go(WIZARD_STEPS[index + 1]!)}>{t("wizard.next")}</Button>
-        )}
+        {index < steps.length - 1 && <Button onClick={() => void go(steps[index + 1]!)}>{t("wizard.next")}</Button>}
       </div>
     </div>
   );

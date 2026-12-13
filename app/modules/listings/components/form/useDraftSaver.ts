@@ -20,6 +20,8 @@ export function useDraftSaver(initial: DraftView) {
   const [draft, setDraft] = useState(initial);
   const [status, setStatus] = useState<SaveStatus>("idle");
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<StepName, FieldErrors>>>({});
+  // The latest field errors, readable right after `flush()` (state is only seen on the next render).
+  const errorsRef = useRef<Partial<Record<StepName, FieldErrors>>>({});
   const pending = useRef(new Map<StepName, SaveStep>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const running = useRef<Promise<void> | null>(null);
@@ -41,7 +43,8 @@ export function useDraftSaver(initial: DraftView) {
           for (const input of batch) {
             const res = await saveDraftStep(id, input);
             setDraft(res.draft);
-            setFieldErrors((prev) => ({ ...prev, [input.step]: res.fieldErrors }));
+            errorsRef.current = { ...errorsRef.current, [input.step]: res.fieldErrors };
+            setFieldErrors(errorsRef.current);
           }
         } catch (error) {
           failed = true;
@@ -110,5 +113,7 @@ export function useDraftSaver(initial: DraftView) {
     [],
   );
 
-  return { draft, setDraft, status, fieldErrors, schedule, flush };
+  const latestErrors = useCallback(() => errorsRef.current, []);
+
+  return { draft, setDraft, status, fieldErrors, latestErrors, schedule, flush };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { RETURN_FIELD_KEYS, RETURN_FIELDS } from "../../../../app/kernel/shared/constants";
 import { approveSchema, rejectSchema, returnSchema } from "../../../../app/modules/moderation/shared";
-import { WIZARD_STEPS, type DraftView } from "../../../../app/modules/listings/shared";
+import { EMPTY_INTAKE, WIZARD_STEPS, type DraftView } from "../../../../app/modules/listings/shared";
 import { contactFindings, fieldFingerprints } from "../../listings";
 
 /** Milestone 7b: return fields, fingerprints for "requested fields changed", contact findings, decision input. */
@@ -39,6 +39,7 @@ const view = (): DraftView => ({
     descriptionAr: "وصف",
     descriptionEn: null,
   },
+  intake: EMPTY_INTAKE,
   offersVisibility: "amounts_only",
   images: [
     { id: 10, url: "/a.webp", thumbnailUrl: "/a-t.webp", width: 1, height: 1 },

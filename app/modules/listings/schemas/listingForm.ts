@@ -13,6 +13,7 @@ import {
   type DetailField,
   type LandZoning,
 } from "../propertyTypes";
+import { INTAKE_STEPS, intakeStepIssues, intakeStepSchema, type IntakeView } from "./intake";
 
 /**
  * Submit wizard (SPEC §7): one schema per step, shared by the page and
@@ -20,9 +21,17 @@ import {
  * is still needed before a draft can be submitted.
  */
 
-export const WIZARD_STEPS = ["type", "location", "details", "photos", "review"] as const;
+export const WIZARD_STEPS = ["type", "location", "details", "ownership", "payment", "finishes", "photos", "review"] as const;
 export type WizardStep = (typeof WIZARD_STEPS)[number];
 export const wizardStepSchema = z.enum(WIZARD_STEPS);
+
+/**
+ * The steps the wizard shows: the intake steps (ownership & price, payment plan, finishes; SPEC §7) only while
+ * the listing-intake flag is on. With it off the price stays on the details step, as before.
+ */
+export function wizardSteps(intake: boolean): readonly WizardStep[] {
+  return intake ? WIZARD_STEPS : WIZARD_STEPS.filter((s) => !(INTAKE_STEPS as readonly string[]).includes(s));
+}
 
 const count = (max: number) => z.number().int().min(0).max(max);
 const optionalText = (max: number) => z.string().trim().max(max).nullable().optional();
@@ -94,6 +103,8 @@ export const saveStepSchema = z.discriminatedUnion("step", [
   z.object({ step: z.literal("type"), data: typeStepSchema }).strict(),
   z.object({ step: z.literal("location"), data: locationStepSchema }).strict(),
   z.object({ step: z.literal("details"), data: detailsStepSchema }).strict(),
+  /** Listing intake facts (SPEC §7, phase 1): saved only while the listing-intake flag is on. */
+  z.object({ step: z.literal("intake"), data: intakeStepSchema }).strict(),
   z.object({ step: z.literal("review"), data: reviewStepSchema }).strict(),
 ]);
 export type SaveStep = z.infer<typeof saveStepSchema>;
@@ -180,6 +191,8 @@ export interface DraftView {
     descriptionAr: string | null;
     descriptionEn: string | null;
   };
+  /** Listing intake facts (SPEC §7): ownership, area bases, construction, price state, payment plan, finishes. */
+  intake: IntakeView;
   offersVisibility: OffersVisibility;
   images: Array<{ id: number; url: string; thumbnailUrl: string; width: number; height: number }>;
   slug: string | null;
@@ -241,6 +254,17 @@ export function missingForSubmit(d: DraftView, req: SubmitRequirements): Missing
   if (d.propertyType === "land" && !d.details.landZoning) missing.push({ step: "details", field: "landZoning" });
   if (!typeConfig(d.propertyType).listingTypes.includes(d.listingType)) missing.push({ step: "type", field: "listingType" });
   if (d.rentPeriod && !allowedRentPeriods(d.propertyType, d.details.furnished).includes(d.rentPeriod)) missing.push({ step: "type", field: "rentPeriod" });
+  // Intake facts (SPEC §7): the same Zod checks the wizard runs before each step. Optional facts stay optional;
+  // what is stated must be complete (a shared ownership's fraction and co-owners, a payment plan's parts) and
+  // consistent (`reduced` needs a lower price than in the price history). Currency decimals are refused at save.
+  const check = { propertyType: d.propertyType, listingType: d.listingType, price: d.details.price, areaSqm: d.details.areaSqm, landAreaSqm: d.details.landAreaSqm, intake: d.intake };
+  // One line per fact: a payment plan's or the fit-out's parts are listed as the block.
+  for (const step of ["details", ...INTAKE_STEPS] as const) {
+    for (const key of Object.keys(intakeStepIssues(step, check, 6))) {
+      const field = step === "finishes" ? "finishes" : key.split(".")[0]!;
+      if (field !== "price" && !missing.some((m) => m.field === field)) missing.push({ step, field });
+    }
+  }
   return missing;
 }
 
