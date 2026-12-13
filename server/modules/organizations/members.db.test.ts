@@ -127,7 +127,7 @@ describe("the Organization members screen (SPEC §3.1, §9)", () => {
       after: { user_id: ids.owner1, role_before: "owner" },
     });
     expect(await db("status_history").where({ entity_type: "organization_member", entity_id: res.body.membershipId }).first("from_status", "to_status", "actor_user_id")).toEqual({ from_status: null, to_status: "active", actor_user_id: ids.amman });
-    expect(await db("notifications").where({ user_id: ids.owner1, kind: "org_member_added" }).first("entity_type", "entity_id")).toEqual({ entity_type: "organization", entity_id: dar });
+    expect(await db("notifications").where({ user_id: ids.owner1, kind: "org_member_added" }).first("entity_type", "entity_id")).toEqual({ entity_type: "organization", entity_id: String(dar) });
   });
 
   it("refuses: one active membership, staff and suspended accounts, a broker's second member, a member twice", async () => {
