@@ -2,6 +2,8 @@
  * Class helpers of the UI-1 primitives (SPEC §14.2, §14.3, §14.11). Only theme tokens (`--aqar-*` through the
  * Tailwind theme) and logical utilities: no hex values, no left/right, no ad-hoc pixel spacing.
  */
+import type { ListingStatus } from "~/kernel/shared/constants";
+
 export const cx = (...parts: Array<string | false | null | undefined>): string => parts.filter(Boolean).join(" ");
 
 /** The focus ring every interactive primitive shows (WCAG 1.4.11: `ring` reaches 3:1). */
@@ -77,6 +79,21 @@ export const STATUS_DOT: Record<StatusTone, string> = {
   error: "bg-error",
   primary: "bg-primary",
 };
+/** The calm status pill (§14.10 UI-4): outline on the surface colour, ink text; the dot alone carries the tone. */
+/** Listing status → its dot tone in the back office (UI-4): calm, and only the dot is coloured. */
+export const LISTING_STATUS_TONE: Record<ListingStatus, StatusTone> = {
+  draft: "neutral",
+  pending: "warning",
+  published: "success",
+  rejected: "error",
+  returned: "primary",
+  reserved: "neutral",
+  sold: "neutral",
+  rented: "neutral",
+  archived: "neutral",
+};
+export const STATUS_PILL =
+  "inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-surface px-2.5 text-xs font-semibold text-foreground";
 
 export type InputSize = "md" | "sm" | "pill" | "area";
 const INPUT_SIZE: Record<InputSize, string> = {

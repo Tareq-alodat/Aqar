@@ -919,6 +919,7 @@
     "title": "لوحة الإدارة",
     "link": "لوحة الإدارة",
     "navLabel": "لوحة الإدارة",
+    "density": { "label": "كثافة الصفوف", "default": "صفوف عادية", "compact": "صفوف مضغوطة" },
     "nav": {
       "home": "نظرة عامة",
       "listings": "مراجعة الإعلانات",
@@ -1207,6 +1208,22 @@
         "many": "بالانتظار منذ {count} يومًا",
         "other": "بالانتظار منذ {count} يوم"
       },
+      "waitingHoursShort": {
+        "zero": "أقل من ساعة",
+        "one": "ساعة",
+        "two": "ساعتان",
+        "few": "{count} ساعات",
+        "many": "{count} ساعة",
+        "other": "{count} ساعة"
+      },
+      "waitingDaysShort": {
+        "zero": "أقل من يوم",
+        "one": "يوم",
+        "two": "يومان",
+        "few": "{count} أيام",
+        "many": "{count} يومًا",
+        "other": "{count} يوم"
+      },
       "overdue": "متأخر",
       "resubmitted": "أُعيد إرساله",
       "locationFlag": "تحقق من الموقع",
@@ -1215,6 +1232,21 @@
       "prev": "السابق",
       "next": "التالي",
       "pageOf": "صفحة {page} من {pages}",
+      "unassignedShort": "غير مسند",
+      "columns": {
+        "select": "تحديد",
+        "ref": "#",
+        "listing": "الإعلان",
+        "type": "النوع",
+        "area": "المنطقة",
+        "price": "السعر",
+        "submitter": "المعلن",
+        "supervisor": "المشرف",
+        "waiting": "الانتظار",
+        "updated": "آخر تحديث",
+        "flags": "تنبيهات",
+        "status": "الحالة"
+      },
       "open": {
         "heading": "إعلاناتي المفتوحة",
         "intro": "كل الإعلانات المفتوحة المسندة إليك (بانتظار المراجعة أو المعادة للتعديل أو المنشورة أو المحجوزة)، الأحدث تحديثًا أولًا.",
@@ -1258,6 +1290,7 @@
       "verified": "موثّق",
       "history": "السجل",
       "historyEmpty": "لا يوجد سجل بعد.",
+      "historyColumns": { "when": "الوقت", "by": "بواسطة", "change": "التغيير" },
       "system": "تلقائي",
       "people": "الأطراف",
       "submitter": "المعلِن",
@@ -2042,7 +2075,17 @@
     "dismiss": "رفض البلاغ",
     "cancel": "إلغاء",
     "resolve": "معالجة البلاغ",
-    "failed": "تعذّر الحفظ. حاول مجدداً."
+    "failed": "تعذّر الحفظ. حاول مجدداً.",
+    "columns": {
+      "listing": "الإعلان",
+      "listingStatus": "حالة الإعلان",
+      "reason": "السبب",
+      "note": "ملاحظة المبلّغ",
+      "reporter": "المبلّغ",
+      "reported": "تاريخ البلاغ",
+      "action": "إجراء",
+      "outcome": { "handled": "عولج", "dismissed": "رُفض" }
+    }
   },
   "listingAssistant": {
     "heading": "مساعد الإعلان",

@@ -867,6 +867,7 @@
     "title": "Back office",
     "link": "Back office",
     "navLabel": "Back office",
+    "density": { "label": "Row density", "default": "Standard rows", "compact": "Compact rows" },
     "nav": {
       "home": "Overview",
       "listings": "Listing review",
@@ -1125,6 +1126,14 @@
         "one": "waiting 1 day",
         "other": "waiting {count} days"
       },
+      "waitingHoursShort": {
+        "one": "1 hour",
+        "other": "{count} hours"
+      },
+      "waitingDaysShort": {
+        "one": "1 day",
+        "other": "{count} days"
+      },
       "overdue": "Overdue",
       "resubmitted": "Resubmitted",
       "locationFlag": "Check location",
@@ -1133,6 +1142,21 @@
       "prev": "Previous",
       "next": "Next",
       "pageOf": "Page {page} of {pages}",
+      "unassignedShort": "Unassigned",
+      "columns": {
+        "select": "Select",
+        "ref": "#",
+        "listing": "Listing",
+        "type": "Type",
+        "area": "Area",
+        "price": "Price",
+        "submitter": "Submitted by",
+        "supervisor": "Supervisor",
+        "waiting": "Waiting",
+        "updated": "Updated",
+        "flags": "Flags",
+        "status": "Status"
+      },
       "open": {
         "heading": "My open listings",
         "intro": "Every open listing assigned to you (pending, returned for changes, published or reserved), most recently updated first.",
@@ -1176,6 +1200,7 @@
       "verified": "Verified",
       "history": "History",
       "historyEmpty": "No history yet.",
+      "historyColumns": { "when": "When", "by": "By", "change": "Change" },
       "system": "Automatic",
       "people": "People",
       "submitter": "Submitted by",
@@ -1924,7 +1949,17 @@
     "dismiss": "Dismiss",
     "cancel": "Cancel",
     "resolve": "Handle this report",
-    "failed": "Couldn't save. Try again."
+    "failed": "Couldn't save. Try again.",
+    "columns": {
+      "listing": "Listing",
+      "listingStatus": "Listing status",
+      "reason": "Reason",
+      "note": "Reporter's note",
+      "reporter": "Reported by",
+      "reported": "Reported",
+      "action": "Action",
+      "outcome": { "handled": "Handled", "dismissed": "Dismissed" }
+    }
   },
   "listingAssistant": {
     "heading": "Listing assistant",

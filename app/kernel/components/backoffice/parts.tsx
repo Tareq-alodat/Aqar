@@ -268,23 +268,37 @@ export function ScopePicker({ countries, selected }: { countries: Array<{ code: 
   );
 }
 
-/** A queue flag (back-office lists; SPEC §9). */
-export function Flag({ icon, tone = "warn", children }: { icon: "location" | "contact" | "overdue" | "resubmitted" | "license" | "type" | "identifier"; tone?: "warn" | "info"; children: ReactNode }) {
+export type FlagIcon = "location" | "contact" | "overdue" | "resubmitted" | "license" | "type" | "identifier";
+
+/**
+ * A queue flag (back-office lists; SPEC §9). `iconOnly` (the queue tables of UI-4, after the row's first flag)
+ * shows only the icon in a 24 px chip; the text stays as its tooltip and for screen readers.
+ */
+export function Flag({ icon, tone = "warn", iconOnly = false, truncate = false, children }: { icon: FlagIcon; tone?: "warn" | "info"; iconOnly?: boolean; truncate?: boolean; children: ReactNode }) {
   const Icon = { location: MapPinOff, contact: MessageSquareWarning, overdue: Clock, resubmitted: RotateCcw, license: BadgeAlert, type: Shapes, identifier: Fingerprint }[icon];
+  const toneClasses = tone === "warn" ? "border-error/40 bg-error/10 text-error-text" : "border-border bg-background text-foreground";
+  if (iconOnly) {
+    return (
+      <span title={typeof children === "string" ? children : undefined} className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full border ${toneClasses}`}>
+        <Icon aria-hidden="true" className="size-3.5" />
+        <span className="sr-only">{children}</span>
+      </span>
+    );
+  }
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${
-        tone === "warn" ? "border-error/40 bg-error/10 text-error-text" : "border-border bg-background text-foreground"
-      }`}
+      title={truncate && typeof children === "string" ? children : undefined}
+      className={`inline-flex min-w-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${toneClasses}`}
     >
-      <Icon aria-hidden="true" className="size-3.5" />
-      {children}
+      <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+      {truncate ? <span className="max-w-32 truncate">{children}</span> : children}
     </span>
   );
 }
 
-/** Waiting time as hours under two days, then days. */
-export function Waiting({ hours }: { hours: number }) {
+/** Waiting time as hours under two days, then days. `short` (the queue table's "Waiting" column) drops the word "waiting". */
+export function Waiting({ hours, short = false }: { hours: number; short?: boolean }) {
   const t = useT();
-  return <>{hours < 48 ? t("moderation.queue.waitingHours", { count: hours }) : t("moderation.queue.waitingDays", { count: Math.floor(hours / 24) })}</>;
+  const suffix = short ? "Short" : "";
+  return <>{hours < 48 ? t(`moderation.queue.waitingHours${suffix}`, { count: hours }) : t(`moderation.queue.waitingDays${suffix}`, { count: Math.floor(hours / 24) })}</>;
 }

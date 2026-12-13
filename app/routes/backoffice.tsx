@@ -1,9 +1,9 @@
 import { BadgeCheck, BarChart3, CalendarClock, ClipboardCheck, Flag, LayoutDashboard, Users, Settings } from "lucide-react";
 import { data, NavLink, Outlet, useLoaderData } from "react-router";
-import { getT } from "~/kernel";
+import { BackofficeDensityProvider, getT } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { langParamsSchema } from "~/kernel/shared";
-import { BACKOFFICE_HEADERS, requireStaff } from "~/kernel/index.server";
+import { BACKOFFICE_HEADERS, getBackofficeDensity, requireStaff } from "~/kernel/index.server";
 import { listingReportsEnabled, openReportCount } from "~/modules/listings/index.server";
 import type { Route } from "./+types/backoffice";
 
@@ -29,13 +29,14 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   const staff = await requireStaff(context, request);
   // Listing reports (flag `listing_reports`): the queue's entry with its open count; absent while the flag is off.
   const openReports = listingReportsEnabled() ? await openReportCount(context.services.backoffice.db, { id: staff.id, role: staff.role }) : null;
-  return data({ role: staff.role, openReports }, { headers: BACKOFFICE_HEADERS });
+  // Row density of the queues (SPEC §14.10, UI-4): a browser preference, read here so the first paint matches it.
+  return data({ role: staff.role, openReports, density: getBackofficeDensity(request) }, { headers: BACKOFFICE_HEADERS });
 }
 
 export default function BackofficeLayout() {
   const t = useT();
   const locale = useLocale();
-  const { role, openReports } = useLoaderData<typeof loader>();
+  const { role, openReports, density } = useLoaderData<typeof loader>();
   const base = `/${locale}/backoffice`;
   const items: Array<{ to: string; label: string; icon: typeof Flag; end: boolean; count?: number }> = [
     { to: base, label: t("backoffice.nav.home"), icon: LayoutDashboard, end: true },
@@ -49,7 +50,7 @@ export default function BackofficeLayout() {
   ];
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-4 py-5 lg:flex-row lg:gap-6">
+    <div className="mx-auto flex w-full max-w-screen-2xl flex-1 flex-col gap-4 px-4 py-5 md:px-6 lg:flex-row lg:gap-6">
       <nav aria-label={t("backoffice.navLabel")} className="shrink-0 lg:w-52">
         <p className="mb-2 hidden text-xs font-semibold uppercase tracking-wide text-muted lg:block">{t("backoffice.title")}</p>
         <ul className="flex gap-1 overflow-x-auto lg:flex-col">
@@ -78,7 +79,9 @@ export default function BackofficeLayout() {
         </ul>
       </nav>
       <div className="min-w-0 flex-1">
-        <Outlet />
+        <BackofficeDensityProvider initial={density}>
+          <Outlet />
+        </BackofficeDensityProvider>
       </div>
     </div>
   );

@@ -1,13 +1,29 @@
 import { Check, ImageOff } from "lucide-react";
+import type { ReactNode } from "react";
 import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
 import { Flag, StatusBadge, Waiting } from "~/modules/moderation/components/moderation";
-import { Button, buttonClasses, chipClasses, Notice, SelectField } from "~/kernel";
+import {
+  BO_ROW,
+  BO_TABLE,
+  BO_TABLE_FRAME,
+  BO_TH,
+  BO_THUMB,
+  boCellClasses,
+  Button,
+  buttonClasses,
+  chipClasses,
+  DensityToggle,
+  Notice,
+  SelectField,
+  useBackofficeDensity,
+} from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { bulkApproveSchema, queueQuerySchema } from "~/modules/moderation/schemas/backoffice";
 import { formatPrice } from "~/kernel";
 import { auditContext, BACKOFFICE_HEADERS, requireStaff } from "~/kernel/index.server";
 import { bulkApprove, listQueue, queueCounts } from "~/modules/moderation/backofficeServices.server";
-import type { Queue } from "~/modules/moderation/backofficeServices.server";
+import type { Queue, QueueItem } from "~/modules/moderation/backofficeServices.server";
+import type { FlagIcon } from "~/kernel";
 import type { Route } from "./+types/backoffice-listings";
 
 export function headers() {
@@ -56,6 +72,8 @@ export default function ListingsQueue() {
   const { role, result, counts, supervisors, supervisorId } = useLoaderData<typeof loader>();
   const bulk = useActionData<typeof action>();
   const navigation = useNavigation();
+  const { density } = useBackofficeDensity();
+  const formatDate = (iso: string) => new Date(iso).toLocaleDateString(locale === "ar" ? "ar-u-nu-latn" : "en", { dateStyle: "medium" });
   // My open listings: a workload view, not a queue to clear (no waiting time, review flags or bulk approve).
   const openView = result.status === "open";
   // Bulk approve where the actor decides: their own queue, or any queue for the super_admin.
@@ -82,9 +100,12 @@ export default function ListingsQueue() {
 
   return (
     <section className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-2xl font-bold">{t(openView ? "moderation.queue.open.heading" : "moderation.queue.heading")}</h1>
-        <p className="mt-1 text-sm text-muted">{t(openView ? "moderation.queue.open.intro" : "moderation.queue.intro")}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">{t(openView ? "moderation.queue.open.heading" : "moderation.queue.heading")}</h1>
+          <p className="mt-1 text-sm text-muted">{t(openView ? "moderation.queue.open.intro" : "moderation.queue.intro")}</p>
+        </div>
+        <DensityToggle />
       </div>
 
       <nav aria-label={t("moderation.queue.tabsLabel")} className="flex flex-wrap gap-2">
@@ -152,92 +173,114 @@ export default function ListingsQueue() {
       )}
 
       {result.items.length === 0 ? (
-        <p className="rounded-2xl border border-border bg-card p-6 text-center text-muted">{t(openView ? "moderation.queue.open.empty" : "moderation.queue.empty")}</p>
+        <p className="rounded-aq-lg border border-border bg-card p-6 text-center text-muted">{t(openView ? "moderation.queue.open.empty" : "moderation.queue.empty")}</p>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {result.items.map((item) => {
-            const title = (locale === "ar" ? item.titleAr || item.titleEn : item.titleEn || item.titleAr) || t("moderation.review.untitled");
-            const area = locale === "ar" ? item.areaAr : item.areaEn;
-            return (
-              <li key={item.id} className="flex items-start gap-2">
+        <div className={BO_TABLE_FRAME}>
+          <table className={BO_TABLE}>
+            <caption className="sr-only">{t(openView ? "moderation.queue.open.heading" : "moderation.queue.heading")}</caption>
+            <thead>
+              <tr>
                 {canBulk && (
-                  <input
-                    type="checkbox"
-                    form="bulk-approve"
-                    name="ids"
-                    value={item.id}
-                    aria-label={t("bulk.select", { title })}
-                    className="mt-5 size-4 shrink-0 accent-primary"
-                  />
+                  <th scope="col" className={`${BO_TH} w-9`}>
+                    <span className="sr-only">{t("moderation.queue.columns.select")}</span>
+                  </th>
                 )}
-                <Link
-                  to={`${base}/${item.id}`}
-                  className="flex min-w-0 flex-1 gap-3 rounded-2xl border border-border bg-card p-3 transition-colors duration-150 hover:border-primary-text sm:p-4"
-                >
-                  <div className="size-20 shrink-0 overflow-hidden rounded-lg bg-surface sm:size-24">
-                    {item.thumbnailUrl ? (
-                      <img src={item.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
-                    ) : (
-                      <span className="flex size-full items-center justify-center text-muted">
-                        <ImageOff aria-hidden="true" className="size-6" />
-                      </span>
+                <th scope="col" className={BO_TH}>
+                  {t("moderation.queue.columns.ref")}
+                </th>
+                <th scope="col" className={BO_TH}>
+                  {t("moderation.queue.columns.listing")}
+                </th>
+                <th scope="col" className={BO_TH}>
+                  {t("moderation.queue.columns.type")}
+                </th>
+                <th scope="col" className={BO_TH}>
+                  {t("moderation.queue.columns.area")}
+                </th>
+                <th scope="col" className={`${BO_TH} text-end`}>
+                  {t("moderation.queue.columns.price")}
+                </th>
+                <th scope="col" className={BO_TH}>
+                  {t("moderation.queue.columns.submitter")}
+                </th>
+                {role === "super_admin" && (
+                  <th scope="col" className={BO_TH}>
+                    {t("moderation.queue.columns.supervisor")}
+                  </th>
+                )}
+                <th scope="col" className={BO_TH}>
+                  {t(openView ? "moderation.queue.columns.updated" : "moderation.queue.columns.waiting")}
+                </th>
+                <th scope="col" className={BO_TH}>
+                  {t(openView ? "moderation.queue.columns.status" : "moderation.queue.columns.flags")}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.items.map((item) => {
+                const title = (locale === "ar" ? item.titleAr || item.titleEn : item.titleEn || item.titleAr) || t("moderation.review.untitled");
+                const area = locale === "ar" ? item.areaAr : item.areaEn;
+                const cell = (className?: string) => boCellClasses(density, className);
+                return (
+                  <tr key={item.id} className={BO_ROW}>
+                    {canBulk && (
+                      <td className={cell("w-9")}>
+                        <input
+                          type="checkbox"
+                          form="bulk-approve"
+                          name="ids"
+                          value={item.id}
+                          aria-label={t("bulk.select", { title })}
+                          className="size-4 accent-primary align-middle"
+                        />
+                      </td>
                     )}
-                  </div>
-                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                      <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <h2 className="min-w-0 font-semibold">{title}</h2>
-                        {openView && <StatusBadge status={item.status} />}
-                      </div>
-                      <span className="font-semibold tabular-nums text-foreground">
-                        {item.price === null ? t("listing.types.exchange") : <bdi>{formatPrice(item.price, item.currency, item.currencyDecimals, locale)}</bdi>}
-                      </span>
-                    </div>
-                    <p className="text-sm text-muted">
-                      {t(`propertyTypes.${item.propertyType}`)} · {t(`listing.types.${item.listingType}`)}
-                      {area ? ` · ${area}` : ""}
-                    </p>
-                    <p className="text-sm">
-                      {t("moderation.queue.submitter", { name: item.submitter.name, role: t(`moderation.roles.${item.submitter.role}`) })}
-                      {role === "super_admin" && (
-                        <span className="text-muted"> · {item.assignee ? t("moderation.queue.assignee", { name: item.assignee.name }) : t("moderation.queue.unassigned")}</span>
-                      )}
-                    </p>
-                    {openView ? (
-                      <p className="text-xs text-muted">
-                        {t("moderation.queue.open.updatedAt", { date: new Date(item.updatedAt).toLocaleDateString(locale === "ar" ? "ar-u-nu-latn" : "en") })}
-                      </p>
-                    ) : (
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                        <span className="text-muted">
-                          {t("moderation.queue.submittedAt", { date: new Date(item.submittedAt).toLocaleDateString(locale === "ar" ? "ar-u-nu-latn" : "en") })} ·{" "}
-                          <Waiting hours={item.waitingHours} />
+                    <td className={cell("tabular-nums text-muted")}>
+                      <bdi>{item.id}</bdi>
+                    </td>
+                    <td className={cell()}>
+                      <Link to={`${base}/${item.id}`} className="flex max-w-48 items-center gap-2.5 font-semibold text-foreground hover:text-primary-text hover:underline">
+                        <span className={`${BO_THUMB[density]} flex shrink-0 items-center justify-center overflow-hidden rounded-aq-xs bg-surface text-muted`}>
+                          {item.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" /> : <ImageOff aria-hidden="true" className="size-4" />}
                         </span>
-                        {item.overdue && <Flag icon="overdue">{t("moderation.queue.overdue")}</Flag>}
-                        {item.resubmitted && (
-                          <Flag icon="resubmitted" tone="info">
-                            {t("moderation.queue.resubmitted")}
-                          </Flag>
-                        )}
-                        {item.needsLocationReview && <Flag icon="location">{t("moderation.queue.locationFlag")}</Flag>}
-                        {item.contactDetails && <Flag icon="contact">{t("moderation.queue.contactFlag")}</Flag>}
-                        {item.needsTypeReview && <Flag icon="type">{t("moderation.flags.typeReview")}</Flag>}
-                        {item.duplicateIdentifier && <Flag icon="identifier">{t("moderation.flags.duplicateIdentifier")}</Flag>}
-                        {item.dlsWarning && <Flag icon="identifier">{t("moderation.flags.dlsWarning")}</Flag>}
-                        {item.needsDlsNumbers && (
-                          <Flag icon="identifier" tone="info">
-                            {t("moderation.flags.needsDlsNumbers")}
-                          </Flag>
-                        )}
-                        {item.licenseState && <Flag icon="license">{t(`agents.license.queueFlag.${item.licenseState}`)}</Flag>}
-                      </div>
+                        <span className="min-w-0 truncate" title={title}>
+                          {title}
+                        </span>
+                      </Link>
+                    </td>
+                    <td className={cell("text-muted")}>
+                      {t(`propertyTypes.${item.propertyType}`)} · {t(`listing.types.${item.listingType}`)}
+                    </td>
+                    <td className={cell("max-w-32 truncate text-muted")} title={area ?? undefined}>
+                      {area ?? "—"}
+                    </td>
+                    <td className={cell("text-end font-semibold tabular-nums text-foreground")}>
+                      {item.price === null ? t("listing.types.exchange") : <bdi>{formatPrice(item.price, item.currency, item.currencyDecimals, locale)}</bdi>}
+                    </td>
+                    <td className={cell()}>
+                      {item.submitter.name} <span className="text-muted">({t(`moderation.roles.${item.submitter.role}`)})</span>
+                    </td>
+                    {role === "super_admin" && <td className={cell(item.assignee ? undefined : "text-muted")}>{item.assignee ? item.assignee.name : t("moderation.queue.unassignedShort")}</td>}
+                    {openView ? (
+                      <td className={cell("tabular-nums text-muted")}>{formatDate(item.updatedAt)}</td>
+                    ) : (
+                      <td className={cell()} title={t("moderation.queue.submittedAt", { date: formatDate(item.submittedAt) })}>
+                        {/* Two tight lines that fit a 40 px row: the waiting time, then the submitted date (visible, not only the tooltip). */}
+                        <span className="flex flex-col leading-tight">
+                          <span>
+                            <Waiting short hours={item.waitingHours} />
+                          </span>
+                          <span className="text-xs tabular-nums text-muted">{formatDate(item.submittedAt)}</span>
+                        </span>
+                      </td>
                     )}
-                  </div>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+                    <td className={cell()}>{openView ? <StatusBadge status={item.status} /> : <QueueFlags item={item} />}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {pages > 1 && (
@@ -260,5 +303,34 @@ export default function ListingsQueue() {
         </nav>
       )}
     </section>
+  );
+}
+
+
+/**
+ * The review flags of a queue row (UI-4): the first one with its text, the rest as icons (their text is the
+ * tooltip and is read by screen readers), so a row keeps its height. Same flags, same order as before.
+ */
+function QueueFlags({ item }: { item: QueueItem }) {
+  const t = useT();
+  const flags: Array<{ icon: FlagIcon; tone?: "info"; text: ReactNode }> = [];
+  if (item.overdue) flags.push({ icon: "overdue", text: t("moderation.queue.overdue") });
+  if (item.resubmitted) flags.push({ icon: "resubmitted", tone: "info", text: t("moderation.queue.resubmitted") });
+  if (item.needsLocationReview) flags.push({ icon: "location", text: t("moderation.queue.locationFlag") });
+  if (item.contactDetails) flags.push({ icon: "contact", text: t("moderation.queue.contactFlag") });
+  if (item.needsTypeReview) flags.push({ icon: "type", text: t("moderation.flags.typeReview") });
+  if (item.duplicateIdentifier) flags.push({ icon: "identifier", text: t("moderation.flags.duplicateIdentifier") });
+  if (item.dlsWarning) flags.push({ icon: "identifier", text: t("moderation.flags.dlsWarning") });
+  if (item.needsDlsNumbers) flags.push({ icon: "identifier", tone: "info", text: t("moderation.flags.needsDlsNumbers") });
+  if (item.licenseState) flags.push({ icon: "license", text: t(`agents.license.queueFlag.${item.licenseState}`) });
+  if (flags.length === 0) return <span className="text-muted">—</span>;
+  return (
+    <span className="flex items-center gap-1">
+      {flags.map((f, i) => (
+        <Flag key={i} icon={f.icon} tone={f.tone} iconOnly={i > 0} truncate>
+          {f.text}
+        </Flag>
+      ))}
+    </span>
   );
 }

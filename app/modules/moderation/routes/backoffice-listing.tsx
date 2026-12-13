@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useState, useSyncExternalStore } from "react";
 import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
 import { HighlightedText, StatusBadge, Warning } from "~/modules/moderation/components/moderation";
 import { joinList } from "~/kernel";
-import { backofficeErrorText, Button, buttonClasses, Card, Chip, Notice, PrimaryButton, SelectField, TextAreaField } from "~/kernel";
+import { backofficeErrorText, BO_ROW, BO_TABLE, BO_TH, boCellClasses, Button, buttonClasses, Card, Chip, Notice, PrimaryButton, SelectField, TextAreaField, useBackofficeDensity } from "~/kernel";
 import { FeatureGrid, IntakeSummary, intakeStated } from "~/modules/listings";
 import { Gallery } from "~/modules/listings";
 import { useTheme } from "~/kernel";
@@ -151,6 +151,7 @@ export default function ListingReview() {
   const t = useT();
   const locale = useLocale();
   const theme = useTheme();
+  const { density } = useBackofficeDensity();
   const mounted = useSyncExternalStore(noSubscribe, () => true, () => false);
   const { review: r, proposals, role, styles } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
@@ -336,19 +337,36 @@ export default function ListingReview() {
             {r.history.length === 0 ? (
               <p className="text-sm text-muted">{t("moderation.review.historyEmpty")}</p>
             ) : (
-              <ol className="flex flex-col gap-2 text-sm">
-                {r.history.map((h, i) => (
-                  <li key={i} className="border-s-2 border-border ps-3">
-                    <p className="text-xs text-muted">
-                      {new Date(h.at).toLocaleString(locale === "ar" ? "ar-u-nu-latn" : "en", { dateStyle: "medium", timeStyle: "short" })}
-                      {h.actor ? ` · ${h.actor}` : ` · ${t("moderation.review.system")}`}
-                    </p>
-                    <p>
-                      <HistoryText entry={h} />
-                    </p>
-                  </li>
-                ))}
-              </ol>
+              <div className="-mx-1 overflow-x-auto">
+                <table className={BO_TABLE}>
+                  <thead>
+                    <tr>
+                      <th scope="col" className={BO_TH}>
+                        {t("moderation.review.historyColumns.when")}
+                      </th>
+                      <th scope="col" className={BO_TH}>
+                        {t("moderation.review.historyColumns.by")}
+                      </th>
+                      <th scope="col" className={BO_TH}>
+                        {t("moderation.review.historyColumns.change")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {r.history.map((h, i) => (
+                      <tr key={i} className={BO_ROW}>
+                        <td className={boCellClasses(density, "tabular-nums text-muted")}>
+                          {new Date(h.at).toLocaleString(locale === "ar" ? "ar-u-nu-latn" : "en", { dateStyle: "medium", timeStyle: "short" })}
+                        </td>
+                        <td className={boCellClasses(density, h.actor ? undefined : "text-muted")}>{h.actor ?? t("moderation.review.system")}</td>
+                        <td className={boCellClasses(density, "min-w-64 whitespace-normal py-2")}>
+                          <HistoryText entry={h} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </Card>
         </div>
