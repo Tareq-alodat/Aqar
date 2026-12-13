@@ -187,7 +187,7 @@ function ReportRow({ report: r }: { report: ReportQueueItem }) {
         </td>
         <td className={cell()}>{t(`reports.reasons.${r.reason}`)}</td>
         <td className={cell("max-w-64 truncate text-muted")} title={r.note ?? undefined}>
-          {r.note ?? "—"}
+          {r.note ? <bdi>{r.note}</bdi> : "—"}
         </td>
         <td className={cell("text-muted")}>{t(`reports.reporter.${r.reporterKind}`)}</td>
         <td className={cell("tabular-nums text-muted")}>{when(r.createdAt)}</td>
@@ -199,7 +199,12 @@ function ReportRow({ report: r }: { report: ReportQueueItem }) {
           ) : (
             <>
               <span className="tabular-nums">{r.handledAt ? when(r.handledAt) : "—"}</span>
-              {r.handledNote && ` · ${r.handledNote}`}
+              {r.handledNote && (
+                <>
+                  {" · "}
+                  <bdi>{r.handledNote}</bdi>
+                </>
+              )}
             </>
           )}
         </td>
@@ -209,7 +214,11 @@ function ReportRow({ report: r }: { report: ReportQueueItem }) {
           <td colSpan={7} className="border-b border-border bg-surface px-3 py-3">
             {open && (
               <div className="flex max-w-xl flex-col gap-2">
-                {r.note && <p className="whitespace-pre-line">{r.note}</p>}
+                {r.note && (
+                  <p dir="auto" className="whitespace-pre-line text-start">
+                    {r.note}
+                  </p>
+                )}
                 <label className="flex flex-col gap-1">
                   <span className="text-xs font-semibold">{t("reports.noteLabel")}</span>
                   <textarea rows={2} maxLength={REPORT_NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} className={inputClasses(false, "py-2", "area")} />
