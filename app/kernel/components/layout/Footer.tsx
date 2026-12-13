@@ -28,6 +28,9 @@ export function Footer() {
           <Link to={`/${locale}/${DEFAULT_COUNTRY}/map`} className={link}>
             {t("footer.map")}
           </Link>
+          <Link to={`/${locale}/how-we-order`} className={link}>
+            {t("footer.howWeOrder")}
+          </Link>
           <Link to={`/${locale}/terms/commission`} className={link}>
             {t("footer.terms")}
           </Link>

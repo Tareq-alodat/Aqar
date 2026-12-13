@@ -29,6 +29,18 @@ interface MapUiState {
   seen: number[];
   /** Reads the visited listings from localStorage (after hydration, so the first render matches the server's). */
   loadSeen(): void;
+  /**
+   * Desktop: the list pane folded away so the map fills the width (the expand-map button, SPEC §5.7). A browser
+   * preference (localStorage), never in the URL or sent to the server; it never changes the search.
+   */
+  listCollapsed: boolean;
+  setListCollapsed(on: boolean): void;
+  /** Layers control: area outlines and names (on by default, SPEC §5.7). */
+  outlines: boolean;
+  setOutlines(on: boolean): void;
+  /** The list's tab: the available listings, or the aggregated closed prices (hidden until milestone 12b). */
+  listTab: "available" | "closed";
+  setListTab(tab: "available" | "closed"): void;
   setHovered(id: number | null): void;
   select(id: number | null): void;
   setHoveredGroup(id: string | null): void;
@@ -46,6 +58,23 @@ interface MapUiState {
   fitTo(bbox: BBox): void;
 }
 
+const LIST_COLLAPSED_KEY = "aqar:list-collapsed";
+function loadListCollapsed(): boolean {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem(LIST_COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function saveListCollapsed(on: boolean) {
+  try {
+    if (on) localStorage.setItem(LIST_COLLAPSED_KEY, "1");
+    else localStorage.removeItem(LIST_COLLAPSED_KEY);
+  } catch {
+    // Private mode or storage full: the choice lasts for this page only.
+  }
+}
+
 export const useMapUi = create<MapUiState>((set) => ({
   hoveredId: null,
   selectedId: null,
@@ -59,7 +88,16 @@ export const useMapUi = create<MapUiState>((set) => ({
   notice: null,
   fit: undefined,
   seen: [],
-  loadSeen: () => set({ seen: loadSeen() }),
+  loadSeen: () => set({ seen: loadSeen(), listCollapsed: loadListCollapsed() }),
+  listCollapsed: false,
+  setListCollapsed: (listCollapsed) => {
+    saveListCollapsed(listCollapsed);
+    set({ listCollapsed });
+  },
+  outlines: true,
+  setOutlines: (outlines) => set({ outlines }),
+  listTab: "available",
+  setListTab: (listTab) => set({ listTab }),
   setHovered: (hoveredId) => set({ hoveredId }),
   select: (selectedId) =>
     set((s) => {

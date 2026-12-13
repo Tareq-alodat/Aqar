@@ -94,6 +94,10 @@ export interface ListingCard {
   bathrooms: number | null;
   areaSqm: number | null;
   thumbnailUrl: string | null;
+  /** Publication time (ISO), for the day headers under the newest sort (SPEC §5.7). */
+  publishedAt: string | null;
+  /** "Price reduced" (SPEC §5.7): the latest asking-price change was a drop of 2 % or more (whole percent, ISO date). */
+  priceDrop: { pct: number; at: string } | null;
   /** A building card (2+ matching units, SPEC §5.4): this card's fields are its best unit's. */
   building?: { groupId: string; count: number; unitTypes: PropertyType[]; minPrice: number | null; rentPeriod: RentPeriod | null; thumbnailUrl: string | null };
 }

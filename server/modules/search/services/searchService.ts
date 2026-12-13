@@ -6,7 +6,8 @@ import type { Locale } from "../../../../app/kernel/shared";
 import { maskContacts } from "../../../../app/modules/listings/shared";
 import type { LngLatPair } from "../../../../app/kernel/shared";
 import { extractTypeWords } from "../../../../app/modules/listings/shared";
-import { BEDS_OR_MORE, PAGE_SIZE, parseMapSearch, POINTS_CAP, searchTypes, type LngLat, type SearchFilters, type Sort } from "../../../../app/modules/search/shared";
+import { latestPriceChangeSql } from "../../listings";
+import { BEDS_OR_MORE, PAGE_SIZE, parseMapSearch, POINTS_CAP, PRICE_DROP_MIN, priceChangeDays, searchTypes, type LngLat, type SearchFilters, type Sort } from "../../../../app/modules/search/shared";
 
 /**
  * Map search (SPEC §5.4) and text search (§5.6). Public: published listings
@@ -79,11 +80,22 @@ export interface ListingCard {
   bathrooms: number | null;
   areaSqm: number | null;
   thumbnailUrl: string | null;
+  /** When the listing was published (ISO), for the list's day headers under the newest sort (SPEC §5.7). */
+  publishedAt: string | null;
+  /** "Price reduced" (SPEC §5.7): the latest asking-price change was a drop of 2 % or more. Never affects order. */
+  priceDrop: PriceDrop | null;
   /**
    * Set when this card stands for a building with 2+ matching units (SPEC §5.4): the card is placed at its best
    * unit under the chosen sort (the fields above are that unit's), and expands to the units (/map/groups/:id).
    */
   building?: BuildingCard;
+}
+
+export interface PriceDrop {
+  /** Whole percent, at least 2. */
+  pct: number;
+  /** When the price was lowered (ISO). */
+  at: string;
 }
 
 export interface BuildingCard {
@@ -220,6 +232,16 @@ function applySearch(q: Knex.QueryBuilder, countryCode: string, area: SearchArea
     else q.where(`p.${a}`, true);
   }
   if (f.maxAge !== undefined) q.where("p.age_years", "<=", f.maxAge);
+  // Price per m² (SPEC §5.7): only listings with both a price and an area, as the price-per-m² sort.
+  if (f.ppm2Min !== undefined) q.whereRaw("p.area_sqm > 0 AND p.price / p.area_sqm >= ?", [f.ppm2Min]);
+  if (f.ppm2Max !== undefined) q.whereRaw("p.area_sqm > 0 AND p.price / p.area_sqm <= ?", [f.ppm2Max]);
+  if (f.pc === "reduced") {
+    q.whereRaw(
+      `EXISTS (SELECT 1 FROM ${latestPriceChange()} lc
+                WHERE lc.old_price > 0 AND lc.new_price <= lc.old_price * ? AND lc.changed_at >= now() - make_interval(days => ?))`,
+      [1 - PRICE_DROP_MIN, priceChangeDays(f)],
+    );
+  }
   if (f.area !== undefined) {
     q.whereRaw(
       `p.admin_area_id IN (
@@ -232,6 +254,12 @@ function applySearch(q: Knex.QueryBuilder, countryCode: string, area: SearchArea
   }
   return q;
 }
+
+/**
+ * The listing's latest asking-price change (SPEC §5.7), from the listings module's read builder. Built on use, not at
+ * load: listings imports this file too (similar listings), so its entry may still be loading when this one is.
+ */
+const latestPriceChange = () => latestPriceChangeSql("p.id");
 
 /** The map's filters and text from a query string (same schema as /map/points), for the building endpoint. */
 export function filtersFromQuery(query: Record<string, unknown>): { filters: SearchFilters; text: string | undefined; invalid: string[] } {
@@ -283,6 +311,9 @@ export interface CardRow {
   area_name_ar: string | null;
   area_name_en: string | null;
   thumbnail_url: string | null;
+  published_at?: Date | string | null;
+  /** The latest price change when it was a drop of PRICE_DROP_MIN or more (json from pg: the old price and when). */
+  price_drop?: { old: string | number; at: string } | null;
 }
 
 /**
@@ -543,6 +574,10 @@ export function selectCards(db: Knex, q: Knex.QueryBuilder): Knex.QueryBuilder {
       "a.name_ar as area_name_ar",
       "a.name_en as area_name_en",
       db.raw("CASE WHEN p.area_sqm > 0 THEN p.price / p.area_sqm END AS price_per_sqm"),
+      "p.published_at",
+      db.raw(`(SELECT CASE WHEN lc.old_price > 0 AND lc.new_price = p.price AND lc.new_price <= lc.old_price * ?
+                           THEN json_build_object('old', lc.old_price, 'at', lc.changed_at) END
+                 FROM ${latestPriceChange()} lc) AS price_drop`, [1 - PRICE_DROP_MIN]),
       db.raw(
         "(SELECT i.thumbnail_url FROM property_images i WHERE i.property_id = p.id ORDER BY i.order_index LIMIT 1) AS thumbnail_url",
       ),
@@ -567,5 +602,20 @@ export function toCard(r: CardRow, locale: Locale): ListingCard {
     bathrooms: r.bathrooms ?? null,
     areaSqm: num(r.area_sqm),
     thumbnailUrl: r.thumbnail_url ?? null,
+    publishedAt: toIso(r.published_at),
+    priceDrop: priceDropOf(r),
   };
+}
+
+const toIso = (v: Date | string | null | undefined): string | null => (v === null || v === undefined ? null : new Date(v).toISOString());
+
+/** The card's drop, from the row's latest price change (only a drop of PRICE_DROP_MIN or more reaches here). */
+export function priceDropOf(r: Pick<CardRow, "price" | "price_drop">): PriceDrop | null {
+  const price = num(r.price);
+  const old = r.price_drop ? Number(r.price_drop.old) : null;
+  if (price === null || old === null || !(old > 0) || price >= old) return null;
+  const share = (old - price) / old;
+  // The SQL already kept only drops of PRICE_DROP_MIN or more; the tiny epsilon absorbs float error at exactly 2 %.
+  if (share < PRICE_DROP_MIN - 1e-9) return null;
+  return { pct: Math.max(Math.round(PRICE_DROP_MIN * 100), Math.round(share * 100)), at: new Date(r.price_drop!.at).toISOString() };
 }
