@@ -279,6 +279,8 @@ export default function MapPage() {
 
   // Map padding (px) so fits and the centre stay clear of the overlays (below md) and the results sheet (below lg).
   const overlayRef = useRef<HTMLDivElement>(null);
+  // The map and its fixed controls: fits keep clear of every control marked `data-map-reserve` (overlayInsets.ts).
+  const mapAreaRef = useRef<HTMLDivElement>(null);
   const [overlayHeight, setOverlayHeight] = useState(0);
   useEffect(() => {
     const el = overlayRef.current;
@@ -439,6 +441,7 @@ export default function MapPage() {
 
         {/* Pins drawn and the results total, for the dev hydration check (both are public counts). */}
         <div
+          ref={mapAreaRef}
           className="relative min-h-0 overflow-hidden bg-card"
           data-map-pins={countUnits(search.points.features)}
           data-map-total={search.listingsLoading || search.listingsError ? undefined : search.total}
@@ -456,6 +459,7 @@ export default function MapPage() {
                 points={search.points}
                 polygon={state.poly ?? nearRing}
                 padding={mapPadding}
+                overlayRoot={mapAreaRef}
                 selectedArea={selectedArea.area ? { id: selectedArea.area.id, level: selectedArea.area.level } : null}
                 activeId={hoveredId ?? selectedId}
                 seenIds={seenIds}
@@ -483,7 +487,7 @@ export default function MapPage() {
           {/* Overlays: address path, jump-to and tools at the top start corner. Below md the jump and draw
               controls sit behind one menu button (also in the narrow split view, lg–xl), so they do not cover the
               pins; the map is padded below them. */}
-          <div ref={overlayRef} className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-col items-start gap-2">
+          <div ref={overlayRef} data-map-reserve="top" className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-col items-start gap-2">
             {/* The list is folded away (desktop): bring it back. */}
             {listCollapsed && (
               <div className="pointer-events-auto hidden lg:block">
@@ -521,13 +525,13 @@ export default function MapPage() {
 
           {/* Draw area and "search as I move": one pill, centred at the top of the map (from md; below it the tools menu). */}
           <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center max-md:hidden lg:max-xl:hidden">
-            <div className="pointer-events-auto">
+            <div data-map-reserve="top" className="pointer-events-auto">
               <MapToolbar {...toolbarProps} />
             </div>
           </div>
 
           {/* The layers control under the zoom buttons (hidden while it would have one entry, SPEC §5.7). */}
-          <div className="absolute end-3 top-24 z-10">
+          <div data-map-reserve="end" className="absolute end-3 top-24 z-10">
             <LayersControl outlines={outlines} onOutlines={setOutlines} />
           </div>
 

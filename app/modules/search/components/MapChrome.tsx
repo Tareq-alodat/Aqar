@@ -382,7 +382,8 @@ export function MapLegend() {
           </li>
         </ul>
       )}
-      <Button variant="secondary" size="sm" pill aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="shadow-md">
+      {/* Only the button takes room from the map's fits (overlayInsets.ts); the open list is the user's choice. */}
+      <Button variant="secondary" size="sm" pill aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="shadow-md" data-map-reserve="bottom">
         <Info aria-hidden="true" className="size-4" strokeWidth={1.75} />
         {t("map.legend.title")}
       </Button>

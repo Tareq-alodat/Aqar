@@ -8,7 +8,7 @@ import {
   type MapLayerMouseEvent,
 } from "maplibre-gl";
 import "../../../kernel/map"; // the map kit: MapLibre worker and CSS
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { TerraDraw, TerraDrawPolygonMode } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { BBox } from "~/kernel/shared";
@@ -29,6 +29,7 @@ import {
   themeColor,
 } from "../../../kernel/map";
 import { CLUSTER_MAX_ZOOM, LABEL_MAX, LABEL_ZOOM, pickLabelled } from "./pinLabels";
+import { fitPadding, measureOverlayInsets, NO_INSETS } from "./overlayInsets";
 import type { AreaLevelInfo, MapPoints, ViewChange } from "./types";
 
 export interface MapViewProps {
@@ -42,6 +43,11 @@ export interface MapViewProps {
   polygon?: LngLatPair[];
   /** Map padding (px) kept clear of overlays and the results sheet: fits and the centre use the rest. */
   padding?: { top: number; bottom: number };
+  /**
+   * The element holding the map and its fixed controls (`data-map-reserve`, overlayInsets.ts): fits keep their
+   * bounds clear of those controls.
+   */
+  overlayRoot?: RefObject<HTMLElement | null>;
   /** The selected-area filter (`area=`): its outline stays highlighted (SPEC §5.2). */
   selectedArea?: { id: number; level: string } | null;
   /** Pin to emphasise (hovered card or selected pin). */
@@ -315,6 +321,14 @@ function addOwnLayers(map: MapLibreMap, levels: AreaLevelInfo[], locale: Locale,
   });
 }
 
+/** A fit's padding: 48 px beyond the fixed controls over the map (overlayInsets.ts). */
+function fitPaddingFor(map: MapLibreMap, props: MapViewProps) {
+  const root = props.overlayRoot?.current;
+  const insets = root ? measureOverlayInsets(root, map.getContainer(), props.dir) : NO_INSETS;
+  const p = map.getPadding();
+  return fitPadding(insets, { top: p.top ?? 0, bottom: p.bottom ?? 0, left: p.left ?? 0, right: p.right ?? 0 });
+}
+
 export default function MapView(props: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -352,10 +366,15 @@ export default function MapView(props: MapViewProps) {
     if (import.meta.env.DEV) (window as unknown as { __aqarMap?: MapLibreMap }).__aqarMap = map;
     map.touchZoomRotate.disableRotation();
     // Zoom buttons only where there is a mouse; touch devices pinch to zoom.
-    if (!isTouchOnly()) map.addControl(new NavigationControl({ showCompass: false }), controlPosition("top-end", dir));
+    if (!isTouchOnly()) {
+      map.addControl(new NavigationControl({ showCompass: false }), controlPosition("top-end", dir));
+      // Narrow and tall in the top-end corner: fits keep the end side clear of it (overlayInsets.ts).
+      map.getContainer().querySelector(".maplibregl-ctrl-group")?.setAttribute("data-map-reserve", "end");
+    }
     const pad = latest.current.padding;
     if (pad) map.setPadding({ top: pad.top, bottom: pad.bottom, left: 0, right: 0 });
     map.addControl(new AttributionControl({ compact: false, customAttribution: ATTRIBUTION }), controlPosition("bottom-end", dir));
+    map.getContainer().querySelector(".maplibregl-ctrl-attrib")?.setAttribute("data-map-reserve", "bottom");
 
     // Pin images are drawn on demand; MapLibre awaits the resolver for every tile that needs one
     // (the older `styleimagemissing` event only served the first tile).
@@ -533,7 +552,7 @@ export default function MapView(props: MapViewProps) {
         if (onPin.length) return;
         const raw = e.features?.[0]?.properties?.bbox;
         const bbox = typeof raw === "string" ? (JSON.parse(raw) as BBox) : (raw as BBox | undefined);
-        if (bbox) map.fitBounds([bbox[0], bbox[1], bbox[2], bbox[3]], { padding: 48, maxZoom: 16 });
+        if (bbox) map.fitBounds([bbox[0], bbox[1], bbox[2], bbox[3]], { padding: fitPaddingFor(map, latest.current), maxZoom: 16 });
       });
     }
 
@@ -581,7 +600,8 @@ export default function MapView(props: MapViewProps) {
   // Jump-to / breadcrumb.
   useEffect(() => {
     const b = props.fit?.bbox;
-    if (b) mapRef.current?.fitBounds([b[0], b[1], b[2], b[3]], { padding: 48, maxZoom: 15 });
+    const map = mapRef.current;
+    if (b && map) map.fitBounds([b[0], b[1], b[2], b[3]], { padding: fitPaddingFor(map, props), maxZoom: 15 });
   }, [props.fit?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Draw to search (terra-draw polygon mode).
