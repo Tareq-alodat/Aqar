@@ -1,0 +1,3 @@
+## Fix — Arabic rent pin labels read the same way on every pin (2026-12-13)
+
+- MapLibre takes a map label's direction from its first strong character, so "450/شهر" was laid out right to left and "1.2K/شهر" left to right (the K is a strong letter): the number sat on different sides of the period word from pin to pin. `shortPrice` now wraps the number of an Arabic rent label in a left-to-right isolate (U+2066 … U+2069), so every Arabic rent label is right to left; English labels and sale prices are unchanged. Traced with MapLibre 6's built-in bidi on the real labels; `app/kernel/utils/format.test.ts` checks every period and a range of prices.
