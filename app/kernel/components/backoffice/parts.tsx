@@ -1,4 +1,4 @@
-import { BadgeAlert, Clock, Fingerprint, KeyRound, MapPinOff, MessageSquareWarning, RotateCcw, Shapes } from "lucide-react";
+import { BadgeAlert, Clock, Fingerprint, Flag as FlagMark, KeyRound, MapPinOff, MessageSquareWarning, RotateCcw, Shapes, TrendingDown } from "lucide-react";
 import { useId, useMemo, useState, type ButtonHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { CircleAlert } from "lucide-react";
 import { Button } from "~/kernel/components/ui/Button";
@@ -268,14 +268,14 @@ export function ScopePicker({ countries, selected }: { countries: Array<{ code: 
   );
 }
 
-export type FlagIcon = "location" | "contact" | "overdue" | "resubmitted" | "license" | "type" | "identifier";
+export type FlagIcon = "location" | "contact" | "overdue" | "resubmitted" | "license" | "type" | "identifier" | "price" | "flag";
 
 /**
  * A queue flag (back-office lists; SPEC §9). `iconOnly` (the queue tables of UI-4, after the row's first flag)
  * shows only the icon in a 24 px chip; the text stays as its tooltip and for screen readers.
  */
 export function Flag({ icon, tone = "warn", iconOnly = false, truncate = false, children }: { icon: FlagIcon; tone?: "warn" | "info"; iconOnly?: boolean; truncate?: boolean; children: ReactNode }) {
-  const Icon = { location: MapPinOff, contact: MessageSquareWarning, overdue: Clock, resubmitted: RotateCcw, license: BadgeAlert, type: Shapes, identifier: Fingerprint }[icon];
+  const Icon = { location: MapPinOff, contact: MessageSquareWarning, overdue: Clock, resubmitted: RotateCcw, license: BadgeAlert, type: Shapes, identifier: Fingerprint, price: TrendingDown, flag: FlagMark }[icon];
   const toneClasses = tone === "warn" ? "border-error/40 bg-error/10 text-error-text" : "border-border bg-background text-foreground";
   if (iconOnly) {
     return (

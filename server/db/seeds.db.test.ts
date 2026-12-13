@@ -107,9 +107,12 @@ describe("dev seed (SPEC §17)", () => {
     expect(submitted.filter((s) => Date.now() - new Date(s.created_at).getTime() > 48 * 3_600_000)).toHaveLength(1);
   });
 
-  it("flags one pending listing for location review", async () => {
-    const flagged = await db("properties").where({ needs_location_review: true }).select("status", "admin_area_id");
-    expect(flagged).toEqual([{ status: "pending", admin_area_id: null }]);
+  it("flags one pending listing for location review (an open risk flag, SPEC §31)", async () => {
+    const flagged = await db("listing_risk_flags as f")
+      .join("properties as p", "p.id", "f.property_id")
+      .where({ "f.type": "location_review", "f.status": "open" })
+      .select("p.status", "p.admin_area_id", "f.level", "f.source");
+    expect(flagged).toEqual([{ status: "pending", admin_area_id: null, level: "warning", source: "auto" }]);
   });
 
   it("records accepted commission terms on every submitted listing, dated outside today's submission window", async () => {

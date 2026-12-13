@@ -557,7 +557,6 @@
       "noPin": "No pin placed yet.",
       "area": "Detected area",
       "outOfArea": "This location is outside the areas we cover. Place the pin inside Jordan.",
-      "needsReview": "This pin is just outside our area boundaries; our team will check the location.",
       "yourPin": "Your exact pin — only you and our team see it.",
       "publicPreview": "What the public sees: an approximate area of about 150 m around the property. The exact location and address are shared at the viewing.",
       "address": "Address",
@@ -1047,6 +1046,10 @@
       "price_unchanged": "The proposed price equals the current price.",
       "proposal_closed": "The proposal is no longer open.",
       "invalid_order": "The photo order is not valid.",
+      "confirm_danger": "The listing has an open danger flag: confirm it with a note before approving.",
+      "danger_note_required": "Write a note on the danger flag.",
+      "flag_open": "This listing already has an open staff flag: decide it first.",
+      "flag_not_open": "This flag is no longer open.",
       "needs_dls_numbers": "Enter the DLS numbers first."
     }
   },
@@ -1168,7 +1171,6 @@
       },
       "overdue": "Overdue",
       "resubmitted": "Resubmitted",
-      "locationFlag": "Check location",
       "contactFlag": "Contact details in text",
       "pagination": "Pages",
       "prev": "Previous",
@@ -1207,7 +1209,6 @@
       },
       "statusReason": "Reason given to the lister:",
       "returnedFields": "Requested changes: {fields}.",
-      "locationFlag": "The pin is outside or at the edge of our areas. Check the location on the map before approving.",
       "contactFlag": "The text contains contact details (highlighted). Return the listing for changes, or confirm publishing — they are masked on public pages.",
       "contactHighlight": "Contact details",
       "noPhotos": "No photos.",
@@ -1287,14 +1288,10 @@
       }
     },
     "flags": {
-      "typeReview": "Check the property type",
-      "duplicateIdentifier": "Duplicate parcel",
-      "dlsWarning": "DLS warning",
       "needsDlsNumbers": "DLS numbers missing"
     },
     "typeReview": {
       "title": "Property type",
-      "hint": "This type was set automatically when listings moved to the new taxonomy. Correct or confirm it.",
       "save": "Save type",
       "saved": "Property type saved."
     }
@@ -1511,14 +1508,6 @@
         "unknown": "No expiry date recorded"
       },
       "expiredBlock": "You can't submit new listings until the renewed licence is approved. Your existing listings stay published.",
-      "listingFlag": {
-        "grace": "The agent's office licence ({office}) expired on {expiresOn} – grace period until {graceUntil}. Confirm the renewal before approving.",
-        "expired": "The agent's office licence ({office}) expired on {expiresOn}; the grace period ended {graceUntil}. Confirm the renewal before approving."
-      },
-      "queueFlag": {
-        "grace": "Licence: grace period",
-        "expired": "Licence expired"
-      },
       "confirmRenewal": "I checked that the office licence has been renewed (or the renewal is in progress)."
     },
     "renewal": {
@@ -1730,6 +1719,74 @@
       "conflict": "Edit conflict"
     }
   },
+  "risk": {
+    "heading": "Risk flags",
+    "intro": "Staff only: the lister is never told about a flag. A flag never changes the status by itself.",
+    "none": "No open flags.",
+    "summary": {
+      "one": "1 open risk flag: see Risk flags.",
+      "other": "{count} open risk flags: see Risk flags."
+    },
+    "levels": {
+      "info": "Info",
+      "warning": "Warning",
+      "danger": "Danger"
+    },
+    "statuses": {
+      "open": "Open",
+      "resolved": "Resolved",
+      "dismissed": "Dismissed"
+    },
+    "types": {
+      "location_review": "Location to check",
+      "type_review": "Property type to check",
+      "dls_area_mismatch": "DLS area mismatch",
+      "dls_pin_distance": "Pin far from the DLS parcel",
+      "duplicate_identifier": "Duplicate land parcel",
+      "same_building": "Same building",
+      "licence_grace": "Office licence in grace",
+      "price_below_admin_value": "Price below DLS administrative value",
+      "staff_concern": "Staff flag"
+    },
+    "details": {
+      "location_review": "The pin is outside every area boundary, {distance} m from the centre of the nearest area.",
+      "type_review": "The property type came from the taxonomy migration: correct or confirm it.",
+      "dls_area_mismatch": "Listing area {listing} m² against the DLS area {dls} m²: {diff}% apart (allowed {tolerance}%).",
+      "dls_pin_distance": "The pin is {distance} m from the DLS parcel point (allowed {max} m).",
+      "duplicate_identifier": {
+        "one": "1 other listing uses the same land parcel.",
+        "other": "{count} other listings use the same land parcel."
+      },
+      "same_building": {
+        "one": "1 other listing is in the same building (a hint, not a duplicate).",
+        "other": "{count} other listings are in the same building (a hint, not a duplicate)."
+      },
+      "licence_grace": {
+        "grace": "The office licence ({office}) expired on {expiresOn}; its grace period runs until {graceUntil}.",
+        "expired": "The office licence ({office}) expired on {expiresOn}, and its grace period ended on {graceUntil}."
+      },
+      "price_below_admin_value": "Asking price {price} is below the DLS administrative value {value} ({perSqm} per m² × {area} m²): {shortfall}% below."
+    },
+    "system": "the system",
+    "raised": "Raised by {by}, {at}",
+    "decided": "{by}, {at}",
+    "decidedHeading": {
+      "one": "1 closed flag",
+      "other": "{count} closed flags"
+    },
+    "decide": "Resolve or dismiss",
+    "decision": "Decision",
+    "decideSubmit": "Save decision",
+    "raise": "Raise a flag",
+    "level": "Level",
+    "raiseSubmit": "Raise the flag",
+    "confirmDanger": "I checked the danger flag ({flags}) and approve anyway.",
+    "dangerNote": "Note on the danger flag (required)",
+    "done": {
+      "raised": "Flag raised.",
+      "decided": "Flag decision saved."
+    }
+  },
   "bulk": {
     "approve": "Approve selected",
     "hint": "Listings that need a confirmation or show a warning are skipped; approve them on their review page.",
@@ -1743,10 +1800,14 @@
       "not_pending": "no longer pending",
       "location_review": "needs the location confirmed",
       "contact_details": "has contact details",
-      "license": "office licence expired",
       "type_review": "property type needs review",
       "duplicate_identifier": "duplicate land parcel",
-      "dls_warning": "DLS check warning",
+      "licence_grace": "office licence in grace or expired",
+      "dls_area_mismatch": "DLS area mismatch",
+      "dls_pin_distance": "pin far from the DLS parcel",
+      "same_building": "same building",
+      "price_below_admin_value": "price below the DLS administrative value",
+      "staff_concern": "open staff flag",
       "needs_dls_numbers": "DLS numbers missing"
     }
   },

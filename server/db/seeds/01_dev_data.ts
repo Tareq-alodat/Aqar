@@ -7,7 +7,7 @@ import { COMMISSION_TERMS_VERSION } from "../../../app/modules/deals/shared";
 import { env, requireSecrets } from "../../kernel";
 import { protectPhone } from "../../kernel";
 import { getIdentifierScheme, normalizeIdentifier, type IdentifierInput } from "../../modules/listings";
-import { LOCATION_PRIVACY, syncLocationGroup } from "../../modules/listings";
+import { LOCATION_PRIVACY, refreshPendingListingRisk, syncLocationGroup } from "../../modules/listings";
 import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../modules/geo";
 import { hashPassword } from "../../kernel";
 import { registerEventHandler, registerStaffDirectory, staffDirectory } from "../../kernel";
@@ -345,7 +345,6 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
         owner_id: p.owner,
         country_code: "JO",
         admin_area_id: match?.areaId ?? null,
-        needs_location_review: match ? match.needsLocationReview : true,
         title_ar: `${catAr} ${typeAr} في ${placeAr}`,
         // A few listings are Arabic-only, to exercise the display fallback.
         title_en: i % 7 === 6 ? null : `${catEn} ${typeEn} in ${placeEn}`,
@@ -472,7 +471,6 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
           owner_id: ownerId,
           country_code: "JO",
           admin_area_id: match?.areaId ?? abdoun.id,
-          needs_location_review: false,
           title_ar: `${nameAr} ${typeAr} في ${abdoun.name_ar} — الطابق ${u.floor}`,
           title_en: `${nameEn} ${typeEn} in ${abdoun.name_en} — floor ${u.floor}`,
           description_ar: `${nameAr} ${typeAr} في عمارة واحدة مع وحدات أخرى معروضة. بيانات تجريبية للتطوير.`,
@@ -690,6 +688,9 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     const unitIds: number[] = await knex("properties").whereNotNull("point").whereIn("property_type", unitTypes).orderByRaw("published_at NULLS LAST, id").pluck("id");
     for (const id of unitIds) await syncLocationGroup(knex, id, groupRandom);
   }
+
+  // ── Risk flags (SPEC §31): the pending listings' auto checks, as a submit would have raised them ─
+  await knex.transaction((trx) => refreshPendingListingRisk(trx));
 
   const userCount = Number((await knex("users").count<{ count: string }[]>("id as count"))[0]!.count);
   await photos.writeCredits();

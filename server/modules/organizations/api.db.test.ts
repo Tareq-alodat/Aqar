@@ -16,6 +16,7 @@ import { createAuthCookies } from "../../kernel/services/authCookies";
 import { createAuthService } from "../../kernel/services/authService";
 import { runAvailabilityJob } from "../moderation/services/availabilityService";
 import { listingSubmitBlock } from "./services/licenseService";
+import { refreshListingRisk } from "../listings/services/riskChecks";
 import { EncryptedDiskStorage } from "../../kernel/services/privateStorage";
 import { createLimiters } from "../../kernel/services/rateLimitService";
 import { LocalDiskStorage } from "../../kernel/services/storageService";
@@ -361,15 +362,18 @@ describe("office licence: grace period, block, renewal, reminders (SPEC §3, §2
     // One of agent1's published listings back in review (as after a price edit).
     const pending = await db("properties").where({ owner_id: ids.agent1, status: "published" }).orderBy("id").first("id", "assigned_supervisor_id");
     await db("properties").where({ id: pending.id }).update({ status: "pending", review_started_at: db.fn.now() });
+    // A submit re-checks the risk flags (SPEC §31); here the status was set directly, so re-check it the same way.
+    await db.transaction((trx) => refreshListingRisk(trx, pending.id));
     const reviewer = pending.assigned_supervisor_id === ids.amman ? await login("sup.amman@aqar.test") : admin;
     const queue = await request(app).get("/api/v1/backoffice/listings?queue=all").set("Cookie", admin);
-    expect(queue.body.items.find((i: { id: number }) => i.id === pending.id)).toMatchObject({ licenseState: "grace" });
+    expect(queue.body.items.find((i: { id: number }) => i.id === pending.id)).toMatchObject({ riskFlags: expect.arrayContaining([{ type: "licence_grace", level: "warning" }]) });
     const review = await request(app).get(`/api/v1/backoffice/listings/${pending.id}`).set("Cookie", admin);
     expect(review.body.review.submitterLicense).toMatchObject({ state: "grace", graceUntil: addDays(today(), 12) });
     const approve = (body: object) => request(app).post(`/api/v1/backoffice/listings/${pending.id}/approve`).set("Cookie", reviewer).send({ confirmLocation: true, confirmContactDetails: true, ...body });
     expect((await approve({})).body.error).toBe("confirm_license");
     expect((await approve({ confirmLicenseRenewal: true })).status).toBe(200);
     expect((await db("audit_log").where({ entity_type: "listing", entity_id: pending.id, action: "listing_approved" }).first("after")).after).toMatchObject({ license_renewal_confirmed: true, license_state: "grace" });
+    expect(await db("listing_risk_flags").where({ property_id: pending.id, type: "licence_grace" }).first("status", "reason")).toEqual({ status: "resolved", reason: "renewal checked" });
 
     // After the grace period: blocked, also for resubmitting; existing listings stay.
     await setExpiry(-16);

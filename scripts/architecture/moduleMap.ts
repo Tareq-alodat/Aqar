@@ -108,7 +108,8 @@ export const AREAS: Array<[Area, ModuleDef]> = [
   ["intelligence", { paths: [re("^(server|app)/modules/intelligence/")], entries: ["server/modules/intelligence/index.ts", "app/modules/intelligence/index.ts", "app/modules/intelligence/index.server.ts"], tables: ["listing_indicator_snapshots", "official_sources", "official_market_stats", "official_source_files"] }],
   // Public content (docs/architecture/modules.md §1.13): home, the terms pages and the legal document parts. No tables; no entries (nothing outside imports it).
   ["content", { paths: [re("^app/modules/content/")], entries: [], tables: [] }],
-  ["risk", { paths: [], entries: [], tables: [] }],
+  // Risk & compliance (docs/architecture/modules.md §1.8): listing risk flags (7e-risk). Imports only the kernel; listings and moderation call it.
+  ["risk", { paths: [re("^(server|app)/modules/risk/")], entries: ["server/modules/risk/index.ts", "app/modules/risk/index.ts", "app/modules/risk/shared.ts"], tables: ["listing_risk_flags"] }],
   ["enquiries", { paths: [], entries: [], tables: [] }],
   ["payments", { paths: [], entries: [], tables: [] }],
   ["social", { paths: [], entries: [], tables: [] }],
@@ -215,6 +216,7 @@ export const TESTS: Record<Area, string[]> = {
     "server/modules/listings/services/listingWriteService.db.test.ts",
     "server/modules/listings/services/listingWriteService.test.ts",
     "server/modules/listings/services/viewService.test.ts",
+    "server/modules/listings/services/riskChecks.test.ts",
   ],
   search: [
     "app/modules/search/components/MapChrome.test.ts",
@@ -272,7 +274,7 @@ export const TESTS: Record<Area, string[]> = {
     "server/modules/intelligence/reference/backtest.test.ts",
   ],
   content: ["app/modules/content/legal/markdown.test.ts"],
-  risk: [],
+  risk: ["server/modules/risk/riskFlags.db.test.ts", "server/modules/risk/services/riskFlagService.test.ts"],
   enquiries: [],
   payments: [],
   social: [],

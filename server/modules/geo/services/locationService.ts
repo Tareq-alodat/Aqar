@@ -58,6 +58,8 @@ export interface AreaMatch {
   areaId: number;
   /** True when the pin was outside every boundary and the nearest area (≤ 5 km) was used. */
   needsLocationReview: boolean;
+  /** Outside every boundary: the pin's distance to the nearest area's centroid, in metres (rounded). */
+  distanceM?: number;
 }
 
 /**
@@ -79,17 +81,17 @@ export async function findAdminAreaForPoint(db: Knex, countryCode: string, point
   const hit = covering.rows[0];
   if (hit) return { areaId: hit.id, needsLocationReview: false };
 
-  const nearest = await db.raw<{ rows: Array<{ id: number }> }>(
-    `SELECT a.id
+  const nearest = await db.raw<{ rows: Array<{ id: number; distance_m: number }> }>(
+    `SELECT a.id, ST_Distance(a.centroid, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) AS distance_m
        FROM admin_areas a
       WHERE a.country_code = ? AND a.is_active
         AND ST_DWithin(a.centroid, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)
       ORDER BY ST_Distance(a.centroid, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)
       LIMIT 1`,
-    [countryCode, point.lng, point.lat, NEAREST_AREA_MAX_M, point.lng, point.lat],
+    [point.lng, point.lat, countryCode, point.lng, point.lat, NEAREST_AREA_MAX_M, point.lng, point.lat],
   );
   const near = nearest.rows[0];
-  return near ? { areaId: near.id, needsLocationReview: true } : null;
+  return near ? { areaId: near.id, needsLocationReview: true, distanceM: Math.round(Number(near.distance_m)) } : null;
 }
 
 export interface AreaPathItem {

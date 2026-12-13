@@ -48,6 +48,7 @@ import { decrypt, protectPhone } from "../../../kernel";
 import { getIdentifierScheme, IdentifierError, normalizeIdentifier, type IdentifierInput, type IdentifierScheme } from "./identifierService";
 import { processImage } from "../../../kernel";
 import { listingSubmitBlock } from "../../organizations";
+import { refreshListingRisk } from "./riskChecks";
 import { offsetPointSql, syncLocationGroup } from "./buildingService";
 import { findAdminAreaForPoint, getAreaPath, getCountryAddressFields } from "../../geo";
 import type { Storage } from "../../../kernel";
@@ -208,8 +209,6 @@ export interface DraftRow {
   land_zoning: LandZoning | null;
   apartment_style: ApartmentStyle | null;
   land_area_sqm: string | null;
-  needs_type_review: boolean;
-  needs_location_review: boolean;
   address: Record<string, string>;
   price: string | null;
   area_sqm: string | null;
@@ -262,14 +261,12 @@ const DRAFT_COLUMNS = [
   "listing_type",
   "rent_period",
   "admin_area_id",
-  "needs_location_review",
   "address",
   "price",
   "area_sqm",
   "land_area_sqm",
   "land_zoning",
   "apartment_style",
-  "needs_type_review",
   "bedrooms",
   "bathrooms",
   "floors",
@@ -436,7 +433,6 @@ function toView(
       point: row.px !== null && row.py !== null ? { lng: round6(row.px), lat: round6(row.py) } : null,
       displayPoint: row.dx !== null && row.dy !== null ? { lng: round6(row.dx), lat: round6(row.dy) } : null,
       areaPath: extra.path,
-      needsReview: row.needs_location_review,
     },
     address: Object.fromEntries(Object.entries(row.address ?? {}).filter(([, v]) => typeof v === "string")),
     identifiers: extra.identifiers,
@@ -734,6 +730,8 @@ export async function saveStep(deps: SubmissionDeps, user: Lister, id: number, i
         if (input.data.offersVisibility) await trx("properties").where({ id }).update({ offers_visibility: input.data.offersVisibility });
         break;
     }
+    // A returned listing's edit re-checks its risk flags (SPEC §31.1; drafts are checked on submit).
+    if (row.status !== "draft") await refreshListingRisk(trx, id, { neighbours: true });
   });
   return { draft: await getDraft(deps.db, user, id), fieldErrors };
 }
@@ -804,7 +802,7 @@ async function saveLocation(trx: Knex, row: DraftRow, data: LocationStep, errors
   const update: Record<string, unknown> = {};
 
   if (data.point === null) {
-    Object.assign(update, { point: null, display_point: null, admin_area_id: null, needs_location_review: false });
+    Object.assign(update, { point: null, display_point: null, admin_area_id: null });
   } else if (data.point) {
     const point = data.point;
     const old = row.px !== null && row.py !== null ? { lng: round6(row.px), lat: round6(row.py) } : null;
@@ -820,7 +818,6 @@ async function saveLocation(trx: Knex, row: DraftRow, data: LocationStep, errors
         const display = offsetPointSql(pointSql);
         Object.assign(update, {
           admin_area_id: match.areaId,
-          needs_location_review: match.needsLocationReview,
           location_precision: "approximate",
           point: trx.raw("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", [point.lng, point.lat]),
           display_point: trx.raw(display.sql, [point.lng, point.lat, ...display.bindings]),
@@ -1341,6 +1338,8 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
       if (error instanceof DomainEventRejected && (error.code === "supervisor_unavailable" || error.code === "supervisor_change_used")) throw new SubmissionError(error.code);
       throw error;
     }
+    // Staff-only risk flags (SPEC §31): checked on every submit, the listings sharing its parcel too.
+    await refreshListingRisk(trx, id, { neighbours: true, today: todayIn(undefined, now) });
     // Contact details in the text are flagged to the supervisor and audited: kinds and positions only (SPEC §8.1).
     const fitOut = (await trx("listing_finishes").where({ property_id: id }).first(...INTAKE_TEXT_FIELDS)) as Record<(typeof INTAKE_TEXT_FIELDS)[number], string | null> | undefined;
     const findings = {

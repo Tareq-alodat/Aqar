@@ -28,7 +28,21 @@ import type { Secrets } from "../../kernel";
 import type { AgentDeps } from "../organizations";
 import { requestMeta } from "../../kernel";
 import { AssignmentError, reassignListing } from "./services/assignmentService";
-import { approveListing, bulkApprove, correctListingType, getReview, listQueue, ModerationError, rejectListing, returnListing, viewListerPhone } from "./services/moderationService";
+import {
+  approveListing,
+  bulkApprove,
+  correctListingType,
+  decideListingFlag,
+  getListingFlags,
+  getReview,
+  listQueue,
+  ModerationError,
+  raiseListingFlag,
+  rejectListing,
+  returnListing,
+  viewListerPhone,
+} from "./services/moderationService";
+import { decideFlagSchema, raiseFlagSchema } from "../../../app/modules/risk/shared";
 import { DlsError, recordDlsCheck } from "../listings";
 import { listCountrySettings, SettingsError, updateCountrySettings, type CountrySettingsInput } from "../../kernel";
 
@@ -338,6 +352,33 @@ export function backofficeRouter(deps: BackofficeDeps): Router {
       if (!input.success) return void invalid(res, input.error);
       await returnListing(db, actor(res), id, input.data, ctx(req));
       res.json({ status: "returned" });
+    }),
+  );
+
+  // ── Risk flags (SPEC §31, milestone 7e-risk): staff in scope, never on their own listing ──
+  router.get(
+    "/listings/:id/flags",
+    withId(async (_req, res, id) => {
+      res.json(await getListingFlags(db, actor(res), id));
+    }),
+  );
+
+  router.post(
+    "/listings/:id/flags",
+    withId(async (req, res, id) => {
+      const input = raiseFlagSchema.safeParse(req.body ?? {});
+      if (!input.success) return void invalid(res, input.error);
+      res.status(201).json({ id: await raiseListingFlag(db, actor(res), id, input.data, ctx(req)) });
+    }),
+  );
+
+  router.post(
+    "/listings/:id/flags/:flagId/decision",
+    withId(async (req, res, id) => {
+      const input = decideFlagSchema.safeParse({ ...(req.body ?? {}), flagId: req.params.flagId });
+      if (!input.success) return void invalid(res, input.error);
+      await decideListingFlag(db, actor(res), id, input.data, ctx(req));
+      res.json({ status: input.data.decision });
     }),
   );
 

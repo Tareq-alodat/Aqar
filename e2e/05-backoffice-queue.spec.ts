@@ -26,7 +26,7 @@ test("queue: overdue and flags, bulk approve skips flagged, scope isolation", as
   const queue = page.locator("main");
   await expect(queue).toContainText("Overdue");
   await expect(queue).toContainText("Contact details in text");
-  await expect(queue).toContainText("Check location");
+  await expect(queue).toContainText("Warning: Location to check");
 
   // Bulk approve everything: every seeded pending listing needs a confirmation or shows a warning.
   await page.waitForLoadState("networkidle").catch(() => undefined);

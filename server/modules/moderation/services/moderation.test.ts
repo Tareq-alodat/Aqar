@@ -13,7 +13,7 @@ const view = (): DraftView => ({
   propertyType: "apartment",
   listingType: "sale",
   rentPeriod: null,
-  location: { point: { lng: 35.9, lat: 31.95 }, displayPoint: { lng: 35.901, lat: 31.951 }, areaPath: [], needsReview: false },
+  location: { point: { lng: 35.9, lat: 31.95 }, displayPoint: { lng: 35.901, lat: 31.951 }, areaPath: [] },
   address: { street: "شارع زهران", building_number: "12" },
   identifiers: {},
   identifiersNeedingDls: [],
@@ -107,7 +107,14 @@ describe("decision input", () => {
   });
 
   it("approve confirmations come from checkboxes or JSON", () => {
-    expect(approveSchema.parse({})).toEqual({ confirmLocation: false, confirmContactDetails: false, confirmLicenseRenewal: false, note: null });
-    expect(approveSchema.parse({ confirmLocation: "on", confirmContactDetails: true, confirmLicenseRenewal: "on", note: "" })).toEqual({ confirmLocation: true, confirmContactDetails: true, confirmLicenseRenewal: true, note: null });
+    expect(approveSchema.parse({})).toEqual({ confirmLocation: false, confirmContactDetails: false, confirmLicenseRenewal: false, confirmDanger: false, dangerNote: null, note: null });
+    expect(approveSchema.parse({ confirmLocation: "on", confirmContactDetails: true, confirmLicenseRenewal: "on", confirmDanger: "on", dangerNote: " checked ", note: "" })).toEqual({
+      confirmLocation: true,
+      confirmContactDetails: true,
+      confirmLicenseRenewal: true,
+      confirmDanger: true,
+      dangerNote: "checked",
+      note: null,
+    });
   });
 });

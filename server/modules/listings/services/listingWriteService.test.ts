@@ -4,9 +4,11 @@ import { decisionStatus, reviewDecisionColumns, typeCorrectionColumns } from "./
 const trx = { raw: (sql: string) => ({ sql }) };
 
 describe("review decision columns", () => {
-  it("publishing keeps the first publication date and resets the reason, the returned fields and the location flag", () => {
+  it("publishing keeps the first publication date and resets the reason and the returned fields", () => {
     const c = reviewDecisionColumns({ kind: "publish" }, trx as never);
-    expect(c).toMatchObject({ status: "published", status_reason: null, returned_fields: null, returned_snapshot: null, needs_location_review: false });
+    expect(c).toMatchObject({ status: "published", status_reason: null, returned_fields: null, returned_snapshot: null });
+    // The location check is a risk flag now (SPEC §31): resolved by the approval, not by a column.
+    expect(c).not.toHaveProperty("needs_location_review");
     expect(c.published_at).toEqual({ sql: "COALESCE(published_at, now())" });
   });
 
@@ -38,9 +40,9 @@ describe("review decision columns", () => {
 describe("type correction columns", () => {
   it("clears the old type's fields only when the type changes", () => {
     const same = typeCorrectionColumns("apartment", { propertyType: "apartment", landZoning: null });
-    expect(same).toEqual({ property_type: "apartment", land_zoning: null, needs_type_review: false });
+    expect(same).toEqual({ property_type: "apartment", land_zoning: null });
     const changed = typeCorrectionColumns("apartment", { propertyType: "land", landZoning: null });
     expect(Object.keys(changed).length).toBeGreaterThan(3);
-    expect(changed).toMatchObject({ property_type: "land", needs_type_review: false });
+    expect(changed).toMatchObject({ property_type: "land" });
   });
 });

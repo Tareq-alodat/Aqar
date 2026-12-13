@@ -2,7 +2,7 @@ import type { Knex } from "knex";
 import { OPEN_LISTING_STATUSES } from "../../../../app/kernel/shared";
 import { AUTO_REASONS, LISTING_COLUMNS, setAssignee, type ListingRow } from "./assignmentService";
 import { recordAudit } from "../../../kernel";
-import { markOverdueReassigned, markReviewReminded } from "../../listings";
+import { markOverdueReassigned, markReviewReminded, refreshPendingListingRisk } from "../../listings";
 import { runLicenseReminders } from "../../organizations";
 import { notify } from "../../../kernel";
 import { canBeAssigned, findAssignee, isAreaInScope, LEAVE_TIME_ZONE, supervisorAvailability, type Actor, type Availability } from "../../../kernel";
@@ -270,6 +270,8 @@ export interface JobResult {
   reassigned: number;
   /** Offices whose agents got a licence reminder this run (milestone 7c). */
   licenseReminders: number;
+  /** Pending listings whose risk flags were re-checked (milestone 7e-risk). */
+  riskChecked: number;
 }
 
 /**
@@ -280,11 +282,12 @@ export interface JobResult {
  *    to the assignee and to every active super_admin (`review_reminded_at`);
  * 3. past twice the deadline: one automatic reassignment to another available supervisor in
  *    scope, or the super_admin's queue, audited with reason `overdue` (`overdue_reassigned_at`);
- * 4. office licence reminders to the agents (`companies.license_reminded_on`, milestone 7c).
+ * 4. office licence reminders to the agents (`companies.license_reminded_on`, milestone 7c);
+ * 5. the risk flags of every pending listing re-checked (SPEC §31.1, milestone 7e-risk).
  */
 export async function runAvailabilityJob(db: Knex): Promise<JobResult> {
   return db.transaction(async (trx) => {
-    const result: JobResult = { skipped: false, leavesStarted: 0, listingsMoved: 0, reminded: 0, reassigned: 0, licenseReminders: 0 };
+    const result: JobResult = { skipped: false, leavesStarted: 0, listingsMoved: 0, reminded: 0, reassigned: 0, licenseReminders: 0, riskChecked: 0 };
     const lock = await trx.raw<{ rows: Array<{ ok: boolean }> }>("SELECT pg_try_advisory_xact_lock(?) AS ok", [JOB_LOCK]);
     if (!lock.rows[0]?.ok) return { ...result, skipped: true };
 
@@ -344,6 +347,9 @@ export async function runAvailabilityJob(db: Knex): Promise<JobResult> {
 
     // 4. Office licence reminders (SPEC §3, §26): every 2 days from 7 days before expiry to the end of the grace period.
     result.licenseReminders = await runLicenseReminders(trx);
+
+    // 5. Risk flags of pending listings re-checked (SPEC §31.1): a licence goes into grace with time alone.
+    result.riskChecked = await refreshPendingListingRisk(trx);
     return result;
   });
 }

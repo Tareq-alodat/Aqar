@@ -61,6 +61,11 @@ export const AUDIT_ACTIONS = [
   // Listing reports ("Report a problem with this listing", SPEC §10): staff handle or dismiss a report.
   "listing_report_handled",
   "listing_report_dismissed",
+  // Listing risk flags (milestone 7e-risk, SPEC §31): staff only; entity `listing`, the flag id in `after`.
+  "risk_flag_raised",
+  "risk_flag_updated",
+  "risk_flag_resolved",
+  "risk_flag_dismissed",
   // Administration (milestone 7g, SPEC §2.1, §9): countries, legal settings, users, contact numbers, address fields.
   "country_activated",
   "country_deactivated",
@@ -79,7 +84,7 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 export type AuditEntityType = "user" | "listing" | "agent_application" | "company" | "country" | "official_stat" | "listing_report" | "contact_number";
 export const AUDIT_ENTITY_TYPES = ["user", "listing", "agent_application", "company", "country", "official_stat", "listing_report", "contact_number"] as const satisfies readonly AuditEntityType[];
 /** `country` and `user` from milestone 7g (activation, suspension); a country's `entity_id` is its ISO 3166 numeric code. */
-export type StatusEntityType = "listing" | "agent_application" | "official_stat" | "listing_report" | "country" | "user";
+export type StatusEntityType = "listing" | "agent_application" | "official_stat" | "listing_report" | "country" | "user" | "listing_risk_flag";
 
 export type AuditValue = string | number | boolean | null | number[] | string[];
 export type AuditValues = Record<string, AuditValue>;

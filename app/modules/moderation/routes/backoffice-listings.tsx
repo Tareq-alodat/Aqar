@@ -24,6 +24,7 @@ import { auditContext, BACKOFFICE_HEADERS, requireStaff } from "~/kernel/index.s
 import { bulkApprove, listQueue, queueCounts } from "~/modules/moderation/backofficeServices.server";
 import type { Queue, QueueItem } from "~/modules/moderation/backofficeServices.server";
 import type { FlagIcon } from "~/kernel";
+import type { RiskFlagType } from "~/modules/risk/shared";
 import type { Route } from "./+types/backoffice-listings";
 
 export function headers() {
@@ -307,6 +308,18 @@ export default function ListingsQueue() {
 }
 
 
+const RISK_ICON: Record<RiskFlagType, FlagIcon> = {
+  location_review: "location",
+  type_review: "type",
+  dls_area_mismatch: "identifier",
+  dls_pin_distance: "identifier",
+  duplicate_identifier: "identifier",
+  same_building: "identifier",
+  licence_grace: "license",
+  price_below_admin_value: "price",
+  staff_concern: "flag",
+};
+
 /**
  * The review flags of a queue row (UI-4): the first one with its text, the rest as icons (their text is the
  * tooltip and is read by screen readers), so a row keeps its height. Same flags, same order as before.
@@ -316,13 +329,10 @@ function QueueFlags({ item }: { item: QueueItem }) {
   const flags: Array<{ icon: FlagIcon; tone?: "info"; text: ReactNode }> = [];
   if (item.overdue) flags.push({ icon: "overdue", text: t("moderation.queue.overdue") });
   if (item.resubmitted) flags.push({ icon: "resubmitted", tone: "info", text: t("moderation.queue.resubmitted") });
-  if (item.needsLocationReview) flags.push({ icon: "location", text: t("moderation.queue.locationFlag") });
   if (item.contactDetails) flags.push({ icon: "contact", text: t("moderation.queue.contactFlag") });
-  if (item.needsTypeReview) flags.push({ icon: "type", text: t("moderation.flags.typeReview") });
-  if (item.duplicateIdentifier) flags.push({ icon: "identifier", text: t("moderation.flags.duplicateIdentifier") });
-  if (item.dlsWarning) flags.push({ icon: "identifier", text: t("moderation.flags.dlsWarning") });
+  // Open risk flags (SPEC §31.3), most serious first: staff only.
+  for (const f of item.riskFlags) flags.push({ icon: RISK_ICON[f.type], tone: f.level === "info" ? "info" : undefined, text: `${t(`risk.levels.${f.level}`)}: ${t(`risk.types.${f.type}`)}` });
   if (item.needsDlsNumbers) flags.push({ icon: "identifier", tone: "info", text: t("moderation.flags.needsDlsNumbers") });
-  if (item.licenseState) flags.push({ icon: "license", text: t(`agents.license.queueFlag.${item.licenseState}`) });
   if (flags.length === 0) return <span className="text-muted">—</span>;
   return (
     <span className="flex items-center gap-1">

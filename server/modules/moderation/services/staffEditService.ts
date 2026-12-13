@@ -5,7 +5,7 @@ import { recordAudit, type AuditValue } from "../../../kernel";
 import { getCountrySubmissionInfo } from "../../../kernel";
 import { notify } from "../../../kernel";
 import type { Actor } from "../../../kernel";
-import { whereListingInScope } from "../../listings";
+import { refreshListingRisk, whereListingInScope } from "../../listings";
 import { STAFF_EDIT_STATUSES, staffBlock } from "./staffAccess";
 import {
   applyAcceptedPrice,
@@ -118,6 +118,8 @@ export async function staffSave(deps: SubmissionDeps, actor: Actor, id: number, 
     if (changed.includes("price") && after.details.price !== null) {
       await recordPriceChange(trx, id, after.details.price, actor.id);
     }
+    // Staff edits re-check the risk flags (SPEC §31.1), the listings sharing its parcel too.
+    await refreshListingRisk(trx, id, { neighbours: true });
     await recordAudit(trx, {
       actorUserId: actor.id,
       action: "listing_edited_by_staff",
@@ -269,6 +271,8 @@ export async function decideProposal(db: Knex, userId: number, proposalId: numbe
     await trx("listing_price_proposals").where({ id: proposalId }).update({ status: accept ? "accepted" : "declined", decided_by: userId, decided_at: trx.fn.now() });
     if (accept) {
       await applyAcceptedPrice(trx, p.property_id, p.proposed_price, p.currency, userId);
+      // A new price re-checks the price against the DLS administrative value (SPEC §31.2).
+      await refreshListingRisk(trx, p.property_id);
     }
     await recordAudit(trx, {
       actorUserId: userId,
