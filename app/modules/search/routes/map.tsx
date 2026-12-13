@@ -8,6 +8,7 @@ import { SlidersHorizontal, X } from "lucide-react";
 import { FilterPanel } from "~/modules/search/components/FilterPanel";
 import { LISTING_TYPES } from "~/kernel/shared";
 import { fetchCountryAt } from "~/modules/search/components/api";
+import { ringBBox } from "~/modules/search/polygonBounds";
 import { AreaChip, AreaPath, EmptyMapCard, JumpTo, MapLegend, MapToolbar, MapToolsMenu, NearUnavailable, Notice, ProgressLine } from "~/modules/search/components/MapChrome";
 import { ResultsList } from "~/modules/search/components/ResultsList";
 import { ClosedPricesPanel, ExpandMapButton, LayersControl, ListTabs, SaveSearchButton, ShowListButton } from "~/modules/search/components/MarketItems";
@@ -128,6 +129,11 @@ export default function MapPage() {
   }, [dropNear, urlState.near, update]);
 
   const clearPolygon = useCallback(() => update({ poly: undefined, page: 1 }, { push: true }), [update]);
+  // Re-center (SPEC §5.2): only the camera moves back to the drawn area, like an area jump; the search is unchanged.
+  const recenterPolygon = () => {
+    const bbox = state.poly && ringBBox(state.poly);
+    if (bbox) fitTo(bbox);
+  };
   const search = useMapSearch({
     country: data.countryCode,
     locale,
@@ -269,7 +275,7 @@ export default function MapPage() {
     [state.near, state.radius],
   );
 
-  const toolbarProps = { hasPolygon: Boolean(state.poly), pendingMove: search.pendingMove, onClearPolygon: clearPolygon, onSearchThisArea: searchThisArea };
+  const toolbarProps = { hasPolygon: Boolean(state.poly), pendingMove: search.pendingMove, onClearPolygon: clearPolygon, onRecenterPolygon: recenterPolygon, onSearchThisArea: searchThisArea };
 
   // Map padding (px) so fits and the centre stay clear of the overlays (below md) and the results sheet (below lg).
   const overlayRef = useRef<HTMLDivElement>(null);
