@@ -1,0 +1,5 @@
+## Fix — hovered map pin no longer flickers (2026-12-13)
+
+- A building or listing drawn as a dot turned into its larger price pin on hover, then flickered between pin and dot while the mouse rested on it: the active feature's dot and its 44 px hit disc were hidden, so the next tiny mouse move left the hit area, cleared the hover and brought the dot back (grow, leave, shrink, enter, about every 150 ms).
+- The map now decides the hovered pin once per mouse move from everything under the cursor (`MapView.tsx`), instead of per-layer enter/leave events, and keeps the current one while it is still under the cursor. The active feature keeps its hit disc under the enlarged pin, so the hover area only grows while a pin is active. The pin sizes from PR 89 are unchanged.
+- New e2e journey `e2e/10-pin-hover.spec.ts`: rests the mouse on a building price pin and on a listing dot, at the point and at offsets across the hit disc, nudging it by half a pixel every 100 ms for 2 s, and reads the active layer's filter every frame; it must not toggle. It fails on the old code (14 toggles in 2 s) and passes now.

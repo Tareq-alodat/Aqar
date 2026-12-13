@@ -6,6 +6,7 @@ import {
   type FilterSpecification,
   type GeoJSONSource,
   type MapLayerMouseEvent,
+  type MapGeoJSONFeature,
 } from "maplibre-gl";
 import "../../../kernel/map"; // the map kit: MapLibre worker and CSS
 import { useEffect, useRef, type RefObject } from "react";
@@ -157,6 +158,8 @@ const keyIn = (keys: readonly string[]) => ["in", ["get", "key"], ["literal", ke
 const pinsFilter = (labelled: readonly string[]) => ["all", IS_LISTING, keyIn(labelled)] as unknown as FilterSpecification;
 const buildingsFilter = (labelled: readonly string[]) => ["all", IS_BUILDING, keyIn(labelled)] as unknown as FilterSpecification;
 const dotsFilter = (hidden: readonly string[]) => ["all", UNCLUSTERED, ["!", keyIn(hidden)]] as unknown as FilterSpecification;
+/** Layers that set the hovered pin or building, topmost first (the active pin wins over what it covers). */
+const HOVER_LAYERS = [`${OWN}pin-active`, `${OWN}building-active`, `${OWN}pins`, `${OWN}buildings`, `${OWN}building-hit`, `${OWN}dots`, `${OWN}dot-hit`];
 /** Dots grow slightly with zoom (SPEC §5.7). */
 const DOT_SIZE: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 10, 0.85, 14, 1, 18, 1.3];
 
@@ -471,43 +474,14 @@ export default function MapView(props: MapViewProps) {
         if (props?.count !== undefined && props.group_id) latest.current.onBuildingClick(String(props.group_id));
         else if (props?.id !== undefined) latest.current.onPinClick(Number(props.id));
       });
-      map.on("mouseenter", layer, (e) => {
-        map.getCanvas().style.cursor = "pointer";
-        const props = e.features?.[0]?.properties;
-        if (props?.count !== undefined && props.group_id) latest.current.onBuildingHover(String(props.group_id));
-        else if (props?.id !== undefined) latest.current.onPinHover(Number(props.id));
-      });
-      map.on("mouseleave", layer, () => {
-        map.getCanvas().style.cursor = "";
-        latest.current.onPinHover(null);
-        latest.current.onBuildingHover(null);
-      });
     }
-    for (const layer of [`${OWN}pins`, `${OWN}pin-active`]) {
-      map.on("click", layer, (e) => latest.current.onPinClick(pinId(e)));
-      map.on("mouseenter", layer, (e) => {
-        map.getCanvas().style.cursor = "pointer";
-        latest.current.onPinHover(pinId(e));
-      });
-      map.on("mouseleave", layer, () => {
-        map.getCanvas().style.cursor = "";
-        latest.current.onPinHover(null);
-      });
-    }
+    for (const layer of [`${OWN}pins`, `${OWN}pin-active`]) map.on("click", layer, (e) => latest.current.onPinClick(pinId(e)));
     // Buildings: the preview opens on click (the pin or its 44 px touch disc).
     const groupOf = (e: MapLayerMouseEvent) => String(e.features?.[0]?.properties?.group_id ?? "");
     for (const layer of [`${OWN}buildings`, `${OWN}building-active`, `${OWN}building-hit`]) {
       map.on("click", layer, (e) => {
         const id = groupOf(e);
         if (id) latest.current.onBuildingClick(id);
-      });
-      map.on("mouseenter", layer, (e) => {
-        map.getCanvas().style.cursor = "pointer";
-        latest.current.onBuildingHover(groupOf(e) || null);
-      });
-      map.on("mouseleave", layer, () => {
-        map.getCanvas().style.cursor = "";
-        latest.current.onBuildingHover(null);
       });
     }
     // Clusters: pointer cursor and a slightly darker colour on hover.
@@ -525,6 +499,36 @@ export default function MapView(props: MapViewProps) {
     map.on("mouseleave", `${OWN}clusters`, () => {
       map.getCanvas().style.cursor = "";
       clusterHover(null);
+    });
+
+    // Pins, buildings and dots: one hover target, decided on every mouse move from everything under the cursor.
+    // Per-layer mouseenter/mouseleave flickered: the active pin is drawn larger and above the point while its dot
+    // and hit disc were hidden, so the cursor left the hit area the moment it became active, which cleared the
+    // hover, which brought the dot back under the cursor (grow, leave, shrink, enter…). Now the hit discs stay
+    // and the current target is kept while it is still anywhere under the cursor, so the hovered area only grows.
+    let hoverKey: string | null = null;
+    const setHoverKey = (key: string | null) => {
+      if (key === hoverKey) return;
+      hoverKey = key;
+      latest.current.onPinHover(key?.startsWith("l:") ? Number(key.slice(2)) : null);
+      latest.current.onBuildingHover(key?.startsWith("b:") ? key.slice(2) : null);
+    };
+    const hoverKeyOf = (f: MapGeoJSONFeature): string | null => {
+      const p = f.properties;
+      if (p?.count !== undefined && p.group_id) return `b:${String(p.group_id)}`;
+      if (p?.id !== undefined && p.count === undefined) return `l:${Number(p.id)}`;
+      return null;
+    };
+    map.on("mousemove", (e) => {
+      const layers = HOVER_LAYERS.filter((l) => map.getLayer(l));
+      const under = map.queryRenderedFeatures(e.point, { layers: [...layers, `${OWN}clusters`] });
+      const keys = under.map(hoverKeyOf).filter((k): k is string => k !== null);
+      setHoverKey(hoverKey !== null && keys.includes(hoverKey) ? hoverKey : (keys[0] ?? null));
+      map.getCanvas().style.cursor = under.length ? "pointer" : "";
+    });
+    map.on("mouseout", () => {
+      setHoverKey(null);
+      map.getCanvas().style.cursor = "";
     });
 
     // Areas: hover highlight; click zooms to the area (unless a pin or cluster was hit).
@@ -718,7 +722,9 @@ function syncData(map: MapLibreMap, p: MapViewProps, labelled: readonly string[]
   const hidden = [...labelled, ...(p.activeId !== null ? [`l:${p.activeId}`] : []), ...(p.activeGroupId ? [`b:${p.activeGroupId}`] : [])];
   for (const layer of [`${OWN}pins`]) if (map.getLayer(layer)) map.setFilter(layer, pinsFilter(labelled));
   for (const layer of [`${OWN}buildings`, `${OWN}building-hit`]) if (map.getLayer(layer)) map.setFilter(layer, buildingsFilter(labelled));
-  for (const layer of [`${OWN}dots`, `${OWN}dot-hit`]) if (map.getLayer(layer)) map.setFilter(layer, dotsFilter(hidden));
+  if (map.getLayer(`${OWN}dots`)) map.setFilter(`${OWN}dots`, dotsFilter(hidden));
+  // The active feature keeps its hit disc under its enlarged pin, so hovering it never moves the hover target away.
+  if (map.getLayer(`${OWN}dot-hit`)) map.setFilter(`${OWN}dot-hit`, dotsFilter(labelled));
   (map.getSource(SRC_POLY) as GeoJSONSource | undefined)?.setData(
     (p.polygon ? { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [p.polygon] } } : EMPTY) as never,
   );
