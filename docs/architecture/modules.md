@@ -89,11 +89,12 @@ Review queues and decisions, assignment, supervisor accounts, availability (leav
 
 ### 1.7 organizations & licences (today's "agents & licences")
 
-Agent and broker registration, review, office licences and reminders, private documents; from milestone 7h the **organizations** with their members, roles, invitations and ownership (SPEC §3.1). Folders `server/modules/organizations`, `app/modules/organizations` (named for the target, so 7h needs no rename).
+Agent and broker registration, review, office licences and reminders, private documents; from milestone 7h the **organizations** with their members (flat: no roles, no invitations, no owner; staff add and remove members, SPEC §3.1). Folders `server/modules/organizations`, `app/modules/organizations` (named for the target, so 7h needs no rename).
 
 - **Today (moved, #2):** (s) `server/modules/organizations/`: `index.ts` (entry), `api.ts` (applicant routes), `backofficeApi.ts` (registrations and licences in the back office, mounted at `/backoffice` before moderation's router), `services/agentService.ts`, `agentReviewService.ts`, `licenseService.ts`, `documentService.ts`; (a) `app/modules/organizations/`: `index.ts` (UI), `shared.ts` (licence rules, schemas), `index.server.ts` (loader helpers), `routes/account-agent.tsx`, `backoffice-agent(s).tsx`, `components/AgentForms.tsx`, `notificationKinds.ts`, `license.ts`, `schemas/agents.ts`, `agents.server.ts`.
 - **Still open (table-ownership 32):** reads of `users` and `admin_areas` (identity, geo) wait for those modules' read builders (geo is the next move, identity later); reads of `countries`, `audit_log` and `status_history` (grace days, the review history) wait for kernel readers.
-- **Tables:** `agent_applications`, `agent_application_documents`, `companies` (renamed `organizations` in 7h); later `organization_members`, `organization_invitations` (7h).
+- **Tables:** `agent_applications`, `agent_application_documents`, `organizations` (7c's `companies`, renamed in 7h), `organization_members` (7h).
+- **7h (built):** `services/membershipService.ts` (`addMember` / `removeMember`, the back-office list and detail, the member's own organization, `organizationCards`), `organizationsApi.ts` (`/api/v1/backoffice/organizations…`, `/api/v1/my/organization`). A member's listings move through the domain events `organization.member_added` / `organization.member_removed`, handled by listings (`organizationListings.ts`), which owns `properties`; role changes go through the kernel's `UserDirectory` port (`account`, `setListerRole`, `findListers`), implemented by identity.
 - **Later:** 7h (organizations, members, invitations, ownership transfer; implements `OrganizationDirectory` for the entitlement service; `org_seats` from 9c), 10b (brokers as organizations of one, declarations), 12a (`partner_offices` link to organizations — the offices themselves are intelligence's).
 
 ### 1.8 risk & compliance
@@ -152,7 +153,7 @@ Migrations stay in `server/db/migrations/` (one Knex directory keeps the global 
 | geo | `admin_areas`, `address_fields`, `country_address_fields` |
 | listings | `properties`, `property_images`, `property_identifiers`, `property_identifier_dls_checks`, `price_history`, `property_views`, `saved_properties`, `contact_numbers`, `location_groups`, `listing_payment_plans`, `listing_finishes`, `listing_assistant_runs` |
 | moderation & supervisors | `supervisor_profiles`, `supervisor_leaves`, `listing_price_proposals` |
-| organizations & licences | `agent_applications`, `agent_application_documents`, `companies` (→ `organizations`, 7h) |
+| organizations & licences | `agent_applications`, `agent_application_documents`, `organizations`, `organization_members` (7h) |
 | intelligence | `listing_indicator_snapshots`, `official_sources`, `official_market_stats`, `official_source_files` |
 | risk & compliance | `listing_risk_flags` (7e-risk) |
 
