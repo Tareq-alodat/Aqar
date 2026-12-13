@@ -64,7 +64,7 @@ export const AREAS: Array<[Area, ModuleDef]> = [
   [
     "geo",
     {
-      paths: [re("^server/modules/geo/")],
+      paths: [re("^(server|app)/modules/geo/")],
       entries: ["server/modules/geo/index.ts"],
       tables: ["admin_areas", "address_fields", "country_address_fields"],
     },
@@ -120,7 +120,7 @@ export const AREAS: Array<[Area, ModuleDef]> = [
       paths: [re("^(app|server)/")],
       // Entries: server (0b-1); app UI, isomorphic, loader helpers and the map kit (0b-2).
       entries: ["server/kernel/index.ts", "app/kernel/index.ts", "app/kernel/shared.ts", "app/kernel/index.server.ts", "app/kernel/map.ts", "app/kernel/phone.ts"],
-      tables: ["countries", "audit_log", "status_history", "notifications", "refresh_tokens", "supervisor_scopes", "feature_flags", "knex_migrations", "knex_migrations_lock"],
+      tables: ["countries", "country_legal_settings", "country_legal_settings_history", "audit_log", "status_history", "notifications", "refresh_tokens", "supervisor_scopes", "feature_flags", "knex_migrations", "knex_migrations_lock"],
     },
   ],
 ];
@@ -160,6 +160,7 @@ export const TESTS: Record<Area, string[]> = {
     "app/kernel/shared/nextPath.test.ts",
     "app/kernel/shared/phone.test.ts",
     "app/kernel/shared/routing.test.ts",
+    "app/kernel/shared/schemas/admin.test.ts",
     "app/theme.contrast.test.ts",
     "server/kernel/api/health.test.ts",
     "server/kernel/launchChecks.test.ts",
@@ -182,10 +183,11 @@ export const TESTS: Record<Area, string[]> = {
     "server/kernel/services/imageService.test.ts",
     "server/kernel/staging.test.ts",
     "server/kernel/staging.db.test.ts",
+    "server/kernel/administration.db.test.ts",
   ],
   composition: ["server/app/createServer.db.test.ts"],
-  identity: ["app/modules/identity/schemas/auth.test.ts", "server/modules/identity/api/auth.db.test.ts", "server/modules/identity/api/devQuickLogin.db.test.ts"],
-  geo: ["server/modules/geo/boundaries/importBoundaries.db.test.ts", "server/modules/geo/boundaries/transliterate.test.ts", "server/modules/geo/services/locationService.test.ts"],
+  identity: ["app/modules/identity/schemas/auth.test.ts", "server/modules/identity/api/auth.db.test.ts", "server/modules/identity/api/devQuickLogin.db.test.ts", "server/modules/identity/usersAdmin.db.test.ts"],
+  geo: ["server/modules/geo/boundaries/importBoundaries.db.test.ts", "server/modules/geo/addressSettings.db.test.ts", "server/modules/geo/boundaries/transliterate.test.ts", "server/modules/geo/services/locationService.test.ts"],
   listings: [
     "app/modules/listings/contactDetails.test.ts",
     "app/modules/listings/listingUrl.test.ts",
@@ -204,6 +206,7 @@ export const TESTS: Record<Area, string[]> = {
     "app/modules/listings/components/listing/priceIndicator.test.ts",
     "server/modules/listings/api/myListings.db.test.ts",
     "server/modules/listings/listingPage.db.test.ts",
+    "server/modules/listings/administration.db.test.ts",
     "server/modules/listings/services/buildings.db.test.ts",
     "server/modules/listings/assistant/assistant.test.ts",
     "server/modules/listings/intakeFlag.test.ts",

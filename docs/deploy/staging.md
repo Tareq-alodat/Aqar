@@ -141,7 +141,7 @@ Zero Trust dashboard → **Access → Applications → "AQAR Staging" → Polici
 
 Reuse `setup-server.sh` and `deploy.sh` with `deploy/config/production.env`:
 - `APP_ENV=production`, `BUILD_SCRIPT=build`, `ALLOW_SEED=false`, `DEV_QUICK_LOGIN=false`;
-- the company legal settings in the env file;
+- the company legal settings entered per country on the back office countries screen (SPEC §2.1; the `COMPANY_*` env values are read only once, by the 7g migration, if still set when it runs);
 - no `session_replication_role` grant;
 - off-server backup copies.
 

@@ -52,3 +52,53 @@ export function staffDirectory(): StaffDirectory {
   if (!impl) throw new Error("The StaffDirectory port is not registered: call registerStaffDirectory() at start-up.");
   return impl;
 }
+
+/**
+ * The user directory (docs/architecture/modules.md §3.3, milestone 7g): what the kernel's screens need about
+ * accounts it does not own (the audit browser's actor names). Implemented by identity, which owns `users`. Names are
+ * staff-only data: only back-office views call it.
+ */
+export interface UserDirectory {
+  /** Display names by user id (missing ids are left out). */
+  displayNames(db: Db, ids: number[]): Promise<Map<number, string>>;
+}
+
+const USER_DIRECTORY = Symbol.for("aqar.ports.userDirectory");
+type UserPortStore = { [USER_DIRECTORY]?: UserDirectory };
+const userStore = globalThis as UserPortStore;
+
+/** Registers the user directory (once, in the composition root; tests register it too). */
+export function registerUserDirectory(impl: UserDirectory): void {
+  userStore[USER_DIRECTORY] = impl;
+}
+
+/** The registered user directory; throws if none was registered. */
+export function userDirectory(): UserDirectory {
+  const impl = userStore[USER_DIRECTORY];
+  if (!impl) throw new Error("The UserDirectory port is not registered: call registerUserDirectory() at start-up.");
+  return impl;
+}
+
+/**
+ * Listing data the geo module's address-field settings need (SPEC §2.3, milestone 7g): whether any listing of a
+ * country has a value in an address field, so a field is never made more public after listers typed values under a
+ * stricter promise. Implemented by listings, which owns `properties`; geo must not import listings (listings imports geo).
+ */
+export interface AddressValueProbe {
+  /** Listings of the country with a non-empty value for `fieldKey` in `properties.address`. */
+  countWithValue(db: Db, countryCode: string, fieldKey: string): Promise<number>;
+}
+
+const ADDRESS_PROBE = Symbol.for("aqar.ports.addressValueProbe");
+type ProbeStore = { [ADDRESS_PROBE]?: AddressValueProbe };
+const probeStore = globalThis as ProbeStore;
+
+export function registerAddressValueProbe(impl: AddressValueProbe): void {
+  probeStore[ADDRESS_PROBE] = impl;
+}
+
+export function addressValueProbe(): AddressValueProbe {
+  const impl = probeStore[ADDRESS_PROBE];
+  if (!impl) throw new Error("The AddressValueProbe port is not registered: call registerAddressValueProbe() at start-up.");
+  return impl;
+}

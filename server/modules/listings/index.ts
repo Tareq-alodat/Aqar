@@ -32,3 +32,5 @@ export {
   type DueReview,
   type ReviewDecision,
 } from "./services/listingWriteService";
+// Administration (milestone 7g): contact numbers, basic counts, the address-value probe and the audit scopes.
+export * from "./services/listingAdminService";

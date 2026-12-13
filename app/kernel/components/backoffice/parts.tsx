@@ -302,3 +302,15 @@ export function Waiting({ hours, short = false }: { hours: number; short?: boole
   const suffix = short ? "Short" : "";
   return <>{hours < 48 ? t(`moderation.queue.waitingHours${suffix}`, { count: hours }) : t(`moderation.queue.waitingDays${suffix}`, { count: Math.floor(hours / 24) })}</>;
 }
+
+/** An on/off status pill (active country, active account, active number). */
+export function StatusPill({ on, children }: { on: boolean; children: ReactNode }) {
+  return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${on ? "bg-success/15 text-foreground" : "bg-muted/20 text-muted"}`}>{children}</span>;
+}
+
+/** Date and time in the page's language, Jordan time (back-office lists and histories). */
+export function DateTime({ iso }: { iso: string }) {
+  const locale = useLocale();
+  const text = new Intl.DateTimeFormat(locale === "ar" ? "ar-JO-u-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Amman" }).format(new Date(iso));
+  return <time dateTime={iso}>{text}</time>;
+}

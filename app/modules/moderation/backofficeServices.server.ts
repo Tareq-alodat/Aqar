@@ -40,3 +40,5 @@ export {
 
 /** Public map style URLs for the review screen's map (the same values every map page sends). */
 export const mapStyles = () => ({ dark: env.MAP_STYLE_URL_DARK, light: env.MAP_STYLE_URL_LIGHT });
+// Basic counts (SPEC §9, milestone 7g): listings by status and the most viewed, from the listings module.
+export { listingCounts } from "../../../server/modules/listings";

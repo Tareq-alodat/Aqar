@@ -5,3 +5,4 @@
  */
 export * from "./devQuickLogin";
 export * from "./schemas/auth";
+export * from "./schemas/usersAdmin";

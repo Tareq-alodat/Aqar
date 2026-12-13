@@ -1,7 +1,7 @@
 import { createServer } from "./app/createServer";
 import { getDb } from "./kernel";
 import { COMMISSION_TERMS_VERSION, isDraftTermsVersion } from "../app/modules/deals/shared";
-import { appEnv, companyLegalFromEnv, devQuickLoginEnabled, devQuickLoginWarning, env, isProduction, requireAuthSecrets, requireSecrets, stagingConfig, stagingRequiresAccess } from "./kernel";
+import { activeCountriesLegalProblems, appEnv, devQuickLoginEnabled, devQuickLoginWarning, env, isProduction, requireAuthSecrets, requireSecrets, stagingConfig, stagingRequiresAccess } from "./kernel";
 import { assertLaunchReady, assertStagingReady, productionEnvProblems } from "./kernel";
 import { startAvailabilityScheduler } from "./modules/moderation";
 import { activeSuperAdminIds } from "./modules/identity";
@@ -10,7 +10,7 @@ import { EncryptedDiskStorage } from "./kernel";
 
 // Auth keys are required: refuse to start without them (SPEC §13).
 const authSecrets = requireAuthSecrets();
-// Production launch guard (SPEC §20): reviewed terms and the company's legal details.
+// Production launch guard (SPEC §20): reviewed terms and every active country's legal settings (in the database since 7g).
 // The production guards key on APP_ENV (server/kernel/appEnv.ts): also refuses DEV_QUICK_LOGIN=true in production.
 if (appEnv === "production") {
   const wrongBuild = productionEnvProblems(env.NODE_ENV);
@@ -18,7 +18,7 @@ if (appEnv === "production") {
   assertLaunchReady({
     termsVersion: COMMISSION_TERMS_VERSION,
     termsIsDraft: isDraftTermsVersion(COMMISSION_TERMS_VERSION),
-    company: companyLegalFromEnv(),
+    legal: await activeCountriesLegalProblems(getDb()),
     devQuickLogin: env.DEV_QUICK_LOGIN === "true",
   });
 }

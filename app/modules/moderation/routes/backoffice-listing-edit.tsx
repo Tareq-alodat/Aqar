@@ -144,6 +144,7 @@ export default function StaffListingEdit() {
         draft={draft}
         currency={loaded.form.country.currency}
         decimals={loaded.form.country.currencyDecimals}
+        tenureOptions={loaded.form.country.tenureOptions}
         errors={errors}
         priceLocked={published}
         onSave={(v) => queue("details", v)}

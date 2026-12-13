@@ -30,3 +30,4 @@ export {
   type AgentQueue,
 } from "./services/agentReviewService";
 export { companyLicense, companyLicenses, listingSubmitBlock, runLicenseReminders, type CompanyLicense } from "./services/licenseService";
+export { agentAuditScope } from "./services/agentReviewService";

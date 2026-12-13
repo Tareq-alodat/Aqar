@@ -315,6 +315,13 @@ export const typesInGroup = (g: PropertyGroup): PropertyType[] => PROPERTY_TYPES
 export const hasField = (t: PropertyType, f: DetailField): boolean => PROPERTY_TYPE_CONFIG[t].fields.includes(f);
 export const isLand = (t: PropertyType): boolean => t === "land";
 export const photosRequired = (t: PropertyType): boolean => PROPERTY_TYPE_CONFIG[t].photosRequired;
+/**
+ * Tenure (SPEC §4.1, 7g): every type that is a property in its own right; a room is let inside someone else's
+ * home, so it has none. Which values a country offers is its own setting (`countries.tenure_options`).
+ */
+export const hasTenure = (t: PropertyType): boolean => t !== "room";
+/** Service charge (SPEC §4.1, 7g): units inside a building (the type config's `unit`), which share common costs. */
+export const hasServiceCharge = (t: PropertyType): boolean => PROPERTY_TYPE_CONFIG[t].unit;
 
 /** Rent periods allowed for a type; short-term only when the type allows it (furnished apartments: `furnished` yes/partial). */
 export function allowedRentPeriods(t: PropertyType, furnished?: "yes" | "no" | "partial" | null): RentPeriod[] {

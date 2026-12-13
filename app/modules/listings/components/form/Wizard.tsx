@@ -294,6 +294,7 @@ export function Wizard({ data }: { data: WizardData }) {
             draft={draft}
             currency={data.country.currency}
             decimals={decimals}
+            tenureOptions={data.country.tenureOptions}
             errors={saver.fieldErrors.details ?? {}}
             showPrice={!data.intake}
             showFurnished={!data.intake}

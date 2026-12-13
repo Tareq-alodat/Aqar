@@ -4,3 +4,4 @@
  * with milestones 10, 10b and 11. Other modules import this module only from here.
  */
 export * from "./services/commissionService";
+export { dealsReadinessChecks } from "./services/readiness";

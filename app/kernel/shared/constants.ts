@@ -56,6 +56,14 @@ export type AddressFieldKind = (typeof ADDRESS_FIELD_KINDS)[number];
 export const ADDRESS_VISIBILITIES = ["public", "exact_only", "admin_only"] as const;
 export type AddressVisibility = (typeof ADDRESS_VISIBILITIES)[number];
 
+/** Tenure values (SPEC §4.1, milestone 7g); a country offers a subset (`countries.tenure_options`, set with its address fields). */
+export const TENURE_KINDS = ["freehold", "leasehold", "usufruct", "other"] as const;
+export type TenureKind = (typeof TENURE_KINDS)[number];
+/** Tenures that carry the remaining lease years. */
+export const LEASE_TENURES = ["leasehold", "usufruct"] as const satisfies readonly TenureKind[];
+export const SERVICE_CHARGE_PERIODS = ["monthly", "yearly"] as const;
+export type ServiceChargePeriod = (typeof SERVICE_CHARGE_PERIODS)[number];
+
 /** SPEC §2.2 */
 export const BOUNDARY_SOURCES = ["osm", "generated", "manual"] as const;
 export type BoundarySource = (typeof BOUNDARY_SOURCES)[number];
