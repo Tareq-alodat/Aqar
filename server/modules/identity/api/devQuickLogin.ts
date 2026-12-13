@@ -35,7 +35,7 @@ export function devQuickLoginRouter(deps: DevQuickLoginDeps): Router {
         res.status(400).json({ error: "invalid_input" });
         return;
       }
-      // Staging: only on the staging host, with a verified Access identity (the gate in front sets it).
+      // Staging: only on the staging host, with a verified Access identity (the gate in front sets it) unless Access is off.
       const caller = deps.staging ? stagingCaller(deps.staging, req.hostname, res.locals.access) : undefined;
       if (deps.staging && !caller) {
         res.status(404).json({ error: "not_found" });

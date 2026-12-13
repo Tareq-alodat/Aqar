@@ -206,3 +206,58 @@ describe("configuration guards", () => {
     await expect(createServer({ ...base, db, isProduction: true, appEnv: "production", buildDir: buildWith("staging") })).rejects.toThrow(/staging build but APP_ENV is production/);
   });
 });
+
+describe("STAGING_REQUIRE_ACCESS=false (access: null)", () => {
+  let open: AqarServer;
+  beforeAll(async () => {
+    open = await createServer({
+      isProduction: false,
+      appEnv: "staging",
+      port: 3993,
+      publicBaseUrl: BASE,
+      uploadDir: mkdtempSync(path.join(tmpdir(), "aqar-staging-open-up-")),
+      privateUploadDir: mkdtempSync(path.join(tmpdir(), "aqar-staging-open-priv-")),
+      db,
+      authSecrets: { jwtSecret: randomBytes(32), refreshTokenSecret: randomBytes(32) },
+      phoneSecrets: () => requireSecrets(),
+      hmr: false,
+      logRequests: false,
+      staging: { host: HOST, adminEmails: [ADMIN_EMAIL], access: null, quickLogin: true, uploadQuotaBytes: 50 * 1024 * 1024 },
+    });
+  });
+  afterAll(async () => {
+    await open?.close();
+  });
+
+  const userId = async (email: string) => (await db("users").where({ email }).first("id")).id as number;
+  const quick = (id: number, host = HOST) => request(open.app).post("/api/v1/dev/quick-login").set("Host", host).set("Origin", BASE).send({ userId: id });
+
+  it("serves every request without any Access JWT, still never indexed and with the banner", async () => {
+    for (const url of ["/en/jo/map", "/ar/login", "/robots.txt"]) {
+      expect((await request(open.app).get(url).set("Host", HOST)).status, url).toBe(200);
+    }
+    // A bogus token is not checked either: there is no gate.
+    expect((await request(open.app).get("/en/jo/map").set("Host", HOST).set("Cf-Access-Jwt-Assertion", "not-a-jwt")).status).toBe(200);
+    const page = await request(open.app).get("/en/jo/map").set("Host", HOST);
+    expect(page.headers["x-robots-tag"]).toBe("noindex, nofollow");
+    expect(page.text).toContain("Test version — demo data");
+  });
+
+  it("the quick login lists and allows every demo account, super_admin included, and audits it as Access disabled", async () => {
+    const panel = await request(open.app).get("/en/login").set("Host", HOST);
+    expect(panel.text).toContain("data-dev-quick-login");
+    expect(panel.text).toContain("admin@aqar.test");
+    expect(panel.text).toContain("sup.amman@aqar.test");
+    const adminId = await userId("admin@aqar.test");
+    const ok = await quick(adminId);
+    expect(ok.status).toBe(200);
+    expect(ok.body.user.role).toBe("super_admin");
+    const last = await db("audit_log").where({ action: "dev_quick_login", entity_id: adminId }).orderBy("id", "desc").first("reason");
+    expect(last.reason).toBe("Cloudflare Access: disabled");
+  });
+
+  it("still works only on the staging host", async () => {
+    expect((await quick(await userId("owner1@aqar.test"), "other.example.test")).status).toBe(404);
+    expect((await request(open.app).get("/en/login").set("Host", "other.example.test")).text).not.toContain("data-dev-quick-login");
+  });
+});

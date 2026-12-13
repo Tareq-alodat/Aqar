@@ -90,6 +90,13 @@ const envSchema = z.object({
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean),
   ),
+  /**
+   * Staging only: "false" switches Cloudflare Access off — no Access settings needed at startup, no Access check on
+   * any request, and the quick login offers every demo account (super_admin included) to anyone who reaches the host.
+   * Unset or "true" (the default): CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD are required and every request needs a
+   * valid Access JWT. An explicit, reversible opt-out (docs/deploy/staging.md).
+   */
+  STAGING_REQUIRE_ACCESS: optional(z.enum(["true", "false"])),
   CF_ACCESS_TEAM_DOMAIN: optional(z.string().trim().toLowerCase().regex(/^[a-z0-9-]+\.cloudflareaccess\.com$/, "<team>.cloudflareaccess.com")),
   CF_ACCESS_AUD: optional(z.string().trim().regex(/^[0-9a-f]{64}$/, "the Access application AUD tag")),
   /** Total size limit for UPLOAD_DIR + PRIVATE_UPLOAD_DIR in MB (staging); a warning is logged at 80 %. */
@@ -168,18 +175,29 @@ export function devQuickLoginEnabled(e: Env = env): boolean {
 export interface StagingConfig {
   host: string;
   adminEmails: string[];
-  access: { teamDomain: string; aud: string };
-  /** The quick login is on (DEV_QUICK_LOGIN=true); each request still needs the staging host and a valid Access JWT. */
+  /** Cloudflare Access; null when STAGING_REQUIRE_ACCESS=false (no gate, the host is open to anyone with the link). */
+  access: { teamDomain: string; aud: string } | null;
+  /** The quick login is on (DEV_QUICK_LOGIN=true); each request still needs the staging host (and a valid Access JWT unless Access is off). */
   quickLogin: boolean;
   uploadQuotaBytes: number | null;
 }
 
+/** Whether staging requires Cloudflare Access: true unless STAGING_REQUIRE_ACCESS is explicitly "false". */
+export function stagingRequiresAccess(e: Env = env): boolean {
+  return e.STAGING_REQUIRE_ACCESS !== "false";
+}
+
 export function stagingConfig(e: Env = env): StagingConfig | null {
-  if (resolveAppEnv(e.NODE_ENV, e.APP_ENV) !== "staging" || !e.STAGING_HOST || !e.CF_ACCESS_TEAM_DOMAIN || !e.CF_ACCESS_AUD) return null;
+  if (resolveAppEnv(e.NODE_ENV, e.APP_ENV) !== "staging" || !e.STAGING_HOST) return null;
+  let access: StagingConfig["access"] = null;
+  if (stagingRequiresAccess(e)) {
+    if (!e.CF_ACCESS_TEAM_DOMAIN || !e.CF_ACCESS_AUD) return null;
+    access = { teamDomain: e.CF_ACCESS_TEAM_DOMAIN, aud: e.CF_ACCESS_AUD };
+  }
   return {
     host: e.STAGING_HOST,
     adminEmails: e.STAGING_ADMIN_EMAILS,
-    access: { teamDomain: e.CF_ACCESS_TEAM_DOMAIN, aud: e.CF_ACCESS_AUD },
+    access,
     quickLogin: e.DEV_QUICK_LOGIN === "true",
     uploadQuotaBytes: e.UPLOAD_QUOTA_MB ? e.UPLOAD_QUOTA_MB * 1024 * 1024 : null,
   };

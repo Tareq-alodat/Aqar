@@ -5,6 +5,9 @@
 #     --host staging.example.com --access-team team.cloudflareaccess.com --access-aud <AUD> \
 #     --admin-emails "a@example.com,b@example.com"
 #
+# With STAGING_REQUIRE_ACCESS=false in the config file or in /etc/aqar/site.conf (Cloudflare Access off; see
+# "How staging is protected" in docs/deploy/staging.md), --access-team and --access-aud are not needed.
+#
 # Safe to run again: it only adds what is missing and never replaces existing secrets.
 # It does not install or touch cloudflared (installed separately with its token in /etc/cloudflared/token);
 # it only checks that the service is running.
@@ -98,6 +101,8 @@ install -d -o root -g root -m 755 "$LOG_DIR"
 
 # Site values (not in the repo): host, Cloudflare Access, admin emails.
 if [[ -n "$SITE_HOST$SITE_TEAM$SITE_AUD$SITE_ADMINS" ]]; then
+  # A STAGING_REQUIRE_ACCESS line already in site.conf is kept when the file is rewritten.
+  keep_access="$(grep -E '^STAGING_REQUIRE_ACCESS=' "$ETC_DIR/site.conf" 2>/dev/null || true)"
   umask 077
   {
     echo "# AQAR site values (deploy/setup-server.sh). Not secrets, but not in the public repo."
@@ -105,12 +110,22 @@ if [[ -n "$SITE_HOST$SITE_TEAM$SITE_AUD$SITE_ADMINS" ]]; then
     echo "CF_ACCESS_TEAM_DOMAIN=\"${SITE_TEAM}\""
     echo "CF_ACCESS_AUD=\"${SITE_AUD}\""
     echo "STAGING_ADMIN_EMAILS=\"${SITE_ADMINS}\""
+    if [[ -n "$keep_access" ]]; then echo "$keep_access"; fi
   } >"$ETC_DIR/site.conf"
   chown root:root "$ETC_DIR/site.conf"; chmod 600 "$ETC_DIR/site.conf"
   umask 022
   load_config "$CONFIG"
 fi
 [[ -n "${SITE_HOST:-}" ]] || die "site values missing: pass --host/--access-team/--access-aud/--admin-emails once"
+# Cloudflare Access is required unless STAGING_REQUIRE_ACCESS=false is set explicitly (config file or site.conf).
+STAGING_REQUIRE_ACCESS="${STAGING_REQUIRE_ACCESS:-true}"
+case "$STAGING_REQUIRE_ACCESS" in true | false) ;; *) die "STAGING_REQUIRE_ACCESS must be true or false" ;; esac
+if [[ "$STAGING_REQUIRE_ACCESS" == true ]]; then
+  [[ -n "${CF_ACCESS_TEAM_DOMAIN:-}" && -n "${CF_ACCESS_AUD:-}" ]] ||
+    die "Cloudflare Access values missing: pass --access-team/--access-aud (or set STAGING_REQUIRE_ACCESS=false to run without Access)"
+else
+  log "setup: WARNING: STAGING_REQUIRE_ACCESS=false: Cloudflare Access is off; the staging host is open to anyone with the link"
+fi
 
 # ── 6. PostgreSQL 16 + PostGIS: tuning, two roles, the database ───────────────
 cat >/etc/postgresql/16/main/conf.d/aqar.conf <<EOF
@@ -162,8 +177,9 @@ set_env APP_ENV "$APP_ENV"
 set_env PUBLIC_BASE_URL "https://${SITE_HOST}"
 set_env STAGING_HOST "$SITE_HOST"
 set_env STAGING_ADMIN_EMAILS "${STAGING_ADMIN_EMAILS:-}"
-set_env CF_ACCESS_TEAM_DOMAIN "$CF_ACCESS_TEAM_DOMAIN"
-set_env CF_ACCESS_AUD "$CF_ACCESS_AUD"
+set_env STAGING_REQUIRE_ACCESS "$STAGING_REQUIRE_ACCESS"
+set_env CF_ACCESS_TEAM_DOMAIN "${CF_ACCESS_TEAM_DOMAIN:-}"
+set_env CF_ACCESS_AUD "${CF_ACCESS_AUD:-}"
 set_env DEV_QUICK_LOGIN "$DEV_QUICK_LOGIN"
 set_env UPLOAD_QUOTA_MB "$UPLOAD_QUOTA_MB"
 set_env SEED_PHOTOS "$SEED_PHOTOS"
