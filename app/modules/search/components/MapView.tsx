@@ -30,7 +30,7 @@ import {
   themeColor,
 } from "../../../kernel/map";
 import { CLUSTER_MAX_ZOOM, LABEL_MAX, LABEL_ZOOM, pickLabelled } from "./pinLabels";
-import { fitPadding, measureOverlayInsets, NO_INSETS } from "./overlayInsets";
+import { fitPadding, measureOverlayInsets, NO_INSETS, syncControlFade } from "./overlayInsets";
 import type { AreaLevelInfo, MapPoints, ViewChange } from "./types";
 
 export interface MapViewProps {
@@ -452,6 +452,21 @@ export default function MapView(props: MapViewProps) {
     map.on("sourcedata", (e) => {
       if (e.sourceId === SRC_POINTS && e.isSourceLoaded && map.getZoom() < CLUSTER_MAX_ZOOM + 1) relabel();
     });
+    // A fixed control with a pin under it fades (overlayInsets.ts, app.css): checked once per frame while the map
+    // moves and once it settles (new pins, a resize).
+    const FADE_LAYERS = [`${OWN}pins`, `${OWN}pin-active`, `${OWN}buildings`, `${OWN}building-active`, `${OWN}dots`, `${OWN}clusters`];
+    let fadeFrame = 0;
+    const scheduleFade = () => {
+      if (fadeFrame) return;
+      fadeFrame = requestAnimationFrame(() => {
+        fadeFrame = 0;
+        const root = latest.current.overlayRoot?.current;
+        if (!root || !map.getLayer(`${OWN}pins`)) return;
+        syncControlFade(root, map.getContainer(), (box) => map.queryRenderedFeatures(box, { layers: FADE_LAYERS }).length > 0);
+      });
+    };
+    map.on("move", scheduleFade);
+    map.on("idle", scheduleFade);
     map.on("moveend", () => {
       relabel();
       loadOutlines();
@@ -561,6 +576,7 @@ export default function MapView(props: MapViewProps) {
     }
 
     return () => {
+      cancelAnimationFrame(fadeFrame);
       drawRef.current?.stop();
       drawRef.current = null;
       map.remove();
