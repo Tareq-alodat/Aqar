@@ -12,15 +12,16 @@ import {
   type AgentRequestField,
   type ApplicantType,
 } from "../../../../app/kernel/shared";
-import { licenseStatus, todayIn, type LicenseStatus } from "../../../../app/modules/organizations/shared";
+import { licenseStatus, todayIn, type LicenseStatus, type OrganizationKind } from "../../../../app/modules/organizations/shared";
 import type { AgentApproveInput, AgentRequestInfoInput } from "../../../../app/modules/organizations/shared";
 import type { Secrets } from "../../../kernel";
 import { activeDocuments, AgentError, APP_COLUMNS, applicationFingerprints, RENEWAL_REQUEST_FIELDS, type AgentContext, type AgentDeps } from "./agentService";
 import { recordAudit, recordStatusChange } from "../../../kernel";
 import { decrypt } from "../../../kernel";
-import { companyLicense, companyLicenses } from "./licenseService";
+import { organizationLicense, organizationLicenses } from "./licenseService";
+import { addMember, OrganizationError } from "./membershipService";
 import { notify, type NotificationKind } from "../../../kernel";
-import { staffDirectory, whereAreaInScope, type Actor, type AssignableSupervisor, type AuditScopeProvider } from "../../../kernel";
+import { staffDirectory, userDirectory, whereAreaInScope, type Actor, type AssignableSupervisor, type AuditScopeProvider } from "../../../kernel";
 
 /**
  * Agent registrations and licence renewals, staff side (SPEC §3, §9, milestone 7c).
@@ -191,7 +192,7 @@ interface ReviewRow {
   id: number;
   kind: AgentApplicationKind;
   user_id: number;
-  company_id: number | null;
+  organization_id: number | null;
   applicant_type: ApplicantType;
   company_name_ar: string;
   company_name_en: string | null;
@@ -284,13 +285,13 @@ export async function getAgentReview(db: Knex, actor: Actor, id: number, today =
   let companyMatches: AgentReviewView["companyMatches"] = [];
   let company: AgentReviewView["company"] = null;
   if (row.kind === "registration") {
-    const matches = (await db("companies as c")
+    const matches = (await db("organizations as c")
       .whereRaw("lower(c.license_number) = lower(?)", [row.license_number])
-      .select("c.id", "c.name_ar", "c.name_en", db.raw("(SELECT count(*)::int FROM users u WHERE u.company_id = c.id AND u.role = 'agent') AS agents"))) as Array<{ id: number; name_ar: string; name_en: string | null; agents: number }>;
-    const licenses = await companyLicenses(db, matches.map((m) => m.id), today);
+      .select("c.id", "c.name_ar", "c.name_en", db.raw("(SELECT count(*)::int FROM organization_members m WHERE m.organization_id = c.id AND m.removed_at IS NULL) AS agents"))) as Array<{ id: number; name_ar: string; name_en: string | null; agents: number }>;
+    const licenses = await organizationLicenses(db, matches.map((m) => m.id), today);
     companyMatches = matches.map((m) => ({ id: m.id, nameAr: m.name_ar, nameEn: m.name_en, agents: m.agents, license: licenses.get(m.id)!.status }));
-  } else if (row.company_id) {
-    const [c, license] = await Promise.all([db("companies").where({ id: row.company_id }).first("id", "name_ar", "name_en", "license_number"), companyLicense(db, row.company_id, today)]);
+  } else if (row.organization_id) {
+    const [c, license] = await Promise.all([db("organizations").where({ id: row.organization_id }).first("id", "name_ar", "name_en", "license_number"), organizationLicense(db, row.organization_id, today)]);
     if (c && license) company = { id: c.id, nameAr: c.name_ar, nameEn: c.name_en, licenseNumber: c.license_number, license: license.status };
   }
 
@@ -359,7 +360,7 @@ async function companySlug(trx: Knex.Transaction, nameEn: string | null): Promis
       .replace(/-+$/g, "") || `office-${randomBytes(3).toString("hex")}`;
   for (let i = 1; i < 100; i++) {
     const slug = i === 1 ? base : `${base}-${i}`;
-    if (!(await trx("companies").where({ slug }).first("id"))) return slug;
+    if (!(await trx("organizations").where({ slug }).first("id"))) return slug;
   }
   return `${base}-${randomBytes(4).toString("hex")}`;
 }
@@ -372,34 +373,47 @@ async function publishLogo(deps: AgentDeps, trx: Knex.Transaction, applicationId
   return deps.publicStorage.put(`companies/${companyId}/logo-${randomBytes(8).toString("hex")}.webp`, data, "image/webp");
 }
 
+/** The add-member refusals, as the registration review reports them (SPEC §3.1). */
+const LINK_ERRORS: Partial<Record<OrganizationError["code"], AgentError["code"]>> = {
+  not_found: "company_invalid",
+  user_not_found: "not_reviewable",
+  user_not_eligible: "user_not_eligible",
+  already_member: "already_in_state",
+  member_elsewhere: "member_elsewhere",
+  broker_single_member: "broker_single_member",
+  subscription_limit_reached: "subscription_limit_reached",
+};
+
 /**
- * Approve (SPEC §3). The reviewer confirms the licence was checked against DLS (recorded as who
- * verified it and when). A registration makes the applicant an `agent` linked to a new company
- * (created from the application, verified) or an existing one with the same licence; the role
- * change signs them out once (session revocation trigger). A renewal updates the company's
- * licence, which ends the reminders and any submission block.
+ * Approve (SPEC §3, §3.1). The reviewer confirms the licence was checked against DLS (recorded as who verified it
+ * and when). A registration creates a new organization from the application (verified) with the applicant as its
+ * first member, or links the applicant to the existing organization with the same licence number. Both go through
+ * the add-member action (`membershipService.addMember`: scope, one membership, seats, history and audit), which makes
+ * the applicant an `agent` (signed out once). A renewal updates the organization's licence, which ends the
+ * reminders and any submission block.
  */
-export async function approveAgentApplication(deps: AgentDeps, actor: Actor, id: number, input: AgentApproveInput, ctx: AgentContext = {}): Promise<{ companyId: number }> {
+export async function approveAgentApplication(deps: AgentDeps, actor: Actor, id: number, input: AgentApproveInput, ctx: AgentContext = {}): Promise<{ organizationId: number }> {
   if (!input.confirmLicenseChecked) throw new AgentError("confirm_license_checked");
   const today = todayIn(undefined, deps.now?.());
   return deps.db.transaction(async (trx) => {
     const row = await decidable(trx, actor, id);
     if (row.expires_on < today) throw new AgentError("license_expiry_past");
     const note = clean(input.note);
-    let companyId: number;
+    let organizationId: number;
 
     if (row.kind === "registration") {
-      const user = await trx("users").where({ id: row.user_id }).forUpdate().first("id", "role", "status");
+      const user = await userDirectory().account(trx, row.user_id, true);
       if (!user || user.role !== "owner" || user.status !== "active") throw new AgentError("not_reviewable");
       if (input.companyMode === "new") {
-        const taken = await trx("companies").whereRaw("lower(license_number) = lower(?)", [row.license_number]).first("id");
+        const taken = await trx("organizations").whereRaw("lower(license_number) = lower(?)", [row.license_number]).first("id");
         if (taken) throw new AgentError("license_taken");
-        const [c] = await trx("companies")
+        const [c] = await trx("organizations")
           .insert({
             name_ar: row.company_name_ar,
             name_en: row.company_name_en,
             slug: await companySlug(trx, row.company_name_en),
-            kind: row.applicant_type,
+            // An individual agent's own office is an `office` organization (SPEC §3.1).
+            kind: row.applicant_type === "company" ? "company" : "office",
             license_number: row.license_number,
             license_expires_on: row.expires_on,
             commercial_registration_number: row.commercial_registration_number,
@@ -410,30 +424,35 @@ export async function approveAgentApplication(deps: AgentDeps, actor: Actor, id:
             verified_at: trx.fn.now(),
           })
           .returning("id");
-        companyId = c.id;
-        await recordAudit(trx, { actorUserId: actor.id, action: "company_created", entityType: "company", entityId: companyId, after: { from_application: id, kind: row.applicant_type, verified: true }, ipHash: ctx.ipHash ?? null });
+        organizationId = c.id;
+        await recordAudit(trx, { actorUserId: actor.id, action: "organization_created", entityType: "organization", entityId: organizationId, after: { from_application: id, kind: row.applicant_type === "company" ? "company" : "office", verified: true }, ipHash: ctx.ipHash ?? null });
       } else {
-        const c = await trx("companies").where({ id: input.companyId! }).forUpdate().first("id", "license_number", "logo_url");
+        const c = await trx("organizations").where({ id: input.companyId! }).first("id", "license_number");
         if (!c) throw new AgentError("company_invalid");
         if (!c.license_number || c.license_number.toLowerCase() !== row.license_number.toLowerCase()) throw new AgentError("license_mismatch");
-        companyId = c.id;
+        organizationId = c.id;
       }
-      const existingLogo = (await trx("companies").where({ id: companyId }).first("logo_url"))?.logo_url;
+      const existingLogo = (await trx("organizations").where({ id: organizationId }).first("logo_url"))?.logo_url;
       if (!existingLogo) {
-        const url = await publishLogo(deps, trx, id, companyId);
-        if (url) await trx("companies").where({ id: companyId }).update({ logo_url: url, updated_at: trx.fn.now() });
+        const url = await publishLogo(deps, trx, id, organizationId);
+        if (url) await trx("organizations").where({ id: organizationId }).update({ logo_url: url, updated_at: trx.fn.now() });
       }
-      await trx("users").where({ id: row.user_id }).update({ role: "agent", company_id: companyId, updated_at: trx.fn.now() });
+      try {
+        await addMember(trx, actor, organizationId, row.user_id, ctx, { notifyUser: false });
+      } catch (error) {
+        if (error instanceof OrganizationError) throw new AgentError(LINK_ERRORS[error.code] ?? "not_reviewable");
+        throw error;
+      }
     } else {
-      const c = await trx("companies").where({ id: row.company_id! }).forUpdate().first("id", "license_number", "office_admin_area_id", trx.raw("to_char(license_expires_on, 'YYYY-MM-DD') AS expires_on"));
+      const c = await trx("organizations").where({ id: row.organization_id! }).forUpdate().first("id", "license_number", "office_admin_area_id", trx.raw("to_char(license_expires_on, 'YYYY-MM-DD') AS expires_on"));
       if (!c) throw new AgentError("company_invalid");
       if (c.expires_on && row.expires_on <= c.expires_on) throw new AgentError("license_expiry_not_later");
       if ((c.license_number ?? "").toLowerCase() !== row.license_number.toLowerCase()) {
-        const taken = await trx("companies").whereRaw("lower(license_number) = lower(?)", [row.license_number]).whereNot({ id: c.id }).first("id");
+        const taken = await trx("organizations").whereRaw("lower(license_number) = lower(?)", [row.license_number]).whereNot({ id: c.id }).first("id");
         if (taken) throw new AgentError("license_taken");
       }
-      companyId = c.id;
-      await trx("companies")
+      organizationId = c.id;
+      await trx("organizations")
         .where({ id: c.id })
         .update({
           license_number: row.license_number,
@@ -447,8 +466,8 @@ export async function approveAgentApplication(deps: AgentDeps, actor: Actor, id:
         });
       await recordAudit(trx, {
         actorUserId: actor.id,
-        action: "company_license_renewed",
-        entityType: "company",
+        action: "organization_license_renewed",
+        entityType: "organization",
         entityId: c.id,
         before: { license_expires_on: c.expires_on },
         after: { license_expires_on: row.expires_on, from_application: id },
@@ -456,7 +475,7 @@ export async function approveAgentApplication(deps: AgentDeps, actor: Actor, id:
       });
     }
 
-    await trx("agent_applications").where({ id }).update({ status: "approved", company_id: companyId, status_reason: null, decided_by: actor.id, decided_at: trx.fn.now(), updated_at: trx.fn.now() });
+    await trx("agent_applications").where({ id }).update({ status: "approved", organization_id: organizationId, status_reason: null, decided_by: actor.id, decided_at: trx.fn.now(), updated_at: trx.fn.now() });
     await recordStatusChange(trx, { entityType: "agent_application", entityId: id, from: row.status, to: "approved", actorUserId: actor.id });
     await recordAudit(trx, {
       actorUserId: actor.id,
@@ -464,11 +483,11 @@ export async function approveAgentApplication(deps: AgentDeps, actor: Actor, id:
       entityType: "agent_application",
       entityId: id,
       before: { status: row.status },
-      after: { status: "approved", company_id: companyId, ...(row.kind === "registration" ? { company_mode: input.companyMode } : {}), license_checked: true, ...(note ? { note } : {}) },
+      after: { status: "approved", organization_id: organizationId, ...(row.kind === "registration" ? { company_mode: input.companyMode } : {}), license_checked: true, ...(note ? { note } : {}) },
       ipHash: ctx.ipHash ?? null,
     });
     await notify(trx, row.user_id, decisionKind(row, "approved"), { type: "agent_application", id }, display(row));
-    return { companyId };
+    return { organizationId };
   });
 }
 
@@ -581,7 +600,7 @@ export interface CompanyLicenseItem {
   id: number;
   nameAr: string;
   nameEn: string | null;
-  kind: ApplicantType;
+  kind: OrganizationKind;
   areaAr: string | null;
   areaEn: string | null;
   agents: number;
@@ -595,7 +614,7 @@ export async function listCompanyLicenses(db: Db, actor: Actor, opts: { page?: n
   if (!isStaff(actor)) throw new AgentError("not_found");
   const page = Math.max(1, opts.page ?? 1);
   const today = opts.today ?? todayIn();
-  const base = () => whereAreaInScope(db("companies as c").where("c.is_verified", true), actor, "c.office_admin_area_id");
+  const base = () => whereAreaInScope(db("organizations as c").where("c.is_verified", true), actor, "c.office_admin_area_id");
   const [rows, total] = await Promise.all([
     base()
       .leftJoin("admin_areas as ar", "ar.id", "c.office_admin_area_id")
@@ -610,17 +629,17 @@ export async function listCompanyLicenses(db: Db, actor: Actor, opts: { page?: n
         "ar.name_ar as area_ar",
         "ar.name_en as area_en",
         "c.license_verified_at",
-        db.raw("(SELECT count(*)::int FROM users u WHERE u.company_id = c.id AND u.role = 'agent') AS agents"),
-        db.raw(`(SELECT aa.id FROM agent_applications aa WHERE aa.company_id = c.id AND aa.kind = 'renewal' AND aa.status IN ('submitted', 'under_review', 'info_requested') LIMIT 1) AS open_renewal_id`),
+        db.raw("(SELECT count(*)::int FROM organization_members m WHERE m.organization_id = c.id AND m.removed_at IS NULL) AS agents"),
+        db.raw(`(SELECT aa.id FROM agent_applications aa WHERE aa.organization_id = c.id AND aa.kind = 'renewal' AND aa.status IN ('submitted', 'under_review', 'info_requested') LIMIT 1) AS open_renewal_id`),
       ),
     base().count({ n: "*" }).first(),
   ]);
-  const licenses = await companyLicenses(db, rows.map((r: { id: number }) => r.id), today);
+  const licenses = await organizationLicenses(db, rows.map((r: { id: number }) => r.id), today);
   const items: CompanyLicenseItem[] = rows.map((r: Record<string, unknown>) => ({
     id: r.id as number,
     nameAr: r.name_ar as string,
     nameEn: r.name_en as string | null,
-    kind: r.kind as ApplicantType,
+    kind: r.kind as OrganizationKind,
     areaAr: r.area_ar as string | null,
     areaEn: r.area_en as string | null,
     agents: r.agents as number,

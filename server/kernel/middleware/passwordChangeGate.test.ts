@@ -9,7 +9,7 @@ function appWith(mustChangePassword: boolean | null) {
     res.locals.session =
       mustChangePassword === null
         ? null
-        : { familyId: "f", user: { id: 1, name: "S", email: "s@x", role: "supervisor", locale: "ar", companyId: null, mustChangePassword } };
+        : { familyId: "f", user: { id: 1, name: "S", email: "s@x", role: "supervisor", locale: "ar", mustChangePassword } };
     next();
   });
   const api = express.Router();

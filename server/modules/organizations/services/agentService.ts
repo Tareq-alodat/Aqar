@@ -12,13 +12,14 @@ import {
   type ApplicantType,
   type Role,
 } from "../../../../app/kernel/shared";
-import { todayIn, type LicenseStatus } from "../../../../app/modules/organizations/shared";
+import { todayIn, type LicenseStatus, type OrganizationKind } from "../../../../app/modules/organizations/shared";
 import type { AgentAnswerInput, AgentApplicationInput, AgentErrorCode, LicenseRenewalInput, RenewalAnswerInput } from "../../../../app/modules/organizations/shared";
 import type { Secrets } from "../../../kernel";
 import { recordAudit, recordStatusChange } from "../../../kernel";
 import { protectPhone } from "../../../kernel";
 import { DocumentError, prepareDocument, type PreparedDocument } from "./documentService";
-import { companyLicense } from "./licenseService";
+import { organizationLicense } from "./licenseService";
+import { activeOrganizationId } from "./membershipService";
 import { notify } from "../../../kernel";
 import type { PrivateStorage } from "../../../kernel";
 import { staffDirectory } from "../../../kernel";
@@ -102,7 +103,7 @@ export interface MyAgentStatus {
   /** May start a registration now (an owner with no open one). */
   canApply: boolean;
   registration: MyApplicationView | null;
-  company: { id: number; nameAr: string; nameEn: string | null; kind: ApplicantType; licenseNumber: string | null; license: LicenseStatus; hasOfficeArea: boolean } | null;
+  company: { id: number; nameAr: string; nameEn: string | null; kind: OrganizationKind; licenseNumber: string | null; license: LicenseStatus; hasOfficeArea: boolean } | null;
   renewal: MyApplicationView | null;
   canRenew: boolean;
 }
@@ -127,7 +128,7 @@ interface AppRow {
   id: number;
   kind: AgentApplicationKind;
   user_id: number;
-  company_id: number | null;
+  organization_id: number | null;
   applicant_type: ApplicantType;
   company_name_ar: string;
   company_name_en: string | null;
@@ -149,7 +150,7 @@ export const APP_COLUMNS = (db: Db, alias = "a") => [
   `${alias}.id`,
   `${alias}.kind`,
   `${alias}.user_id`,
-  `${alias}.company_id`,
+  `${alias}.organization_id`,
   `${alias}.applicant_type`,
   `${alias}.company_name_ar`,
   `${alias}.company_name_en`,
@@ -211,7 +212,7 @@ async function myView(db: Db, row: AppRow): Promise<MyApplicationView> {
 
 /** The applicant's own registration and renewal, and what they may do now. */
 export async function getMyAgentStatus(db: Knex, userId: number, today = todayIn()): Promise<MyAgentStatus> {
-  const user = await db("users").where({ id: userId }).first("role", "company_id", "agent_signup_at");
+  const user = await db("users").where({ id: userId }).first("role", "agent_signup_at");
   if (!user) throw new AgentError("not_found");
   const latest = (kind: AgentApplicationKind, extra: (q: Knex.QueryBuilder) => void) => {
     const q = db("agent_applications as a").where("a.kind", kind).orderBy("a.id", "desc").first(...APP_COLUMNS(db));
@@ -221,15 +222,16 @@ export async function getMyAgentStatus(db: Knex, userId: number, today = todayIn
   const registration = await latest("registration", (q) => q.where("a.user_id", userId));
   let company: MyAgentStatus["company"] = null;
   let renewal: AppRow | undefined;
-  if (user.role === "agent" && user.company_id) {
+  const organizationId = user.role === "agent" ? await activeOrganizationId(db, userId) : null;
+  if (organizationId !== null) {
     const [c, license] = await Promise.all([
-      db("companies").where({ id: user.company_id }).first("id", "name_ar", "name_en", "kind", "license_number", "office_admin_area_id"),
-      companyLicense(db, user.company_id, today),
+      db("organizations").where({ id: organizationId }).first("id", "name_ar", "name_en", "kind", "license_number", "office_admin_area_id"),
+      organizationLicense(db, organizationId, today),
     ]);
     if (c && license) {
       company = { id: c.id, nameAr: c.name_ar, nameEn: c.name_en, kind: c.kind, licenseNumber: c.license_number, license: license.status, hasOfficeArea: c.office_admin_area_id !== null };
     }
-    renewal = await latest("renewal", (q) => q.where("a.company_id", user.company_id));
+    renewal = await latest("renewal", (q) => q.where("a.organization_id", organizationId));
   }
   const openRenewal = renewal && (OPEN as string[]).includes(renewal.status);
   return {
@@ -485,14 +487,16 @@ export async function submitRenewal(deps: AgentDeps, userId: number, input: Lice
   return withStoredFiles(deps, prepared, () =>
     deps.db
       .transaction(async (trx) => {
-        const user = await trx("users").where({ id: userId }).forUpdate().first("id", "role", "status", "company_id");
-        if (!user || user.role !== "agent" || user.status !== "active" || !user.company_id) throw new AgentError("forbidden");
-        const company = await trx("companies")
-          .where({ id: user.company_id })
+        // Any active member of the organization may submit its renewal (SPEC §3.1).
+        const user = await trx("users").where({ id: userId }).forUpdate().first("id", "role", "status");
+        const organizationId = user?.role === "agent" && user.status === "active" ? await activeOrganizationId(trx, userId) : null;
+        if (organizationId === null) throw new AgentError("forbidden");
+        const company = await trx("organizations")
+          .where({ id: organizationId })
           .first("id", "name_ar", "name_en", "kind", "commercial_registration_number", "office_admin_area_id", trx.raw("to_char(license_expires_on, 'YYYY-MM-DD') AS expires_on"));
         if (!company) throw new AgentError("forbidden");
         if (company.expires_on && input.licenseExpiresOn <= company.expires_on) throw new AgentError("license_expiry_not_later");
-        const open = await trx("agent_applications").where({ company_id: company.id, kind: "renewal" }).whereIn("status", OPEN).first("id");
+        const open = await trx("agent_applications").where({ organization_id: company.id, kind: "renewal" }).whereIn("status", OPEN).first("id");
         if (open) throw new AgentError("renewal_open");
         await checkRate(trx, userId, now);
         const areaId = company.office_admin_area_id ?? input.officeAreaId;
@@ -503,8 +507,9 @@ export async function submitRenewal(deps: AgentDeps, userId: number, input: Lice
           .insert({
             kind: "renewal",
             user_id: userId,
-            company_id: company.id,
-            applicant_type: company.kind,
+            organization_id: company.id,
+            // The application's office type: an `office` organization is an individual agent's own office.
+            applicant_type: company.kind === "company" ? "company" : "individual",
             company_name_ar: company.name_ar,
             company_name_en: company.name_en,
             license_number: input.licenseNumber,
@@ -523,7 +528,7 @@ export async function submitRenewal(deps: AgentDeps, userId: number, input: Lice
           action: "agent_application_submitted",
           entityType: "agent_application",
           entityId: row.id,
-          after: { kind: "renewal", company_id: company.id, documents: prepared.length },
+          after: { kind: "renewal", organization_id: company.id, documents: prepared.length },
           ipHash: ctx.ipHash ?? null,
         });
         await assignNew(trx, row);

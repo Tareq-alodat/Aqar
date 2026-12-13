@@ -2,7 +2,7 @@ import { registerAddressValueProbe, registerAuditScope, registerEventHandler, re
 import { dealsReadinessChecks } from "../modules/deals";
 import { geoReadinessChecks } from "../modules/geo";
 import { identityUserDirectory } from "../modules/identity";
-import { listingAuditScopes, listingsAddressValueProbe } from "../modules/listings";
+import { listingAuditScopes, listingsAddressValueProbe, onOrganizationMemberAdded, onOrganizationMemberRemoved } from "../modules/listings";
 import { moderationStaffDirectory, onListingSubmitted, supervisorReadinessCheck } from "../modules/moderation";
 import { agentAuditScope } from "../modules/organizations";
 
@@ -17,6 +17,8 @@ export function registerModuleWiring(): void {
   registerUserDirectory(identityUserDirectory);
   registerAddressValueProbe(listingsAddressValueProbe);
   registerEventHandler("listing.submitted", onListingSubmitted);
+  registerEventHandler("organization.member_added", onOrganizationMemberAdded);
+  registerEventHandler("organization.member_removed", onOrganizationMemberRemoved);
   for (const check of [...geoReadinessChecks, supervisorReadinessCheck, ...dealsReadinessChecks]) registerReadinessCheck(check);
   for (const scope of [...listingAuditScopes, agentAuditScope]) registerAuditScope(scope);
 }

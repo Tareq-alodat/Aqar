@@ -3,21 +3,21 @@ import { canSubmitWithLicense, DEFAULT_LICENSE_GRACE_DAYS, licenseReminderDue, l
 import { notify } from "../../../kernel";
 
 /**
- * Office licences (SPEC §3, §26, milestone 7c). The DLS licence belongs to the company; its
- * agents inherit the status. Dates are read as `YYYY-MM-DD` text (never JS Dates, which would
- * shift with the server's time zone).
+ * Office licences (SPEC §3, §26, milestone 7c). The DLS licence belongs to the organization (the office, §3.1); its
+ * members inherit the status. Dates are read as `YYYY-MM-DD` text (never JS Dates, which would shift with the
+ * server's time zone).
  */
 
 type Db = Knex | Knex.Transaction;
 
-/** The country's grace period for a company (from its office area; Jordan's otherwise). */
+/** The country's grace period for an organization (from its office area; Jordan's otherwise). */
 const GRACE_DAYS_SQL = `COALESCE(
   (SELECT co.license_grace_days FROM admin_areas oa JOIN countries co ON co.code = oa.country_code WHERE oa.id = c.office_admin_area_id),
   (SELECT co.license_grace_days FROM countries co WHERE co.code = 'JO'),
   ${DEFAULT_LICENSE_GRACE_DAYS})`;
 
-export interface CompanyLicense {
-  companyId: number;
+export interface OrganizationLicense {
+  organizationId: number;
   nameAr: string;
   nameEn: string | null;
   status: LicenseStatus;
@@ -41,42 +41,42 @@ const LICENSE_COLUMNS = (db: Db) => [
   db.raw(`${GRACE_DAYS_SQL} AS grace_days`),
 ];
 
-const toLicense = (row: LicenseRow, today: string): CompanyLicense => ({
-  companyId: row.id,
+const toLicense = (row: LicenseRow, today: string): OrganizationLicense => ({
+  organizationId: row.id,
   nameAr: row.name_ar,
   nameEn: row.name_en,
   status: licenseStatus(row.expires_on, Number(row.grace_days), today),
 });
 
-export async function companyLicense(db: Db, companyId: number, today = todayIn()): Promise<CompanyLicense | null> {
-  const row = (await db("companies as c").where("c.id", companyId).first(...LICENSE_COLUMNS(db))) as LicenseRow | undefined;
+export async function organizationLicense(db: Db, organizationId: number, today = todayIn()): Promise<OrganizationLicense | null> {
+  const row = (await db("organizations as c").where("c.id", organizationId).first(...LICENSE_COLUMNS(db))) as LicenseRow | undefined;
   return row ? toLicense(row, today) : null;
 }
 
-/** The licence of the agent's company (null for anyone who is not an agent with a company). */
-export async function agentLicense(db: Db, userId: number, today = todayIn()): Promise<CompanyLicense | null> {
-  const user = await db("users").where({ id: userId }).first("role", "company_id");
-  if (!user || user.role !== "agent" || !user.company_id) return null;
-  return companyLicense(db, user.company_id, today);
+/** The licence of the organization the user is an active member of (null for anyone who is not a member). */
+export async function agentLicense(db: Db, userId: number, today = todayIn()): Promise<OrganizationLicense | null> {
+  const m = await db("organization_members").where({ user_id: userId }).whereNull("removed_at").first("organization_id");
+  if (!m) return null;
+  return organizationLicense(db, m.organization_id, today);
 }
 
-/** Licences of several companies at once (queues). */
-export async function companyLicenses(db: Db, companyIds: number[], today = todayIn()): Promise<Map<number, CompanyLicense>> {
-  if (!companyIds.length) return new Map();
-  const rows = (await db("companies as c").whereIn("c.id", [...new Set(companyIds)]).select(...LICENSE_COLUMNS(db))) as LicenseRow[];
+/** Licences of several organizations at once (queues). */
+export async function organizationLicenses(db: Db, organizationIds: number[], today = todayIn()): Promise<Map<number, OrganizationLicense>> {
+  if (!organizationIds.length) return new Map();
+  const rows = (await db("organizations as c").whereIn("c.id", [...new Set(organizationIds)]).select(...LICENSE_COLUMNS(db))) as LicenseRow[];
   return new Map(rows.map((r) => [r.id, toLicense(r, today)]));
 }
 
 /**
  * Why a lister can't submit (or resubmit) a listing now (SPEC §3), or null:
  * - `agent_approval_pending`: registered as an agent and not approved yet;
- * - `license_expired`: an agent whose office licence is past its grace period.
+ * - `license_expired`: a member of an organization whose licence is past its grace period.
  * Drafts can always be saved.
  */
 export type SubmitBlock = "agent_approval_pending" | "license_expired";
 
-export async function listingSubmitBlock(db: Db, userId: number, today = todayIn()): Promise<{ block: SubmitBlock | null; license: CompanyLicense | null }> {
-  const user = await db("users").where({ id: userId }).first("role", "agent_signup_at", "company_id");
+export async function listingSubmitBlock(db: Db, userId: number, today = todayIn()): Promise<{ block: SubmitBlock | null; license: OrganizationLicense | null }> {
+  const user = await db("users").where({ id: userId }).first("role", "agent_signup_at");
   if (!user) return { block: null, license: null };
   if (user.role === "owner" && user.agent_signup_at) return { block: "agent_approval_pending", license: null };
   const license = await agentLicense(db, userId, today);
@@ -86,11 +86,11 @@ export async function listingSubmitBlock(db: Db, userId: number, today = todayIn
 /**
  * Licence reminders (SPEC §26), a step of the 15-minute job (inside its transaction and lock):
  * every 2 days from 7 days before expiry until the grace period ends, one in-app reminder to each
- * active agent of the company; `license_reminded_on` marks the day, so a day never gets two.
+ * active member of the organization (SPEC §3.1); `license_reminded_on` marks the day, so a day never gets two.
  * An approved renewal moves the expiry (and clears the marker), which ends them.
  */
 export async function runLicenseReminders(trx: Knex.Transaction, today = todayIn()): Promise<number> {
-  const rows = (await trx("companies as c")
+  const rows = (await trx("organizations as c")
     .whereNotNull("c.license_expires_on")
     .whereRaw("c.license_expires_on >= ?::date - ?::int", [today, 180 + 7])
     .whereRaw("c.license_expires_on <= ?::date + 7", [today])
@@ -102,11 +102,11 @@ export async function runLicenseReminders(trx: Knex.Transaction, today = todayIn
   for (const row of rows) {
     const { status } = toLicense(row, today);
     if (!licenseReminderDue(status, row.reminded_on, today)) continue;
-    await trx("companies").where({ id: row.id }).update({ license_reminded_on: today });
-    const agents = (await trx("users").where({ company_id: row.id, role: "agent", status: "active" }).orderBy("id").pluck("id")) as number[];
+    await trx("organizations").where({ id: row.id }).update({ license_reminded_on: today });
+    const members = (await trx("organization_members").where({ organization_id: row.id }).whereNull("removed_at").orderBy("user_id").pluck("user_id")) as number[];
     const kind = status.state === "grace" ? "license_grace" : "license_expiring";
-    for (const userId of agents) {
-      await notify(trx, userId, kind, { type: "company", id: row.id }, {
+    for (const userId of members) {
+      await notify(trx, userId, kind, { type: "organization", id: row.id }, {
         companyNameAr: row.name_ar,
         companyNameEn: row.name_en,
         expiresOn: status.expiresOn!,

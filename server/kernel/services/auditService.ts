@@ -52,6 +52,12 @@ export const AUDIT_ACTIONS = [
   "agent_document_removed",
   "company_created",
   "company_license_renewed",
+  // Organizations (milestone 7h, SPEC §3.1): entity `organization`; `company_*` above are the rows written before it.
+  "organization_created",
+  "organization_license_renewed",
+  "org_member_added",
+  "org_member_removed",
+  "org_listings_reassigned",
   // Official market statistics (SPEC §40.15).
   "official_stats_imported",
   "official_stats_approved",
@@ -81,10 +87,11 @@ export const AUDIT_ACTIONS = [
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export type AuditEntityType = "user" | "listing" | "agent_application" | "company" | "country" | "official_stat" | "listing_report" | "contact_number";
-export const AUDIT_ENTITY_TYPES = ["user", "listing", "agent_application", "company", "country", "official_stat", "listing_report", "contact_number"] as const satisfies readonly AuditEntityType[];
+// `company`: audit rows written before milestone 7h (append-only); new ones use `organization`.
+export type AuditEntityType = "user" | "listing" | "agent_application" | "company" | "organization" | "country" | "official_stat" | "listing_report" | "contact_number";
+export const AUDIT_ENTITY_TYPES = ["user", "listing", "agent_application", "company", "organization", "country", "official_stat", "listing_report", "contact_number"] as const satisfies readonly AuditEntityType[];
 /** `country` and `user` from milestone 7g (activation, suspension); a country's `entity_id` is its ISO 3166 numeric code. */
-export type StatusEntityType = "listing" | "agent_application" | "official_stat" | "listing_report" | "country" | "user" | "listing_risk_flag";
+export type StatusEntityType = "listing" | "agent_application" | "official_stat" | "listing_report" | "country" | "user" | "listing_risk_flag" | "organization_member";
 
 export type AuditValue = string | number | boolean | null | number[] | string[];
 export type AuditValues = Record<string, AuditValue>;

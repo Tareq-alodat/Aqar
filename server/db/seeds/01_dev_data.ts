@@ -26,7 +26,7 @@ import { createPhotoSource, type PhotoMode } from "./support/photos";
 
 /**
  * Development data (SPEC §17). Refuses to run in production. Re-running
- * replaces all users, companies, listings and related rows; boundaries are
+ * replaces all users, organizations, listings and related rows; boundaries are
  * re-imported (an upsert), and reference data from migrations is untouched.
  * Deterministic: the same data every run.
  */
@@ -182,8 +182,9 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     // Buildings are never deleted by the app (SPEC §4.3); a dev/test reseed starts from none.
     "location_groups",
     "refresh_tokens",
+    "organization_members",
     "users",
-    "companies",
+    "organizations",
   ]);
 
   if (legalRows.length) {
@@ -192,8 +193,8 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   const report = await importBoundaries(knex, "JO");
   console.log(`Boundaries: ${JSON.stringify(report.byLevel)}, ${report.warnings.length} warnings`);
 
-  // ── Companies & users ────────────────────────────────────────────────────
-  const [company] = await knex("companies")
+  // ── Organizations & users (SPEC §3.1: every agent is a member of an organization) ─
+  const [company] = await knex("organizations")
     .insert({
       name_ar: "دار الأردن العقارية",
       name_en: "Dar Al-Urdun Real Estate",
@@ -209,11 +210,10 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   // Demo range only (app/kernel/shared/phone.ts, DEMO_PHONE): 079 000 1001, 079 000 1002, … — never a real person's number.
   // Fixed blocks elsewhere: supervisors 079 000 01XX, applicants 079 000 03XX, contact numbers 079 000 90XX.
   const phone = () => `079000${1000 + ++phoneSeq}`;
-  const user = async (email: string, name: string, role: "super_admin" | "supervisor" | "agent" | "owner", companyId: number | null = null) => {
+  const user = async (email: string, name: string, role: "super_admin" | "supervisor" | "agent" | "owner", organizationId: number | null = null) => {
     const p = protectPhone(phone(), "JO", secrets);
-    const [row] = await knex("users")
-      .insert({ email, name, role, company_id: companyId, password_hash: passwordHash, phone_encrypted: p.encrypted, phone_hash: p.hash })
-      .returning("id");
+    const [row] = await knex("users").insert({ email, name, role, password_hash: passwordHash, phone_encrypted: p.encrypted, phone_hash: p.hash }).returning("id");
+    if (organizationId !== null) await knex("organization_members").insert({ organization_id: organizationId, user_id: row.id });
     return row.id as number;
   };
   const admin = await user("admin@aqar.test", "مدير النظام", "super_admin");
@@ -394,6 +394,8 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
         // Submitted listings accepted the commission terms (milestone 6); dated in the past so the
         // seed does not use up today's submission limit.
         commission_payer_type: agents.includes(p.owner) ? "agent" : "owner",
+        // The agents' listings belong to their organization (SPEC §3.1).
+        organization_id: agents.includes(p.owner) ? company.id : null,
         commission_terms_version: COMMISSION_TERMS_VERSION,
         // Jordan's default rate (no agreement), as shown before submission (SPEC §19).
         commission_rate: 0.01,
@@ -499,6 +501,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
           slug: `${u.type}-${u.listing}-abdoun-building-${u.site + 1}-floor-${u.floor}`,
           published_at: publishedAt,
           commission_payer_type: agents.includes(ownerId) ? "agent" : "owner",
+          organization_id: agents.includes(ownerId) ? company.id : null,
           commission_terms_version: COMMISSION_TERMS_VERSION,
           commission_rate: 0.01,
           commission_terms_accepted_at: publishedAt,
@@ -662,7 +665,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
 
   // An agent whose office licence expired 5 days ago: in the grace period (SPEC §3, default 15 days).
   const graceToday = todayIn();
-  const [graceCompany] = await knex("companies")
+  const [graceCompany] = await knex("organizations")
     .insert({
       name_ar: "مكتب النخبة العقاري",
       name_en: "Al-Nukhba Real Estate Office",
@@ -679,6 +682,12 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     })
     .returning("id");
   await user("agent.grace@aqar.test", "يوسف القاسم", "agent", graceCompany.id);
+
+  // ── Organizations' listings (SPEC §3.1): every agent listing (fixtures included) belongs to its agent's organization ─
+  await knex.raw(`UPDATE properties p SET organization_id = m.organization_id
+                    FROM organization_members m
+                   WHERE m.user_id = p.owner_id AND m.removed_at IS NULL AND p.organization_id IS NULL
+                     AND p.commission_payer_type IS DISTINCT FROM 'owner'`);
 
   // ── Buildings (SPEC §4.3), after the parcel identifiers: every unit with a pin joins its building (same parcel, else
   // within 15 m) and takes the building's public point ─
@@ -726,7 +735,7 @@ async function seedAgentRegistrations(
   },
 ): Promise<boolean> {
   const today = todayIn();
-  await knex("companies").where({ id: o.companyId }).update({
+  await knex("organizations").where({ id: o.companyId }).update({
     kind: "company",
     commercial_registration_number: "DEV-CR-0001",
     license_expires_on: addDays(today, o.licenseExpiresInDays),

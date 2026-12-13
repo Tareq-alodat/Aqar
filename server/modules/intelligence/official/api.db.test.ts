@@ -32,7 +32,7 @@ beforeAll(async () => {
   const app = express();
   app.use(express.json());
   app.use((_req, res, next) => {
-    res.locals.session = role ? { familyId: "test-family", user: { id: userId, name: "Admin", email: "admin@aqar.test", role, locale: "ar", companyId: null, mustChangePassword: false } } : undefined;
+    res.locals.session = role ? { familyId: "test-family", user: { id: userId, name: "Admin", email: "admin@aqar.test", role, locale: "ar", mustChangePassword: false } } : undefined;
     next();
   });
   app.use("/official-stats", officialStatsRouter({ db }));

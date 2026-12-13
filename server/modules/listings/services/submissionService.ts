@@ -47,7 +47,7 @@ import { DomainEventRejected, emit, recordAudit, recordStatusChange } from "../.
 import { decrypt, protectPhone } from "../../../kernel";
 import { getIdentifierScheme, IdentifierError, normalizeIdentifier, type IdentifierInput, type IdentifierScheme } from "./identifierService";
 import { processImage } from "../../../kernel";
-import { listingSubmitBlock } from "../../organizations";
+import { activeOrganizationId, listingSubmitBlock } from "../../organizations";
 import { refreshListingRisk } from "./riskChecks";
 import { offsetPointSql, syncLocationGroup } from "./buildingService";
 import { findAdminAreaForPoint, getAreaPath, getCountryAddressFields } from "../../geo";
@@ -183,9 +183,12 @@ export async function createDraft(deps: SubmissionDeps, user: Lister, countryCod
     await trx("users").where({ id: user.id }).forUpdate().first("id");
     if (!(await isCountryActive(trx, countryCode))) throw new SubmissionError("country_inactive");
     if ((await draftCount(trx, user.id)) >= DRAFT_LIMIT) throw new SubmissionError("draft_limit");
+    // A member's draft belongs to their organization from the start, so every member can work on it (SPEC §3.1).
+    const organizationId = user.role === "agent" ? await activeOrganizationId(trx, user.id) : null;
     const [row] = await trx("properties")
       .insert({
         owner_id: user.id,
+        organization_id: organizationId,
         country_code: countryCode,
         property_type: type.propertyType,
         listing_type: type.listingType,
@@ -200,6 +203,8 @@ export async function createDraft(deps: SubmissionDeps, user: Lister, countryCod
 export interface DraftRow {
   id: number;
   owner_id: number;
+  /** The lister organization (SPEC §3.1); null for a private owner's listing. */
+  organization_id: number | null;
   status: ListingStatus;
   country_code: string;
   property_type: PropertyType;
@@ -255,6 +260,7 @@ export interface DraftRow {
 const DRAFT_COLUMNS = [
   "id",
   "owner_id",
+  "organization_id",
   "status",
   "country_code",
   "property_type",
@@ -309,11 +315,21 @@ const DRAFT_COLUMNS_SQL = (db: Knex) => [
   db.raw("to_char(expected_delivery_date, 'YYYY-MM-DD') AS expected_delivery_date"),
 ];
 
-/** The lister's own listing, or not_found (someone else's listings are indistinguishable from missing ones). */
+/**
+ * The lister's own listing, or a listing of the organization they are an active member of (every member manages
+ * the organization's listings, SPEC §3.1); else not_found (someone else's listings are indistinguishable from
+ * missing ones).
+ */
 async function ownedRow(db: Knex, user: Lister, id: number, lock = false): Promise<DraftRow> {
   const row = await listingRow(db, id, lock);
-  if (!row || row.owner_id !== user.id) throw new SubmissionError("not_found");
+  if (!row || !(await canManageListing(db, user, row))) throw new SubmissionError("not_found");
   return row;
+}
+
+/** The holder of a private listing, or an active member of the listing's organization. A removed member loses access at once. */
+export async function canManageListing(db: Knex | Knex.Transaction, user: Pick<Lister, "id">, row: { owner_id: number; organization_id: number | null }): Promise<boolean> {
+  if (row.organization_id === null) return row.owner_id === user.id;
+  return (await activeOrganizationId(db, user.id)) === row.organization_id;
 }
 
 /**
@@ -673,10 +689,15 @@ export function textContactFindings(texts: Record<string, string | null>): Recor
   return out;
 }
 
-/** The lister's drafts, newest first (to continue one). */
+/** The lister's drafts and their organization's, newest first (to continue one). */
 export async function listDrafts(db: Knex, user: Lister) {
+  const organizationId = await activeOrganizationId(db, user.id);
   const rows = await db("properties as p")
-    .where({ "p.owner_id": user.id, "p.status": "draft" })
+    .where((w) => {
+      w.where((own) => own.where("p.owner_id", user.id).whereNull("p.organization_id"));
+      if (organizationId !== null) w.orWhere("p.organization_id", organizationId);
+    })
+    .where("p.status", "draft")
     .orderBy("p.updated_at", "desc")
     .select(
       "p.id",
@@ -1308,7 +1329,10 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
     if (!info) throw new SubmissionError("forbidden");
     const newTerms = !moderation || moderation.commission_terms_version !== input.termsVersion;
     const areaSlug = row.admin_area_id ? (await trx("admin_areas").where({ id: row.admin_area_id }).first("slug"))?.slug : undefined;
-    const payer: CommissionPayerType = user.role === "agent" ? "agent" : "owner";
+    // The organization is the lister (SPEC §3.1): a draft an agent submits belongs to their organization; an earlier
+    // owner listing of someone who became an agent stays an owner listing (SPEC §3), and its owner pays.
+    const organizationId = row.organization_id ?? (user.role === "agent" && row.status === "draft" ? await activeOrganizationId(trx, user.id) : null);
+    const payer: CommissionPayerType = organizationId !== null ? "agent" : "owner";
     await trx("properties")
       .where({ id })
       .update({
@@ -1323,6 +1347,7 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
         owner_phone_encrypted: phone.encrypted,
         owner_phone_hash: phone.hash,
         commission_payer_type: payer,
+        organization_id: organizationId,
         // Who is listing (operational only, SPEC §7): the lister's choice, else from their role.
         lister_type: row.lister_type ?? defaultListerType(user.role),
         ...(newTerms ? { commission_terms_version: input.termsVersion, commission_terms_accepted_at: now, commission_rate: listingCommissionRate(info) } : {}),

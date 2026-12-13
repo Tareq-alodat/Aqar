@@ -8,7 +8,7 @@ function appAs(role: Role | null) {
   const app = express();
   app.use((_req, res, next) => {
     res.locals.session = role
-      ? { familyId: "f", user: { id: 1, name: "U", email: "u@x", role, locale: "ar", companyId: null, mustChangePassword: false } }
+      ? { familyId: "f", user: { id: 1, name: "U", email: "u@x", role, locale: "ar", mustChangePassword: false } }
       : null;
     next();
   });

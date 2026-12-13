@@ -282,7 +282,7 @@ export interface JobResult {
  *    to the assignee and to every active super_admin (`review_reminded_at`);
  * 3. past twice the deadline: one automatic reassignment to another available supervisor in
  *    scope, or the super_admin's queue, audited with reason `overdue` (`overdue_reassigned_at`);
- * 4. office licence reminders to the agents (`companies.license_reminded_on`, milestone 7c);
+ * 4. office licence reminders to the organizations' members (`organizations.license_reminded_on`, milestones 7c, 7h);
  * 5. the risk flags of every pending listing re-checked (SPEC §31.1, milestone 7e-risk).
  */
 export async function runAvailabilityJob(db: Knex): Promise<JobResult> {

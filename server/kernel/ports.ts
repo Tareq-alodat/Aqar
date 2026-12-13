@@ -61,6 +61,27 @@ export function staffDirectory(): StaffDirectory {
 export interface UserDirectory {
   /** Display names by user id (missing ids are left out). */
   displayNames(db: Db, ids: number[]): Promise<Map<number, string>>;
+  /**
+   * One account's role and status (organization members, SPEC §3.1, milestone 7h), or null. `lock` takes a row lock
+   * (`FOR UPDATE`) so a role change and the membership it follows from are serialized.
+   */
+  account(db: Db, id: number, lock?: boolean): Promise<DirectoryAccount | null>;
+  /**
+   * Sets a lister's role when they join (`agent`) or leave (`owner`) an organization (SPEC §3.1). The role change
+   * signs them out once (the `users_revoke_sessions` trigger). Only between `owner` and `agent`.
+   */
+  setListerRole(trx: Knex.Transaction, id: number, role: "owner" | "agent"): Promise<void>;
+  /** Active owners and agents matching a staff search (an id, part of a name or email), at most `limit` (staff views only). */
+  findListers(db: Db, q: string, limit: number): Promise<DirectoryAccount[]>;
+}
+
+/** An account as the directory gives it (staff views only: the email is never public). */
+export interface DirectoryAccount {
+  id: number;
+  name: string;
+  email: string;
+  role: "super_admin" | "supervisor" | "agent" | "owner" | "financier" | "compliance_officer";
+  status: "active" | "suspended";
 }
 
 const USER_DIRECTORY = Symbol.for("aqar.ports.userDirectory");

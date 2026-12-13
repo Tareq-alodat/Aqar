@@ -4,7 +4,7 @@ import { todayIn } from "../../../../app/modules/organizations/shared";
 import type { Role } from "../../../../app/kernel/shared";
 import { recordAudit } from "../../../kernel";
 import type { AuthService, AuthSuccess, RequestMeta } from "../../../kernel";
-import { companyLicense } from "../../organizations";
+import { agentLicense } from "../../organizations";
 import { staffDirectory } from "../../../kernel";
 import { hashIp } from "../../../kernel";
 
@@ -22,7 +22,6 @@ interface UserRow {
   name: string;
   email: string;
   role: Role;
-  company_id: number | null;
   must_change_password: boolean;
   agent_signup_at: Date | null;
 }
@@ -51,8 +50,8 @@ async function factsFor(db: Knex, u: UserRow, today: string): Promise<QuickLogin
     }
   }
 
-  if (u.role === "agent" && u.company_id) {
-    const licence = await companyLicense(db, u.company_id, today);
+  if (u.role === "agent") {
+    const licence = await agentLicense(db, u.id, today);
     if (licence) facts.push({ kind: "company", ar: licence.nameAr, en: licence.nameEn }, { kind: "licence", status: licence.status });
   }
 
@@ -96,7 +95,7 @@ export async function listQuickLoginUsers(db: Knex, caller: QuickLoginCaller = D
     })
     .whereRaw("lower(email) LIKE ?", [`%${DEV_ACCOUNT_DOMAIN}`])
     .orderBy("email")
-    .select("id", "name", "email", "role", "company_id", "must_change_password", "agent_signup_at")) as UserRow[];
+    .select("id", "name", "email", "role", "must_change_password", "agent_signup_at")) as UserRow[];
   const today = todayIn();
   const users: QuickLoginUser[] = [];
   for (const u of rows) users.push({ id: u.id, name: u.name, email: u.email, role: u.role, facts: await factsFor(db, u, today) });

@@ -9,7 +9,7 @@ import type { Secrets } from "../../../kernel";
 import { recordAudit } from "../../../kernel";
 import { getCountryAddressFields } from "../../geo";
 import { decrypt } from "../../../kernel";
-import { companyLicenses, type CompanyLicense } from "../../organizations";
+import { organizationCards, organizationLicense, type OrganizationLicense } from "../../organizations";
 import { notify } from "../../../kernel";
 import { listAssignable, type Actor, type AssignableSupervisor } from "../../../kernel";
 import { isOwnListing, whereListingInScope } from "../../listings";
@@ -302,12 +302,14 @@ export interface ReviewView {
   /** The actor may correct the type (the assignee or the super_admin, never on their own listing). */
   canCorrectType: boolean;
   /** The submitter's office licence (agents with a company): in grace or expired, approval needs a confirmation. */
-  submitterLicense: (Pick<CompanyLicense, "companyId" | "nameAr" | "nameEn"> & LicenseStatus) | null;
+  submitterLicense: (Pick<OrganizationLicense, "organizationId" | "nameAr" | "nameEn"> & LicenseStatus) | null;
 }
 
 interface ListingRow {
   id: number;
   owner_id: number;
+  /** The lister organization (SPEC §3.1), null for a private owner. */
+  organization_id: number | null;
   status: ListingStatus;
   status_reason: string | null;
   returned_fields: ReturnField[] | null;
@@ -324,6 +326,7 @@ interface ListingRow {
 const ROW_COLUMNS = [
   "p.id",
   "p.owner_id",
+  "p.organization_id",
   "p.status",
   "p.status_reason",
   "p.returned_fields",
@@ -378,7 +381,7 @@ export async function getReview(db: Knex, actor: Actor, id: number): Promise<Rev
   if (!listing) throw new ModerationError("not_found");
 
   const [owner, assignee, country, fields, statusRows, auditRows] = await Promise.all([
-    db("users as u").leftJoin("companies as c", "c.id", "u.company_id").where("u.id", row.owner_id).first("u.id", "u.name", "u.role", "u.company_id", "c.name_ar", "c.name_en"),
+    db("users as u").where("u.id", row.owner_id).first("u.id", "u.name", "u.role"),
     row.assigned_supervisor_id ? db("users").where({ id: row.assigned_supervisor_id }).first("id", "name") : null,
     db("countries").where({ code: row.country_code }).first("currency", "currency_decimals"),
     getCountryAddressFields(db, row.country_code),
@@ -396,6 +399,8 @@ export async function getReview(db: Knex, actor: Actor, id: number): Promise<Rev
       .orderBy("l.id")
       .select("l.action", "l.before", "l.after", "l.reason", "l.created_at", "u.name as actor"),
   ]);
+
+  const organization = row.organization_id !== null ? ((await organizationCards(db, [row.organization_id])).get(row.organization_id) ?? null) : null;
 
   // Supervisor names for assignment entries.
   const ids = new Set<number>();
@@ -453,7 +458,7 @@ export async function getReview(db: Knex, actor: Actor, id: number): Promise<Rev
     returnedFields: row.returned_fields ?? [],
     currency: String(country?.currency ?? "").trim(),
     currencyDecimals: country?.currency_decimals ?? 0,
-    submitter: { id: owner.id, name: owner.name, role: owner.role, company: owner.name_ar ?? owner.name_en ?? null },
+    submitter: { id: owner.id, name: owner.name, role: owner.role, company: organization ? (organization.nameAr ?? organization.nameEn) : null },
     assignee: assignee ? { id: assignee.id, name: assignee.name } : null,
     address,
     identifiers: await Promise.all(
@@ -479,14 +484,14 @@ export async function getReview(db: Knex, actor: Actor, id: number): Promise<Rev
     riskFlags,
     canFlag: !isOwnListing(actor, { ownerId: row.owner_id }),
     canCorrectType: typeCorrectable(actor, row),
-    submitterLicense: await submitterLicense(db, owner),
+    submitterLicense: await submitterLicense(db, row.organization_id),
   };
 }
 
-async function submitterLicense(db: Db, owner: { role: Role; company_id: number | null }): Promise<ReviewView["submitterLicense"]> {
-  if (owner.role !== "agent" || !owner.company_id) return null;
-  const l = (await companyLicenses(db, [owner.company_id])).get(owner.company_id);
-  return l ? { companyId: l.companyId, nameAr: l.nameAr, nameEn: l.nameEn, ...l.status } : null;
+async function submitterLicense(db: Db, organizationId: number | null): Promise<ReviewView["submitterLicense"]> {
+  if (organizationId === null) return null;
+  const l = await organizationLicense(db, organizationId);
+  return l ? { organizationId: l.organizationId, nameAr: l.nameAr, nameEn: l.nameEn, ...l.status } : null;
 }
 
 // ── Decisions ───────────────────────────────────────────────────────────────
@@ -553,7 +558,7 @@ export async function approveListing(
     if (needs.danger.length && !input.confirmDanger) throw new ModerationError("confirm_danger");
     if (needs.danger.length && !dangerNote) throw new ModerationError("danger_note_required");
     // The agent's licence state, recorded with the confirmation as before (SPEC §3).
-    const license = needs.license ? await submitterLicense(trx, await trx("users").where({ id: row.owner_id }).first("role", "company_id")) : null;
+    const license = needs.license ? await submitterLicense(trx, row.organization_id) : null;
     await applyReviewDecision(trx, id, { kind: "publish" }, actor.id);
     await resolveOpenFlags(
       trx,

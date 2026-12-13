@@ -213,7 +213,7 @@ export async function listAssignable(
 /**
  * Limits a query to rows whose area column (`areaColumn`, a trusted `alias.column`) the actor
  * may see: everything for the super_admin, the scope for a supervisor (descendants included),
- * nothing for anyone else. Agent applications use their office area; companies theirs.
+ * nothing for anyone else. Agent applications use their office area; organizations theirs.
  */
 export function whereAreaInScope<T extends Knex.QueryBuilder>(qb: T, actor: Actor, areaColumn: string): T {
   if (!COLUMN.test(areaColumn)) throw new Error("invalid column");
