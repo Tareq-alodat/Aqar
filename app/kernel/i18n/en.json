@@ -1018,7 +1018,13 @@
       "pagination": "Pages",
       "prev": "Previous",
       "next": "Next",
-      "pageOf": "Page {page} of {pages}"
+      "pageOf": "Page {page} of {pages}",
+      "open": {
+        "heading": "My open listings",
+        "intro": "Every open listing assigned to you (pending, returned for changes, published or reserved), most recently updated first.",
+        "empty": "No open listings are assigned to you.",
+        "updatedAt": "Updated {date}"
+      }
     },
     "review": {
       "untitled": "(no title)",

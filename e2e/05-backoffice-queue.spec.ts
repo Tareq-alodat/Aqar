@@ -18,8 +18,11 @@ test("queue: overdue and flags, bulk approve skips flagged, scope isolation", as
   expect(pending.length).toBe(3);
 
   await quickLogin(page, "admin@aqar.test");
-  await page.goto("/en/backoffice/listings");
-  await page.getByRole("link", { name: "All pending" }).click();
+  // The overview's figures link to their lists.
+  await page.goto("/en/backoffice");
+  await page.getByRole("link", { name: /All pending listings/ }).click();
+  await expect(page).toHaveURL(/\/en\/backoffice\/listings\?queue=all$/);
+  await expect(page.getByRole("navigation", { name: "Queues" }).getByRole("link", { name: /All pending/ })).toHaveAttribute("aria-current", "page");
   const queue = page.locator("main");
   await expect(queue).toContainText("Overdue");
   await expect(queue).toContainText("Contact details in text");
