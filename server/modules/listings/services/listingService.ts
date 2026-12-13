@@ -1,6 +1,6 @@
 import { maskContacts } from "../../../../app/modules/listings/shared";
 import type { Knex } from "knex";
-import { AMENITY_TAGS, PUBLIC_DETAIL_STATUSES, type AmenityTag, type Furnished, type ListingStatus, type ListingType, type LocationPrecision, type RentPeriod, type Role } from "../../../../app/kernel/shared";
+import { AMENITY_TAGS, PUBLIC_DETAIL_STATUSES, type AmenityTag, type Furnished, LEASE_TENURES, type TenureKind, type ServiceChargePeriod, type ListingStatus, type ListingType, type LocationPrecision, type RentPeriod, type Role } from "../../../../app/kernel/shared";
 import { type PropertyType } from "../../../../app/modules/listings/shared";
 import type { ApartmentStyle, LandZoning } from "../../../../app/modules/listings/shared";
 import type { BBox } from "../../../../app/kernel/shared";
@@ -58,6 +58,10 @@ export interface ListingDetail {
   furnished: Furnished | null;
   features: { parking: boolean; garden: boolean; pool: boolean; elevator: boolean };
   amenities: AmenityTag[];
+  /** Tenure (SPEC §4.1, 7g), only while the country still offers the value; years only for leasehold / usufruct. */
+  tenure: { kind: TenureKind; yearsRemaining: number | null } | null;
+  /** Service charge (SPEC §4.1): a cost description in the listing's currency, never part of the price. */
+  serviceCharge: { amount: number; period: ServiceChargePeriod; currency: string; decimals: number } | null;
   viewCount: number;
   publishedAt: string | null;
   /** The public point only (display_point), always shown as an approximate area (circle). */
@@ -143,6 +147,11 @@ interface DetailRow {
   pool: boolean;
   elevator: boolean;
   amenities: string[];
+  tenure: TenureKind | null;
+  lease_years_remaining: number | null;
+  service_charge: string | null;
+  service_charge_period: ServiceChargePeriod | null;
+  tenure_options: string[];
   view_count: number;
   published_at: Date | null;
   location_precision: LocationPrecision;
@@ -247,6 +256,11 @@ export async function getListingDetail(
       "p.pool",
       "p.elevator",
       "p.amenities",
+      "p.tenure",
+      "p.lease_years_remaining",
+      "p.service_charge",
+      "p.service_charge_period",
+      "c.tenure_options",
       "p.view_count",
       "p.published_at",
       "p.location_precision",
@@ -322,6 +336,14 @@ export async function getListingDetail(
       furnished: row.furnished,
       features: { parking: row.parking, garden: row.garden, pool: row.pool, elevator: row.elevator },
       amenities: (row.amenities ?? []).filter((a): a is AmenityTag => (AMENITY_TAGS as readonly string[]).includes(a)),
+      tenure:
+        row.tenure && (row.tenure_options ?? []).includes(row.tenure)
+          ? { kind: row.tenure, yearsRemaining: (LEASE_TENURES as readonly string[]).includes(row.tenure) ? row.lease_years_remaining : null }
+          : null,
+      serviceCharge:
+        row.service_charge !== null && row.service_charge_period
+          ? { amount: Number(row.service_charge), period: row.service_charge_period, currency: row.currency.trim(), decimals: row.currency_decimals }
+          : null,
       viewCount: row.view_count,
       publishedAt: row.published_at ? row.published_at.toISOString() : null,
       location:

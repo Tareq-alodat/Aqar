@@ -1,4 +1,4 @@
-import { BadgeCheck, BarChart3, CalendarClock, ClipboardCheck, Flag, LayoutDashboard, Users, Settings } from "lucide-react";
+import { BadgeCheck, BarChart3, CalendarClock, ClipboardCheck, Flag, Globe, LayoutDashboard, ListChecks, Map as MapIcon, MapPinned, PhoneCall, ScrollText, Settings, UserCog, Users } from "lucide-react";
 import { data, NavLink, Outlet, useLoaderData } from "react-router";
 import { getT } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
@@ -46,6 +46,18 @@ export default function BackofficeLayout() {
     ...(role === "super_admin" ? [{ to: `${base}/supervisors`, label: t("backoffice.nav.supervisors"), icon: Users, end: false }] : []),
     ...(role === "super_admin" ? [{ to: `${base}/official-stats`, label: t("backoffice.nav.officialStats"), icon: BarChart3, end: false }] : []),
     ...(role === "super_admin" ? [{ to: `${base}/settings`, label: t("backoffice.nav.settings"), icon: Settings, end: false }] : []),
+    // Administration (milestone 7g): counts and the audit log for all staff (scope-filtered); the rest super_admin only.
+    { to: `${base}/analytics`, label: t("backoffice.nav.analytics"), icon: ListChecks, end: false },
+    { to: `${base}/audit`, label: t("backoffice.nav.audit"), icon: ScrollText, end: false },
+    ...(role === "super_admin"
+      ? [
+          { to: `${base}/users`, label: t("backoffice.nav.users"), icon: UserCog, end: false },
+          { to: `${base}/countries`, label: t("backoffice.nav.countries"), icon: Globe, end: false },
+          { to: `${base}/address-fields`, label: t("backoffice.nav.addressFields"), icon: MapPinned, end: false },
+          { to: `${base}/contact-numbers`, label: t("backoffice.nav.contactNumbers"), icon: PhoneCall, end: false },
+          { to: `${base}/boundaries`, label: t("backoffice.nav.boundaries"), icon: MapIcon, end: false },
+        ]
+      : []),
   ];
 
   return (

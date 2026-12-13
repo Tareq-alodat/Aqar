@@ -1,7 +1,7 @@
 import { todayIn } from "../../../../app/modules/organizations/shared";
 import { createHash, randomUUID } from "node:crypto";
 import type { Knex } from "knex";
-import { AMENITY_TAGS, DEFAULT_SUBMISSIONS_PER_DAY, DRAFT_LIMIT, EDITABLE_LISTING_STATUSES, LISTER_ROLES, MAX_PHOTOS, RETURN_FIELDS, type AmenityTag, type CommissionPayerType, type Furnished, type ListingStatus, type ListingType, type OffersVisibility, type RentPeriod, type ReturnField, type Role } from "../../../../app/kernel/shared";
+import { AMENITY_TAGS, DEFAULT_SUBMISSIONS_PER_DAY, DRAFT_LIMIT, EDITABLE_LISTING_STATUSES, LISTER_ROLES, MAX_PHOTOS, RETURN_FIELDS, type AmenityTag, type CommissionPayerType, type Furnished, type ListingStatus, type ListingType, type OffersVisibility, type RentPeriod, type ReturnField, type Role, LEASE_TENURES, type ServiceChargePeriod, type TenureKind } from "../../../../app/kernel/shared";
 import { MAX_FLOOR_PLANS, type ImageKind, type PropertyType } from "../../../../app/modules/listings/shared";
 import { assistantFieldApplies, assistantFieldSchema, detectContacts, stillFilled } from "../../../../app/modules/listings/shared";
 import { maskPhone } from "../../../../app/kernel/shared";
@@ -20,7 +20,7 @@ import {
   type SubmitRequirements,
   type TypeStep,
 } from "../../../../app/modules/listings/shared";
-import { typeConfig, type ApartmentStyle, type LandZoning } from "../../../../app/modules/listings/shared";
+import { hasServiceCharge, hasTenure, typeConfig, type ApartmentStyle, type LandZoning } from "../../../../app/modules/listings/shared";
 import {
   canMarkReduced,
   defaultListerType,
@@ -40,7 +40,7 @@ import { listingAssistantConfig, type AssistantConfig } from "../assistant/confi
 import type { ExtractionProvider } from "../assistant/provider";
 import { COMMISSION_TERMS_VERSION } from "../../../../app/modules/deals/shared";
 import type { Secrets } from "../../../kernel";
-import { allQueries, getCountrySubmissionInfo, isCountryActive } from "../../../kernel";
+import { allQueries, getCountrySubmissionInfo, getTenureOptions, isCountryActive } from "../../../kernel";
 import { staffDirectory } from "../../../kernel";
 import { listingCommissionRate } from "../../deals";
 import { DomainEventRejected, emit, recordAudit, recordStatusChange } from "../../../kernel";
@@ -224,6 +224,10 @@ export interface DraftRow {
   elevator: boolean;
   furnished: Furnished | null;
   amenities: string[];
+  tenure: TenureKind | null;
+  lease_years_remaining: number | null;
+  service_charge: string | null;
+  service_charge_period: ServiceChargePeriod | null;
   title_ar: string | null;
   title_en: string | null;
   description_ar: string | null;
@@ -277,6 +281,10 @@ const DRAFT_COLUMNS = [
   "elevator",
   "furnished",
   "amenities",
+  "tenure",
+  "lease_years_remaining",
+  "service_charge",
+  "service_charge_period",
   "title_ar",
   "title_en",
   "description_ar",
@@ -450,6 +458,10 @@ function toView(
       elevator: row.elevator,
       furnished: row.furnished,
       amenities: (row.amenities ?? []).filter((a): a is AmenityTag => (AMENITY_TAGS as readonly string[]).includes(a)),
+      tenure: row.tenure,
+      leaseYearsRemaining: row.lease_years_remaining,
+      serviceCharge: row.service_charge === null ? null : Number(row.service_charge),
+      serviceChargePeriod: row.service_charge_period,
       titleAr: row.title_ar,
       titleEn: row.title_en,
       descriptionAr: row.description_ar,
@@ -630,6 +642,7 @@ export function fieldFingerprints(view: DraftView, phoneHash: string | null): Re
       d.furnished,
       ...(d.landAreaSqm !== null || d.apartmentStyle !== null ? [d.landAreaSqm, d.apartmentStyle] : []),
       ...intakeFeatures,
+      ...stated([d.tenure, d.leaseYearsRemaining, d.serviceCharge, d.serviceChargePeriod]),
     ],
     amenities: [...d.amenities].sort(),
     location: view.location.point,
@@ -765,6 +778,9 @@ export function clearedForType(type: PropertyType): Record<string, unknown> {
   if (!typeConfig(type).ownPlot) Object.assign(out, { land_area_sqm: null, land_area_basis: null });
   // Intake facts (SPEC §7): bare land has no construction status (its fit-out is removed in `saveType`).
   if (!hasBuilding(type)) Object.assign(out, { construction_status: null, expected_delivery_date: null });
+  // Tenure and service charge (SPEC §4.1, 7g).
+  if (!hasTenure(type)) Object.assign(out, { tenure: null, lease_years_remaining: null });
+  if (!hasServiceCharge(type)) Object.assign(out, { service_charge: null, service_charge_period: null });
   return out;
 }
 
@@ -908,6 +924,7 @@ async function saveDetails(trx: Knex, row: DraftRow, data: DetailsStep, errors: 
   if (applies("areaSqm") && data.areaSqm === null) update.area_basis = null;
   if (applies("landAreaSqm") && data.landAreaSqm === null) update.land_area_basis = null;
   if (applies("amenities")) update.amenities = [...new Set(data.amenities)];
+  await saveTenureAndCharge(trx, row, data, errors, update, country?.currencyDecimals ?? null);
   const text: Array<[keyof DetailsStep, string]> = [
     ["titleAr", "title_ar"],
     ["titleEn", "title_en"],
@@ -919,6 +936,35 @@ async function saveDetails(trx: Knex, row: DraftRow, data: DetailsStep, errors: 
     if (v !== undefined) update[column] = typeof v === "string" && v.trim() ? v.trim() : null;
   }
   if (Object.keys(update).length) await trx("properties").where({ id: row.id }).update(update);
+}
+
+/**
+ * Tenure and service charge (SPEC §4.1, 7g), all optional. The tenure must be one the country offers
+ * (`countries.tenure_options`); lease years go with leasehold / usufruct only and are cleared otherwise. The
+ * service charge is in the country's currency with its decimals, and it needs its period (both cleared together).
+ */
+async function saveTenureAndCharge(trx: Knex, row: DraftRow, data: DetailsStep, errors: FieldErrors, update: Record<string, unknown>, decimals: number | null): Promise<void> {
+  const ok = (key: keyof DetailsStep) => data[key] !== undefined && !errors[key];
+  if (ok("tenure")) {
+    const offered = data.tenure === null ? [] : await getTenureOptions(trx, row.country_code);
+    if (data.tenure !== null && !offered.includes(data.tenure!)) errors.tenure = "not_offered";
+    else update.tenure = data.tenure;
+  }
+  const tenure = (update.tenure !== undefined ? update.tenure : row.tenure) as TenureKind | null;
+  const isLease = tenure !== null && (LEASE_TENURES as readonly string[]).includes(tenure);
+  if (!isLease) {
+    if (row.lease_years_remaining !== null || update.tenure !== undefined) update.lease_years_remaining = null;
+    if (data.leaseYearsRemaining != null) errors.leaseYearsRemaining = "not_applicable";
+  } else if (ok("leaseYearsRemaining")) update.lease_years_remaining = data.leaseYearsRemaining;
+
+  if (data.serviceCharge === undefined && data.serviceChargePeriod === undefined) return;
+  if (ok("serviceCharge") && data.serviceCharge !== null && decimals !== null && !hasAtMostDecimals(data.serviceCharge!, decimals)) errors.serviceCharge = "decimals";
+  if (errors.serviceCharge || errors.serviceChargePeriod) return;
+  const charge = data.serviceCharge !== undefined ? data.serviceCharge : row.service_charge === null ? null : Number(row.service_charge);
+  const period = data.serviceChargePeriod !== undefined ? data.serviceChargePeriod : row.service_charge_period;
+  if (charge === null) Object.assign(update, { service_charge: null, service_charge_period: null });
+  else if (!period) errors.serviceChargePeriod = "required";
+  else Object.assign(update, { service_charge: charge, service_charge_period: period });
 }
 
 /**

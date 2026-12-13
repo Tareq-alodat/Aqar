@@ -14,7 +14,7 @@ type Db = Knex | Knex.Transaction;
 
 export class LegalSettingsError extends Error {
   constructor(
-    readonly code: "forbidden" | "not_found" | "legal_incomplete" | "no_change",
+    readonly code: "forbidden" | "not_found" | "reason_required" | "legal_incomplete" | "no_change",
     readonly missing: string[] = [],
   ) {
     super(code);
@@ -122,6 +122,8 @@ export async function updateLegalSettings(
   ctx: { ipHash?: string | null } = {},
 ): Promise<CountryLegalSettings> {
   if (actor.role !== "super_admin") throw new LegalSettingsError("forbidden");
+  reason = reason.trim();
+  if (!reason) throw new LegalSettingsError("reason_required");
   const result = await db.transaction(async (trx) => {
     const country = await trx("countries").where({ code }).forUpdate().first("code", "is_active", "iso_numeric");
     if (!country) throw new LegalSettingsError("not_found");

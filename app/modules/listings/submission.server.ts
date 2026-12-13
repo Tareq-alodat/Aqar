@@ -1,12 +1,12 @@
 import { data, redirect, type AppLoadContext } from "react-router";
-import { EDITABLE_LISTING_STATUSES, LISTER_ROLES } from "~/kernel/shared";
+import { EDITABLE_LISTING_STATUSES, LISTER_ROLES, TENURE_KINDS, type TenureKind } from "~/kernel/shared";
 import { DEFAULT_COUNTRY, toCountryCode } from "~/kernel/shared";
 import type { Locale } from "~/kernel/shared";
 import { typeStepSchema, wizardStepSchema, type WizardStep } from "~/modules/listings/schemas/listingForm";
 import { COMMISSION_TERMS_VERSION, isDraftTermsVersion } from "~/modules/deals/shared";
 import { env } from "../../../server/kernel";
 import { getAreaTree, getCountryAddressFields } from "../../../server/modules/geo";
-import { getCountry, getCountrySubmissionInfo } from "../../../server/kernel";
+import { getCountry, getCountrySubmissionInfo, getTenureOptions } from "../../../server/kernel";
 import { listingCommissionRate } from "../../../server/modules/deals";
 import { getIdentifierScheme } from "../../../server/modules/listings/services/identifierService";
 import { listingIntakeEnabled } from "../../../server/modules/listings/intakeFlag";
@@ -151,9 +151,12 @@ export async function wizardFormData(db: Parameters<typeof getCountry>[0], code:
         })) ?? null,
     });
   }
+  // The tenure values the country offers (SPEC §4.1, set with its address fields), in the fixed order.
+  const offered = await getTenureOptions(db, code);
+  const tenureOptions: TenureKind[] = TENURE_KINDS.filter((k) => offered.includes(k));
   return {
     info,
-    country: { code, currency: info.currency, currencyDecimals: info.currencyDecimals, center: country.center, zoom: country.zoom },
+    country: { code, currency: info.currency, currencyDecimals: info.currencyDecimals, center: country.center, zoom: country.zoom, tenureOptions },
     address,
     identifiers,
     jumpAreas: tree.areas,

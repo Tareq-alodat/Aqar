@@ -21,9 +21,12 @@ export const countryActivationSchema = z.object({
   reason: reasonSchema,
 });
 
+/** Empty, blank or absent → null (query strings and forms leave fields out). */
+const blankToNull = (v: unknown) => (v === undefined ? null : emptyToNull(v));
+
 const optionalText = (max: number, pattern?: RegExp) =>
   z.preprocess(
-    emptyToNull,
+    blankToNull,
     (pattern ? z.string().trim().min(1).max(max).regex(pattern, { error: "invalid_format" }) : z.string().trim().min(2, { error: "invalid_input" }).max(max, { error: "invalid_input" })).nullable(),
   );
 
@@ -40,7 +43,7 @@ export const legalSettingsFormSchema = z.object({
   nameEn: optionalText(200),
   commercialRegistrationNumber: optionalText(40, REGISTRY_NUMBER),
   taxNumber: optionalText(20, TAX_NUMBER),
-  salesTaxRegistered: z.preprocess(emptyToNull, z.enum(["true", "false"], { error: "invalid_input" }).nullable()),
+  salesTaxRegistered: z.preprocess(blankToNull, z.enum(["true", "false"], { error: "invalid_input" }).nullable()),
   dlsLicenseNumber: optionalText(40, REGISTRY_NUMBER),
   reason: reasonSchema,
 });
@@ -62,16 +65,16 @@ export function legalExtraFromForm(code: string, form: Record<string, unknown>):
   return out;
 }
 
-const dateSchema = z.preprocess(emptyToNull, z.iso.date({ error: "invalid_input" }).nullable());
+const dateSchema = z.preprocess(blankToNull, z.iso.date({ error: "invalid_input" }).nullable());
 
 /** The audit browser's filters (query string). Actions and entity types are checked against the kernel's lists. */
 export const auditFiltersSchema = z.object({
-  action: z.preprocess(emptyToNull, z.string().regex(/^[a-z_]{1,60}$/, { error: "invalid_input" }).nullable()),
-  entityType: z.preprocess(emptyToNull, z.string().regex(/^[a-z_]{1,40}$/, { error: "invalid_input" }).nullable()),
-  entityId: z.preprocess(emptyToNull, idParamSchema.nullable()),
-  actorId: z.preprocess(emptyToNull, idParamSchema.nullable()),
+  action: z.preprocess(blankToNull, z.string().regex(/^[a-z_]{1,60}$/, { error: "invalid_input" }).nullable()),
+  entityType: z.preprocess(blankToNull, z.string().regex(/^[a-z_]{1,40}$/, { error: "invalid_input" }).nullable()),
+  entityId: z.preprocess(blankToNull, idParamSchema.nullable()),
+  actorId: z.preprocess(blankToNull, idParamSchema.nullable()),
   from: dateSchema,
   to: dateSchema,
-  page: z.preprocess(emptyToNull, z.coerce.number().int().min(1).max(10_000).nullable()),
+  page: z.preprocess(blankToNull, z.coerce.number().int().min(1).max(10_000).nullable()),
 });
 export type AuditFiltersInput = z.infer<typeof auditFiltersSchema>;

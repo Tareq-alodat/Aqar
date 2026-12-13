@@ -81,7 +81,12 @@ function auditValues(view: DraftView, fields: ReturnField[]): Record<string, Aud
     amenities: d.amenities,
     photos: view.images.map((i) => i.id),
   };
-  return Object.fromEntries(fields.map((f) => [f, AUDIT_HIDDEN.has(f) ? "[changed]" : (values[f] ?? "[changed]")]));
+  const out: Record<string, AuditValue> = Object.fromEntries(fields.map((f) => [f, AUDIT_HIDDEN.has(f) ? "[changed]" : (values[f] ?? "[changed]")]));
+  // Tenure and service charge (7g) are part of "features"; recorded next to it only when stated, so older entries read the same.
+  if (fields.includes("features") && (d.tenure !== null || d.serviceCharge !== null)) {
+    out.tenureAndCharge = [d.tenure ?? "", String(d.leaseYearsRemaining ?? ""), String(d.serviceCharge ?? ""), d.serviceChargePeriod ?? ""];
+  }
+  return out;
 }
 
 function changedFields(before: DraftView, after: DraftView): ReturnField[] {

@@ -1,10 +1,28 @@
 import { z } from "zod";
-import { AMENITY_TAGS, FURNISHED_OPTIONS, LISTING_TYPES, OFFERS_VISIBILITIES, RENT_PERIODS, type AmenityTag, type Furnished, type ListingStatus, type ListingType, type OffersVisibility, type RentPeriod } from "../../../kernel/shared";
+import {
+  AMENITY_TAGS,
+  FURNISHED_OPTIONS,
+  LISTING_TYPES,
+  OFFERS_VISIBILITIES,
+  RENT_PERIODS,
+  SERVICE_CHARGE_PERIODS,
+  TENURE_KINDS,
+  type AmenityTag,
+  type Furnished,
+  type ListingStatus,
+  type ListingType,
+  type OffersVisibility,
+  type RentPeriod,
+  type ServiceChargePeriod,
+  type TenureKind,
+} from "../../../kernel/shared";
 import { PROPERTY_TYPES, type PropertyType } from "~/modules/listings/propertyTypes";
 import {
   APARTMENT_STYLES,
   allowedRentPeriods,
   hasField,
+  hasServiceCharge,
+  hasTenure,
   LAND_ZONINGS,
   photosRequired,
   possibleRentPeriods,
@@ -87,6 +105,13 @@ export const detailsStepSchema = z
     elevator: z.boolean().optional(),
     furnished: z.enum(FURNISHED_OPTIONS).nullable().optional(),
     amenities: z.array(z.enum(AMENITY_TAGS)).max(AMENITY_TAGS.length).optional(),
+    /** Tenure (SPEC §4.1, 7g): optional; the values the country offers are checked on the server. */
+    tenure: z.enum(TENURE_KINDS).nullable().optional(),
+    /** Only for leasehold / usufruct; cleared with any other tenure. */
+    leaseYearsRemaining: z.number().int().min(1).max(999).nullable().optional(),
+    /** Service charge (SPEC §4.1): a cost description in the country's currency, never part of the price. */
+    serviceCharge: z.number().min(0).max(100_000_000).nullable().optional(),
+    serviceChargePeriod: z.enum(SERVICE_CHARGE_PERIODS).nullable().optional(),
     titleAr: optionalText(120),
     titleEn: optionalText(120),
     descriptionAr: optionalText(5000),
@@ -200,6 +225,10 @@ export interface DraftView {
     elevator: boolean;
     furnished: Furnished | null;
     amenities: AmenityTag[];
+    tenure: TenureKind | null;
+    leaseYearsRemaining: number | null;
+    serviceCharge: number | null;
+    serviceChargePeriod: ServiceChargePeriod | null;
     titleAr: string | null;
     titleEn: string | null;
     descriptionAr: string | null;
@@ -257,6 +286,8 @@ export function detailApplies(type: PropertyType, key: keyof DetailsStep): boole
   if (key === "landZoning") return type === "land";
   if (key === "apartmentStyle") return type === "apartment";
   if (key === "landAreaSqm") return typeConfig(type).ownPlot;
+  if (key === "tenure" || key === "leaseYearsRemaining") return hasTenure(type);
+  if (key === "serviceCharge" || key === "serviceChargePeriod") return hasServiceCharge(type);
   const field = (DETAIL_FIELD_OF as Partial<Record<keyof DetailsStep, DetailField>>)[key];
   return field ? hasField(type, field) : true;
 }

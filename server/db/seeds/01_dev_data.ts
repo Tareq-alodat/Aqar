@@ -158,6 +158,9 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   const oldFiles = new EncryptedDiskStorage(env.PRIVATE_UPLOAD_DIR, () => secrets.encryptionKey);
   for (const key of (await knex("agent_application_documents").pluck("storage_key")) as string[]) await oldFiles.remove(key);
 
+  // Country legal settings (SPEC §2.1) reference users, so the cascade below empties them: kept across a reseed
+  // (their history, append-only, starts again; dev and staging only).
+  const legalRows = (await knex("country_legal_settings").select("*")) as Array<Record<string, unknown>>;
   // The audit log and status history are append-only; dev cleanup goes through truncateForDev.
   await truncateForDev(knex, [
     "audit_log",
@@ -183,6 +186,9 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     "companies",
   ]);
 
+  if (legalRows.length) {
+    await knex("country_legal_settings").insert(legalRows.map((r) => ({ ...r, extra: JSON.stringify(r.extra ?? {}), updated_by: null })));
+  }
   const report = await importBoundaries(knex, "JO");
   console.log(`Boundaries: ${JSON.stringify(report.byLevel)}, ${report.warnings.length} warnings`);
 

@@ -596,6 +596,18 @@
       "features": "Features",
       "notSet": "Not set",
       "amenities": "Amenities",
+      "tenureHeading": "Tenure and service charge",
+      "tenureHint": "Optional. The service charge is a running cost (maintenance, common areas, parking), not part of the price.",
+      "tenure": "Tenure",
+      "leaseYears": "Lease years remaining",
+      "serviceCharge": "Service charge",
+      "serviceChargeHint": "In {currency}, up to {decimals} decimal places.",
+      "serviceChargePeriod": "Charged",
+      "servicePeriod": {
+        "monthly": "Monthly",
+        "yearly": "Yearly"
+      },
+      "tenureNotOffered": "This value is not offered in this country.",
       "text": "Title and description",
       "textHint": "Fill in at least one language; the other falls back to it.",
       "languages": {
@@ -868,6 +880,13 @@
     "link": "Back office",
     "navLabel": "Back office",
     "nav": {
+      "analytics": "Counts",
+      "audit": "Audit log",
+      "users": "Users",
+      "countries": "Countries",
+      "addressFields": "Address fields",
+      "contactNumbers": "Contact numbers",
+      "boundaries": "Boundaries",
       "home": "Overview",
       "listings": "Listing review",
       "availability": "My availability",
@@ -979,6 +998,18 @@
       "reset": "Issue a new one-time password"
     },
     "errors": {
+      "no_change": "Nothing changed.",
+      "country_not_ready": "The country is not ready: these checklist items are not met:",
+      "last_active_country": "This is the only active country: at least one must stay active.",
+      "legal_incomplete": "An active country's legal settings must be complete. Missing:",
+      "invalid_format": "Check the format.",
+      "cannot_suspend_self": "You cannot suspend your own account.",
+      "cannot_suspend_super_admin": "A super admin account cannot be suspended here.",
+      "supervisor_active": "This supervisor is active: deactivate them on the supervisors screen first (that reassigns their open work).",
+      "area_levels_locked": "The area levels are locked because the country has boundaries.",
+      "visibility_widen_has_values": "These fields cannot be made more public because listings already have values in them:",
+      "area_level_required": "Keep at least one area level.",
+      "target_invalid": "Choose an area or listing of this country for this kind of number.",
       "invalid_input": "Please check the form.",
       "name_invalid": "Enter a name (2 to 80 characters).",
       "email_invalid": "Enter a valid email address.",
@@ -2010,6 +2041,238 @@
       "finishes.securityDoorType": "Front door",
       "finishes.furnitureBrand": "Furniture brand",
       "finishes.furnitureHasWarranty": "Furniture under warranty"
+    }
+  },
+  "admin": {
+    "save": "Save",
+    "saved": "Saved.",
+    "reason": "Reason (required, kept in the audit log)",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {page}",
+    "countryTabs": "Country",
+    "countries": {
+      "heading": "Countries",
+      "intro": "Every market with its status and readiness checklist. A country can be activated only when every item is met; the server checks it again.",
+      "back": "All countries",
+      "active": "Active",
+      "inactive": "Inactive",
+      "met": "met",
+      "unmet": "not met",
+      "checklistCount": "Checklist: {met} of {total} met",
+      "checklist": "Readiness checklist",
+      "checklistHint": "Checked by the server on activation. An item whose milestone is not built yet counts as not met.",
+      "items": {
+        "boundaries": "Boundaries imported",
+        "currency_phone": "Currency and phone rules",
+        "legal": "Legal settings, sales-tax rate and terms",
+        "commission_rules": "Commission rules",
+        "supervisors": "An active supervisor",
+        "address_fields": "Address fields"
+      },
+      "details": {
+        "currency_phone_missing": "Currency, decimals or phone prefix is missing.",
+        "phone_prefix_mismatch": "The phone prefix does not match the country's calling code.",
+        "legal_incomplete": {
+          "one": "1 legal detail is missing.",
+          "other": "{count} legal details are missing."
+        },
+        "sales_tax_rate_missing": "The sales-tax rate is not set.",
+        "no_terms_version": "No commission terms apply in this country yet.",
+        "terms_draft": "The commission terms are still a draft.",
+        "milestone_10b": "Comes with the commission rules (milestone 10b): no new country can be activated before then.",
+        "no_supervisor": "No active supervisor has an area in this country.",
+        "no_area_levels": "No area-backed level is set in the address fields.",
+        "levels_without_boundaries": {
+          "one": "1 level has no boundaries.",
+          "other": "{count} levels have no boundaries."
+        },
+        "not_built": "Not built yet."
+      },
+      "activate": "Activate country",
+      "deactivate": "Deactivate country",
+      "activateHint": "Activating opens the market: the map, search, listing pages and new submissions.",
+      "deactivateHint": "Deactivating hides the country's listings from every public page and refuses new drafts and submissions. All data and back-office work are kept.",
+      "notReady": {
+        "one": "1 checklist item is not met: activation will be refused.",
+        "other": "{count} checklist items are not met: activation will be refused."
+      },
+      "statusHistory": "Status history"
+    },
+    "salesTax": {
+      "heading": "Sales-tax rate",
+      "hint": "General sales tax added on top of commissions and subscriptions when the company is registered in this country (percent).",
+      "rate": "Rate (%)"
+    },
+    "legal": {
+      "heading": "Legal settings",
+      "hint": "The operating company's details in this country: shown in the footer and on invoices. An active country's record must stay complete.",
+      "history": "Change history",
+      "notSet": "Not set",
+      "fields": {
+        "nameAr": "Legal name (Arabic)",
+        "nameEn": "Legal name (English)",
+        "commercialRegistrationNumber": "Commercial registration number",
+        "taxNumber": "Tax number",
+        "salesTaxRegistered": "Sales-tax registration",
+        "dlsLicenseNumber": "Real-estate licence number (Jordan: DLS)"
+      },
+      "extra": {
+        "fal_license_number": "FAL licence number (REGA)"
+      }
+    },
+    "users": {
+      "heading": "Users",
+      "intro": "Find an account by id, name, email or phone. Suspend or reactivate with a reason; every change is audited.",
+      "search": "Search",
+      "searchHint": "Id, name, email or phone",
+      "find": "Find",
+      "role": "Role",
+      "status": "Status",
+      "name": "Name",
+      "joined": "Joined",
+      "lastLogin": "Last sign-in",
+      "empty": "No users match.",
+      "back": "All users",
+      "roles": {
+        "super_admin": "Super admin",
+        "supervisor": "Supervisor",
+        "agent": "Agent",
+        "owner": "Owner",
+        "financier": "Financier"
+      },
+      "statuses": {
+        "active": "Active",
+        "suspended": "Suspended"
+      },
+      "suspend": "Suspend account",
+      "reactivate": "Reactivate account",
+      "suspendHint": "A suspended account is signed out everywhere and cannot sign in. Its listings stay as they are.",
+      "reactivateHint": "The account can sign in again.",
+      "openSupervisor": "Open the supervisor",
+      "history": "Account history",
+      "noHistory": "No status changes yet."
+    },
+    "audit": {
+      "heading": "Audit log",
+      "introAll": "Every recorded back-office action, newest first. Read-only. Personal values are never stored.",
+      "introScope": "Actions on listings, reports and agent applications in your areas, and your own actions. Read-only.",
+      "action": "Action",
+      "entityType": "Type",
+      "entityId": "Id",
+      "actorId": "By user id",
+      "from": "From",
+      "to": "To",
+      "any": "Any",
+      "apply": "Filter",
+      "clear": "Clear",
+      "empty": "No entries match.",
+      "when": "When",
+      "actor": "By",
+      "entity": "About",
+      "before": "Before",
+      "after": "After",
+      "reason": "Reason",
+      "system": "System",
+      "pages": "Pages",
+      "entities": {
+        "user": "User",
+        "listing": "Listing",
+        "agent_application": "Agent application",
+        "company": "Office",
+        "country": "Country",
+        "official_stat": "Official statistic",
+        "listing_report": "Listing report",
+        "contact_number": "Contact number"
+      }
+    },
+    "addressFields": {
+      "heading": "Address fields",
+      "intro": "Which fields describe an exact address in each country, their order, and who may see them. Area levels are filled from the pin.",
+      "fieldsHeading": "Fields",
+      "field": "Field",
+      "used": "Used",
+      "order": "Order",
+      "required": "Required",
+      "visibility": "Who sees it",
+      "zoom": "Map zoom",
+      "usedFor": "Use {field}",
+      "orderFor": "Order of {field}",
+      "requiredFor": "{field} required",
+      "visibilityFor": "Who sees {field}",
+      "zoomFor": "Map zoom for {field}",
+      "kinds": {
+        "admin_area": "Area level (from the pin)",
+        "text": "Typed",
+        "number": "Typed number",
+        "identifier": "Property identifier"
+      },
+      "visibilities": {
+        "public": "Public",
+        "exact_only": "Shared at a confirmed viewing",
+        "admin_only": "Staff only"
+      },
+      "levelsLocked": "This country has boundaries: its area levels and their order are locked (changing them needs a boundary re-import). Their map zoom can still change.",
+      "rules": "Identifiers are always staff only. A field cannot be made more public once listings have values in it."
+    },
+    "tenure": {
+      "heading": "Tenure values",
+      "hint": "Which tenure values listers in this country can choose (optional on every listing)."
+    },
+    "contactNumbers": {
+      "heading": "Contact numbers",
+      "intro": "Fallback public numbers, used when a listing has no active assigned supervisor: the listing's own number, then its area and the areas above it, the country, then the global default. Numbers are switched off, never deleted.",
+      "empty": "No numbers yet.",
+      "add": "Add a number",
+      "phone": "Phone number",
+      "label": "Label",
+      "scope": "Applies to",
+      "area": "Area",
+      "listing": "Listing id",
+      "whatsapp": "WhatsApp",
+      "active": "Active",
+      "inactive": "Off",
+      "scopes": {
+        "global": "Global default",
+        "country": "The whole country",
+        "admin_area": "An area",
+        "property": "One listing"
+      }
+    },
+    "boundaries": {
+      "heading": "Boundaries",
+      "intro": "The country's areas per level, read-only. Generated boundaries are dashed; areas whose English name still needs review are tinted.",
+      "mapLabel": "Boundaries map",
+      "noLevels": "This country has no area levels yet.",
+      "counts": "{total} areas · {generated} generated · {unreviewed} names to review",
+      "legend": "Dashed outline: generated boundary. Amber fill: English name not reviewed yet.",
+      "flaggedHeading": {
+        "one": "1 area to look at",
+        "other": "{count} areas to look at"
+      },
+      "noneFlagged": "Nothing to review on this level.",
+      "generated": "generated",
+      "unreviewed": "English name not reviewed"
+    },
+    "analytics": {
+      "heading": "Counts",
+      "introAll": "Listings by status, each supervisor's workload and overdue reviews, and the most viewed listings.",
+      "introScope": "Listings in your areas by status, your workload and the most viewed listings in your areas.",
+      "byStatus": {
+        "one": "Listings by status (1)",
+        "other": "Listings by status ({count})"
+      },
+      "none": "Nothing yet.",
+      "workload": "Supervisor workload",
+      "supervisor": "Supervisor",
+      "open": "Open listings",
+      "overdue": "Overdue reviews",
+      "topViewed": "Most viewed listings",
+      "views": {
+        "one": "1 view",
+        "other": "{count} views"
+      },
+      "noPrices": "No price figures here: they will come only from verified final prices, once deals are built (milestone 11)."
     }
   }
 }

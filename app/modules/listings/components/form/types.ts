@@ -1,6 +1,6 @@
 import { buttonClasses, inputClasses } from "~/kernel";
 import type { AreaSummary } from "~/modules/search/shared";
-import type { ReturnField } from "~/kernel/shared";
+import type { ReturnField, TenureKind } from "~/kernel/shared";
 import type { DraftView, LngLat, SubmitRequirements, WizardStep } from "~/modules/listings/schemas/listingForm";
 
 /** A typed address field as the wizard shows it (label in the page language). */
@@ -37,7 +37,8 @@ export interface ListerLimits {
 export interface WizardData {
   step: WizardStep;
   draft: DraftView;
-  country: { code: string; currency: string; currencyDecimals: number; center: LngLat; zoom: number };
+  /** `tenureOptions`: the tenure values the country offers (SPEC §4.1), in the fixed order. */
+  country: { code: string; currency: string; currencyDecimals: number; center: LngLat; zoom: number; tenureOptions: TenureKind[] };
   address: WizardField[];
   identifiers: WizardIdentifier[];
   requirements: SubmitRequirements;
