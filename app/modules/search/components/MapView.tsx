@@ -609,7 +609,16 @@ export default function MapView(props: MapViewProps) {
   useEffect(() => {
     const el = containerRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => mapRef.current?.resize());
+    // Only a real change: `resize()` ends with a moveend, which writes the URL, and the observer also calls back once
+    // at the start (a write then could cancel a form the user has just sent, such as Log out).
+    const observer = new ResizeObserver(([entry]) => {
+      const map = mapRef.current;
+      if (!map || !entry) return;
+      const canvas = map.getCanvas();
+      const { width, height } = entry.contentRect;
+      if (Math.round(width) === canvas.clientWidth && Math.round(height) === canvas.clientHeight) return;
+      map.resize();
+    });
     observer.observe(el);
     return () => observer.disconnect();
   }, []);

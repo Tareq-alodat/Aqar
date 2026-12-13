@@ -13,6 +13,9 @@ The last of the three UI-2 PRs (SPEC §14.10, §5.7). None of these items change
   - The layers control (area outlines and names) is hidden while it would have a single entry. Milestone 12d adds the heat maps to it.
 - **Zoom-dependent dots** were already built in UI-2a.
 
+### Fixed
+- Log out from the map could fail to sign out: the map's size watcher reported a move on start, and a move in the moment before the router shows the submission cancelled the logout's reload. The watcher now resizes only on a real size change, and a form submission holds map moves at once.
+
 ### Known gaps
 - There is no per-user time zone setting yet, so the day headers use the country's zone.
 - The dev seed has only a few price drops (4 published listings).
