@@ -52,6 +52,8 @@ export interface WizardData {
   styles: { dark: string; light: string };
   /** The listing-intake steps (SPEC §7, phase 1) are on for this deployment. */
   intake: boolean;
+  /** The listing assistant (SPEC §37.3, intake phase 2): null when off; else the lister's extractions left today. */
+  assistant: { dailyLimit: number; remainingToday: number } | null;
 }
 
 /** Shared control styles: the UI-1a primitives' classes (theme tokens only). */

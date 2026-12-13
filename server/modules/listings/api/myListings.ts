@@ -3,7 +3,7 @@ import multer from "multer";
 import { z } from "zod";
 import { MAX_UPLOAD_BYTES } from "../../../../app/kernel/shared";
 import { DEFAULT_COUNTRY, toCountryCode } from "../../../../app/kernel/shared";
-import { reorderSchema, saveStepSchema, submitSchema, typeStepSchema } from "../../../../app/modules/listings/shared";
+import { assistantExtractSchema, reorderSchema, saveStepSchema, submitSchema, typeStepSchema } from "../../../../app/modules/listings/shared";
 import { requireAuth } from "../../../kernel";
 import { ImageError } from "../../../kernel";
 import { listNotifications, markRead, unreadCount } from "../../../kernel";
@@ -22,6 +22,7 @@ import {
   type Lister,
   type SubmissionDeps,
 } from "../services/submissionService";
+import { AssistantError, extractFromText } from "../services/assistantService";
 import { decideProposal, getProposalForLister, StaffEditError } from "../../moderation";
 
 /**
@@ -33,6 +34,8 @@ import { decideProposal, getProposalForLister, StaffEditError } from "../../mode
 export interface MyListingsApiDeps extends SubmissionDeps {
   limiters?: Limiters;
 }
+
+const ASSISTANT_STATUS: Record<AssistantError["code"], number> = { assistant_off: 404, assistant_daily_limit: 429, assistant_failed: 502 };
 
 const idParam = z.coerce.number().int().positive().max(2_147_483_647);
 
@@ -74,6 +77,12 @@ function fail(res: Response, next: NextFunction, error: unknown) {
   if (error instanceof SubmissionError) {
     if (error.retryAfterS) res.set("Retry-After", String(error.retryAfterS));
     res.status(STATUS[error.code]).json(error.missing ? { error: error.code, missing: error.missing } : { error: error.code });
+    return;
+  }
+  if (error instanceof AssistantError) {
+    if (error.retryAfterS) res.set("Retry-After", String(error.retryAfterS));
+    // Off: the endpoint acts as if it did not exist (SPEC §32).
+    res.status(ASSISTANT_STATUS[error.code]).json({ error: error.code === "assistant_off" ? "not_found" : error.code });
     return;
   }
   if (error instanceof StaffEditError) {
@@ -183,6 +192,16 @@ export function myListingsRouter(deps: MyListingsApiDeps): Router {
       const body = saveStepSchema.safeParse(req.body);
       if (!body.success) return void res.status(400).json({ error: "invalid_input" });
       res.json(await saveStep(deps, lister(res), id, body.data));
+    }),
+  );
+
+  // Listing assistant (SPEC §37.3): suggestions from a pasted ad; nothing is saved until the lister confirms.
+  router.post(
+    "/my/listings/:id/assistant/extract",
+    withId(async (req, res, id) => {
+      const body = assistantExtractSchema.safeParse(req.body);
+      if (!body.success) return void res.status(400).json({ error: "invalid_input" });
+      res.json(await extractFromText({ db: deps.db, ...deps.assistant }, lister(res), id, body.data.text));
     }),
   );
 

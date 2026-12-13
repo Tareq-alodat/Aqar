@@ -7,5 +7,6 @@ export * from "./contactDetails";
 export * from "./listingUrl";
 export * from "./propertyTypes";
 export * from "./schemas/address";
+export * from "./schemas/assistant";
 export * from "./schemas/intake";
 export * from "./schemas/listingForm";

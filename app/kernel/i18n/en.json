@@ -1703,5 +1703,91 @@
       "partial": "Semi-furnished",
       "yes": "Fully furnished"
     }
+  },
+  "listingAssistant": {
+    "heading": "Listing assistant",
+    "hint": "Already have an ad written? Paste it here and the assistant suggests values for the form. You check and confirm each one; nothing is filled without you.",
+    "label": "Your ad text",
+    "privacy": "Phone numbers, emails and links are removed before the text is read, and the text isn't saved. The assistant only copies what your ad says; it never guesses a value.",
+    "read": "Read my ad",
+    "remaining": {
+      "zero": "No reads left today",
+      "one": "1 read left today",
+      "two": "2 reads left today",
+      "few": "{count} reads left today",
+      "many": "{count} reads left today",
+      "other": "{count} reads left today"
+    },
+    "found": {
+      "zero": "No suggestions.",
+      "one": "1 suggestion. Review it on its step.",
+      "two": "2 suggestions. Review each on its step.",
+      "few": "{count} suggestions. Review each on its step.",
+      "many": "{count} suggestions. Review each on its step.",
+      "other": "{count} suggestions. Review each on its step."
+    },
+    "foundNone": "The assistant couldn't read any value from this text. Fill in the form as usual.",
+    "errors": {
+      "assistant_daily_limit": "You've used today's {max} reads. Try again tomorrow, or fill in the form as usual.",
+      "assistant_failed": "The assistant isn't available right now. Try again in a moment, or fill in the form as usual.",
+      "invalid_input": "The text is too short or too long.",
+      "generic": "Something went wrong. Try again."
+    },
+    "suggestions": {
+      "heading": "Suggestions from your ad",
+      "hint": "Check each value. Confirm it to fill the field, or discard it. You can change any value afterwards.",
+      "quote": "From your ad: “{quote}”",
+      "current": "Now:",
+      "confirm": "Confirm",
+      "discard": "Discard",
+      "confirmField": "Confirm {field}",
+      "discardField": "Discard {field}"
+    },
+    "pendingBlocked": "Confirm or discard the assistant's suggestions on this step first.",
+    "filled": {
+      "heading": "Filled by the assistant",
+      "mark": "Assistant",
+      "hint": "You confirmed these values from your ad. Changing a field removes its mark."
+    },
+    "empty": "Empty",
+    "yes": "Yes",
+    "no": "No",
+    "fields": {
+      "price": "Price",
+      "areaSqm": "Area (m²)",
+      "landAreaSqm": "Land area (m²)",
+      "landZoning": "Zoning",
+      "apartmentStyle": "Apartment style",
+      "bedrooms": "Bedrooms",
+      "bathrooms": "Bathrooms",
+      "floors": "Floors",
+      "floorNumber": "Floor",
+      "ageYears": "Building age (years)",
+      "parking": "Parking",
+      "garden": "Garden",
+      "pool": "Pool",
+      "elevator": "Elevator",
+      "furnished": "Furnishing",
+      "areaBasis": "Area basis",
+      "landAreaBasis": "Land area basis",
+      "constructionStatus": "Construction",
+      "expectedDeliveryDate": "Expected delivery",
+      "ownershipStatus": "Ownership",
+      "sharedFractionNumerator": "Shares being sold",
+      "sharedFractionDenominator": "Out of (total shares)",
+      "sharedCoOwnersCount": "Number of owners",
+      "priceState": "Price terms",
+      "registrationFeeExempt": "Registration fee exempt",
+      "listerType": "Listing as",
+      "paymentPlan.downPayment": "Down payment",
+      "paymentPlan.monthlyInstallment": "Monthly instalment",
+      "paymentPlan.installmentMonths": "Number of months",
+      "paymentPlan.deliveryLinkedBalancePct": "Due at delivery (%)",
+      "finishes.fixtureBrand": "Fixtures brand",
+      "finishes.mixerOrigin": "Mixer taps",
+      "finishes.securityDoorType": "Front door",
+      "finishes.furnitureBrand": "Furniture brand",
+      "finishes.furnitureHasWarranty": "Furniture under warranty"
+    }
   }
 }

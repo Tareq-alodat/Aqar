@@ -118,6 +118,7 @@ describe("missingForSubmit with intake facts", () => {
       descriptionEn: null,
     },
     intake: { ...EMPTY_INTAKE, ...intake },
+    assistantFilled: {},
     offersVisibility: "public",
     images: [{ id: 1, url: "/u/1.webp", thumbnailUrl: "/u/1-thumb.webp", width: 10, height: 10 }],
     slug: null,
