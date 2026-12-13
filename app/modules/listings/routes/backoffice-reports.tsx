@@ -1,9 +1,25 @@
 import { Flag } from "lucide-react";
 import { useState } from "react";
 import { data, Link, useLoaderData, useRevalidator } from "react-router";
-import { Badge, Button, chipClasses, inputClasses, TextButton, useLocale, useT } from "~/kernel";
+import {
+  BO_ROW,
+  BO_TABLE,
+  BO_TABLE_FRAME,
+  BO_TH,
+  boCellClasses,
+  Button,
+  chipClasses,
+  DensityToggle,
+  inputClasses,
+  LISTING_STATUS_TONE,
+  StatusDot,
+  TextButton,
+  useBackofficeDensity,
+  useLocale,
+  useT,
+} from "~/kernel";
 import { BACKOFFICE_HEADERS, requireStaff } from "~/kernel/index.server";
-import { langParamsSchema } from "~/kernel/shared";
+import { langParamsSchema, LISTING_STATUSES } from "~/kernel/shared";
 import { listingReportsEnabled, listReports } from "~/modules/listings/index.server";
 import { REPORT_NOTE_MAX, REPORT_PAGE_SIZE, REPORT_STATUSES, reportQueueQuerySchema, type ReportQueueItem } from "~/modules/listings/schemas/reports";
 import type { Route } from "./+types/backoffice-reports";
@@ -38,12 +54,15 @@ export default function BackofficeReports() {
 
   return (
     <section className="flex flex-col gap-4">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold">
-          <Flag aria-hidden="true" className="size-6 text-primary-text" strokeWidth={1.75} />
-          {t("reports.heading")}
-        </h1>
-        <p className="mt-1 text-sm text-muted">{t("reports.intro")}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-bold">
+            <Flag aria-hidden="true" className="size-6 text-primary-text" strokeWidth={1.75} />
+            {t("reports.heading")}
+          </h1>
+          <p className="mt-1 text-sm text-muted">{t("reports.intro")}</p>
+        </div>
+        <DensityToggle />
       </div>
 
       <nav aria-label={t("reports.tabsLabel")} className="flex flex-wrap gap-2">
@@ -57,11 +76,41 @@ export default function BackofficeReports() {
       {items.length === 0 ? (
         <p className="rounded-aq-lg border border-border bg-card p-6 text-center text-muted">{t(`reports.empty.${status}`)}</p>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {items.map((r) => (
-            <ReportRow key={r.id} report={r} />
-          ))}
-        </ul>
+        <div className={BO_TABLE_FRAME}>
+          <table className={BO_TABLE}>
+            <caption className="sr-only">{t(`reports.statuses.${status}`)}</caption>
+            <thead>
+              <tr>
+                <th scope="col" className={BO_TH}>
+                  {t("reports.columns.listing")}
+                </th>
+                <th scope="col" className={BO_TH}>
+                  {t("reports.columns.listingStatus")}
+                </th>
+                <th scope="col" className={BO_TH}>
+                  {t("reports.columns.reason")}
+                </th>
+                <th scope="col" className={BO_TH}>
+                  {t("reports.columns.note")}
+                </th>
+                <th scope="col" className={BO_TH}>
+                  {t("reports.columns.reporter")}
+                </th>
+                <th scope="col" className={BO_TH}>
+                  {t("reports.columns.reported")}
+                </th>
+                <th scope="col" className={BO_TH}>
+                  {status === "open" ? <span className="sr-only">{t("reports.columns.action")}</span> : t(`reports.columns.outcome.${status}`)}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((r) => (
+                <ReportRow key={r.id} report={r} />
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {pages > 1 && (
@@ -83,6 +132,7 @@ function ReportRow({ report: r }: { report: ReportQueueItem }) {
   const t = useT();
   const locale = useLocale();
   const revalidator = useRevalidator();
+  const { density } = useBackofficeDensity();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -108,59 +158,83 @@ function ReportRow({ report: r }: { report: ReportQueueItem }) {
     }
   }
 
+  const cell = (className?: string) => boCellClasses(density, className);
+  const listingStatus = LISTING_STATUSES.find((v) => v === r.listingStatus);
+  const formId = `report-${r.id}-resolve`;
+
   return (
-    <li className="flex flex-col gap-2 rounded-aq-lg border border-border bg-card p-3 text-sm">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <Link to={`/${locale}/backoffice/listings/${r.listingId}`} className="truncate font-semibold text-primary-text hover:underline">
-            {r.listingTitle || t("moderation.review.untitled")}
+    <>
+      <tr className={BO_ROW}>
+        <td className={cell()}>
+          <Link to={`/${locale}/backoffice/listings/${r.listingId}`} className="flex max-w-72 items-baseline gap-2 font-semibold text-foreground hover:text-primary-text hover:underline">
+            <span className="min-w-0 truncate" title={r.listingTitle || undefined}>
+              {r.listingTitle || t("moderation.review.untitled")}
+            </span>
+            <span className="shrink-0 text-xs font-normal text-muted">
+              <span className="sr-only">{t("detail.reference")} </span>
+              <bdi className="tabular-nums">#{r.listingId}</bdi>
+            </span>
           </Link>
-          <span className="text-xs text-muted">
-            {t("detail.reference")} <bdi className="tabular-nums">{r.listingId}</bdi> · {t(`detail.status.${r.listingStatus}`)}
-          </span>
-        </div>
-        <Badge tone={r.status === "open" ? "warning" : r.status === "handled" ? "success" : "neutral"}>{t(`reports.reasons.${r.reason}`)}</Badge>
-      </div>
-      {r.note && <p className="whitespace-pre-line">{r.note}</p>}
-      <p className="text-xs text-muted">
-        {t(`reports.reporter.${r.reporterKind}`)} · {when(r.createdAt)}
-      </p>
-      {r.status !== "open" && (
-        <p className="text-xs text-muted">
-          {t(`reports.statuses.${r.status}`)}
-          {r.handledAt && ` · ${when(r.handledAt)}`}
-          {r.handledNote && ` · ${r.handledNote}`}
-        </p>
+        </td>
+        <td className={cell()}>
+          {listingStatus ? (
+            <StatusDot pill tone={LISTING_STATUS_TONE[listingStatus]}>
+              {t(`moderation.statuses.${listingStatus}`)}
+            </StatusDot>
+          ) : (
+            <span className="text-muted">—</span>
+          )}
+        </td>
+        <td className={cell()}>{t(`reports.reasons.${r.reason}`)}</td>
+        <td className={cell("max-w-64 truncate text-muted")} title={r.note ?? undefined}>
+          {r.note ?? "—"}
+        </td>
+        <td className={cell("text-muted")}>{t(`reports.reporter.${r.reporterKind}`)}</td>
+        <td className={cell("tabular-nums text-muted")}>{when(r.createdAt)}</td>
+        <td className={cell(r.status === "open" ? undefined : "max-w-64 truncate text-muted")} title={r.status !== "open" ? (r.handledNote ?? undefined) : undefined}>
+          {r.status === "open" ? (
+            <TextButton onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={formId}>
+              {t("reports.resolve")}
+            </TextButton>
+          ) : (
+            <>
+              <span className="tabular-nums">{r.handledAt ? when(r.handledAt) : "—"}</span>
+              {r.handledNote && ` · ${r.handledNote}`}
+            </>
+          )}
+        </td>
+      </tr>
+      {r.status === "open" && (open || failed) && (
+        <tr id={formId}>
+          <td colSpan={7} className="border-b border-border bg-surface px-3 py-3">
+            {open && (
+              <div className="flex max-w-xl flex-col gap-2">
+                {r.note && <p className="whitespace-pre-line">{r.note}</p>}
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold">{t("reports.noteLabel")}</span>
+                  <textarea rows={2} maxLength={REPORT_NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} className={inputClasses(false, "py-2", "area")} />
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" disabled={busy} onClick={() => void resolve("handled")}>
+                    {t("reports.markHandled")}
+                  </Button>
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => void resolve("dismissed")}>
+                    {t("reports.dismiss")}
+                  </Button>
+                  <TextButton tone="muted" onClick={() => setOpen(false)}>
+                    {t("reports.cancel")}
+                  </TextButton>
+                </div>
+              </div>
+            )}
+            {failed && (
+              <p role="alert" className="mt-2 text-sm text-error-text">
+                {t("reports.failed")}
+              </p>
+            )}
+          </td>
+        </tr>
       )}
-      {r.status === "open" &&
-        (open ? (
-          <div className="flex flex-col gap-2">
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-semibold">{t("reports.noteLabel")}</span>
-              <textarea rows={2} maxLength={REPORT_NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} className={inputClasses(false, "py-2", "area")} />
-            </label>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" disabled={busy} onClick={() => void resolve("handled")}>
-                {t("reports.markHandled")}
-              </Button>
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => void resolve("dismissed")}>
-                {t("reports.dismiss")}
-              </Button>
-              <TextButton tone="muted" onClick={() => setOpen(false)}>
-                {t("reports.cancel")}
-              </TextButton>
-            </div>
-          </div>
-        ) : (
-          <TextButton onClick={() => setOpen(true)} className="self-start">
-            {t("reports.resolve")}
-          </TextButton>
-        ))}
-      {failed && (
-        <p role="alert" className="text-error-text">
-          {t("reports.failed")}
-        </p>
-      )}
-    </li>
+    </>
   );
 }
