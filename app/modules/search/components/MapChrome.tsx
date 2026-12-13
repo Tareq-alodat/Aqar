@@ -1,4 +1,4 @@
-import { ArrowLeft, Expand, House, Info, KeyRound, Layers, PenLine, Repeat, X } from "lucide-react";
+import { ArrowLeft, Expand, House, Info, KeyRound, Layers, LocateFixed, PenLine, Repeat, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button, buttonClasses, IconButton, joinList, selectClasses, TextButton, useLocale, useT } from "~/kernel";
@@ -185,22 +185,25 @@ export function AreaChip({ area, onRemove, jump = false }: { area: AreaSummary; 
 }
 
 /**
- * Draw / clear area and the "search as I move" switch in one pill (SPEC §14.10 UI-2), centred over the map from md;
+ * Draw / clear / re-center area and the "search as I move" switch in one pill (SPEC §14.10 UI-2, §5.2), centred over the map from md;
  * below md the same controls sit in the tools menu. The prompts (draw hint, "Search this area") show under it.
  */
 export function MapToolbar({
   hasPolygon,
   pendingMove,
   onClearPolygon,
+  onRecenterPolygon,
   onSearchThisArea,
   show = "all",
 }: {
   hasPolygon: boolean;
   pendingMove: boolean;
   onClearPolygon(): void;
+  /** Fits the map to the drawn polygon again (after a pan or zoom away); the search does not change. */
+  onRecenterPolygon(): void;
   onSearchThisArea(): void;
   /** "controls": the draw / search-as-I-move panel only (mobile menu); "prompts": only what must stay visible
-   *  (draw hint and cancel, clear area, "Search this area") outside that menu; "all": both (md and up). */
+   *  (draw hint and cancel, clear and re-center area, "Search this area") outside that menu; "all": both (md and up). */
   show?: "all" | "controls" | "prompts";
 }) {
   const t = useT();
@@ -215,9 +218,17 @@ export function MapToolbar({
   return (
     <div className={`flex flex-col gap-2 ${show === "all" ? "items-center" : "items-start"}`}>
       {prompts && !controls && (hasPolygon || drawing) && (
-        <Button size="sm" variant={hasPolygon ? "primary" : "secondary"} onClick={hasPolygon ? onClearPolygon : () => setDrawing(false)} className="shadow-lg">
-          {t(hasPolygon ? "map.clearArea" : "map.cancelDraw")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant={hasPolygon ? "primary" : "secondary"} onClick={hasPolygon ? onClearPolygon : () => setDrawing(false)} className="shadow-lg">
+            {t(hasPolygon ? "map.clearArea" : "map.cancelDraw")}
+          </Button>
+          {hasPolygon && (
+            <Button size="sm" variant="secondary" onClick={onRecenterPolygon} data-recenter-area className="shadow-lg">
+              <LocateFixed aria-hidden="true" className="size-4" strokeWidth={1.75} />
+              {t("map.recenterArea")}
+            </Button>
+          )}
+        </div>
       )}
       {controls && (
         <div data-map-pill className="flex flex-wrap items-center gap-1 rounded-full border border-border bg-card/95 p-1 shadow-md backdrop-blur">
@@ -248,9 +259,15 @@ export function MapToolbar({
           )}
           {!hasPolygon && <span aria-hidden="true" className="h-6 w-px bg-border" />}
           {hasPolygon ? (
-            <Button size="sm" pill onClick={onClearPolygon}>
-              {t("map.clearArea")}
-            </Button>
+            <>
+              <Button size="sm" pill onClick={onClearPolygon}>
+                {t("map.clearArea")}
+              </Button>
+              <Button size="sm" pill variant="ghost" onClick={onRecenterPolygon} data-recenter-area>
+                <LocateFixed aria-hidden="true" className="size-4" strokeWidth={1.75} />
+                {t("map.recenterArea")}
+              </Button>
+            </>
           ) : drawing ? (
             <Button size="sm" pill variant="ghost" onClick={() => setDrawing(false)}>
               {t("map.cancelDraw")}

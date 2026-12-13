@@ -34,6 +34,7 @@
     "drawHint": "Click to add corners; click the first corner to finish.",
     "cancelDraw": "Cancel",
     "clearArea": "Clear area",
+    "recenterArea": "Re-center",
     "truncated": "Showing the first 3,000 properties. Zoom in to see all of them.",
     "rateLimited": "You are moving quickly — results will refresh in a moment.",
     "loadError": "Could not load results. Check your connection and try again.",
