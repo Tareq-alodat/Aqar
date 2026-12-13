@@ -281,9 +281,9 @@ const DOT_PAD = 3;
 const DOT_RING = 1.5;
 /**
  * The outline width on the outlined styles: the rent and neutral boxes' outline is their colour cue, so it is thick;
- * the exchange hexagon's cue is its amber fill, so its ink edge stays thin.
+ * the exchange hexagon keeps a 1.75 px ink edge around the amber fill.
  */
-const DOT_EDGE: Record<MarkerStyle, number> = { sale: 0, rent: 2.5, neutral: 2.5, exchange: 1.25 };
+const DOT_EDGE: Record<MarkerStyle, number> = { sale: 0, rent: 2.5, neutral: 2.5, exchange: 1.75 };
 
 /**
  * Draws a dot image, or null when `id` is not one: the type's shape cue at dot size (circle, box, hexagon) in the
@@ -311,12 +311,14 @@ export function makeDotImage(id: string): PinImage | null {
     ctx.beginPath();
     if (style === "sale") ctx.arc(mid, mid, DOT / 2 - inset, 0, Math.PI * 2);
     else if (style === "exchange") {
-      const s = 4 - inset * 0.4;
-      ctx.moveTo(x0 + s, x0 + 1);
-      ctx.lineTo(x1 - s, x0 + 1);
+      // A hexagon as wide as the box and nearly as tall, so it weighs as much as the circle and the box.
+      const s = 3.5 - inset * 0.45;
+      const v = Math.max(0, 0.5 - inset * 0.1);
+      ctx.moveTo(x0 + s, x0 + v);
+      ctx.lineTo(x1 - s, x0 + v);
       ctx.lineTo(x1, mid);
-      ctx.lineTo(x1 - s, x1 - 1);
-      ctx.lineTo(x0 + s, x1 - 1);
+      ctx.lineTo(x1 - s, x1 - v);
+      ctx.lineTo(x0 + s, x1 - v);
       ctx.lineTo(x0, mid);
     } else ctx.roundRect(x0, x0, DOT - 2 * inset, DOT - 2 * inset, Math.max(1, 3.5 - inset * 0.6));
     ctx.closePath();
