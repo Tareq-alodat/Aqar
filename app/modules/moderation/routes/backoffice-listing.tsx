@@ -12,12 +12,16 @@ import { LAND_ZONINGS, PROPERTY_GROUPS, typesInGroup, type PropertyType } from "
 import { dirFor } from "~/kernel/shared";
 import { approveSchema, dlsCheckSchema, issueCodes, priceProposalSchema, reassignSchema, rejectSchema, returnSchema, typeCorrectionSchema } from "~/modules/moderation/schemas/backoffice";
 import { IdentifierPanel, identifierWarnings, PriceProposalPanel } from "~/modules/moderation/components/ListingTools";
-import { formatDay, formatPrice } from "~/kernel";
+import { RiskFlagsPanel } from "~/modules/risk";
+import { decideFlagSchema, raiseFlagSchema } from "~/modules/risk/shared";
+import { formatPrice } from "~/kernel";
 import { auditContext, BACKOFFICE_HEADERS, idParam, requireStaff } from "~/kernel/index.server";
 import {
   approveListing,
   AssignmentError,
   correctListingType,
+  decideListingFlag,
+  raiseListingFlag,
   DlsError,
   listingProposals,
   proposePrice,
@@ -65,8 +69,8 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   }
 }
 
-type Intent = "approve" | "reject" | "return" | "reassign" | "type" | "dls" | "propose" | "phone";
-type DecisionResult = { intent: Exclude<Intent, "phone">; ok: boolean; error?: string; fields?: Record<string, string> };
+type Intent = "approve" | "reject" | "return" | "reassign" | "type" | "dls" | "propose" | "phone" | "flag" | "flagDecision";
+type DecisionResult = { intent: Exclude<Intent, "phone">; ok: boolean; error?: string; fields?: Record<string, string>; flagId?: number };
 type ActionResult = DecisionResult | { intent: "phone"; ok: true; phone: string | null };
 
 export async function action({ params, request, context }: Route.ActionArgs) {
@@ -86,6 +90,8 @@ export async function action({ params, request, context }: Route.ActionArgs) {
           confirmLocation: str("confirmLocation"),
           confirmContactDetails: str("confirmContactDetails"),
           confirmLicenseRenewal: str("confirmLicenseRenewal"),
+          confirmDanger: str("confirmDanger"),
+          dangerNote: str("dangerNote"),
           note: str("note"),
         });
         if (!input.success) return reply({ intent, ok: false, fields: issueCodes(input.error) }, 400);
@@ -129,6 +135,24 @@ export async function action({ params, request, context }: Route.ActionArgs) {
         const input = priceProposalSchema.safeParse({ price: str("price"), reason: str("reason") });
         if (!input.success) return reply({ intent, ok: false, fields: issueCodes(input.error) }, 400);
         await proposePrice(db, staff, id, input.data, ctx);
+        return reply({ intent, ok: true });
+      }
+      // Risk flags (SPEC §31): staff in scope, never on their own listing; the lister is not told.
+      case "flag": {
+        const input = raiseFlagSchema.safeParse({ level: str("level"), reason: str("reason") });
+        if (!input.success) return reply({ intent, ok: false, fields: issueCodes(input.error) }, 400);
+        await raiseListingFlag(db, staff, id, input.data, ctx);
+        return reply({ intent, ok: true });
+      }
+      case "flagDecision": {
+        const input = decideFlagSchema.safeParse({ flagId: str("flagId"), decision: str("decision"), reason: str("reason") });
+        if (!input.success) return reply({ intent, ok: false, fields: issueCodes(input.error), flagId: Number(str("flagId")) || undefined }, 400);
+        try {
+          await decideListingFlag(db, staff, id, input.data, ctx);
+        } catch (error) {
+          if (error instanceof ModerationError && error.code !== "not_found") return reply({ intent, ok: false, error: error.code, flagId: input.data.flagId }, error.code === "own_listing" ? 403 : 409);
+          throw error;
+        }
         return reply({ intent, ok: true });
       }
       case "phone": {
@@ -208,25 +232,33 @@ export default function ListingReview() {
           {r.returnedFields.length > 0 && ` ${t("moderation.review.returnedFields", { fields: joinList(r.returnedFields.map((f) => t(`moderation.fields.${f}`)), locale) })}`}
         </Notice>
       )}
-      {l.location.needsReview && <Warning>{t("moderation.review.locationFlag")}</Warning>}
-      {r.needsTypeReview && <Warning>{t("moderation.typeReview.hint")}</Warning>}
-      {res("type")?.ok && <Notice tone="success">{t("moderation.typeReview.saved")}</Notice>}
-      {Object.keys(r.contacts).length > 0 && <Warning>{t("moderation.review.contactFlag")}</Warning>}
-      {identifierWarnings(r.identifiers).map((w) => (
-        <Warning key={w}>{t(`dls.warnings.${w}`)}</Warning>
-      ))}
-      {licenseFlag(r.submitterLicense) && (
+      {r.riskFlags.open.some((f) => f.level !== "info") && (
         <Warning>
-          {t(`agents.license.listingFlag.${r.submitterLicense!.state}`, {
-            office: lang(r.submitterLicense!.nameAr, r.submitterLicense!.nameEn ?? r.submitterLicense!.nameAr),
-            expiresOn: formatDay(r.submitterLicense!.expiresOn!, locale),
-            graceUntil: formatDay(r.submitterLicense!.graceUntil!, locale),
-          })}
+          <a href="#risk-flags" className="underline">
+            {t("risk.summary", { count: r.riskFlags.open.filter((f) => f.level !== "info").length })}
+          </a>
         </Warning>
       )}
+      {res("type")?.ok && <Notice tone="success">{t("moderation.typeReview.saved")}</Notice>}
+      {Object.keys(r.contacts).length > 0 && <Warning>{t("moderation.review.contactFlag")}</Warning>}
+      {/* DLS numbers missing is not a risk flag (SPEC §31.2): the lister is told about it. */}
+      {identifierWarnings(r.identifiers)
+        .filter((w) => w === "needsDls")
+        .map((w) => (
+          <Warning key={w}>{t(`dls.warnings.${w}`)}</Warning>
+        ))}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-5">
+          <RiskFlagsPanel
+            flags={r.riskFlags}
+            canAct={r.canFlag}
+            office={r.submitterLicense ? lang(r.submitterLicense.nameAr, r.submitterLicense.nameEn ?? r.submitterLicense.nameAr) : null}
+            decimals={r.currencyDecimals}
+            busy={busy}
+            result={result && (result.intent === "flag" || result.intent === "flagDecision") ? (result as DecisionResult & { intent: "flag" | "flagDecision" }) : undefined}
+          />
+
           {l.images.length > 0 || l.floorPlans.length > 0 ? (
             <Gallery images={l.images} floorPlans={l.floorPlans} alt={title} />
           ) : (
@@ -480,6 +512,9 @@ function Decisions({ review: r, busy, result }: { review: Review; busy: unknown;
   const [mode, setMode] = useState<"approve" | "return" | "reject">("approve");
   const err = (intent: string) => (result && result.intent === intent && !result.ok ? (result as { error?: string; fields?: Record<string, string> }) : undefined);
   const hasContacts = Object.keys(r.contacts).length > 0;
+  const locale = useLocale();
+  const openFlag = (type: string) => r.riskFlags.open.some((f) => f.type === type);
+  const danger = r.riskFlags.open.filter((f) => f.level === "danger");
   const tabs = [
     ["approve", t("moderation.actions.approve")],
     ["return", t("moderation.actions.return")],
@@ -501,9 +536,22 @@ function Decisions({ review: r, busy, result }: { review: Review; busy: unknown;
           <input type="hidden" name="intent" value="approve" />
           {err("approve") && <Notice tone="error">{backofficeErrorText(t, err("approve")!.error ?? "invalid_input")}</Notice>}
           <p className="text-sm text-muted">{t("moderation.actions.approveHint")}</p>
-          {r.listing.location.needsReview && <Confirm name="confirmLocation" label={t("moderation.actions.confirmLocation")} />}
+          {openFlag("location_review") && <Confirm name="confirmLocation" label={t("moderation.actions.confirmLocation")} />}
           {hasContacts && <Confirm name="confirmContactDetails" label={t("moderation.actions.confirmContactDetails")} />}
-          {licenseFlag(r.submitterLicense) && <Confirm name="confirmLicenseRenewal" label={t("agents.license.confirmRenewal")} />}
+          {openFlag("licence_grace") && <Confirm name="confirmLicenseRenewal" label={t("agents.license.confirmRenewal")} />}
+          {danger.length > 0 && (
+            <div className="flex flex-col gap-2 rounded-xl border border-error/40 bg-error/10 p-3">
+              <Confirm name="confirmDanger" label={t("risk.confirmDanger", { flags: joinList(danger.map((f) => t(`risk.types.${f.type}`)), locale) })} />
+              <TextAreaField
+                label={t("risk.dangerNote")}
+                name="dangerNote"
+                rows={2}
+                maxLength={1000}
+                hint={t("moderation.actions.noteHint")}
+                error={err("approve")?.error === "danger_note_required" ? t("backoffice.errors.danger_note_required") : undefined}
+              />
+            </div>
+          )}
           <TextAreaField label={t("moderation.actions.note")} name="note" maxLength={1000} hint={t("moderation.actions.noteHint")} />
           <PrimaryButton busy={busy === "approve"}>{t("moderation.actions.approveSubmit")}</PrimaryButton>
         </Form>
@@ -562,9 +610,6 @@ function Decisions({ review: r, busy, result }: { review: Review; busy: unknown;
     </Card>
   );
 }
-
-/** The agent's office licence is in its grace period or past it (SPEC §3). */
-const licenseFlag = (l: { state: string } | null): boolean => l !== null && (l.state === "grace" || l.state === "expired");
 
 function Confirm({ name, label }: { name: string; label: string }) {
   return (

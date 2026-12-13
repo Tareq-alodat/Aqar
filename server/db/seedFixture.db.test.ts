@@ -51,7 +51,8 @@ describe("dev seed with the fixture listings", () => {
          UNION ALL
          SELECT up.pid, a.id, a.parent_id, a.name_ar, up.depth + 1 FROM up JOIN admin_areas a ON a.id = up.parent_id)
        SELECT p.id, (SELECT string_agg(name_ar, ' / ' ORDER BY depth DESC) FROM up WHERE up.pid = p.id) AS path,
-              coalesce(ST_Distance(g.anchor_point, g.display_point), ST_Distance(p.point, p.display_point)) AS d, p.needs_location_review AS review
+              coalesce(ST_Distance(g.anchor_point, g.display_point), ST_Distance(p.point, p.display_point)) AS d,
+              EXISTS (SELECT 1 FROM listing_risk_flags f WHERE f.property_id = p.id AND f.type = 'location_review') AS review
          FROM properties p LEFT JOIN location_groups g ON g.id = p.location_group_id WHERE p.id > ${SCENARIO} ORDER BY p.id`,
     );
     expect(r.rows).toHaveLength(fixture.length);

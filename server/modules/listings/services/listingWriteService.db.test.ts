@@ -132,14 +132,13 @@ describe("listing write functions", () => {
     await expect(inRollback((trx) => applyReviewDecision(trx, 2147483000, { kind: "publish" }, admin))).rejects.toThrow(/not found/);
   });
 
-  it("setListingType corrects the type, clears the review flag and keeps the other fields when the type is unchanged", async () => {
+  it("setListingType corrects the type and keeps the other fields when the type is unchanged", async () => {
     const l = await pick("published");
     const r = await inRollback(async (trx) => {
-      await trx("properties").where({ id: l.id }).update({ needs_type_review: true });
       await setListingType(trx, l.id, l.property_type, { propertyType: l.property_type, landZoning: null });
-      return trx("properties").where({ id: l.id }).first("property_type", "needs_type_review", "land_zoning");
+      return trx("properties").where({ id: l.id }).first("property_type", "land_zoning");
     });
-    expect(r).toMatchObject({ property_type: l.property_type, needs_type_review: false, land_zoning: null });
+    expect(r).toMatchObject({ property_type: l.property_type, land_zoning: null });
   });
 
   it("recordPriceChange adds a price_history row in the listing's currency", async () => {

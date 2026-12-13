@@ -160,7 +160,7 @@ describe("queues (SPEC §9)", () => {
     const unassigned = await bo(cookies.admin).queue("?queue=unassigned");
     expect(unassigned.body.items.every((i: { assignee: unknown }) => i.assignee === null)).toBe(true);
     // The pending listing pinned across the border has no area → the super_admin's queue, flagged for location review.
-    expect(unassigned.body.items.some((i: { needsLocationReview: boolean }) => i.needsLocationReview)).toBe(true);
+    expect(unassigned.body.items.some((i: { riskFlags: Array<{ type: string }> }) => i.riskFlags.some((f) => f.type === "location_review"))).toBe(true);
 
     expect((await bo(cookies.amman).queue("?queue=unassigned")).status).toBe(403);
     expect((await bo(cookies.amman).queue(`?queue=all&supervisor=${ids.regions}`)).status).toBe(403);
@@ -256,11 +256,12 @@ describe("decisions", () => {
     expect((await auditOf(flagged.id, "listing_approved"))[0]!.after).toMatchObject({ contact_details_confirmed: true });
   });
 
-  it("a listing flagged for location review needs the location confirmed; the flag is then cleared", async () => {
-    const flagged = await db("properties").where({ status: "pending", needs_location_review: true }).first("id");
+  it("a listing flagged for location review needs the location confirmed; the flag is then resolved by the approver", async () => {
+    const flagged = await db("listing_risk_flags as f").join("properties as p", "p.id", "f.property_id").where({ "p.status": "pending", "f.type": "location_review", "f.status": "open" }).first("p.id", "f.id as flag_id");
     expect((await bo(cookies.admin).approve(flagged.id)).body.error).toBe("confirm_location");
     expect((await bo(cookies.admin).approve(flagged.id, { confirmLocation: true })).status).toBe(200);
-    expect(await db("properties").where({ id: flagged.id }).first("status", "needs_location_review")).toEqual({ status: "published", needs_location_review: false });
+    expect(await db("properties").where({ id: flagged.id }).first("status")).toEqual({ status: "published" });
+    expect(await db("listing_risk_flags").where({ id: flagged.flag_id }).first("status", "reason", "decided_by")).toEqual({ status: "resolved", reason: "location checked", decided_by: ids.admin });
   });
 
   it("reject needs a reason; it is final, shown to the lister and recorded", async () => {
@@ -466,7 +467,8 @@ describe("notifications", () => {
 describe("property type correction (SPEC §4.1 taxonomy)", () => {
   it("the assignee or the super_admin corrects a flagged type; fields the new type lacks are cleared; audited", async () => {
     const id = await submitted();
-    await db("properties").where({ id }).update({ needs_type_review: true, bedrooms: 3 });
+    await db("properties").where({ id }).update({ bedrooms: 3 });
+    await db("listing_risk_flags").insert({ property_id: id, type: "type_review", level: "warning", source: "auto" });
     const review = await bo(cookies.amman).review(id);
     expect(review.body.review).toMatchObject({ needsTypeReview: true, canCorrectType: true });
     // Out of scope it is not found; the lister has no back-office access at all.
@@ -477,8 +479,10 @@ describe("property type correction (SPEC §4.1 taxonomy)", () => {
 
     const ok = await bo(cookies.amman).type(id, { propertyType: "office" });
     expect(ok.status).toBe(200);
-    const row = await db("properties").where({ id }).first("property_type", "needs_type_review", "bedrooms");
-    expect(row).toEqual({ property_type: "office", needs_type_review: false, bedrooms: null });
+    const row = await db("properties").where({ id }).first("property_type", "bedrooms");
+    expect(row).toEqual({ property_type: "office", bedrooms: null });
+    expect(await db("listing_risk_flags").where({ property_id: id, type: "type_review" }).first("status", "reason", "decided_by")).toEqual({ status: "resolved", reason: "type corrected", decided_by: ids.amman });
+    expect((await bo(cookies.amman).review(id)).body.review.needsTypeReview).toBe(false);
     const [audit] = await auditOf(id, "listing_type_corrected");
     expect(audit).toMatchObject({ before: { property_type: "apartment", land_zoning: null }, after: { property_type: "office", land_zoning: null } });
 

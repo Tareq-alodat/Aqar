@@ -7,6 +7,7 @@ import { addDays, todayIn } from "../../../app/modules/organizations/license";
 import { createServer, type AqarServer } from "../../app/createServer";
 import { DEV_PASSWORD, seed, TEST_SEED } from "../../db/seeds/01_dev_data";
 import { createTestDb } from "../../db/test/testDb";
+import { refreshListingRisk } from "../listings/services/riskChecks";
 import { env, requireSecrets } from "../../kernel/env";
 import { createLimiters } from "../../kernel/services/rateLimitService";
 
@@ -149,14 +150,15 @@ describe("back-office pages", () => {
     await db("companies").where({ id: agent.company_id }).update({ license_expires_on: addDays(todayIn(), -2) });
     const listing = await db("properties").where({ owner_id: agent.id, status: "published" }).orderBy("id").first("id");
     await db("properties").where({ id: listing.id }).update({ status: "pending", review_started_at: db.fn.now() });
+    await db.transaction((trx) => refreshListingRisk(trx, listing.id));
     const admin = await login("admin@aqar.test");
 
     const licenses = await get("/en/backoffice/agents?view=licenses", admin);
     expect(licenses.text).toContain("Expired – grace period");
     const queue = await get("/en/backoffice/listings?queue=all", admin);
-    expect(queue.text).toContain("Licence: grace period");
+    expect(queue.text).toContain("Warning: Office licence in grace");
     const review = await get(`/en/backoffice/listings/${listing.id}`, admin);
-    expect(review.text).toContain("Confirm the renewal before approving");
+    expect(review.text).toContain("Office licence in grace");
     expect(review.text).toContain('name="confirmLicenseRenewal"');
     const refused = await page(`/en/backoffice/listings/${listing.id}`, admin).type("form").send({ intent: "approve", confirmLocation: "on", confirmContactDetails: "on" });
     expect(refused.text).toContain("confirm the renewal first");

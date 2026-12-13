@@ -17,6 +17,7 @@ export * from "./services/identifierService";
 export * from "./services/listingScope";
 export * from "./services/listingService";
 export * from "./services/priceHistoryRead";
+export * from "./services/riskChecks";
 export * from "./services/submissionService";
 export * from "./services/viewService";
 // The listing owner's write functions for other modules (docs/architecture/modules.md §3.2).

@@ -91,7 +91,7 @@ describe("missingForSubmit with intake facts", () => {
     propertyType: "apartment",
     listingType: "sale",
     rentPeriod: null,
-    location: { point: { lng: 35.88, lat: 31.95 }, displayPoint: { lng: 35.881, lat: 31.951 }, areaPath: [], needsReview: false },
+    location: { point: { lng: 35.88, lat: 31.95 }, displayPoint: { lng: 35.881, lat: 31.951 }, areaPath: [] },
     address: {},
     identifiers: {},
     identifiersNeedingDls: [],

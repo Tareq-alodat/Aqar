@@ -18,7 +18,7 @@ const draft = (over: Partial<DraftView> = {}): DraftView => ({
   propertyType: "apartment",
   listingType: "sale",
   rentPeriod: null,
-  location: { point: { lng: 35.88, lat: 31.95 }, displayPoint: { lng: 35.881, lat: 31.951 }, areaPath: [], needsReview: false },
+  location: { point: { lng: 35.88, lat: 31.95 }, displayPoint: { lng: 35.881, lat: 31.951 }, areaPath: [] },
   address: {},
   identifiers: {},
   identifiersNeedingDls: [],
@@ -115,7 +115,7 @@ describe("missingForSubmit", () => {
 
   it("lists the pin, price, title and photos", () => {
     const d = draft({
-      location: { point: null, displayPoint: null, areaPath: [], needsReview: false },
+      location: { point: null, displayPoint: null, areaPath: [] },
       details: { ...draft().details, price: null, titleAr: " ", titleEn: null },
       images: [],
     });

@@ -702,7 +702,6 @@ export async function seedFixtureListings(knex: Knex, ctx: FixtureSeedContext): 
         owner_id: owner,
         country_code: "JO",
         admin_area_id: match?.areaId ?? null,
-        needs_location_review: match ? match.needsLocationReview : true,
         title_ar: g.titleAr,
         title_en: g.titleEn,
         description_ar: g.descriptionAr,

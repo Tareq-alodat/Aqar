@@ -49,6 +49,11 @@ export const BACKOFFICE_ERROR_CODES = [
   "proposal_closed",
   "invalid_order",
   "needs_dls_numbers",
+  // Milestone 7e-risk: risk flags (SPEC §31).
+  "confirm_danger",
+  "danger_note_required",
+  "flag_open",
+  "flag_not_open",
 ] as const;
 export type BackofficeErrorCode = (typeof BACKOFFICE_ERROR_CODES)[number];
 
@@ -89,6 +94,10 @@ export const BACKOFFICE_ERROR_STATUS: Record<BackofficeErrorCode, number> = {
   proposal_closed: 409,
   invalid_order: 400,
   needs_dls_numbers: 409,
+  confirm_danger: 409,
+  danger_note_required: 400,
+  flag_open: 409,
+  flag_not_open: 409,
 };
 
 // The shared pieces (ids, reason, reassignment, issue codes) are the kernel's; re-exported for this module's callers.
@@ -177,6 +186,9 @@ export const approveSchema = z.object({
   confirmContactDetails: checkbox.default(false),
   /** The agent's office licence is in its grace period or past it (SPEC §3): the reviewer confirms the renewal first. */
   confirmLicenseRenewal: checkbox.default(false),
+  /** An open danger risk flag (SPEC §31.3): the reviewer confirms with a note (audited; the flag is resolved with it). */
+  confirmDanger: checkbox.default(false),
+  dangerNote: noteSchema,
   note: noteSchema,
 });
 /**

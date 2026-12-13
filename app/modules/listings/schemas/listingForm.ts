@@ -201,7 +201,6 @@ export interface DraftView {
     /** What the public sees: an approximate area around this point (stored when the pin moves). */
     displayPoint: LngLat | null;
     areaPath: Array<{ id: number; level: string; nameAr: string; nameEn: string }>;
-    needsReview: boolean;
   };
   address: Record<string, string>;
   /** Saved identifiers, split back into their parts for multi-part schemes. */

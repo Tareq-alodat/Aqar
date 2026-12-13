@@ -55,6 +55,9 @@ describe("migrations", () => {
 
   it("map the five old categories to the taxonomy, flagging guesses for review (SPEC §4.1)", async () => {
     const taxonomy = await import("./migrations/20261205000100_property_taxonomy");
+    // The review flag columns moved to listing_risk_flags in 7e-risk: bring them back around this test.
+    const riskFlags = await import("./migrations/20261216000100_listing_risk_flags");
+    await riskFlags.down(db);
     await taxonomy.down(db);
     const [u] = await db("users").insert({ email: "taxonomy@aqar.test", name: "T", password_hash: "x", role: "owner" }).returning("id");
     const base = { owner_id: u.id, country_code: "JO", listing_type: "sale", status: "draft" };
@@ -76,6 +79,52 @@ describe("migrations", () => {
     await expect(db("properties").where({ id: ids.villa }).update({ land_zoning: "other" })).rejects.toThrow(/land_zoning_land/);
     await expect(db("properties").where({ id: ids.villa }).update({ apartment_style: "roof" })).rejects.toThrow(/apartment_style_apartment/);
     await db("properties").whereIn("id", Object.values(ids)).delete();
+    await riskFlags.up(db);
+    await truncateForDev(db, ["users"]);
+  });
+
+  it("move the location and type review columns into open risk flags, with their history, and back (SPEC §31)", async () => {
+    const riskFlags = await import("./migrations/20261216000100_listing_risk_flags");
+    await riskFlags.down(db);
+    const [u] = await db("users").insert({ email: "risk-migration@aqar.test", name: "R", password_hash: "x", role: "owner" }).returning("id");
+    const base = { owner_id: u.id, country_code: "JO", listing_type: "sale", property_type: "house" };
+    // Returned: not a draft, and allowed without a pin, title or price.
+    const returned = { status: "returned", status_reason: "fix", returned_fields: ["price"], owner_phone_encrypted: "x", owner_phone_hash: "x" };
+    const insert = async (extra: object) => (await db("properties").insert({ ...base, ...extra }).returning("id"))[0].id as number;
+    const ids = {
+      returnedLocation: await insert({ ...returned, needs_location_review: true }),
+      draftLocation: await insert({ status: "draft", needs_location_review: true }),
+      draftType: await insert({ status: "draft", needs_type_review: true }),
+      clean: await insert(returned),
+    };
+    await riskFlags.up(db);
+    expect(await db.schema.hasColumn("properties", "needs_location_review")).toBe(false);
+    expect(await db.schema.hasColumn("properties", "needs_type_review")).toBe(false);
+    const flags = await db("listing_risk_flags").whereIn("property_id", Object.values(ids)).orderBy("property_id").select("id", "property_id", "type", "level", "source", "status", "raised_by");
+    expect(flags.map(({ id: _id, ...f }) => f)).toEqual([
+      { property_id: ids.returnedLocation, type: "location_review", level: "warning", source: "auto", status: "open", raised_by: null },
+      { property_id: ids.draftType, type: "type_review", level: "warning", source: "auto", status: "open", raised_by: null },
+    ]);
+    const history = await db("status_history").where({ entity_type: "listing_risk_flag" }).whereIn("entity_id", flags.map((f) => f.id)).select("from_status", "to_status", "reason");
+    expect(history).toEqual([
+      { from_status: null, to_status: "open", reason: "migrated" },
+      { from_status: null, to_status: "open", reason: "migrated" },
+    ]);
+    // One open flag per listing and type; staff flags need a reason; a decision needs a reason.
+    await expect(db("listing_risk_flags").insert({ property_id: ids.returnedLocation, type: "location_review", level: "warning", source: "auto" })).rejects.toThrow(/listing_risk_flags_one_open/);
+    await expect(db("listing_risk_flags").insert({ property_id: ids.clean, type: "staff_concern", level: "danger", source: "staff", raised_by: u.id })).rejects.toThrow(/listing_risk_flags_staff_raise/);
+    await expect(db("listing_risk_flags").where({ id: flags[0].id }).update({ status: "resolved", decided_at: db.fn.now() })).rejects.toThrow(/listing_risk_flags_decision_reason/);
+    await expect(db("listing_risk_flags").insert({ property_id: ids.clean, type: "price_below_admin_value", level: "danger", source: "auto", details: JSON.stringify([1]) })).rejects.toThrow(/details_object/);
+
+    await riskFlags.down(db);
+    expect(await db("properties").whereIn("id", Object.values(ids)).orderBy("id").select("needs_location_review", "needs_type_review")).toEqual([
+      { needs_location_review: true, needs_type_review: false },
+      { needs_location_review: false, needs_type_review: false },
+      { needs_location_review: false, needs_type_review: true },
+      { needs_location_review: false, needs_type_review: false },
+    ]);
+    await db("properties").whereIn("id", Object.values(ids)).delete();
+    await riskFlags.up(db);
     await truncateForDev(db, ["users"]);
   });
 
