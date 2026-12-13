@@ -28,7 +28,7 @@ import {
   SEEN_OPACITY,
   themeColor,
 } from "../../../kernel/map";
-import { pickLabelled } from "./pinLabels";
+import { CLUSTER_MAX_ZOOM, LABEL_MAX, LABEL_ZOOM, pickLabelled } from "./pinLabels";
 import type { AreaLevelInfo, MapPoints, ViewChange } from "./types";
 
 export interface MapViewProps {
@@ -209,7 +209,7 @@ function addOwnLayers(map: MapLibreMap, levels: AreaLevelInfo[], locale: Locale,
     data: EMPTY,
     cluster: true,
     clusterRadius: 48,
-    clusterMaxZoom: 14,
+    clusterMaxZoom: CLUSTER_MAX_ZOOM,
     clusterProperties: { units: ["+", ["get", "units"]] },
   });
   map.addLayer({
@@ -418,13 +418,20 @@ export default function MapView(props: MapViewProps) {
       lastTileError = now;
       latest.current.onTileError?.();
     });
-    map.on("moveend", () => {
-      // Which pins get a label depends on the view (nearest the centre first).
+    // Which pins get a label depends on the view (nearest the centre first) and, up to the last clustering zoom,
+    // on which points are drawn on their own: relabel after a move and once the clustered tiles are ready.
+    const relabel = () => {
       const next = labelledKeys(map, latest.current);
       if (!sameKeys(next, labelled.current)) {
         labelled.current = next;
         syncData(map, latest.current, next);
       }
+    };
+    map.on("sourcedata", (e) => {
+      if (e.sourceId === SRC_POINTS && e.isSourceLoaded && map.getZoom() < CLUSTER_MAX_ZOOM + 1) relabel();
+    });
+    map.on("moveend", () => {
+      relabel();
       loadOutlines();
       latest.current.onViewChange(viewOf(map));
     });
@@ -655,7 +662,22 @@ function setOutlineVisibility(map: MapLibreMap, on: boolean) {
 /** The features that get a price pin in the map's current view (pinLabels.ts). */
 function labelledKeys(map: MapLibreMap, p: MapViewProps): string[] {
   const v = viewOf(map);
-  return [...pickLabelled(p.points.features, { zoom: v.zoom, center: [v.lng, v.lat], bbox: v.bbox })];
+  if (v.zoom < LABEL_ZOOM) return [];
+  return [...pickLabelled(p.points.features, { zoom: v.zoom, center: [v.lng, v.lat], bbox: v.bbox }, LABEL_MAX, drawnAlone(map, v.zoom))];
+}
+
+/**
+ * Up to the last clustering zoom: the keys of the points the map draws on their own (not inside a cluster), from the
+ * source's loaded tiles. Above it nothing is clustered (undefined: every point qualifies).
+ */
+function drawnAlone(map: MapLibreMap, zoom: number): Set<string> | undefined {
+  if (zoom >= CLUSTER_MAX_ZOOM + 1 || !map.getSource(SRC_POINTS)) return undefined;
+  const keys = new Set<string>();
+  for (const f of map.querySourceFeatures(SRC_POINTS, { filter: UNCLUSTERED })) {
+    const key = f.properties?.key;
+    if (typeof key === "string") keys.add(key);
+  }
+  return keys;
 }
 
 const sameKeys = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((k, i) => k === b[i]);
