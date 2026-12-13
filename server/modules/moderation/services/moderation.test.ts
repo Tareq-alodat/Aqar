@@ -45,6 +45,7 @@ const view = (): DraftView => ({
     { id: 10, url: "/a.webp", thumbnailUrl: "/a-t.webp", width: 1, height: 1 },
     { id: 11, url: "/b.webp", thumbnailUrl: "/b-t.webp", width: 1, height: 1 },
   ],
+  floorPlans: [],
   slug: null,
   updatedAt: new Date(0).toISOString(),
 });

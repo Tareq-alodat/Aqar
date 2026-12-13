@@ -9,6 +9,7 @@ import { deleteDraft } from "./api";
 import { StepDetails } from "./StepDetails";
 import { SpecsIntake, StepFinishes, StepOwnership, StepPayment } from "./StepIntake";
 import { StepLocation } from "./StepLocation";
+import { FloorPlans } from "./FloorPlans";
 import { StepPhotos } from "./StepPhotos";
 import { StepReview } from "./StepReview";
 import { TypeChoices } from "./StepType";
@@ -248,6 +249,8 @@ export function Wizard({ data }: { data: WizardData }) {
       {step === "payment" && <StepPayment key={typeKey} {...intakeProps("payment")} />}
       {step === "finishes" && <StepFinishes key={typeKey} {...intakeProps("finishes")} onFurnished={(furnished) => saver.schedule("details", { furnished }, true)} />}
       {step === "photos" && <StepPhotos draft={draft} onImages={(images) => saver.setDraft((d) => ({ ...d, images }))} />}
+      {/* Optional floor plans (SPEC §4.4), part of the listing-intake wizard. */}
+      {step === "photos" && data.intake && <FloorPlans draft={draft} onPlans={(floorPlans) => saver.setDraft((d) => ({ ...d, floorPlans }))} />}
       {step === "review" && (
         <StepReview
           data={data}

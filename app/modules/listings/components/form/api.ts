@@ -44,11 +44,11 @@ export const listerSupervisors = (id: number) => call<SupervisorChoice>("GET", `
 
 export type UploadedImage = DraftView["images"][number];
 
-/** Uploads one photo with progress (fetch has no upload progress, so XHR). */
-export function uploadImage(id: number, file: Blob, onProgress: (fraction: number) => void): Promise<UploadedImage> {
+/** Uploads one photo (or floor plan, SPEC §4.4) with progress (fetch has no upload progress, so XHR). */
+export function uploadImage(id: number, file: Blob, onProgress: (fraction: number) => void, kind: "photo" | "floor_plan" = "photo"): Promise<UploadedImage> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `/api/v1/my/listings/${id}/images`);
+    xhr.open("POST", `/api/v1/my/listings/${id}/images${kind === "floor_plan" ? "?kind=floor_plan" : ""}`);
     xhr.withCredentials = true;
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress(e.loaded / e.total);

@@ -1,3 +1,4 @@
+import { ArrowUpDown, Bath, BedDouble, Building2, CalendarClock, ChevronRight, LandPlot, Layers, Map as MapIcon, Maximize2, Receipt, ScrollText, Sofa, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation } from "react-router";
 import { Button, buttonClasses, useAuth } from "~/kernel";
@@ -10,24 +11,37 @@ import { useStaging } from "~/kernel";
 import { DEFAULT_COUNTRY } from "~/kernel/shared";
 import type { BBox } from "~/kernel/shared";
 import { dirFor } from "~/kernel/shared";
-import { formatNumber } from "~/kernel";
+import { formatNumber, formatPrice } from "~/kernel";
 
 const DetailMap = lazy(() => import("./DetailMap"));
 const noSubscribe = () => () => {};
 
 const card = "rounded-2xl border border-border bg-surface p-4";
+/** A section of the listing page's main column (UI-3, the design's cards): card fill, radius 16, 20–24 px padding. */
+export const pageCard = "rounded-aq-lg border border-border bg-card p-5 md:p-6";
 
-/** Breadcrumb from the area hierarchy (SPEC §10); each step opens the map on that area. */
+/**
+ * The map on one area (SPEC §10 "area links", §5.2): the `area=` filter with the view fitted to the area's box, so
+ * the map opens on it with its outline and only its listings. From milestone 13 the area page (§6.1) takes over.
+ */
+export function areaMapHref(locale: string, area: { id: number; bbox: BBox }): string {
+  const b = area.bbox;
+  const lng = (b[0] + b[2]) / 2;
+  const lat = (b[1] + b[3]) / 2;
+  const span = Math.max(b[2] - b[0], b[3] - b[1], 0.005);
+  const z = Math.max(6, Math.min(15, Math.log2(360 / span)));
+  return `/${locale}/${DEFAULT_COUNTRY}/map?area=${area.id}&lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&z=${z.toFixed(1)}`;
+}
+
+/** Consecutive parts with the same name (Amman governorate › Amman city) show once: the deeper one. */
+export function distinctAreaPath<T extends { name: string }>(path: T[]): T[] {
+  return path.filter((a, i) => i === path.length - 1 || a.name !== path[i + 1]!.name);
+}
+
+/** Breadcrumb from the area hierarchy (SPEC §10); each step opens the map on that area (`area=`). */
 export function AreaBreadcrumb({ path }: { path: Array<{ id: number; name: string; bbox: BBox }> }) {
   const t = useT();
   const locale = useLocale();
-  const mapAt = (b: BBox) => {
-    const lng = (b[0] + b[2]) / 2;
-    const lat = (b[1] + b[3]) / 2;
-    const span = Math.max(b[2] - b[0], b[3] - b[1], 0.005);
-    const z = Math.max(6, Math.min(15, Math.log2(360 / span)));
-    return `/${locale}/${DEFAULT_COUNTRY}/map?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&z=${z.toFixed(1)}`;
-  };
   return (
     <nav aria-label={t("detail.breadcrumb")}>
       <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
@@ -36,11 +50,14 @@ export function AreaBreadcrumb({ path }: { path: Array<{ id: number; name: strin
             {t(`countries.${DEFAULT_COUNTRY}`)}
           </Link>
         </li>
-        {/* Consecutive parts with the same name (Amman governorate › Amman city) show once: the deeper one. */}
-        {path.filter((a, i) => i === path.length - 1 || a.name !== path[i + 1]!.name).map((a) => (
+        {distinctAreaPath(path).map((a, i, all) => (
           <li key={a.id} className="flex items-center gap-1.5">
-            <span aria-hidden="true">›</span>
-            <Link to={mapAt(a.bbox)} className="hover:text-primary-text hover:underline">
+            <ChevronRight aria-hidden="true" className="size-3.5 rtl:rotate-180" strokeWidth={1.75} />
+            <Link
+              to={areaMapHref(locale, a)}
+              aria-current={i === all.length - 1 ? "page" : undefined}
+              className={`hover:text-primary-text hover:underline ${i === all.length - 1 ? "font-semibold text-foreground" : ""}`}
+            >
               {a.name}
             </Link>
           </li>
@@ -49,6 +66,9 @@ export function AreaBreadcrumb({ path }: { path: Array<{ id: number; name: strin
     </nav>
   );
 }
+
+export const TENURE_KINDS = ["freehold", "leasehold", "usufruct", "other"] as const;
+export type TenureKind = (typeof TENURE_KINDS)[number];
 
 export interface FeatureValues {
   propertyType: PropertyType;
@@ -64,45 +84,70 @@ export interface FeatureValues {
   furnished: Furnished | null;
   features: { parking: boolean; garden: boolean; pool: boolean; elevator: boolean };
   amenities: AmenityTag[];
+  /**
+   * The tenure and service-charge slot (SPEC §4.1, §10): designed in UI-3, the fields themselves come with 7g.
+   * Until then the listing page passes neither, so the grid shows nothing for them.
+   */
+  tenure?: { kind: TenureKind; yearsRemaining: number | null } | null;
+  serviceCharge?: { amount: number; period: "monthly" | "yearly"; currency: string; decimals: number } | null;
 }
 
-/** Features grid + amenity chips (SPEC §10): only the fields the property type has (SPEC §4.1). */
-export function FeatureGrid({ v }: { v: FeatureValues }) {
+interface FeatureRow {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+}
+
+/** Features grid + amenity chips (SPEC §10): only the fields the property type has (SPEC §4.1), each a tile with its icon. */
+export function FeatureGrid({ v, description }: { v: FeatureValues; description?: string | null }) {
   const t = useT();
   const locale = useLocale();
   const has = (f: DetailField) => hasField(v.propertyType, f);
-  const rows: Array<[string, string]> = [];
+  const rows: FeatureRow[] = [];
+  const add = (icon: LucideIcon, label: string, value: string) => rows.push({ icon, label, value });
   const sqm = (n: number) => t("listing.sqm", { area: formatNumber(n, locale) });
-  if (v.areaSqm !== null) rows.push([t(v.propertyType === "land" ? "wizard.details.landArea" : "detail.features.area"), sqm(v.areaSqm)]);
-  if (v.landAreaSqm !== null && typeConfig(v.propertyType).ownPlot) rows.push([t("wizard.details.landArea"), sqm(v.landAreaSqm)]);
-  if (v.landZoning && v.propertyType === "land") rows.push([t("wizard.details.landZoning"), t(`landZoning.${v.landZoning}`)]);
-  if (v.apartmentStyle && v.propertyType === "apartment") rows.push([t("wizard.details.apartmentStyle"), t(`apartmentStyles.${v.apartmentStyle}`)]);
-  {
-    if (has("bedrooms") && v.bedrooms !== null) rows.push([t("detail.features.bedrooms"), formatNumber(v.bedrooms, locale)]);
-    if (has("bathrooms") && v.bathrooms !== null) rows.push([t("detail.features.bathrooms"), formatNumber(v.bathrooms, locale)]);
-    if (has("floors") && v.floors !== null) rows.push([t("detail.features.floors"), formatNumber(v.floors, locale)]);
-    if (has("floorNumber") && v.floorNumber !== null) rows.push([t("detail.features.floorNumber"), v.floorNumber === 0 ? t("detail.features.groundFloor") : formatNumber(v.floorNumber, locale)]);
-    if (has("ageYears") && v.ageYears !== null) rows.push([t("detail.features.age"), v.ageYears === 0 ? t("detail.features.new") : t("detail.features.years", { count: v.ageYears })]);
-    if (has("furnished") && v.furnished) rows.push([t("detail.features.furnished"), t(`detail.furnished.${v.furnished}`)]);
+  if (v.areaSqm !== null) add(Maximize2, t(v.propertyType === "land" ? "wizard.details.landArea" : "detail.features.area"), sqm(v.areaSqm));
+  if (v.landAreaSqm !== null && typeConfig(v.propertyType).ownPlot) add(LandPlot, t("wizard.details.landArea"), sqm(v.landAreaSqm));
+  if (v.landZoning && v.propertyType === "land") add(MapIcon, t("wizard.details.landZoning"), t(`landZoning.${v.landZoning}`));
+  if (v.apartmentStyle && v.propertyType === "apartment") add(Building2, t("wizard.details.apartmentStyle"), t(`apartmentStyles.${v.apartmentStyle}`));
+  if (has("bedrooms") && v.bedrooms !== null) add(BedDouble, t("detail.features.bedrooms"), formatNumber(v.bedrooms, locale));
+  if (has("bathrooms") && v.bathrooms !== null) add(Bath, t("detail.features.bathrooms"), formatNumber(v.bathrooms, locale));
+  if (has("floors") && v.floors !== null) add(Layers, t("detail.features.floors"), formatNumber(v.floors, locale));
+  if (has("floorNumber") && v.floorNumber !== null) add(ArrowUpDown, t("detail.features.floorNumber"), v.floorNumber === 0 ? t("detail.features.groundFloor") : formatNumber(v.floorNumber, locale));
+  if (has("ageYears") && v.ageYears !== null) add(CalendarClock, t("detail.features.age"), v.ageYears === 0 ? t("detail.features.new") : t("detail.features.years", { count: v.ageYears }));
+  if (has("furnished") && v.furnished) add(Sofa, t("detail.features.furnished"), t(`detail.furnished.${v.furnished}`));
+  if (v.tenure) {
+    const years = v.tenure.yearsRemaining !== null && v.tenure.kind !== "freehold" ? ` · ${t("detail.features.yearsLeft", { count: v.tenure.yearsRemaining })}` : "";
+    add(ScrollText, t("detail.features.tenure"), `${t(`detail.tenure.${v.tenure.kind}`)}${years}`);
+  }
+  if (v.serviceCharge) {
+    const c = v.serviceCharge;
+    add(Receipt, t("detail.features.serviceCharge"), `${formatPrice(c.amount, c.currency, c.decimals, locale)} ${t(`detail.serviceChargePer.${c.period}`)}`);
   }
   const chips = [
     ...(["parking", "garden", "pool", "elevator"] as const).filter((k) => has(k) && v.features[k]).map((k) => t(`filters.amen.${k}`)),
     ...v.amenities.map((a) => t(`listing.amenityTags.${a}`)),
   ];
   return (
-    <section aria-labelledby="features-title" className="flex flex-col gap-3">
-      <h2 id="features-title" className="text-lg font-semibold">
+    <section aria-labelledby="features-title" className={`${pageCard} flex flex-col gap-4`}>
+      <h2 id="features-title" className="text-xl font-semibold">
         {t("detail.features.title")}
       </h2>
       {rows.length > 0 && (
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {rows.map(([k, val]) => (
-            <div key={k} className="rounded-xl bg-card px-3 py-2">
-              <dt className="text-xs text-muted">{k}</dt>
-              <dd className="font-semibold">{val}</dd>
-            </div>
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {rows.map((r) => (
+            <li key={r.label} className="flex items-center gap-3 rounded-aq-lg border border-border bg-surface p-3">
+              <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-aq-md border border-border bg-card text-primary-text">
+                <r.icon className="size-5" strokeWidth={1.75} />
+              </span>
+              {/* The label comes first for screen readers; the value is shown above it. */}
+              <span className="flex min-w-0 flex-col-reverse">
+                <span className="text-xs text-muted">{r.label}</span>
+                <bdi className="text-[17px] font-semibold leading-snug">{r.value}</bdi>
+              </span>
+            </li>
           ))}
-        </dl>
+        </ul>
       )}
       {chips.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label={t("detail.features.amenities")}>
@@ -112,6 +157,12 @@ export function FeatureGrid({ v }: { v: FeatureValues }) {
             </li>
           ))}
         </ul>
+      )}
+      {description && (
+        <div className="flex flex-col gap-2 border-t border-border pt-4">
+          <h3 className="text-[17px] font-semibold">{t("detail.description")}</h3>
+          <p className="max-w-[68ch] whitespace-pre-line leading-relaxed">{description}</p>
+        </div>
       )}
     </section>
   );

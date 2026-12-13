@@ -120,6 +120,7 @@ describe("missingForSubmit with intake facts", () => {
     intake: { ...EMPTY_INTAKE, ...intake },
     offersVisibility: "public",
     images: [{ id: 1, url: "/u/1.webp", thumbnailUrl: "/u/1-thumb.webp", width: 10, height: 10 }],
+    floorPlans: [],
     slug: null,
     updatedAt: new Date(0).toISOString(),
   });

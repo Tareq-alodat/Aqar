@@ -25,6 +25,8 @@ const MARKERS: Record<string, RegExp[]> = {
   "dev quick login": [/data-dev-quick-login/, /dev\/quick-login/, /DEV_QUICK_LOGIN/, /DevQuickLogin/],
   // The UI kit page (app/kernel/routes/dev-ui.tsx, SPEC §14.10) exists only outside production builds.
   "dev ui kit": [/data-dev-ui-kit/, /data-kit-panel/, /kernel\/routes\/dev-ui/, /"dev\/ui"/],
+  // The UI-3 listing parts page (app/modules/listings/routes/dev-listing-ui.tsx) likewise.
+  "dev listing parts": [/data-dev-listing-ui/, /routes\/dev-listing-ui/, /"dev\/listing-ui"/],
 };
 
 /** Env values that the site sends to every browser on purpose (map styles), so not secrets. */

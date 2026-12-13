@@ -36,6 +36,8 @@ const envSchema = z.object({
   OFFICIAL_STATS_MAX_DOWNLOAD_MB: z.coerce.number().positive().max(500).default(25),
   /** Listing intake steps in the submit wizard (SPEC §7, phase 1). Unset: on in development, off elsewhere; becomes a 7f flag later. */
   LISTING_INTAKE: optional(z.enum(["true", "false"])),
+  /** "Report a problem with this listing" and the supervisors' report queue (SPEC §10, flag `listing_reports`). Unset: on in development, off elsewhere. */
+  LISTING_REPORTS: optional(z.enum(["true", "false"])),
   /** Listing submissions allowed per user per rolling 24 h (SPEC §7). */
   SUBMISSIONS_PER_DAY: z.coerce.number().int().min(1).max(1000).default(10),
   // Optional at startup so the app can boot without them; services that need them call requireSecrets().

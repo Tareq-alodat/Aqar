@@ -2,7 +2,7 @@ import { todayIn } from "../../../../app/modules/organizations/shared";
 import { createHash, randomUUID } from "node:crypto";
 import type { Knex } from "knex";
 import { AMENITY_TAGS, DEFAULT_SUBMISSIONS_PER_DAY, DRAFT_LIMIT, EDITABLE_LISTING_STATUSES, LISTER_ROLES, MAX_PHOTOS, RETURN_FIELDS, type AmenityTag, type CommissionPayerType, type Furnished, type ListingStatus, type ListingType, type OffersVisibility, type RentPeriod, type ReturnField, type Role } from "../../../../app/kernel/shared";
-import { type PropertyType } from "../../../../app/modules/listings/shared";
+import { MAX_FLOOR_PLANS, type ImageKind, type PropertyType } from "../../../../app/modules/listings/shared";
 import { detectContacts } from "../../../../app/modules/listings/shared";
 import { maskPhone } from "../../../../app/kernel/shared";
 import { buildAddressSchema, type CountryAddressField } from "../../../../app/modules/listings/shared";
@@ -68,6 +68,7 @@ export type SubmissionErrorCode =
   | "draft_limit"
   | "out_of_area"
   | "too_many_photos"
+  | "too_many_floor_plans"
   | "incomplete"
   | "terms_outdated"
   | "phone_required"
@@ -332,19 +333,20 @@ export async function applyStep(trx: Knex, row: DraftRow, input: Exclude<SaveSte
   else await saveDetails(trx, row, input.data, errors);
 }
 
-/** Removes one photo of a listing (inside the caller's transaction); returns its files to delete after commit. */
+/** Removes one photo or floor plan of a listing (inside the caller's transaction); returns its files to delete after commit. */
 export async function removeImage(trx: Knex, id: number, imageId: number): Promise<{ url: string; thumbnail_url: string } | null> {
-  const img = await trx("property_images").where({ id: imageId, property_id: id }).first("url", "thumbnail_url");
+  const img = await trx("property_images").where({ id: imageId, property_id: id }).first("url", "thumbnail_url", "kind");
   if (!img) return null;
   await trx("property_images").where({ id: imageId }).delete();
-  const rest = await trx("property_images").where({ property_id: id }).orderBy("order_index").pluck("id");
+  // The rest of the same kind close up (photos keep their cover first; floor plans have their own order).
+  const rest = await trx("property_images").where({ property_id: id, kind: img.kind }).orderBy("order_index").pluck("id");
   await renumber(trx, rest as number[]);
-  return img as { url: string; thumbnail_url: string };
+  return { url: img.url as string, thumbnail_url: img.thumbnail_url as string };
 }
 
-/** Sets a listing's photo order; false when `ids` is not exactly its photos. */
+/** Sets a listing's photo order; false when `ids` is not exactly its photos (floor plans are not part of it). */
 export async function setImageOrder(trx: Knex, id: number, ids: number[]): Promise<boolean> {
-  const current = (await trx("property_images").where({ property_id: id }).pluck("id")) as number[];
+  const current = (await trx("property_images").where({ property_id: id, kind: "photo" }).pluck("id")) as number[];
   const same = ids.length === current.length && new Set(ids).size === ids.length && ids.every((i) => current.includes(i));
   if (!same) return false;
   await renumber(trx, ids);
@@ -405,6 +407,7 @@ function toView(
     identifiers: DraftView["identifiers"];
     identifiersNeedingDls: string[];
     images: DraftView["images"];
+    floorPlans: DraftView["floorPlans"];
     intake: Pick<IntakeView, "paymentPlan" | "finishes" | "previousAskingPrice">;
   },
 ): DraftView {
@@ -462,10 +465,21 @@ function toView(
     },
     offersVisibility: row.offers_visibility,
     images: extra.images,
+    floorPlans: extra.floorPlans,
     slug: row.slug,
     updatedAt: row.updated_at.toISOString(),
   };
 }
+
+interface ImageRow {
+  id: number;
+  kind: ImageKind;
+  url: string;
+  thumbnail_url: string;
+  width: number;
+  height: number;
+}
+const imageView = (i: ImageRow): DraftView["images"][number] => ({ id: i.id, url: i.url, thumbnailUrl: i.thumbnail_url, width: i.width, height: i.height });
 
 export async function buildView(db: Knex, row: DraftRow): Promise<DraftView> {
   const fields = await getCountryAddressFields(db, row.country_code);
@@ -474,7 +488,7 @@ export async function buildView(db: Knex, row: DraftRow): Promise<DraftView> {
   const [path, idRows, images, plan, finishes, history] = await allQueries(db, [
     () => (row.admin_area_id ? getAreaPath(db, row.admin_area_id) : Promise.resolve([])),
     () => db("property_identifiers").where({ property_id: row.id }).select("scheme", "value", "parts", "needs_dls_numbers"),
-    () => db("property_images").where({ property_id: row.id }).orderBy("order_index").select("id", "url", "thumbnail_url", "width", "height"),
+    () => db("property_images").where({ property_id: row.id }).orderBy(["kind", "order_index"]).select("id", "kind", "url", "thumbnail_url", "width", "height"),
     () => db("listing_payment_plans").where({ property_id: row.id }).first(...PLAN_COLUMNS),
     () => db("listing_finishes").where({ property_id: row.id }).first(...FINISH_COLUMNS),
     // The listing's own asking-price history (SPEC §28.2): `reduced` is read against it, never a stored old price.
@@ -491,13 +505,8 @@ export async function buildView(db: Knex, row: DraftRow): Promise<DraftView> {
     path: path.map((a) => ({ id: a.id, level: a.level, nameAr: a.name_ar, nameEn: a.name_en })),
     identifiers,
     identifiersNeedingDls: needingDls,
-    images: images.map((i: { id: number; url: string; thumbnail_url: string; width: number; height: number }) => ({
-      id: i.id,
-      url: i.url,
-      thumbnailUrl: i.thumbnail_url,
-      width: i.width,
-      height: i.height,
-    })),
+    images: (images as ImageRow[]).filter((i) => i.kind === "photo").map(imageView),
+    floorPlans: (images as ImageRow[]).filter((i) => i.kind === "floor_plan").map(imageView),
     intake: {
       paymentPlan: plan ? planView(plan as PlanRow) : null,
       finishes: finishes ? finishesView(finishes as FinishRow) : null,
@@ -657,7 +666,7 @@ export async function listDrafts(db: Knex, user: Lister) {
       "p.title_ar",
       "p.title_en",
       "p.updated_at",
-      db.raw("(SELECT i.thumbnail_url FROM property_images i WHERE i.property_id = p.id ORDER BY i.order_index LIMIT 1) AS thumbnail_url"),
+      db.raw("(SELECT i.thumbnail_url FROM property_images i WHERE i.property_id = p.id AND i.kind = 'photo' ORDER BY i.order_index LIMIT 1) AS thumbnail_url"),
     );
   return rows.map((r: { id: number; property_type: PropertyType; listing_type: ListingType; title_ar: string | null; title_en: string | null; updated_at: Date; thumbnail_url: string | null }) => ({
     id: r.id,
@@ -1008,13 +1017,19 @@ export async function saveIntake(trx: Knex, row: DraftRow, data: IntakeStepInput
 
 // ── Photos ──────────────────────────────────────────────────────────────────
 
-/** Processes and stores one photo for a draft (≤ 20 per listing). */
-export async function addImage(deps: SubmissionDeps, user: Lister, id: number, file: Buffer): Promise<DraftView["images"][number]> {
+/**
+ * Processes and stores one photo (≤ 20 per listing) or floor plan (≤ 3, SPEC §4.4) for a draft. Floor plans are an
+ * optional part of the listing-intake wizard: with its flag off the kind is refused as if it did not exist.
+ */
+export async function addImage(deps: SubmissionDeps, user: Lister, id: number, file: Buffer, kind: ImageKind = "photo"): Promise<DraftView["images"][number]> {
   assertLister(user);
+  if (kind === "floor_plan" && !(deps.intakeEnabled ?? listingIntakeEnabled())) throw new SubmissionError("invalid_input");
+  const max = kind === "photo" ? MAX_PHOTOS : MAX_FLOOR_PLANS;
+  const tooMany = () => new SubmissionError(kind === "photo" ? "too_many_photos" : "too_many_floor_plans");
   // Cheap checks first, so a refused upload costs no image processing.
   await ownedDraft(deps.db, user, id);
-  const existing = await deps.db("property_images").where({ property_id: id }).count({ n: "*" }).first();
-  if (Number(existing?.n ?? 0) >= MAX_PHOTOS) throw new SubmissionError("too_many_photos");
+  const existing = await deps.db("property_images").where({ property_id: id, kind }).count({ n: "*" }).first();
+  if (Number(existing?.n ?? 0) >= max) throw tooMany();
 
   const image = await processImage(file);
   const base = `listings/${id}/${randomUUID()}`;
@@ -1024,11 +1039,11 @@ export async function addImage(deps: SubmissionDeps, user: Lister, id: number, f
     thumbUrl = await deps.storage.put(`${base}-thumb.webp`, image.thumb.data, "image/webp");
     return await deps.db.transaction(async (trx) => {
       await ownedDraft(trx, user, id, true); // serializes uploads for this listing
-      const r = await trx("property_images").where({ property_id: id }).count({ n: "*" }).max({ m: "order_index" }).first();
-      if (Number(r?.n ?? 0) >= MAX_PHOTOS) throw new SubmissionError("too_many_photos");
+      const r = await trx("property_images").where({ property_id: id, kind }).count({ n: "*" }).max({ m: "order_index" }).first();
+      if (Number(r?.n ?? 0) >= max) throw tooMany();
       const order = r?.m === null || r?.m === undefined ? 0 : Number(r.m) + 1;
       const [row] = await trx("property_images")
-        .insert({ property_id: id, url, thumbnail_url: thumbUrl, width: image.full.width, height: image.full.height, order_index: order })
+        .insert({ property_id: id, kind, url, thumbnail_url: thumbUrl, width: image.full.width, height: image.full.height, order_index: order })
         .returning(["id"]);
       await trx("properties").where({ id }).update({ updated_at: trx.fn.now() });
       return { id: row.id as number, url, thumbnailUrl: thumbUrl!, width: image.full.width, height: image.full.height };
@@ -1045,12 +1060,9 @@ export async function deleteImage(deps: SubmissionDeps, user: Lister, id: number
   assertLister(user);
   const removed = await deps.db.transaction(async (trx) => {
     await ownedDraft(trx, user, id, true);
-    const img = await trx("property_images").where({ id: imageId, property_id: id }).first("url", "thumbnail_url");
+    const img = await removeImage(trx, id, imageId);
     if (!img) throw new SubmissionError("not_found");
-    await trx("property_images").where({ id: imageId }).delete();
-    const rest = await trx("property_images").where({ property_id: id }).orderBy("order_index").pluck("id");
-    await renumber(trx, rest as number[]);
-    return img as { url: string; thumbnail_url: string };
+    return img;
   });
   await deps.storage.deleteUrl(removed.url);
   await deps.storage.deleteUrl(removed.thumbnail_url);
@@ -1061,10 +1073,7 @@ export async function reorderImages(deps: SubmissionDeps, user: Lister, id: numb
   assertLister(user);
   await deps.db.transaction(async (trx) => {
     await ownedDraft(trx, user, id, true);
-    const current = (await trx("property_images").where({ property_id: id }).pluck("id")) as number[];
-    const same = ids.length === current.length && new Set(ids).size === ids.length && ids.every((i) => current.includes(i));
-    if (!same) throw new SubmissionError("invalid_order");
-    await renumber(trx, ids);
+    if (!(await setImageOrder(trx, id, ids))) throw new SubmissionError("invalid_order");
   });
 }
 

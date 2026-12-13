@@ -3,7 +3,7 @@ import multer from "multer";
 import { z } from "zod";
 import { MAX_UPLOAD_BYTES } from "../../../../app/kernel/shared";
 import { DEFAULT_COUNTRY, toCountryCode } from "../../../../app/kernel/shared";
-import { reorderSchema, saveStepSchema, submitSchema, typeStepSchema } from "../../../../app/modules/listings/shared";
+import { imageKindQuerySchema, reorderSchema, saveStepSchema, submitSchema, typeStepSchema } from "../../../../app/modules/listings/shared";
 import { requireAuth } from "../../../kernel";
 import { ImageError } from "../../../kernel";
 import { listNotifications, markRead, unreadCount } from "../../../kernel";
@@ -51,6 +51,7 @@ const STATUS: Record<SubmissionError["code"], number> = {
   draft_limit: 409,
   out_of_area: 400,
   too_many_photos: 409,
+  too_many_floor_plans: 409,
   incomplete: 400,
   terms_outdated: 409,
   phone_required: 400,
@@ -215,8 +216,9 @@ export function myListingsRouter(deps: MyListingsApiDeps): Router {
       });
     },
     withId(async (req, res, id) => {
-      if (!req.file) return void res.status(400).json({ error: "invalid_input" });
-      res.status(201).json({ image: await addImage(deps, lister(res), id, req.file.buffer) });
+      const kind = imageKindQuerySchema.safeParse(req.query);
+      if (!req.file || !kind.success) return void res.status(400).json({ error: "invalid_input" });
+      res.status(201).json({ image: await addImage(deps, lister(res), id, req.file.buffer, kind.data.kind) });
     }),
   );
 

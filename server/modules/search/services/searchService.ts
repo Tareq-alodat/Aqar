@@ -544,7 +544,7 @@ export function selectCards(db: Knex, q: Knex.QueryBuilder): Knex.QueryBuilder {
       "a.name_en as area_name_en",
       db.raw("CASE WHEN p.area_sqm > 0 THEN p.price / p.area_sqm END AS price_per_sqm"),
       db.raw(
-        "(SELECT i.thumbnail_url FROM property_images i WHERE i.property_id = p.id ORDER BY i.order_index LIMIT 1) AS thumbnail_url",
+        "(SELECT i.thumbnail_url FROM property_images i WHERE i.property_id = p.id AND i.kind = 'photo' ORDER BY i.order_index LIMIT 1) AS thumbnail_url",
       ),
     );
 }

@@ -178,7 +178,7 @@ export async function listQueue(
         // Submitted = the latest move to `pending` (submission or resubmission).
         db.raw(SUBMITTED_AT),
         db.raw(`EXISTS (SELECT 1 FROM status_history h WHERE h.entity_type = 'listing' AND h.entity_id = p.id AND h.from_status = 'returned') AS resubmitted`),
-        db.raw("(SELECT i.thumbnail_url FROM property_images i WHERE i.property_id = p.id ORDER BY i.order_index LIMIT 1) AS thumbnail_url"),
+        db.raw("(SELECT i.thumbnail_url FROM property_images i WHERE i.property_id = p.id AND i.kind = 'photo' ORDER BY i.order_index LIMIT 1) AS thumbnail_url"),
       )
       .orderBy("submitted_at", "asc")
       .orderBy("p.id", "asc")

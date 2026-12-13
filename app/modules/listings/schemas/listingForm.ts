@@ -195,6 +195,8 @@ export interface DraftView {
   intake: IntakeView;
   offersVisibility: OffersVisibility;
   images: Array<{ id: number; url: string; thumbnailUrl: string; width: number; height: number }>;
+  /** Floor plans (SPEC §4.4): optional, at most 3, never the cover and not counted in the photo limit. */
+  floorPlans: Array<{ id: number; url: string; thumbnailUrl: string; width: number; height: number }>;
   slug: string | null;
   updatedAt: string;
 }
