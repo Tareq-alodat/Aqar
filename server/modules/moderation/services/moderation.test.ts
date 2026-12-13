@@ -40,6 +40,7 @@ const view = (): DraftView => ({
     descriptionEn: null,
   },
   intake: EMPTY_INTAKE,
+  assistantFilled: {},
   offersVisibility: "amounts_only",
   images: [
     { id: 10, url: "/a.webp", thumbnailUrl: "/a-t.webp", width: 1, height: 1 },

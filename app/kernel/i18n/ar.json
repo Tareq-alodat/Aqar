@@ -1867,5 +1867,91 @@
       "partial": "مفروش جزئيًا",
       "yes": "مفروش بالكامل"
     }
+  },
+  "listingAssistant": {
+    "heading": "مساعد الإعلان",
+    "hint": "هل لديك نص إعلان جاهز؟ الصقه هنا وسيقترح المساعد قيمًا للنموذج. تراجع كل قيمة وتؤكدها بنفسك، ولا يُعبّأ شيء دون موافقتك.",
+    "label": "نص إعلانك",
+    "privacy": "تُحذف أرقام الهواتف والبريد الإلكتروني والروابط قبل قراءة النص، ولا يُحفظ النص. المساعد ينقل فقط ما يذكره إعلانك ولا يخمّن أي قيمة.",
+    "read": "اقرأ إعلاني",
+    "remaining": {
+      "zero": "لم تتبقَّ قراءات اليوم",
+      "one": "تبقّت قراءة واحدة اليوم",
+      "two": "تبقّت قراءتان اليوم",
+      "few": "تبقّت {count} قراءات اليوم",
+      "many": "تبقّت {count} قراءة اليوم",
+      "other": "تبقّت {count} قراءة اليوم"
+    },
+    "found": {
+      "zero": "لا اقتراحات.",
+      "one": "اقتراح واحد. راجعه في خطوته.",
+      "two": "اقتراحان. راجع كلًّا منهما في خطوته.",
+      "few": "{count} اقتراحات. راجع كلًّا منها في خطوته.",
+      "many": "{count} اقتراحًا. راجع كلًّا منها في خطوته.",
+      "other": "{count} اقتراح. راجع كلًّا منها في خطوته."
+    },
+    "foundNone": "لم يتمكن المساعد من قراءة أي قيمة من هذا النص. عبّئ النموذج كالمعتاد.",
+    "errors": {
+      "assistant_daily_limit": "استخدمت قراءات اليوم ({max}). حاول غدًا، أو عبّئ النموذج كالمعتاد.",
+      "assistant_failed": "المساعد غير متاح الآن. حاول بعد قليل، أو عبّئ النموذج كالمعتاد.",
+      "invalid_input": "النص قصير جدًا أو طويل جدًا.",
+      "generic": "حدث خطأ. حاول مرة أخرى."
+    },
+    "suggestions": {
+      "heading": "اقتراحات من إعلانك",
+      "hint": "راجع كل قيمة. أكّدها لتعبئة الحقل أو تجاهلها. يمكنك تعديل أي قيمة لاحقًا.",
+      "quote": "من إعلانك: «{quote}»",
+      "current": "الحالي:",
+      "confirm": "تأكيد",
+      "discard": "تجاهل",
+      "confirmField": "تأكيد {field}",
+      "discardField": "تجاهل {field}"
+    },
+    "pendingBlocked": "أكّد اقتراحات المساعد في هذه الخطوة أو تجاهلها أولًا.",
+    "filled": {
+      "heading": "عبّأها المساعد",
+      "mark": "المساعد",
+      "hint": "أكّدت هذه القيم من إعلانك. تعديل الحقل يزيل علامته."
+    },
+    "empty": "فارغ",
+    "yes": "نعم",
+    "no": "لا",
+    "fields": {
+      "price": "السعر",
+      "areaSqm": "المساحة (م²)",
+      "landAreaSqm": "مساحة الأرض (م²)",
+      "landZoning": "التنظيم",
+      "apartmentStyle": "نوع الشقة",
+      "bedrooms": "غرف النوم",
+      "bathrooms": "الحمامات",
+      "floors": "عدد الطوابق",
+      "floorNumber": "الطابق",
+      "ageYears": "عمر البناء (سنوات)",
+      "parking": "موقف سيارات",
+      "garden": "حديقة",
+      "pool": "مسبح",
+      "elevator": "مصعد",
+      "furnished": "الفرش",
+      "areaBasis": "مصدر المساحة",
+      "landAreaBasis": "مصدر مساحة الأرض",
+      "constructionStatus": "حالة البناء",
+      "expectedDeliveryDate": "موعد التسليم المتوقع",
+      "ownershipStatus": "الملكية",
+      "sharedFractionNumerator": "الحصص المعروضة",
+      "sharedFractionDenominator": "من أصل (مجموع الحصص)",
+      "sharedCoOwnersCount": "عدد المالكين",
+      "priceState": "شروط السعر",
+      "registrationFeeExempt": "معفى من رسوم التسجيل",
+      "listerType": "تعلن بصفتك",
+      "paymentPlan.downPayment": "الدفعة الأولى",
+      "paymentPlan.monthlyInstallment": "القسط الشهري",
+      "paymentPlan.installmentMonths": "عدد الأشهر",
+      "paymentPlan.deliveryLinkedBalancePct": "المستحق عند التسليم (%)",
+      "finishes.fixtureBrand": "ماركة الأدوات الصحية",
+      "finishes.mixerOrigin": "الخلاطات",
+      "finishes.securityDoorType": "الباب الرئيسي",
+      "finishes.furnitureBrand": "ماركة الأثاث",
+      "finishes.furnitureHasWarranty": "الأثاث مكفول"
+    }
   }
 }
