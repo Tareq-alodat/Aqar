@@ -61,3 +61,36 @@ export function fitPadding(insets: Insets, mapPadding: Insets, base = 48): Inset
   const side = (k: keyof Insets) => base + Math.max(0, insets[k] - mapPadding[k]);
   return { top: side("top"), bottom: side("bottom"), left: side("left"), right: side("right") };
 }
+
+/**
+ * The boxes to fade when a pin is under them (SPEC §5.1): a marked control, or, for a full-width wrapper that lets
+ * clicks through (`pointer-events: none`, e.g. the top row), each of its visible children, so a pin under the
+ * wrapper's empty part does not fade the row.
+ */
+export function fadeTargets(root: HTMLElement): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  for (const el of root.querySelectorAll<HTMLElement>("[data-map-reserve]")) {
+    const parts = getComputedStyle(el).pointerEvents === "none" ? [...el.children].filter((c): c is HTMLElement => c instanceof HTMLElement) : [el];
+    for (const part of parts) {
+      const r = part.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) out.push(part);
+    }
+  }
+  return out;
+}
+
+/**
+ * Marks each control with `data-map-fade` while one of our pins is drawn under it; CSS (app.css) then lowers its
+ * opacity, back to full while the pointer or focus is on it, so it stays visible and usable. `pinsAt` returns
+ * whether a pin is drawn in a box given in map pixels.
+ */
+export function syncControlFade(root: HTMLElement, mapEl: HTMLElement, pinsAt: (box: [[number, number], [number, number]]) => boolean): void {
+  const m = mapEl.getBoundingClientRect();
+  const marked = new Set<HTMLElement>();
+  for (const el of fadeTargets(root)) {
+    const r = el.getBoundingClientRect();
+    if (pinsAt([[r.left - m.left, r.top - m.top], [r.right - m.left, r.bottom - m.top]])) marked.add(el);
+  }
+  for (const el of root.querySelectorAll<HTMLElement>("[data-map-fade]")) if (!marked.has(el)) el.removeAttribute("data-map-fade");
+  for (const el of marked) el.setAttribute("data-map-fade", "");
+}
