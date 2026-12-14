@@ -15,3 +15,24 @@ export { createIngestHttpClient, ingestStartupProblems } from "./official/http";
 export { dlsMonthlyFetcher } from "./official/fetchers/dlsMonthly";
 export { officialFetchers } from "./official/fetchers";
 export { assertValuationInputTier } from "./official/valuationGuard";
+// Reference deals from partner offices (SPEC §28.9, milestone 12a): staff only.
+export { referenceDealsRouter, type ReferenceDealsApiDeps } from "./referenceDeals/api";
+export { referenceDealsEnabled } from "./referenceDeals/flag";
+export { ReferenceDealsError } from "./referenceDeals/errors";
+export {
+  approvedDeals,
+  approversFor,
+  getBatch,
+  issueFormNumber,
+  listBatches,
+  referenceAuditScopes,
+  runReferenceReminders,
+  startReferenceReminderScheduler,
+  type BatchDetail,
+  type BatchSummary,
+  type DealView,
+  type ImportReport as ExcelImportReport,
+} from "./referenceDeals/batchService";
+export { getOffice, listLinkableCompanies, listOffices, officePhone, type OfficeView } from "./referenceDeals/officeService";
+export { buildFormDocx, buildTemplateXlsx, type FormSpec, type Translate } from "./referenceDeals/documents";
+export { REFERENCE_COUNTRY, referenceAreaOptions, referenceFormDownload, referenceTemplateDownload } from "./referenceDeals/pageData";

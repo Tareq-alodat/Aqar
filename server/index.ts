@@ -5,7 +5,7 @@ import { activeCountriesLegalProblems, appEnv, devQuickLoginEnabled, devQuickLog
 import { assertLaunchReady, assertStagingReady, productionEnvProblems } from "./kernel";
 import { startAvailabilityScheduler } from "./modules/moderation";
 import { activeSuperAdminIds } from "./modules/identity";
-import { createIngestHttpClient, ingestStartupProblems, officialFetchers, startOfficialIngestScheduler } from "./modules/intelligence";
+import { createIngestHttpClient, ingestStartupProblems, officialFetchers, referenceDealsEnabled, startOfficialIngestScheduler, startReferenceReminderScheduler } from "./modules/intelligence";
 import { EncryptedDiskStorage } from "./kernel";
 
 // Auth keys are required: refuse to start without them (SPEC §13).
@@ -76,6 +76,8 @@ app.listen(env.PORT, () => {
 // Supervisor availability and office licence reminders: leaves starting, overdue reminders and reassignment, every 15 minutes
 // (SPEC §4.2 B, §26). In-process; safe with several instances (advisory lock).
 startAvailabilityScheduler(getDb());
+// Reference-deal batches awaiting approval for 48 h (SPEC §28.9): every 15 minutes, only with the flag on.
+if (referenceDealsEnabled()) startReferenceReminderScheduler(getDb());
 
 // Official market statistics (SPEC §40.15): a daily check per active source, behind OFFICIAL_STATS_INGEST (off by default).
 // Rows it fetches stay pending until a super_admin approves them; a failure writes nothing and tells the super_admins.

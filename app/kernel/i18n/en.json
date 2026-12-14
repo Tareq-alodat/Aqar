@@ -894,6 +894,7 @@
       "supervisors": "Supervisors",
       "agents": "Agent registrations",
       "officialStats": "Official statistics",
+      "referenceDeals": "Reference deals",
       "settings": "Settings",
       "reports": "Reports",
       "openCount": {
@@ -1325,7 +1326,12 @@
       "price_proposal": "A new price is proposed for your listing “{title}”",
       "price_proposal_accepted": "The lister accepted the proposed price for “{title}”",
       "price_proposal_declined": "The lister declined the proposed price for “{title}”",
-      "listing_report": "A problem was reported with “{title}”"
+      "listing_report": "A problem was reported with “{title}”",
+      "reference_batch_submitted": "Reference deals form {title} is waiting for your approval",
+      "reference_batch_decided": "Your reference deals form {title} was decided",
+      "reference_batch_returned": "Your reference deals form {title} was returned for changes",
+      "reference_batch_overdue": "Reference deals form {title} has waited over 48 hours for approval",
+      "reference_batch_rolled_back": "Reference deals form {title} was rolled back"
     },
     "reviewListing": "Open the review",
     "reason": "Reviewer's note:",
@@ -1337,7 +1343,8 @@
     "viewApplication": "View the registration",
     "renewLicense": "Renew the licence",
     "viewProposal": "View the proposal",
-    "openReports": "Open the reports"
+    "openReports": "Open the reports",
+    "openReferenceBatch": "Open the batch"
   },
   "legal": {
     "cr": "Commercial registration no. {number}",
@@ -2280,7 +2287,9 @@
         "country": "Country",
         "official_stat": "Official statistic",
         "listing_report": "Listing report",
-        "contact_number": "Contact number"
+        "contact_number": "Contact number",
+        "partner_office": "Partner office",
+        "market_transaction_batch": "Reference deal batch"
       }
     },
     "addressFields": {
@@ -2370,6 +2379,315 @@
         "other": "{count} views"
       },
       "noPrices": "No price figures here: they will come only from verified final prices, once deals are built (milestone 11)."
+    }
+  },
+  "referenceDeals": {
+    "heading": "Reference deals from offices",
+    "intro": "Final prices of completed deals from partner real-estate offices, collected on the printed form or in Excel and approved in two steps. Staff only: no single deal, office name or parcel is ever public.",
+    "statuses": {
+      "all": "All",
+      "draft": "Draft",
+      "awaiting_approval": "Awaiting approval",
+      "returned": "Returned",
+      "approved": "Approved",
+      "partially_approved": "Partially approved",
+      "rolled_back": "Rolled back"
+    },
+    "sources": {
+      "form": "Printed form",
+      "excel": "Excel file"
+    },
+    "dealTypes": {
+      "sale": "Sale",
+      "annual_lease": "Annual lease",
+      "investment_lease": "Investment lease"
+    },
+    "finishing": {
+      "super_deluxe": "Super deluxe",
+      "deluxe": "Deluxe",
+      "standard": "Standard",
+      "unfinished": "Unfinished"
+    },
+    "furnished": {
+      "yes": "Furnished",
+      "no": "Unfurnished",
+      "partial": "Partly furnished"
+    },
+    "paymentMethods": {
+      "cash": "Cash",
+      "bank_finance": "Bank finance",
+      "owner_instalments": "Instalments to the owner",
+      "mixed": "Mixed",
+      "unknown": "Unknown"
+    },
+    "buyerCategories": {
+      "jordanian_resident": "Jordanian, resident",
+      "jordanian_abroad": "Jordanian abroad",
+      "gulf": "Gulf national",
+      "other_nationality": "Other nationality",
+      "company": "Company",
+      "unknown": "Unknown"
+    },
+    "evidenceTypes": {
+      "sale_contract_or_title_deed": "Sale contract or title deed",
+      "lease_contract": "Lease contract",
+      "commission_invoice": "Commission invoice",
+      "office_records_only": "Office records only"
+    },
+    "verification": {
+      "unverified": "Unverified",
+      "evidence_seen": "Evidence seen",
+      "dls_matched": "Matched with DLS",
+      "rejected": "Rejected"
+    },
+    "approval": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "fields": {
+      "deal_type": "Deal type",
+      "deal_date": "Deal date",
+      "property_type": "Property type",
+      "governorate": "Governorate",
+      "city": "City",
+      "area": "Area / neighbourhood",
+      "final_price": "Final price",
+      "asking_price": "First asking price",
+      "area_sqm": "Built area (m²)",
+      "land_area_sqm": "Land area (m²)",
+      "land_zoning": "Land zoning",
+      "bedrooms": "Bedrooms",
+      "bathrooms": "Bathrooms",
+      "floor_number": "Floor",
+      "building_age_years": "Building age (years)",
+      "finishing": "Finishing",
+      "furnished": "Furnishing",
+      "days_on_market": "Days on the market",
+      "payment_method": "Payment method",
+      "buyer_category": "Buyer category",
+      "evidence_type": "Evidence",
+      "parcel_village": "Village (optional)",
+      "parcel_basin": "Basin (optional)",
+      "parcel_number": "Parcel (optional)",
+      "notes": "Notes",
+      "verification_status": "Verification",
+      "admin_area": "Area"
+    },
+    "list": {
+      "heading": "Batches",
+      "empty": "No batches here yet.",
+      "deals": {
+        "one": "{count} deal",
+        "other": "{count} deals"
+      },
+      "flagged": {
+        "one": "{count} flagged",
+        "other": "{count} flagged"
+      },
+      "overdue": "Waiting over 48 h",
+      "open": "Open",
+      "pages": "Pages",
+      "tabsLabel": "Batch status"
+    },
+    "download": {
+      "heading": "Printable form and Excel template",
+      "help": "Each download takes a new printed form number. Give the office the form (or the Excel template), then enter what comes back under that number.",
+      "office": "Office (cover page)",
+      "anyOffice": "Blank (office fills it in)",
+      "periodFrom": "Period from",
+      "periodTo": "Period to",
+      "deals": "Deal pages",
+      "lang": "Language",
+      "button": "Download Word form",
+      "template": "Download Excel template"
+    },
+    "newBatch": {
+      "heading": "Enter a batch",
+      "office": "Office",
+      "chooseOffice": "Choose an office",
+      "newOffice": "New office…",
+      "formNumber": "Form number",
+      "formNumberHelp": "As printed on the form, e.g. TX-FORM-000045.",
+      "source": "Received as",
+      "note": "Note (optional)",
+      "create": "Create batch"
+    },
+    "office": {
+      "heading": "New partner office",
+      "nameAr": "Name (Arabic)",
+      "nameEn": "Name (English, optional)",
+      "company": "Registered office on the platform (optional)",
+      "noCompany": "Not registered",
+      "area": "Office area",
+      "phone": "Office phone (optional)",
+      "consentOn": "Signed the data-sharing terms on (optional)",
+      "create": "Save office",
+      "created": "Office saved.",
+      "terms": "Terms version {version}"
+    },
+    "batch": {
+      "back": "All batches",
+      "title": "Form {formNumber}",
+      "office": "Office",
+      "period": "Period",
+      "source": "Received as",
+      "createdBy": "Entered by",
+      "submittedBy": "Submitted by",
+      "decidedBy": "Decided by",
+      "phone": "Office phone",
+      "scan": "Signed paper",
+      "noScan": "No scan uploaded yet.",
+      "viewScan": "Open the scan",
+      "uploadScan": "Upload scan",
+      "scanHelp": "A PDF or a photo of the signed form (at most 10 MB). Stored encrypted; every view is recorded.",
+      "note": "Note",
+      "history": "History",
+      "readOnly": "This batch can't be edited now.",
+      "notMine": "Only whoever entered this batch can edit it."
+    },
+    "deal": {
+      "add": "Add deal",
+      "addHeading": "Enter a deal",
+      "editHeading": "Edit deal #{id}",
+      "save": "Save deal",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "remove": "Remove",
+      "chooseArea": "Choose the area",
+      "listHeading": "Deals",
+      "none": "No deals yet.",
+      "duplicate": "Possible duplicate of deal #{id} ({form})",
+      "outlier": "Outlier for this area and type",
+      "perSqm": "{value} per m²",
+      "parcel": "Parcel",
+      "rejectedBecause": "Rejected: {reason}",
+      "rolledBack": "Rolled back",
+      "requiredMark": "* required",
+      "noPersonalData": "Never write names, phone numbers or ID numbers of buyers, sellers or tenants."
+    },
+    "excel": {
+      "heading": "Upload the office's Excel file",
+      "help": "Same columns as the form (use the template). Check first: each row is validated and its area matched; then import the valid rows.",
+      "file": "Excel file (.xlsx)",
+      "check": "Check",
+      "import": "Import valid rows",
+      "report": "{total} rows read, {valid} valid.",
+      "inserted": {
+        "one": "{count} deal imported.",
+        "other": "{count} deals imported."
+      },
+      "line": "Row {line}",
+      "matched": "Area: {name}",
+      "approximate": "(nearest area)",
+      "unmatchedHeading": "Areas not matched",
+      "unmatchedLine": "{names}: rows {lines}"
+    },
+    "errors": {
+      "required": "Required",
+      "invalid": "Not valid",
+      "not_for_type": "Not for this property type",
+      "out_of_range": "Out of range",
+      "out_of_period": "Outside the form's period",
+      "not_for_deal": "Doesn't fit the deal type",
+      "parcel_incomplete": "Give village, basin and parcel, or none",
+      "contact_details": "Remove contact details",
+      "too_long": "Too long",
+      "before_start": "Must be on or after the start",
+      "governorate_unmatched": "Governorate not recognised",
+      "city_unmatched": "City not recognised",
+      "area_unmatched": "Area not recognised",
+      "area_ambiguous": "Area name is ambiguous",
+      "area_unidentifiable": "Area can't be identified",
+      "api": {
+        "not_found": "Not found.",
+        "not_editable": "This batch can't be edited now.",
+        "not_awaiting": "This batch isn't awaiting approval.",
+        "not_decided": "Only an approved batch can be rolled back.",
+        "self_approval": "You submitted this batch, so someone else must decide it.",
+        "not_approver": "You can't decide this batch.",
+        "forbidden": "Not allowed.",
+        "form_number_unknown": "This form number was never printed.",
+        "form_number_used": "A batch with this form number already exists.",
+        "office_area_invalid": "Choose an area in your scope.",
+        "company_unknown": "That registered office isn't available.",
+        "company_taken": "That registered office already has a partner office.",
+        "phone_invalid": "Not a valid phone number.",
+        "area_invalid": "Choose a valid area.",
+        "out_of_period": "The deal date is outside the form's period.",
+        "no_deals": "Add at least one deal first.",
+        "too_many_deals": "A batch holds at most 500 deals.",
+        "scan_required": "Upload the signed form's scan before submitting.",
+        "decisions_incomplete": "Decide every deal.",
+        "none_approved": "Approve at least one deal, or return the batch.",
+        "document_unsupported": "Use a PDF, JPEG, PNG or WebP file.",
+        "document_too_large": "The file is larger than 10 MB.",
+        "document_invalid": "The file can't be read.",
+        "excel_invalid": "The Excel file can't be read (use the template's columns).",
+        "no_scan": "No scan.",
+        "invalid_input": "Check the highlighted fields.",
+        "failed": "Something went wrong. Try again."
+      }
+    },
+    "submit": {
+      "button": "Submit for approval",
+      "help": "A second person approves the batch: the super_admin, or for a batch entered by the super_admin, the supervisor of the office's area.",
+      "done": "Submitted for approval."
+    },
+    "review": {
+      "heading": "Decision",
+      "help": "Check the entries against the scan. Approve all, or reject some with a reason each. Possible duplicates and outliers are flagged, never removed.",
+      "approve": "Approve",
+      "reject": "Reject",
+      "reason": "Reason",
+      "verification": "Verification",
+      "keep": "Keep as entered",
+      "decide": "Save decision",
+      "approveAll": "Approve all",
+      "returnNote": "Note for the supervisor",
+      "returnButton": "Return for changes",
+      "selfApproval": "You submitted this batch: someone else decides it.",
+      "notApprover": "Waiting for its approver.",
+      "decided": "Decision saved.",
+      "returned": "Returned."
+    },
+    "rollback": {
+      "heading": "Roll back the batch",
+      "help": "Its deals stop counting anywhere. Nothing is deleted; recorded with your reason.",
+      "reason": "Reason",
+      "button": "Roll back",
+      "done": "Batch rolled back."
+    },
+    "saved": "Saved.",
+    "uploaded": "Uploaded.",
+    "form": {
+      "title": "Reference deals from a partner office",
+      "formNumber": "Form number",
+      "officeHeading": "The office",
+      "officeName": "Office name",
+      "officeArea": "Office area",
+      "officePhone": "Office phone",
+      "period": "Deals completed in the period",
+      "from": "from",
+      "to": "to",
+      "dealCount": "Deal pages in this form",
+      "termsHeading": "Data-sharing terms (version {version})",
+      "terms": {
+        "t1": "The office shares the final prices and details of deals it completed, for market statistics only.",
+        "t2": "The platform publishes them only as aggregates of at least 5 deals from at least 2 offices: never a single deal, never the office's name, never a parcel number.",
+        "t3": "The office writes no names, phone numbers or ID numbers of buyers, sellers or tenants on this form.",
+        "t4": "The parcel (village / basin / parcel) is optional; it is stored encrypted and used only to find duplicates and to check the deal with the Department of Lands and Survey.",
+        "t5": "The office confirms that the deals are real and that it may share them, and may be asked to show evidence (a contract or a commission invoice) to the supervisor."
+      },
+      "noPersonalData": "Do not write names, phone numbers or ID numbers of buyers, sellers or tenants.",
+      "signatoryRole": "Signed by (role in the office)",
+      "signature": "Signature",
+      "stamp": "Office stamp",
+      "signedOn": "Date",
+      "dealHeading": "Deal {n} of {total}",
+      "requiredNote": "Fields marked * are required. Tick one box per question.",
+      "headerLine": "Reference deals – staff only",
+      "footerLine": "Confidential. For market statistics only."
     }
   }
 }

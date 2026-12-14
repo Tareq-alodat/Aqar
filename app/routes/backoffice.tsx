@@ -1,10 +1,11 @@
-import { BadgeCheck, BarChart3, CalendarClock, ClipboardCheck, Flag, Globe, LayoutDashboard, ListChecks, Map as MapIcon, MapPinned, PhoneCall, ScrollText, Settings, UserCog, Users } from "lucide-react";
+import { BadgeCheck, BarChart3, FileSpreadsheet, CalendarClock, ClipboardCheck, Flag, Globe, LayoutDashboard, ListChecks, Map as MapIcon, MapPinned, PhoneCall, ScrollText, Settings, UserCog, Users } from "lucide-react";
 import { data, NavLink, Outlet, useLoaderData } from "react-router";
 import { BackofficeDensityProvider, getT } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { langParamsSchema } from "~/kernel/shared";
 import { BACKOFFICE_HEADERS, getBackofficeDensity, requireStaff } from "~/kernel/index.server";
 import { listingReportsEnabled, openReportCount } from "~/modules/listings/index.server";
+import { referenceDealsEnabled } from "~/modules/intelligence/index.server";
 import type { Route } from "./+types/backoffice";
 
 /**
@@ -30,13 +31,13 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   // Listing reports (flag `listing_reports`): the queue's entry with its open count; absent while the flag is off.
   const openReports = listingReportsEnabled() ? await openReportCount(context.services.backoffice.db, { id: staff.id, role: staff.role }) : null;
   // Row density of the queues (SPEC §14.10, UI-4): a browser preference, read here so the first paint matches it.
-  return data({ role: staff.role, openReports, density: getBackofficeDensity(request) }, { headers: BACKOFFICE_HEADERS });
+  return data({ role: staff.role, openReports, referenceDeals: referenceDealsEnabled(), density: getBackofficeDensity(request) }, { headers: BACKOFFICE_HEADERS });
 }
 
 export default function BackofficeLayout() {
   const t = useT();
   const locale = useLocale();
-  const { role, openReports, density } = useLoaderData<typeof loader>();
+  const { role, openReports, referenceDeals, density } = useLoaderData<typeof loader>();
   const base = `/${locale}/backoffice`;
   const items: Array<{ to: string; label: string; icon: typeof Flag; end: boolean; count?: number }> = [
     { to: base, label: t("backoffice.nav.home"), icon: LayoutDashboard, end: true },
@@ -45,6 +46,8 @@ export default function BackofficeLayout() {
     { to: `${base}/agents`, label: t("backoffice.nav.agents"), icon: BadgeCheck, end: false },
     ...(role === "supervisor" ? [{ to: `${base}/availability`, label: t("backoffice.nav.availability"), icon: CalendarClock, end: false }] : []),
     ...(role === "super_admin" ? [{ to: `${base}/supervisors`, label: t("backoffice.nav.supervisors"), icon: Users, end: false }] : []),
+    // Reference deals from partner offices (flag `reference_deals`): supervisors and the super_admin; absent while off.
+    ...(referenceDeals ? [{ to: `${base}/reference-deals`, label: t("backoffice.nav.referenceDeals"), icon: FileSpreadsheet, end: false }] : []),
     ...(role === "super_admin" ? [{ to: `${base}/official-stats`, label: t("backoffice.nav.officialStats"), icon: BarChart3, end: false }] : []),
     ...(role === "super_admin" ? [{ to: `${base}/settings`, label: t("backoffice.nav.settings"), icon: Settings, end: false }] : []),
     // Administration (milestone 7g): counts and the audit log for all staff (scope-filtered); the rest super_admin only.

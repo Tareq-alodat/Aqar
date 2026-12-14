@@ -14,7 +14,7 @@ import { devQuickLoginRouter, type DevQuickLoginDeps } from "../modules/identity
 import { StorageQuotaError } from "../kernel";
 import { healthRouter, type HealthDeps } from "../kernel";
 import { listingRouter, reportsBackofficeRouter } from "../modules/listings";
-import { officialStatsRouter } from "../modules/intelligence";
+import { officialStatsRouter, referenceDealsRouter } from "../modules/intelligence";
 import { myListingsRouter } from "../modules/listings";
 import { searchRouter } from "../modules/search";
 
@@ -77,6 +77,11 @@ export function createApiRouter(deps: ApiDeps): Router {
   if (deps.backoffice) api.use("/backoffice", reportsBackofficeRouter({ db: deps.backoffice.db, ipHashSecret: deps.backoffice.ipHashSecret }));
   // Official market statistics (SPEC §40.15): super_admin only; the intelligence module's part of the back office.
   if (deps.backoffice) api.use("/backoffice/official-stats", officialStatsRouter({ db: deps.backoffice.db }));
+  // Reference deals from partner offices (SPEC §28.9, flag `reference_deals`): staff only; the scans in private storage.
+  if (deps.backoffice?.agents) {
+    const { db, ipHashSecret, phoneSecrets, agents } = deps.backoffice;
+    api.use("/backoffice/reference-deals", referenceDealsRouter({ db, ipHashSecret, secrets: phoneSecrets, files: agents.files }));
+  }
   if (deps.backoffice) api.use("/backoffice", backofficeRouter({ ...deps.backoffice, submission: deps.backoffice.submission ?? deps.submission }));
 
   api.use((_req, res) => {

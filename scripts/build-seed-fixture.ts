@@ -24,6 +24,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import knexFactory, { type Knex } from "knex";
 import config from "../knexfile";
+import { APPROXIMATE_AREA_ALIASES, AREA_ALIASES, foldAreaName, type AreaAliasTarget } from "../server/modules/geo";
 
 const OUT = path.resolve("server/db/seeds/data/jo-listings.json");
 const SEP = " / ";
@@ -64,63 +65,11 @@ function parseCsv(text: string): string[][] {
 
 // ── Area matching ───────────────────────────────────────────────────────────
 
-/** Latin fold on top of aqar_normalize_ar: notes in brackets, "nr", al-/el-, umm→um, punctuation and spaces dropped. */
-function fold(normalized: string): string {
-  return normalized
-    .replace(/\(.*?\)/g, " ")
-    .replace(/^\s*(nr|near)\s+/, " ")
-    .replace(/['’`ʼ]/g, "")
-    .replace(/\b(al|el)[\s-]+/g, " ")
-    .replace(/\bumm\b/g, "um")
-    .replace(/[^a-z0-9ء-ي]+/g, "");
-}
-
-type Target = { area: string } | { areas: string[] } | { landmark: [number, number]; label: string } | { skip: string };
-
-/** Transliteration variants and places without their own polygon (keys are folded names). */
-const ALIASES: Record<string, Target> = {
-  rabieh: { area: "الرابية" },
-  rabiya: { area: "الرابية" },
-  rabiyeh: { area: "الرابية" },
-  rabyeh: { area: "الرابية" },
-  umuthaina: { areas: ["ام اذينة الغربي", "ام اذينة الشرقي"] },
-  sweifiyeh: { area: "الصويفية" },
-  suwaifiyeh: { area: "الصويفية" },
-  hnusowaifiya: { area: "الصويفية" },
-  hnusuwayfiyyah: { area: "الصويفية" },
-  umsummaq: { area: "أم السماق" },
-  shmeisani: { area: "الشميساني" },
-  gardensarea: { area: "الجاردنز" },
-  tlaali: { area: "تلاع العلي" },
-  badrjadida: { area: "بدر الجديدة" },
-  haysahaba: { area: "الصحابة" },
-  dhahir: { area: "الظهير" },
-  zuhair: { area: "الظهير" },
-  rashidsuburb: { area: "الرشيد" },
-  nrcitymallmedicalcity: { area: "المدينة الطبية" },
-  citymallmedicalcity: { area: "المدينة الطبية" },
-  // Approximate (no polygon of their own in our data): the nearest neighbourhood cell.
-  istiqlalsuburb: { area: "الامير حمزة" },
-  dahietamirrashed: { area: "خلدا" },
-  dahietnakheel: { area: "الجبيهة" },
-  // Landmarks resolved to the neighbourhood cell that contains them.
-  "1stcircle": { landmark: [35.9234, 31.9516], label: "1st Circle" },
-  "4thcircle": { landmark: [35.889, 31.9563], label: "4th Circle" },
-  "7thcircle": { landmark: [35.8597, 31.957], label: "7th Circle" },
-  sabe: { landmark: [35.8597, 31.957], label: "7th Circle" },
-  saabe: { landmark: [35.8597, 31.957], label: "7th Circle" },
-  sportscity: { landmark: [35.896, 31.983], label: "Sports City" },
-  citysports: { landmark: [35.896, 31.983], label: "Sports City" },
-  madinariyadiya: { landmark: [35.896, 31.983], label: "Sports City" },
-  deirghbar: { landmark: [35.8414, 31.9536], label: "Deir Ghbar" },
-  marjhamam: { landmark: [35.8335, 31.8842], label: "Marj Al-Hamam" },
-  // Not identifiable with confidence.
-  notstated: { skip: "no area given" },
-  adsiyah: { skip: "unknown place (spelling marked uncertain in the source)" },
-  universitystnifeenjunction: { skip: "a road junction, not an area" },
-};
-
-const APPROXIMATE = new Set(["istiqlalsuburb", "dahietamirrashed", "dahietnakheel"]);
+// The fold and the aliases are the geo module's (also used by the reference-deal import, SPEC §28.9).
+const fold = foldAreaName;
+type Target = AreaAliasTarget;
+const ALIASES: Record<string, Target> = AREA_ALIASES;
+const APPROXIMATE = APPROXIMATE_AREA_ALIASES;
 
 interface AreaRow {
   id: number;
