@@ -1,24 +1,20 @@
 import { AlertTriangle } from "lucide-react";
 import type { ReactNode } from "react";
-import { useT } from "~/kernel";
+import { LISTING_STATUS_TONE, StatusDot, useT } from "~/kernel";
 import type { ListingStatus } from "~/kernel/shared";
 
 /** Shared bits of the moderation screens (SPEC §9). */
 
-/** A short list in the page language ("a، b" / "a, b"). */
-const STATUS_TONE: Partial<Record<ListingStatus, string>> = {
-  pending: "bg-accent text-on-accent",
-  published: "bg-success text-on-primary",
-  rejected: "bg-error text-on-primary",
-  returned: "bg-primary text-on-primary",
-};
-
+/**
+ * Listing status in the back office (UI-4, SPEC §14.10): a calm outline pill with a toned dot and ink text, the
+ * same words as before (`moderation.statuses.*`). No solid or bright fills, so no status reads as highlighted.
+ */
 export function StatusBadge({ status }: { status: ListingStatus }) {
   const t = useT();
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_TONE[status] ?? "bg-surface text-foreground"}`}>
+    <StatusDot pill tone={LISTING_STATUS_TONE[status]}>
       {t(`moderation.statuses.${status}`)}
-    </span>
+    </StatusDot>
   );
 }
 

@@ -211,6 +211,9 @@
   /* Card price (SPEC §14.3): 21 px / 700. */
   --text-price: 1.3125rem;
   --text-price--line-height: 1.25;
+  /* Listing price (SPEC §14.2 price-lg): 36 px / 44. */
+  --text-price-lg: 2.25rem;
+  --text-price-lg--line-height: 1.2222;
   --shadow-card: var(--aqar-shadow-sm);
   --shadow-card-hover: var(--aqar-shadow-md);
 }
@@ -252,6 +255,16 @@
   }
 }
 
+/* The price indicator's marker (SPEC §14.3): slides from the range's start to the asking price once, 400 ms. */
+@keyframes aqar-marker-in {
+  from {
+    inset-inline-start: 0;
+  }
+}
+.aqar-indicator-marker {
+  animation: aqar-marker-in 400ms ease-out 1 both;
+}
+
 /* Motion (design v2): short transitions everywhere, none when the visitor prefers reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -262,4 +275,36 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/*
+ * A fixed map control with a pin under it fades so the pin shows through (overlayInsets.ts, syncControlFade); it
+ * stays clickable and comes back to full opacity while the pointer or keyboard focus is on it.
+ */
+[data-map-fade] {
+  transition: opacity 150ms ease;
+}
+[data-map-fade]:not(:hover):not(:focus-within) {
+  opacity: 0.4;
+}
+
+/* MapLibre's own controls (zoom, attribution) follow the dark theme (UI-2b): its stylesheet is light only. */
+.dark .maplibregl-ctrl-group {
+  background-color: var(--color-card);
+}
+.dark .maplibregl-ctrl-group button + button {
+  border-top-color: var(--color-border);
+}
+.dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+.dark .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background-color: color-mix(in srgb, var(--color-card) 85%, transparent);
+  color: var(--color-muted);
+}
+.dark .maplibregl-ctrl-attrib a {
+  color: var(--color-muted);
+}
+.dark .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
 }

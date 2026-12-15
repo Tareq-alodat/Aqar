@@ -1,9 +1,9 @@
 import { todayIn } from "../../../../app/modules/organizations/shared";
 import { createHash, randomUUID } from "node:crypto";
 import type { Knex } from "knex";
-import { AMENITY_TAGS, DEFAULT_SUBMISSIONS_PER_DAY, DRAFT_LIMIT, EDITABLE_LISTING_STATUSES, LISTER_ROLES, MAX_PHOTOS, RETURN_FIELDS, type AmenityTag, type CommissionPayerType, type Furnished, type ListingStatus, type ListingType, type OffersVisibility, type RentPeriod, type ReturnField, type Role } from "../../../../app/kernel/shared";
-import { type PropertyType } from "../../../../app/modules/listings/shared";
-import { detectContacts } from "../../../../app/modules/listings/shared";
+import { AMENITY_TAGS, DEFAULT_SUBMISSIONS_PER_DAY, DRAFT_LIMIT, EDITABLE_LISTING_STATUSES, LISTER_ROLES, MAX_PHOTOS, RETURN_FIELDS, type AmenityTag, type CommissionPayerType, type Furnished, type ListingStatus, type ListingType, type OffersVisibility, type RentPeriod, type ReturnField, type Role, LEASE_TENURES, type ServiceChargePeriod, type TenureKind } from "../../../../app/kernel/shared";
+import { MAX_FLOOR_PLANS, type ImageKind, type PropertyType } from "../../../../app/modules/listings/shared";
+import { assistantFieldApplies, assistantFieldSchema, detectContacts, stillFilled } from "../../../../app/modules/listings/shared";
 import { maskPhone } from "../../../../app/kernel/shared";
 import { buildAddressSchema, type CountryAddressField } from "../../../../app/modules/listings/shared";
 import {
@@ -20,10 +20,27 @@ import {
   type SubmitRequirements,
   type TypeStep,
 } from "../../../../app/modules/listings/shared";
-import { typeConfig, type ApartmentStyle, type LandZoning } from "../../../../app/modules/listings/shared";
+import { hasServiceCharge, hasTenure, typeConfig, type ApartmentStyle, type LandZoning } from "../../../../app/modules/listings/shared";
+import {
+  canMarkReduced,
+  defaultListerType,
+  hasBuilding,
+  hasLandArea,
+  hasPaymentPlan,
+  type AreaBasis,
+  type ConstructionStatus,
+  type IntakeStepInput,
+  type IntakeView,
+  type ListerType,
+  type OwnershipStatus,
+  type PriceState,
+} from "../../../../app/modules/listings/shared";
+import { listingIntakeEnabled } from "../intakeFlag";
+import { listingAssistantConfig, type AssistantConfig } from "../assistant/config";
+import type { ExtractionProvider } from "../assistant/provider";
 import { COMMISSION_TERMS_VERSION } from "../../../../app/modules/deals/shared";
 import type { Secrets } from "../../../kernel";
-import { allQueries, getCountrySubmissionInfo, isCountryActive } from "../../../kernel";
+import { allQueries, getCountrySubmissionInfo, getTenureOptions, isCountryActive } from "../../../kernel";
 import { staffDirectory } from "../../../kernel";
 import { listingCommissionRate } from "../../deals";
 import { DomainEventRejected, emit, recordAudit, recordStatusChange } from "../../../kernel";
@@ -31,6 +48,7 @@ import { decrypt, protectPhone } from "../../../kernel";
 import { getIdentifierScheme, IdentifierError, normalizeIdentifier, type IdentifierInput, type IdentifierScheme } from "./identifierService";
 import { processImage } from "../../../kernel";
 import { listingSubmitBlock } from "../../organizations";
+import { refreshListingRisk } from "./riskChecks";
 import { offsetPointSql, syncLocationGroup } from "./buildingService";
 import { findAdminAreaForPoint, getAreaPath, getCountryAddressFields } from "../../geo";
 import type { Storage } from "../../../kernel";
@@ -53,6 +71,7 @@ export type SubmissionErrorCode =
   | "draft_limit"
   | "out_of_area"
   | "too_many_photos"
+  | "too_many_floor_plans"
   | "incomplete"
   | "terms_outdated"
   | "phone_required"
@@ -65,7 +84,9 @@ export type SubmissionErrorCode =
   | "agent_approval_pending"
   | "license_expired"
   // The listing's market is not active (countries.is_active): no new drafts or submissions there.
-  | "country_inactive";
+  | "country_inactive"
+  // A save step that does not exist for this deployment (the listing-intake step while its flag is off).
+  | "invalid_input";
 
 export class SubmissionError extends Error {
   constructor(
@@ -92,6 +113,10 @@ export interface SubmissionDeps {
   phoneSecrets: () => Secrets;
   /** Listing submissions per user per rolling 24 h (env `SUBMISSIONS_PER_DAY`, default 10). */
   submissionsPerDay?: number;
+  /** Listing intake steps (SPEC §7); default from `LISTING_INTAKE` (on in development). */
+  intakeEnabled?: boolean;
+  /** The listing assistant (SPEC §37.3): config (null = off) and provider overrides; default from env. */
+  assistant?: { config?: AssistantConfig | null; provider?: ExtractionProvider };
   now?: () => Date;
 }
 
@@ -184,8 +209,6 @@ export interface DraftRow {
   land_zoning: LandZoning | null;
   apartment_style: ApartmentStyle | null;
   land_area_sqm: string | null;
-  needs_type_review: boolean;
-  needs_location_review: boolean;
   address: Record<string, string>;
   price: string | null;
   area_sqm: string | null;
@@ -200,10 +223,26 @@ export interface DraftRow {
   elevator: boolean;
   furnished: Furnished | null;
   amenities: string[];
+  tenure: TenureKind | null;
+  lease_years_remaining: number | null;
+  service_charge: string | null;
+  service_charge_period: ServiceChargePeriod | null;
   title_ar: string | null;
   title_en: string | null;
   description_ar: string | null;
   description_en: string | null;
+  ownership_status: OwnershipStatus | null;
+  shared_fraction_numerator: number | null;
+  shared_fraction_denominator: number | null;
+  shared_co_owners_count: number | null;
+  area_basis: AreaBasis | null;
+  land_area_basis: AreaBasis | null;
+  construction_status: ConstructionStatus | null;
+  expected_delivery_date: string | null;
+  price_state: PriceState | null;
+  registration_fee_exempt: boolean;
+  lister_type: ListerType | null;
+  assistant_filled: Record<string, unknown> | null;
   offers_visibility: OffersVisibility;
   slug: string | null;
   updated_at: Date;
@@ -222,14 +261,12 @@ const DRAFT_COLUMNS = [
   "listing_type",
   "rent_period",
   "admin_area_id",
-  "needs_location_review",
   "address",
   "price",
   "area_sqm",
   "land_area_sqm",
   "land_zoning",
   "apartment_style",
-  "needs_type_review",
   "bedrooms",
   "bathrooms",
   "floors",
@@ -241,13 +278,35 @@ const DRAFT_COLUMNS = [
   "elevator",
   "furnished",
   "amenities",
+  "tenure",
+  "lease_years_remaining",
+  "service_charge",
+  "service_charge_period",
   "title_ar",
   "title_en",
   "description_ar",
   "description_en",
+  "ownership_status",
+  "shared_fraction_numerator",
+  "shared_fraction_denominator",
+  "shared_co_owners_count",
+  "area_basis",
+  "land_area_basis",
+  "construction_status",
+  "expected_delivery_date",
+  "price_state",
+  "registration_fee_exempt",
+  "lister_type",
+  "assistant_filled",
   "offers_visibility",
   "slug",
   "updated_at",
+];
+
+/** The editing columns; the delivery date is read as `YYYY-MM-DD` text (no time zone shift). */
+const DRAFT_COLUMNS_SQL = (db: Knex) => [
+  ...DRAFT_COLUMNS.filter((c) => c !== "expected_delivery_date"),
+  db.raw("to_char(expected_delivery_date, 'YYYY-MM-DD') AS expected_delivery_date"),
 ];
 
 /** The lister's own listing, or not_found (someone else's listings are indistinguishable from missing ones). */
@@ -265,7 +324,7 @@ export async function listingRow(db: Knex, id: number, lock = false): Promise<Dr
   const q = db("properties")
     .where({ id })
     .first(
-      ...DRAFT_COLUMNS,
+      ...DRAFT_COLUMNS_SQL(db),
       db.raw("ST_X(point::geometry) AS px"),
       db.raw("ST_Y(point::geometry) AS py"),
       db.raw("ST_X(display_point::geometry) AS dx"),
@@ -279,25 +338,26 @@ export async function listingRow(db: Knex, id: number, lock = false): Promise<Dr
 }
 
 /** Applies one wizard step to a listing row (type, location, details); field problems go to `errors`. */
-export async function applyStep(trx: Knex, row: DraftRow, input: Exclude<SaveStep, { step: "review" }>, errors: FieldErrors): Promise<void> {
+export async function applyStep(trx: Knex, row: DraftRow, input: Exclude<SaveStep, { step: "review" | "intake" | "assistant" }>, errors: FieldErrors): Promise<void> {
   if (input.step === "type") await saveType(trx, row, input.data);
   else if (input.step === "location") await saveLocation(trx, row, input.data, errors);
   else await saveDetails(trx, row, input.data, errors);
 }
 
-/** Removes one photo of a listing (inside the caller's transaction); returns its files to delete after commit. */
+/** Removes one photo or floor plan of a listing (inside the caller's transaction); returns its files to delete after commit. */
 export async function removeImage(trx: Knex, id: number, imageId: number): Promise<{ url: string; thumbnail_url: string } | null> {
-  const img = await trx("property_images").where({ id: imageId, property_id: id }).first("url", "thumbnail_url");
+  const img = await trx("property_images").where({ id: imageId, property_id: id }).first("url", "thumbnail_url", "kind");
   if (!img) return null;
   await trx("property_images").where({ id: imageId }).delete();
-  const rest = await trx("property_images").where({ property_id: id }).orderBy("order_index").pluck("id");
+  // The rest of the same kind close up (photos keep their cover first; floor plans have their own order).
+  const rest = await trx("property_images").where({ property_id: id, kind: img.kind }).orderBy("order_index").pluck("id");
   await renumber(trx, rest as number[]);
-  return img as { url: string; thumbnail_url: string };
+  return { url: img.url as string, thumbnail_url: img.thumbnail_url as string };
 }
 
-/** Sets a listing's photo order; false when `ids` is not exactly its photos. */
+/** Sets a listing's photo order; false when `ids` is not exactly its photos (floor plans are not part of it). */
 export async function setImageOrder(trx: Knex, id: number, ids: number[]): Promise<boolean> {
-  const current = (await trx("property_images").where({ property_id: id }).pluck("id")) as number[];
+  const current = (await trx("property_images").where({ property_id: id, kind: "photo" }).pluck("id")) as number[];
   const same = ids.length === current.length && new Set(ids).size === ids.length && ids.every((i) => current.includes(i));
   if (!same) return false;
   await renumber(trx, ids);
@@ -353,9 +413,16 @@ function round6(v: number) {
 
 function toView(
   row: DraftRow,
-  extra: { path: DraftView["location"]["areaPath"]; identifiers: DraftView["identifiers"]; identifiersNeedingDls: string[]; images: DraftView["images"] },
+  extra: {
+    path: DraftView["location"]["areaPath"];
+    identifiers: DraftView["identifiers"];
+    identifiersNeedingDls: string[];
+    images: DraftView["images"];
+    floorPlans: DraftView["floorPlans"];
+    intake: Pick<IntakeView, "paymentPlan" | "finishes" | "previousAskingPrice">;
+  },
 ): DraftView {
-  return {
+  const view: DraftView = {
     id: row.id,
     status: row.status,
     countryCode: row.country_code,
@@ -366,7 +433,6 @@ function toView(
       point: row.px !== null && row.py !== null ? { lng: round6(row.px), lat: round6(row.py) } : null,
       displayPoint: row.dx !== null && row.dy !== null ? { lng: round6(row.dx), lat: round6(row.dy) } : null,
       areaPath: extra.path,
-      needsReview: row.needs_location_review,
     },
     address: Object.fromEntries(Object.entries(row.address ?? {}).filter(([, v]) => typeof v === "string")),
     identifiers: extra.identifiers,
@@ -388,26 +454,63 @@ function toView(
       elevator: row.elevator,
       furnished: row.furnished,
       amenities: (row.amenities ?? []).filter((a): a is AmenityTag => (AMENITY_TAGS as readonly string[]).includes(a)),
+      tenure: row.tenure,
+      leaseYearsRemaining: row.lease_years_remaining,
+      serviceCharge: row.service_charge === null ? null : Number(row.service_charge),
+      serviceChargePeriod: row.service_charge_period,
       titleAr: row.title_ar,
       titleEn: row.title_en,
       descriptionAr: row.description_ar,
       descriptionEn: row.description_en,
     },
+    intake: {
+      ownershipStatus: row.ownership_status,
+      sharedFractionNumerator: row.shared_fraction_numerator,
+      sharedFractionDenominator: row.shared_fraction_denominator,
+      sharedCoOwnersCount: row.shared_co_owners_count,
+      areaBasis: row.area_basis,
+      landAreaBasis: row.land_area_basis,
+      constructionStatus: row.construction_status,
+      expectedDeliveryDate: row.expected_delivery_date,
+      priceState: row.price_state,
+      registrationFeeExempt: row.registration_fee_exempt,
+      listerType: row.lister_type,
+      ...extra.intake,
+    },
+    assistantFilled: {},
     offersVisibility: row.offers_visibility,
     images: extra.images,
+    floorPlans: extra.floorPlans,
     slug: row.slug,
     updatedAt: row.updated_at.toISOString(),
   };
+  // The "assistant filled" marks (SPEC §7, §37.3): only fields that still hold the value the lister confirmed.
+  view.assistantFilled = stillFilled(view, row.assistant_filled);
+  return view;
 }
+
+interface ImageRow {
+  id: number;
+  kind: ImageKind;
+  url: string;
+  thumbnail_url: string;
+  width: number;
+  height: number;
+}
+const imageView = (i: ImageRow): DraftView["images"][number] => ({ id: i.id, url: i.url, thumbnailUrl: i.thumbnail_url, width: i.width, height: i.height });
 
 export async function buildView(db: Knex, row: DraftRow): Promise<DraftView> {
   const fields = await getCountryAddressFields(db, row.country_code);
   const schemes = await identifierSchemes(db, fields);
   // Called with a transaction too (staff edits, resubmission): one connection, so the queries run in turn there.
-  const [path, idRows, images] = await allQueries(db, [
+  const [path, idRows, images, plan, finishes, history] = await allQueries(db, [
     () => (row.admin_area_id ? getAreaPath(db, row.admin_area_id) : Promise.resolve([])),
     () => db("property_identifiers").where({ property_id: row.id }).select("scheme", "value", "parts", "needs_dls_numbers"),
-    () => db("property_images").where({ property_id: row.id }).orderBy("order_index").select("id", "url", "thumbnail_url", "width", "height"),
+    () => db("property_images").where({ property_id: row.id }).orderBy(["kind", "order_index"]).select("id", "kind", "url", "thumbnail_url", "width", "height"),
+    () => db("listing_payment_plans").where({ property_id: row.id }).first(...PLAN_COLUMNS),
+    () => db("listing_finishes").where({ property_id: row.id }).first(...FINISH_COLUMNS),
+    // The listing's own asking-price history (SPEC §28.2): `reduced` is read against it, never a stored old price.
+    () => db("price_history").where({ property_id: row.id }).max({ m: "price" }).first(),
   ] as const);
   const identifiers: DraftView["identifiers"] = {};
   const needingDls: string[] = [];
@@ -420,15 +523,54 @@ export async function buildView(db: Knex, row: DraftRow): Promise<DraftView> {
     path: path.map((a) => ({ id: a.id, level: a.level, nameAr: a.name_ar, nameEn: a.name_en })),
     identifiers,
     identifiersNeedingDls: needingDls,
-    images: images.map((i: { id: number; url: string; thumbnail_url: string; width: number; height: number }) => ({
-      id: i.id,
-      url: i.url,
-      thumbnailUrl: i.thumbnail_url,
-      width: i.width,
-      height: i.height,
-    })),
+    images: (images as ImageRow[]).filter((i) => i.kind === "photo").map(imageView),
+    floorPlans: (images as ImageRow[]).filter((i) => i.kind === "floor_plan").map(imageView),
+    intake: {
+      paymentPlan: plan ? planView(plan as PlanRow) : null,
+      finishes: finishes ? finishesView(finishes as FinishRow) : null,
+      previousAskingPrice: num((history as { m: string | null } | undefined)?.m ?? null),
+    },
   });
 }
+
+// ── Intake facts (SPEC §7, phase 1) ─────────────────────────────────────────
+
+interface PlanRow {
+  down_payment: string | null;
+  monthly_installment: string | null;
+  installment_months: number | null;
+  delivery_linked_balance_pct: string | null;
+}
+interface FinishRow {
+  fixture_brand: string | null;
+  mixer_origin: NonNullable<IntakeView["finishes"]>["mixerOrigin"];
+  security_door_type: NonNullable<IntakeView["finishes"]>["securityDoorType"];
+  furniture_brand: string | null;
+  furniture_has_warranty: boolean | null;
+  home_systems_quality_index: number | null;
+  finishes_notes: string | null;
+}
+const PLAN_COLUMNS = ["down_payment", "monthly_installment", "installment_months", "delivery_linked_balance_pct"] as const;
+const FINISH_COLUMNS = ["fixture_brand", "mixer_origin", "security_door_type", "furniture_brand", "furniture_has_warranty", "home_systems_quality_index", "finishes_notes"] as const;
+
+const planView = (r: PlanRow): NonNullable<IntakeView["paymentPlan"]> => ({
+  downPayment: num(r.down_payment),
+  monthlyInstallment: num(r.monthly_installment),
+  installmentMonths: r.installment_months,
+  deliveryLinkedBalancePct: num(r.delivery_linked_balance_pct),
+});
+const finishesView = (r: FinishRow): NonNullable<IntakeView["finishes"]> => ({
+  fixtureBrand: r.fixture_brand,
+  mixerOrigin: r.mixer_origin,
+  securityDoorType: r.security_door_type,
+  furnitureBrand: r.furniture_brand,
+  furnitureHasWarranty: r.furniture_has_warranty,
+  homeSystemsQualityIndex: r.home_systems_quality_index,
+  finishesNotes: r.finishes_notes,
+});
+
+/** Free-text intake fields checked for contact details at submit (SPEC §8.1), like the title and description. */
+export const INTAKE_TEXT_FIELDS = ["fixture_brand", "furniture_brand", "finishes_notes"] as const;
 
 /** The lister's draft for the wizard (or a non-draft of theirs, read-only, e.g. just submitted). */
 export async function getDraft(db: Knex, user: Lister, id: number): Promise<DraftView> {
@@ -443,7 +585,7 @@ export async function listingViewById(db: Knex, id: number): Promise<DraftView |
   const row = (await db("properties")
     .where({ id })
     .first(
-      ...DRAFT_COLUMNS,
+      ...DRAFT_COLUMNS_SQL(db),
       db.raw("ST_X(point::geometry) AS px"),
       db.raw("ST_Y(point::geometry) AS py"),
       db.raw("ST_X(display_point::geometry) AS dx"),
@@ -461,12 +603,27 @@ export async function listingViewById(db: Knex, id: number): Promise<DraftView |
  */
 export function fieldFingerprints(view: DraftView, phoneHash: string | null): Record<ReturnField, string> {
   const d = view.details;
+  const i = view.intake;
+  // Intake facts (SPEC §7) join "features" and "price" only when stated, so earlier fingerprints keep their hashes.
+  const stated = (values: unknown[]) => (values.some((v) => v !== null && v !== false && v !== undefined) ? [values] : []);
+  const intakeFeatures = stated([
+    i.ownershipStatus,
+    i.sharedFractionNumerator,
+    i.sharedFractionDenominator,
+    i.sharedCoOwnersCount,
+    i.areaBasis,
+    i.landAreaBasis,
+    i.constructionStatus,
+    i.expectedDeliveryDate,
+    i.finishes,
+  ]);
+  const intakePrice = stated([i.priceState, i.paymentPlan, i.registrationFeeExempt]);
   const parts: Record<ReturnField, unknown> = {
     // New fields join the fingerprint only when set, so listings returned before they existed keep their hashes.
     type: [view.propertyType, view.listingType, view.rentPeriod, ...(view.details.landZoning ? [view.details.landZoning] : [])],
     title: [d.titleAr ?? "", d.titleEn ?? ""],
     description: [d.descriptionAr ?? "", d.descriptionEn ?? ""],
-    price: d.price,
+    price: intakePrice.length ? [d.price, ...intakePrice] : d.price,
     features: [
       d.areaSqm,
       d.bedrooms,
@@ -480,6 +637,8 @@ export function fieldFingerprints(view: DraftView, phoneHash: string | null): Re
       d.elevator,
       d.furnished,
       ...(d.landAreaSqm !== null || d.apartmentStyle !== null ? [d.landAreaSqm, d.apartmentStyle] : []),
+      ...intakeFeatures,
+      ...stated([d.tenure, d.leaseYearsRemaining, d.serviceCharge, d.serviceChargePeriod]),
     ],
     amenities: [...d.amenities].sort(),
     location: view.location.point,
@@ -501,9 +660,14 @@ export type ContactTextField = (typeof CONTACT_TEXT_FIELDS)[number];
 
 /** Contact details found in a listing's text: per field, the kinds and positions (never the text). */
 export function contactFindings(texts: Record<ContactTextField, string | null>): Record<string, string> {
+  return textContactFindings(texts);
+}
+
+/** The same check over any named text fields (the intake's fit-out text too). */
+export function textContactFindings(texts: Record<string, string | null>): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const f of CONTACT_TEXT_FIELDS) {
-    const found = detectContacts(texts[f] ?? "");
+  for (const [f, text] of Object.entries(texts)) {
+    const found = detectContacts(text ?? "");
     if (found.length) out[f] = found.map((m) => `${m.kind}@${m.start}-${m.end}`).join(",");
   }
   return out;
@@ -521,7 +685,7 @@ export async function listDrafts(db: Knex, user: Lister) {
       "p.title_ar",
       "p.title_en",
       "p.updated_at",
-      db.raw("(SELECT i.thumbnail_url FROM property_images i WHERE i.property_id = p.id ORDER BY i.order_index LIMIT 1) AS thumbnail_url"),
+      db.raw("(SELECT i.thumbnail_url FROM property_images i WHERE i.property_id = p.id AND i.kind = 'photo' ORDER BY i.order_index LIMIT 1) AS thumbnail_url"),
     );
   return rows.map((r: { id: number; property_type: PropertyType; listing_type: ListingType; title_ar: string | null; title_en: string | null; updated_at: Date; thumbnail_url: string | null }) => ({
     id: r.id,
@@ -552,12 +716,38 @@ export async function saveStep(deps: SubmissionDeps, user: Lister, id: number, i
       case "details":
         await saveDetails(trx, row, input.data, fieldErrors);
         break;
+      case "intake":
+        // While the flag is off the step does not exist (SPEC §32: endpoints act as if absent).
+        if (!(deps.intakeEnabled ?? listingIntakeEnabled())) throw new SubmissionError("invalid_input");
+        await saveIntake(trx, row, input.data, fieldErrors);
+        break;
+      case "assistant":
+        // While the assistant is off the step does not exist (SPEC §32).
+        if ((deps.assistant?.config === undefined ? listingAssistantConfig() : deps.assistant.config) === null) throw new SubmissionError("invalid_input");
+        await saveAssistantMarks(trx, row, input.data.filled);
+        break;
       case "review":
         if (input.data.offersVisibility) await trx("properties").where({ id }).update({ offers_visibility: input.data.offersVisibility });
         break;
     }
+    // A returned listing's edit re-checks its risk flags (SPEC §31.1; drafts are checked on submit).
+    if (row.status !== "draft") await refreshListingRisk(trx, id, { neighbours: true });
   });
   return { draft: await getDraft(deps.db, user, id), fieldErrors };
+}
+
+/**
+ * The fields the lister confirmed from the listing assistant (SPEC §37.3), with the values confirmed: replaces
+ * the stored map. Keys outside the assistant's catalog or not used by the listing's type are dropped. Only marks;
+ * the values themselves are saved by the details and intake steps, with their checks.
+ */
+async function saveAssistantMarks(trx: Knex, row: DraftRow, filled: Record<string, string | number | boolean>): Promise<void> {
+  const kept: Record<string, string | number | boolean> = {};
+  for (const [key, value] of Object.entries(filled)) {
+    const field = assistantFieldSchema.safeParse(key);
+    if (field.success && assistantFieldApplies(field.data, row.property_type, row.listing_type)) kept[field.data] = value;
+  }
+  await trx("properties").where({ id: row.id }).update({ assistant_filled: JSON.stringify(kept) });
 }
 
 /** Columns of the detail fields, cleared when the type no longer has them (SPEC §4.1). */
@@ -583,7 +773,12 @@ export function clearedForType(type: PropertyType): Record<string, unknown> {
   }
   if (type !== "land") out.land_zoning = null;
   if (type !== "apartment") out.apartment_style = null;
-  if (!typeConfig(type).ownPlot) out.land_area_sqm = null;
+  if (!typeConfig(type).ownPlot) Object.assign(out, { land_area_sqm: null, land_area_basis: null });
+  // Intake facts (SPEC §7): bare land has no construction status (its fit-out is removed in `saveType`).
+  if (!hasBuilding(type)) Object.assign(out, { construction_status: null, expected_delivery_date: null });
+  // Tenure and service charge (SPEC §4.1, 7g).
+  if (!hasTenure(type)) Object.assign(out, { tenure: null, lease_years_remaining: null });
+  if (!hasServiceCharge(type)) Object.assign(out, { service_charge: null, service_charge_period: null });
   return out;
 }
 
@@ -598,13 +793,16 @@ async function saveType(trx: Knex, row: DraftRow, data: TypeStep) {
     });
   // A unit retyped to a non-unit type leaves its building (and the reverse joins one), SPEC §4.3.
   if (data.propertyType !== row.property_type) await syncLocationGroup(trx, row.id);
+  // Intake blocks the new type or listing type cannot have: fit-out on land, a payment plan off a sale.
+  if (!hasBuilding(data.propertyType)) await trx("listing_finishes").where({ property_id: row.id }).delete();
+  if (!hasPaymentPlan(data.listingType)) await trx("listing_payment_plans").where({ property_id: row.id }).delete();
 }
 
 async function saveLocation(trx: Knex, row: DraftRow, data: LocationStep, errors: FieldErrors) {
   const update: Record<string, unknown> = {};
 
   if (data.point === null) {
-    Object.assign(update, { point: null, display_point: null, admin_area_id: null, needs_location_review: false });
+    Object.assign(update, { point: null, display_point: null, admin_area_id: null });
   } else if (data.point) {
     const point = data.point;
     const old = row.px !== null && row.py !== null ? { lng: round6(row.px), lat: round6(row.py) } : null;
@@ -620,7 +818,6 @@ async function saveLocation(trx: Knex, row: DraftRow, data: LocationStep, errors
         const display = offsetPointSql(pointSql);
         Object.assign(update, {
           admin_area_id: match.areaId,
-          needs_location_review: match.needsLocationReview,
           location_precision: "approximate",
           point: trx.raw("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", [point.lng, point.lat]),
           display_point: trx.raw(display.sql, [point.lng, point.lat, ...display.bindings]),
@@ -720,7 +917,11 @@ async function saveDetails(trx: Knex, row: DraftRow, data: DetailsStep, errors: 
     ["furnished", "furnished"],
   ];
   for (const [key, column] of map) if (applies(key)) update[column] = data[key];
+  // An area's basis (SPEC §7 intake) tags that value: it goes when the value goes.
+  if (applies("areaSqm") && data.areaSqm === null) update.area_basis = null;
+  if (applies("landAreaSqm") && data.landAreaSqm === null) update.land_area_basis = null;
   if (applies("amenities")) update.amenities = [...new Set(data.amenities)];
+  await saveTenureAndCharge(trx, row, data, errors, update, country?.currencyDecimals ?? null);
   const text: Array<[keyof DetailsStep, string]> = [
     ["titleAr", "title_ar"],
     ["titleEn", "title_en"],
@@ -734,15 +935,173 @@ async function saveDetails(trx: Knex, row: DraftRow, data: DetailsStep, errors: 
   if (Object.keys(update).length) await trx("properties").where({ id: row.id }).update(update);
 }
 
+/**
+ * Tenure and service charge (SPEC §4.1, 7g), all optional. The tenure must be one the country offers
+ * (`countries.tenure_options`); lease years go with leasehold / usufruct only and are cleared otherwise. The
+ * service charge is in the country's currency with its decimals, and it needs its period (both cleared together).
+ */
+async function saveTenureAndCharge(trx: Knex, row: DraftRow, data: DetailsStep, errors: FieldErrors, update: Record<string, unknown>, decimals: number | null): Promise<void> {
+  const ok = (key: keyof DetailsStep) => data[key] !== undefined && !errors[key];
+  if (ok("tenure")) {
+    const offered = data.tenure === null ? [] : await getTenureOptions(trx, row.country_code);
+    if (data.tenure !== null && !offered.includes(data.tenure!)) errors.tenure = "not_offered";
+    else update.tenure = data.tenure;
+  }
+  const tenure = (update.tenure !== undefined ? update.tenure : row.tenure) as TenureKind | null;
+  const isLease = tenure !== null && (LEASE_TENURES as readonly string[]).includes(tenure);
+  if (!isLease) {
+    if (row.lease_years_remaining !== null || update.tenure !== undefined) update.lease_years_remaining = null;
+    if (data.leaseYearsRemaining != null) errors.leaseYearsRemaining = "not_applicable";
+  } else if (ok("leaseYearsRemaining")) update.lease_years_remaining = data.leaseYearsRemaining;
+
+  if (data.serviceCharge === undefined && data.serviceChargePeriod === undefined) return;
+  if (ok("serviceCharge") && data.serviceCharge !== null && decimals !== null && !hasAtMostDecimals(data.serviceCharge!, decimals)) errors.serviceCharge = "decimals";
+  if (errors.serviceCharge || errors.serviceChargePeriod) return;
+  const charge = data.serviceCharge !== undefined ? data.serviceCharge : row.service_charge === null ? null : Number(row.service_charge);
+  const period = data.serviceChargePeriod !== undefined ? data.serviceChargePeriod : row.service_charge_period;
+  if (charge === null) Object.assign(update, { service_charge: null, service_charge_period: null });
+  else if (!period) errors.serviceChargePeriod = "required";
+  else Object.assign(update, { service_charge: charge, service_charge_period: period });
+}
+
+/**
+ * Saves intake facts (SPEC §7, phase 1). Like the other steps, a refused field is reported and left unchanged and
+ * the rest is saved. Facts the listing cannot have are refused (`not_applicable`); dependent values are cleared
+ * with what they depend on (a full ownership drops the share; a ready building drops the delivery date).
+ */
+export async function saveIntake(trx: Knex, row: DraftRow, data: IntakeStepInput, errors: FieldErrors): Promise<void> {
+  const update: Record<string, unknown> = {};
+  const type = row.property_type;
+
+  // Ownership: the share details exist only on a shared listing, and the fraction's parts go together.
+  const status = data.ownershipStatus !== undefined ? data.ownershipStatus : row.ownership_status;
+  if (data.ownershipStatus !== undefined) update.ownership_status = data.ownershipStatus;
+  if (status !== "shared") {
+    if (data.sharedFractionNumerator != null || data.sharedFractionDenominator != null || data.sharedCoOwnersCount != null) errors.sharedFraction = "not_applicable";
+    Object.assign(update, { shared_fraction_numerator: null, shared_fraction_denominator: null, shared_co_owners_count: null });
+  } else {
+    if (data.sharedFractionNumerator !== undefined || data.sharedFractionDenominator !== undefined) {
+      const n = data.sharedFractionNumerator !== undefined ? data.sharedFractionNumerator : row.shared_fraction_numerator;
+      const d = data.sharedFractionDenominator !== undefined ? data.sharedFractionDenominator : row.shared_fraction_denominator;
+      if (n === null && d === null) Object.assign(update, { shared_fraction_numerator: null, shared_fraction_denominator: null });
+      else if (n !== null && d !== null && n < d) Object.assign(update, { shared_fraction_numerator: n, shared_fraction_denominator: d });
+      // One part alone is kept client-side until the other is typed; an improper fraction is refused.
+      else errors.sharedFraction = n !== null && d !== null ? "fraction" : "required";
+    }
+    if (data.sharedCoOwnersCount !== undefined) update.shared_co_owners_count = data.sharedCoOwnersCount;
+  }
+
+  // Each area's basis: only for an area the listing has.
+  if (data.areaBasis !== undefined) update.area_basis = data.areaBasis;
+  if (data.landAreaBasis !== undefined) {
+    if (data.landAreaBasis !== null && !hasLandArea(type)) errors.landAreaBasis = "not_applicable";
+    else update.land_area_basis = data.landAreaBasis;
+  }
+
+  // Construction: not for bare land; the delivery date only while under construction.
+  if (data.constructionStatus !== undefined || data.expectedDeliveryDate !== undefined) {
+    if (!hasBuilding(type)) {
+      if (data.constructionStatus != null) errors.constructionStatus = "not_applicable";
+      if (data.expectedDeliveryDate != null) errors.expectedDeliveryDate = "not_applicable";
+    } else {
+      const construction = data.constructionStatus !== undefined ? data.constructionStatus : row.construction_status;
+      if (data.constructionStatus !== undefined) update.construction_status = data.constructionStatus;
+      if (construction !== "under_construction") {
+        if (data.expectedDeliveryDate != null) errors.expectedDeliveryDate = "not_applicable";
+        update.expected_delivery_date = null;
+      } else if (data.expectedDeliveryDate !== undefined) {
+        update.expected_delivery_date = data.expectedDeliveryDate;
+      }
+    }
+  }
+
+  // Price state: `reduced` needs an earlier, higher asking price in the listing's own price history (SPEC §28.2).
+  if (data.priceState !== undefined) {
+    if (data.priceState === "reduced") {
+      const history = (await trx("price_history").where({ property_id: row.id }).max({ m: "price" }).first()) as { m: string | null } | undefined;
+      if (!canMarkReduced(num(row.price), num(history?.m ?? null))) errors.priceState = "reduced_needs_history";
+      else update.price_state = "reduced";
+    } else {
+      update.price_state = data.priceState;
+    }
+  }
+  if (data.registrationFeeExempt !== undefined) update.registration_fee_exempt = data.registrationFeeExempt;
+  if (data.listerType !== undefined) update.lister_type = data.listerType;
+
+  // Payment plan (sale only), money in the listing's own currency and decimals (CLAUDE.md rule 5).
+  if (data.paymentPlan === null) {
+    await trx("listing_payment_plans").where({ property_id: row.id }).delete();
+  } else if (data.paymentPlan) {
+    if (!hasPaymentPlan(row.listing_type)) {
+      errors.paymentPlan = "not_applicable";
+    } else {
+      const country = await getCountrySubmissionInfo(trx, row.country_code);
+      const plan = data.paymentPlan;
+      const set: Record<string, unknown> = {};
+      for (const [key, column] of [
+        ["downPayment", "down_payment"],
+        ["monthlyInstallment", "monthly_installment"],
+      ] as const) {
+        const v = plan[key];
+        if (v === undefined) continue;
+        if (v !== null && country && !hasAtMostDecimals(v, country.currencyDecimals)) errors[`paymentPlan.${key}`] = "decimals";
+        else set[column] = v;
+      }
+      if (plan.installmentMonths !== undefined) set.installment_months = plan.installmentMonths;
+      if (plan.deliveryLinkedBalancePct !== undefined) set.delivery_linked_balance_pct = plan.deliveryLinkedBalancePct;
+      await trx("listing_payment_plans")
+        .insert({ property_id: row.id, ...set })
+        .onConflict("property_id")
+        .merge({ ...set, updated_at: trx.fn.now() });
+    }
+  }
+
+  // Fit-out (not for bare land). Furnishing is `properties.furnished`, saved by the details step.
+  if (data.finishes === null) {
+    await trx("listing_finishes").where({ property_id: row.id }).delete();
+  } else if (data.finishes) {
+    if (!hasBuilding(type)) {
+      errors.finishes = "not_applicable";
+    } else {
+      const f = data.finishes;
+      const text = (v: string | null | undefined) => (v === undefined ? undefined : v?.trim() ? v.trim() : null);
+      const set = Object.fromEntries(
+        Object.entries({
+          fixture_brand: text(f.fixtureBrand),
+          mixer_origin: f.mixerOrigin,
+          security_door_type: f.securityDoorType,
+          furniture_brand: text(f.furnitureBrand),
+          furniture_has_warranty: f.furnitureHasWarranty,
+          home_systems_quality_index: f.homeSystemsQualityIndex,
+          finishes_notes: text(f.finishesNotes),
+        }).filter(([, v]) => v !== undefined),
+      );
+      await trx("listing_finishes")
+        .insert({ property_id: row.id, ...set })
+        .onConflict("property_id")
+        .merge({ ...set, updated_at: trx.fn.now() });
+    }
+  }
+
+  // Always touch the listing, so its version (`updated_at`) moves with its intake blocks too.
+  await trx("properties").where({ id: row.id }).update({ ...update, updated_at: trx.fn.now() });
+}
+
 // ── Photos ──────────────────────────────────────────────────────────────────
 
-/** Processes and stores one photo for a draft (≤ 20 per listing). */
-export async function addImage(deps: SubmissionDeps, user: Lister, id: number, file: Buffer): Promise<DraftView["images"][number]> {
+/**
+ * Processes and stores one photo (≤ 20 per listing) or floor plan (≤ 3, SPEC §4.4) for a draft. Floor plans are an
+ * optional part of the listing-intake wizard: with its flag off the kind is refused as if it did not exist.
+ */
+export async function addImage(deps: SubmissionDeps, user: Lister, id: number, file: Buffer, kind: ImageKind = "photo"): Promise<DraftView["images"][number]> {
   assertLister(user);
+  if (kind === "floor_plan" && !(deps.intakeEnabled ?? listingIntakeEnabled())) throw new SubmissionError("invalid_input");
+  const max = kind === "photo" ? MAX_PHOTOS : MAX_FLOOR_PLANS;
+  const tooMany = () => new SubmissionError(kind === "photo" ? "too_many_photos" : "too_many_floor_plans");
   // Cheap checks first, so a refused upload costs no image processing.
   await ownedDraft(deps.db, user, id);
-  const existing = await deps.db("property_images").where({ property_id: id }).count({ n: "*" }).first();
-  if (Number(existing?.n ?? 0) >= MAX_PHOTOS) throw new SubmissionError("too_many_photos");
+  const existing = await deps.db("property_images").where({ property_id: id, kind }).count({ n: "*" }).first();
+  if (Number(existing?.n ?? 0) >= max) throw tooMany();
 
   const image = await processImage(file);
   const base = `listings/${id}/${randomUUID()}`;
@@ -752,11 +1111,11 @@ export async function addImage(deps: SubmissionDeps, user: Lister, id: number, f
     thumbUrl = await deps.storage.put(`${base}-thumb.webp`, image.thumb.data, "image/webp");
     return await deps.db.transaction(async (trx) => {
       await ownedDraft(trx, user, id, true); // serializes uploads for this listing
-      const r = await trx("property_images").where({ property_id: id }).count({ n: "*" }).max({ m: "order_index" }).first();
-      if (Number(r?.n ?? 0) >= MAX_PHOTOS) throw new SubmissionError("too_many_photos");
+      const r = await trx("property_images").where({ property_id: id, kind }).count({ n: "*" }).max({ m: "order_index" }).first();
+      if (Number(r?.n ?? 0) >= max) throw tooMany();
       const order = r?.m === null || r?.m === undefined ? 0 : Number(r.m) + 1;
       const [row] = await trx("property_images")
-        .insert({ property_id: id, url, thumbnail_url: thumbUrl, width: image.full.width, height: image.full.height, order_index: order })
+        .insert({ property_id: id, kind, url, thumbnail_url: thumbUrl, width: image.full.width, height: image.full.height, order_index: order })
         .returning(["id"]);
       await trx("properties").where({ id }).update({ updated_at: trx.fn.now() });
       return { id: row.id as number, url, thumbnailUrl: thumbUrl!, width: image.full.width, height: image.full.height };
@@ -773,12 +1132,9 @@ export async function deleteImage(deps: SubmissionDeps, user: Lister, id: number
   assertLister(user);
   const removed = await deps.db.transaction(async (trx) => {
     await ownedDraft(trx, user, id, true);
-    const img = await trx("property_images").where({ id: imageId, property_id: id }).first("url", "thumbnail_url");
+    const img = await removeImage(trx, id, imageId);
     if (!img) throw new SubmissionError("not_found");
-    await trx("property_images").where({ id: imageId }).delete();
-    const rest = await trx("property_images").where({ property_id: id }).orderBy("order_index").pluck("id");
-    await renumber(trx, rest as number[]);
-    return img as { url: string; thumbnail_url: string };
+    return img;
   });
   await deps.storage.deleteUrl(removed.url);
   await deps.storage.deleteUrl(removed.thumbnail_url);
@@ -789,10 +1145,7 @@ export async function reorderImages(deps: SubmissionDeps, user: Lister, id: numb
   assertLister(user);
   await deps.db.transaction(async (trx) => {
     await ownedDraft(trx, user, id, true);
-    const current = (await trx("property_images").where({ property_id: id }).pluck("id")) as number[];
-    const same = ids.length === current.length && new Set(ids).size === ids.length && ids.every((i) => current.includes(i));
-    if (!same) throw new SubmissionError("invalid_order");
-    await renumber(trx, ids);
+    if (!(await setImageOrder(trx, id, ids))) throw new SubmissionError("invalid_order");
   });
 }
 
@@ -970,6 +1323,8 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
         owner_phone_encrypted: phone.encrypted,
         owner_phone_hash: phone.hash,
         commission_payer_type: payer,
+        // Who is listing (operational only, SPEC §7): the lister's choice, else from their role.
+        lister_type: row.lister_type ?? defaultListerType(user.role),
         ...(newTerms ? { commission_terms_version: input.termsVersion, commission_terms_accepted_at: now, commission_rate: listingCommissionRate(info) } : {}),
         slug: slugFor(row.property_type, row.listing_type, areaSlug),
       });
@@ -983,8 +1338,14 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
       if (error instanceof DomainEventRejected && (error.code === "supervisor_unavailable" || error.code === "supervisor_change_used")) throw new SubmissionError(error.code);
       throw error;
     }
+    // Staff-only risk flags (SPEC §31): checked on every submit, the listings sharing its parcel too.
+    await refreshListingRisk(trx, id, { neighbours: true, today: todayIn(undefined, now) });
     // Contact details in the text are flagged to the supervisor and audited: kinds and positions only (SPEC §8.1).
-    const findings = contactFindings({ title_ar: row.title_ar, title_en: row.title_en, description_ar: row.description_ar, description_en: row.description_en });
+    const fitOut = (await trx("listing_finishes").where({ property_id: id }).first(...INTAKE_TEXT_FIELDS)) as Record<(typeof INTAKE_TEXT_FIELDS)[number], string | null> | undefined;
+    const findings = {
+      ...contactFindings({ title_ar: row.title_ar, title_en: row.title_en, description_ar: row.description_ar, description_en: row.description_en }),
+      ...(fitOut ? textContactFindings(fitOut) : {}),
+    };
     if (Object.keys(findings).length) {
       await recordAudit(trx, { actorUserId: user.id, action: "contact_details_detected", entityType: "listing", entityId: id, after: findings });
     }

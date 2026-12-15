@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getT } from "~/kernel/i18n";
+import { PIN_TEXT_MAX_WIDTH, SHAPE } from "~/kernel/map";
 import { buildingCount, buildingNoun, buildingPinLabel, buildingStyle, floorLabel } from "./buildingLabel";
 
 /** Building labels (SPEC §4.3, §5.4): nouns by unit type, Arabic plural forms by Intl.PluralRules("ar"). */
@@ -30,6 +31,25 @@ describe("building labels", () => {
   it("the pin style follows a shared listing type, else neutral", () => {
     expect(buildingStyle(["rent"])).toBe("rent");
     expect(buildingStyle(["rent", "sale"])).toBe("neutral");
+  });
+
+  it("a mixed building's pin has its own shape, never rent's box (SPEC §5.2: shape carries the meaning)", () => {
+    // `listing_types` as /map/points returns it for the seeded Abdoun building (sale, rent, sale units).
+    const mixed = buildingStyle(["rent", "sale"]);
+    expect(SHAPE[mixed]).not.toBe(SHAPE.rent);
+    // Every style is told apart by shape alone.
+    expect(new Set(Object.values(SHAPE)).size).toBe(Object.keys(SHAPE).length);
+  });
+
+  it("the longest building labels fit on one pin line, so the pin and its glyph never grow taller", () => {
+    const longest = [ar, en].flatMap((t) =>
+      (["apartments", "offices", "units"] as const).map((noun) =>
+        buildingPinLabel(t, 99, noun === "apartments" ? ["apartment"] : noun === "offices" ? ["office"] : ["office", "shop"], 1_250_000, "monthly"),
+      ),
+    );
+    // A bold Latin or Arabic character is at most about 0.75 em wide.
+    for (const label of longest) expect(label.length * 0.75).toBeLessThan(PIN_TEXT_MAX_WIDTH);
+    expect(PIN_TEXT_MAX_WIDTH).toBeGreaterThan(10); // MapLibre's default (10 em) wrapped "2 offices · from 600/yr".
   });
 
   it("floors: الأرضي for 0, the number otherwise, nothing when unknown", () => {

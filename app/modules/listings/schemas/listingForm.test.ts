@@ -9,6 +9,7 @@ import {
   typeStepSchema,
   type DraftView,
 } from "./listingForm";
+import { EMPTY_INTAKE } from "./intake";
 
 const draft = (over: Partial<DraftView> = {}): DraftView => ({
   id: 1,
@@ -17,7 +18,7 @@ const draft = (over: Partial<DraftView> = {}): DraftView => ({
   propertyType: "apartment",
   listingType: "sale",
   rentPeriod: null,
-  location: { point: { lng: 35.88, lat: 31.95 }, displayPoint: { lng: 35.881, lat: 31.951 }, areaPath: [], needsReview: false },
+  location: { point: { lng: 35.88, lat: 31.95 }, displayPoint: { lng: 35.881, lat: 31.951 }, areaPath: [] },
   address: {},
   identifiers: {},
   identifiersNeedingDls: [],
@@ -38,13 +39,20 @@ const draft = (over: Partial<DraftView> = {}): DraftView => ({
     elevator: false,
     furnished: null,
     amenities: [],
+    tenure: null,
+    leaseYearsRemaining: null,
+    serviceCharge: null,
+    serviceChargePeriod: null,
     titleAr: "شقة",
     titleEn: null,
     descriptionAr: null,
     descriptionEn: null,
   },
+  intake: EMPTY_INTAKE,
+  assistantFilled: {},
   offersVisibility: "amounts_only",
   images: [{ id: 1, url: "/u/a.webp", thumbnailUrl: "/u/a-thumb.webp", width: 10, height: 10 }],
+  floorPlans: [],
   slug: null,
   updatedAt: "2026-11-28T00:00:00.000Z",
   ...over,
@@ -107,7 +115,7 @@ describe("missingForSubmit", () => {
 
   it("lists the pin, price, title and photos", () => {
     const d = draft({
-      location: { point: null, displayPoint: null, areaPath: [], needsReview: false },
+      location: { point: null, displayPoint: null, areaPath: [] },
       details: { ...draft().details, price: null, titleAr: " ", titleEn: null },
       images: [],
     });

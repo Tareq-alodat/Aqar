@@ -7,6 +7,7 @@ import { buildingKey, getIdentifierScheme, type IdentifierScheme } from "./ident
 import type { Actor } from "../../../kernel";
 import { whereListingInScope } from "./listingScope";
 import { staffBlock } from "../../moderation";
+import { refreshListingRisk } from "./riskChecks";
 
 /**
  * Property identifiers in review (SPEC §2.4, §9, milestone 7d): duplicate and same-building warnings,
@@ -64,6 +65,8 @@ export async function recordDlsCheck(
       checked_by: actor.id,
     });
     await trx("property_identifiers").where({ id: identifierId }).update({ verified_by: actor.id, verified_at: trx.fn.now() });
+    // The DLS checks and the price against the administrative value are risk flags (SPEC §31.2).
+    await refreshListingRisk(trx, propertyId);
     await recordAudit(trx, {
       actorUserId: actor.id,
       action: "identifier_verified",
@@ -152,8 +155,23 @@ export interface IdentifierReview {
   } | null;
 }
 
-/** Identifiers of one listing for its review screen (scope already checked by the caller). */
-export async function identifierReview(db: Knex, actor: Actor, propertyId: number): Promise<IdentifierReview[]> {
+/** One identifier's facts, before the actor's scope is applied: every other listing (not a draft) with the same value or the same building. */
+export interface IdentifierFacts extends Omit<IdentifierReview, "duplicates" | "duplicatesElsewhere" | "sameBuilding" | "sameBuildingElsewhere" | "dls"> {
+  duplicateIds: number[];
+  sameBuildingIds: number[];
+  others: IdentifierMatchView[];
+  dls: (NonNullable<IdentifierReview["dls"]> & { checkId: number }) | null;
+  /** The country's DLS tolerances (SPEC §2.4). */
+  areaTolerancePct: number;
+  pinDistanceM: number;
+}
+
+/**
+ * Identifiers of one listing with their matches and their latest DLS check, for every caller: the review screen
+ * (`identifierReview`, which splits the matches by the actor's scope) and the risk re-check (SPEC §31.2). No scope
+ * here: the caller has checked access, and the matches are never shown from this.
+ */
+export async function identifierFacts(db: Knex | Knex.Transaction, propertyId: number): Promise<IdentifierFacts[]> {
   const listing = await db("properties as p")
     .join("countries as c", "c.code", "p.country_code")
     .where("p.id", propertyId)
@@ -168,15 +186,14 @@ export async function identifierReview(db: Knex, actor: Actor, propertyId: numbe
     needs_dls_numbers: boolean;
     verified_at: Date | null;
   }>;
-  const out: IdentifierReview[] = [];
+  const out: IdentifierFacts[] = [];
   for (const r of rows) {
     const scheme: IdentifierScheme | null = await getIdentifierScheme(db, r.scheme);
-    const duplicates: IdentifierMatchView[] = [];
-    const sameBuilding: IdentifierMatchView[] = [];
-    let duplicatesElsewhere = 0;
-    let sameBuildingElsewhere = 0;
+    const duplicateIds: number[] = [];
+    const sameBuildingIds: number[] = [];
+    let others: Array<{ id: number; status: ListingStatus; value_normalized: string }> = [];
     if (scheme && !r.needs_dls_numbers) {
-      const others = (await db("property_identifiers as j")
+      others = (await db("property_identifiers as j")
         .join("properties as q", "q.id", "j.property_id")
         .where({ "j.country_code": listing.country_code, "j.scheme": r.scheme, "j.needs_dls_numbers": false })
         .whereNot("j.property_id", propertyId)
@@ -188,15 +205,7 @@ export async function identifierReview(db: Knex, actor: Actor, propertyId: numbe
         })
         .orderBy("j.property_id")
         .select("j.property_id as id", "q.status", "j.value_normalized")) as Array<{ id: number; status: ListingStatus; value_normalized: string }>;
-      const inScope = new Set<number>(
-        others.length ? await whereListingInScope(db("properties as p").whereIn("p.id", others.map((o) => o.id)), actor).pluck("p.id") : [],
-      );
-      for (const o of others) {
-        const dup = o.value_normalized === r.value_normalized;
-        if (inScope.has(o.id)) (dup ? duplicates : sameBuilding).push({ id: o.id, status: o.status });
-        else if (dup) duplicatesElsewhere++;
-        else sameBuildingElsewhere++;
-      }
+      for (const o of others) (o.value_normalized === r.value_normalized ? duplicateIds : sameBuildingIds).push(o.id);
     }
     const check = r.needs_dls_numbers
       ? null
@@ -208,6 +217,7 @@ export async function identifierReview(db: Knex, actor: Actor, propertyId: numbe
             { column: "c.id", order: "desc" },
           ])
           .first(
+            "c.id",
             "c.admin_price_per_sqm",
             "c.currency",
             "c.dls_area_sqm",
@@ -218,13 +228,14 @@ export async function identifierReview(db: Knex, actor: Actor, propertyId: numbe
             db.raw("ST_Y(c.dls_point::geometry) AS lat"),
             db.raw("(SELECT ST_Distance(p.point, c.dls_point) FROM properties p WHERE p.id = c.property_id AND p.point IS NOT NULL) AS distance_m"),
           );
-    let dls: IdentifierReview["dls"] = null;
+    let dls: IdentifierFacts["dls"] = null;
     if (check) {
       const dlsArea = Number(check.dls_area_sqm);
       const listingArea = comparableArea(listing.property_type, num(listing.area_sqm), num(listing.land_area_sqm));
       const diffPct = listingArea === null ? null : (Math.abs(listingArea - dlsArea) / dlsArea) * 100;
       const distance = check.distance_m === null ? null : Number(check.distance_m);
       dls = {
+        checkId: Number(check.id),
         adminPricePerSqm: Number(check.admin_price_per_sqm),
         currency: String(check.currency).trim(),
         dlsAreaSqm: dlsArea,
@@ -244,14 +255,43 @@ export async function identifierReview(db: Knex, actor: Actor, propertyId: numbe
       key: r.value_normalized,
       needsDlsNumbers: r.needs_dls_numbers,
       verified: r.verified_at !== null,
-      duplicates,
-      duplicatesElsewhere,
-      sameBuilding,
-      sameBuildingElsewhere,
+      duplicateIds,
+      sameBuildingIds,
+      others: others.map((o) => ({ id: o.id, status: o.status })),
       dls,
+      areaTolerancePct: Number(listing.dls_area_tolerance_pct),
+      pinDistanceM: Number(listing.dls_pin_distance_m),
     });
   }
   return out;
+}
+
+/** Identifiers of one listing for its review screen (scope already checked by the caller): matches split by the actor's scope. */
+export async function identifierReview(db: Knex, actor: Actor, propertyId: number): Promise<IdentifierReview[]> {
+  const facts = await identifierFacts(db, propertyId);
+  const all = [...new Set(facts.flatMap((f) => f.others.map((o) => o.id)))];
+  const inScope = new Set<number>(all.length ? await whereListingInScope(db("properties as p").whereIn("p.id", all), actor).pluck("p.id") : []);
+  return facts.map((f) => {
+    const status = new Map(f.others.map((o) => [o.id, o.status]));
+    const split = (ids: number[]) => ({ seen: ids.filter((id) => inScope.has(id)).map((id) => ({ id, status: status.get(id)! })), elsewhere: ids.filter((id) => !inScope.has(id)).length });
+    const dup = split(f.duplicateIds);
+    const bld = split(f.sameBuildingIds);
+    const { checkId: _checkId, ...dls } = f.dls ?? { checkId: 0 };
+    return {
+      id: f.id,
+      scheme: f.scheme,
+      value: f.value,
+      parts: f.parts,
+      key: f.key,
+      needsDlsNumbers: f.needsDlsNumbers,
+      verified: f.verified,
+      duplicates: dup.seen,
+      duplicatesElsewhere: dup.elsewhere,
+      sameBuilding: bld.seen,
+      sameBuildingElsewhere: bld.elsewhere,
+      dls: f.dls ? (dls as NonNullable<IdentifierReview["dls"]>) : null,
+    };
+  });
 }
 
 const num = (v: string | number | null) => (v === null ? null : Number(v));

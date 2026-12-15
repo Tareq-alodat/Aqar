@@ -10,6 +10,7 @@ import {
   ScopePicker,
   SupervisorProfileFields,
   TextAreaField,
+  TextField,
   type ProfileValues,
 } from "~/kernel";
 import { AvailabilityBadge, LeavePanel, todayInJordan, WorkloadText, type LeaveResult } from "~/modules/moderation/components/availability";
@@ -234,13 +235,11 @@ export default function SupervisorPage() {
           {capacity?.ok && <Notice tone="success">{t("backoffice.form.saved")}</Notice>}
           {capacity && !capacity.ok && <Notice tone="error">{backofficeErrorText(t, capacity.error)}</Notice>}
           <p className="text-sm text-muted">{t("availability.capacity.hint")}</p>
-          <div className="flex flex-col gap-1.5 sm:max-w-48">
-            <label htmlFor="capacity-max" className="text-sm font-medium">
-              {t("availability.capacity.label")}
-            </label>
-            <input
+          <div className="sm:max-w-48">
+            <TextField
+              compact
               key={s.availability.maxOpenListings}
-              id="capacity-max"
+              label={t("availability.capacity.label")}
               name="maxOpenListings"
               type="number"
               inputMode="numeric"
@@ -248,7 +247,6 @@ export default function SupervisorPage() {
               max={100000}
               required
               defaultValue={s.availability.maxOpenListings}
-              className="rounded-lg border border-input-border bg-background px-3 py-2 text-foreground"
             />
           </div>
           <PrimaryButton busy={busyIntent === "capacity"}>{t("backoffice.form.save")}</PrimaryButton>

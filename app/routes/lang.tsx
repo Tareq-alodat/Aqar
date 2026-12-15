@@ -20,7 +20,7 @@ export function loader({ params, request, context }: Route.LoaderArgs) {
 export default function LangLayout() {
   // Every page, the map page included (a scrolling discovery page since the warm redesign), has the footer.
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-[calc(100dvh-var(--aqar-banner-h,0rem))] flex-col">
       <Header />
       <main className="flex flex-1 flex-col">
         <Outlet />

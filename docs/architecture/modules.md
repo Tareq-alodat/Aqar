@@ -68,7 +68,7 @@ Areas, boundaries, address fields, the pin → area lookup; nearby places later.
 Taxonomy, the submit wizard, the listing page, images, identifiers and the DLS parcel, views, the public contact.
 
 - **Today (moved, M-arch 5a):** `server/modules/listings/` — `services/` (`listingService`, `submissionService`, `identifierService`, `dlsService`, `viewService`, `contactService`, `buildingService`), `api/listing.ts` and `api/myListings.ts` and their tests; entry `server/modules/listings/index.ts` (`export *` of the routers and services). `app/modules/listings/` — `routes/` (`listing`, `listing-new`, `listing-edit`, mounted by `app/routes.ts`), `components/form/*` and `components/listing/*`, the isomorphic files (`propertyTypes`, `contactDetails`, `listingUrl`, `schemas/listingForm`, `schemas/address`), the loader helpers (`listing.server`, `submission.server`); entries `index.ts` (UI), `shared.ts` (isomorphic; `contactDetails.fixtures.ts` is test data and is not exported) and `index.server.ts`. 50 files with the deals skeleton.
-- **Tables:** `properties`, `property_images`, `property_identifiers`, `property_identifier_dls_checks`, `price_history`, `property_views`, `saved_properties`, `contact_numbers`, `location_groups` (buildings, SPEC §4.3; `buildingService.ts`).
+- **Tables:** `properties`, `property_images`, `property_identifiers`, `property_identifier_dls_checks`, `price_history`, `property_views`, `saved_properties`, `contact_numbers`, `location_groups` (buildings, SPEC §4.3; `buildingService.ts`), `listing_payment_plans` and `listing_finishes` (listing intake, SPEC §7; `submissionService.ts`), `listing_assistant_runs` (listing assistant runs for its limits, SPEC §37.3; `assistantService.ts`).
 - **Later:** 7g (contact-number settings), 8 (My Listings, archive, primary language, machine-translated flags, followed listings), 12b (`finishing`, `view`), 14 (image fingerprints).
 
 ### 1.5 search & map
@@ -100,7 +100,7 @@ Agent and broker registration, review, office licences and reminders, private do
 
 Listing risk flags; the AML/CFT side later.
 
-- **Today:** the checks live in moderation and listings (`needs_location_review`, `needs_type_review`, DLS checks, licence grace).
+- **Today (7e-risk):** `server/modules/risk/` (entry `index.ts`: `syncAutoFlags`, `raiseStaffFlag`, `decideFlag`, `resolveOpenFlags`, `openFlagsOf`, `openFlagsByListing`, `listingFlags`) and `app/modules/risk/` (entries `shared.ts`: types, levels, schemas; `index.ts`: the review screen's flag panel). It imports **only the kernel**: the modules that own the facts compute the conditions and call it in their own transaction — listings (`services/riskChecks.ts`: location, DLS area and pin, duplicate parcel, same building, licence, price below the DLS administrative value; on submit, edit and DLS check) and moderation (approval confirmations, type correction, staff flags after its scope check, the 15-minute job). So the module never joins the listings ↔ moderation cycle.
 - **Tables:** `listing_risk_flags` (7e-risk); later `compliance_flags`, `compliance_cases`, CDD records (11, 11b).
 - **Later:** 7e-risk (the table and the moved checks), 12b (price flags), 14 (image duplicates), 11/11b (CDD, AML flags, cases, compliance officer).
 
@@ -150,10 +150,11 @@ Migrations stay in `server/db/migrations/` (one Knex directory keeps the global 
 | kernel | `countries`, `audit_log`, `status_history`, `notifications`, `refresh_tokens`, `supervisor_scopes`, `feature_flags` |
 | identity | `users` |
 | geo | `admin_areas`, `address_fields`, `country_address_fields` |
-| listings | `properties`, `property_images`, `property_identifiers`, `property_identifier_dls_checks`, `price_history`, `property_views`, `saved_properties`, `contact_numbers`, `location_groups` |
+| listings | `properties`, `property_images`, `property_identifiers`, `property_identifier_dls_checks`, `price_history`, `property_views`, `saved_properties`, `contact_numbers`, `location_groups`, `listing_payment_plans`, `listing_finishes`, `listing_assistant_runs` |
 | moderation & supervisors | `supervisor_profiles`, `supervisor_leaves`, `listing_price_proposals` |
 | organizations & licences | `agent_applications`, `agent_application_documents`, `companies` (→ `organizations`, 7h) |
-| intelligence | `listing_indicator_snapshots` |
+| intelligence | `listing_indicator_snapshots`, `official_sources`, `official_market_stats`, `official_source_files`, `partner_offices`, `market_transaction_batches`, `market_transactions` (+ view `market_transactions_approved`) |
+| risk & compliance | `listing_risk_flags` (7e-risk) |
 
 **Planned owners of the new tables** (SPEC §2.1, §3.1, §19.2, §38): `organization_members`, `organization_invitations` → organizations & licences (7h); `packages`, `package_features`, `subscriptions` → payments (9c); `commission_rules` → deals & commission (10b). Country activation writes only `countries` (kernel) and the kernel's audit and status history; `country_legal_settings` and its history → kernel (7g, with `countries`).
 

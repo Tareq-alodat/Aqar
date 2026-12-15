@@ -73,7 +73,7 @@ export const decisionStatus = (decision: ReviewDecision): Extract<ListingStatus,
 
 /**
  * The columns a decision writes: the new status and the reset rules for the reason and the returned-for-changes
- * fields. Publishing also keeps the first publication date and clears the location-review flag.
+ * fields. Publishing also keeps the first publication date (the location-review risk flag is resolved by the approval, SPEC §31).
  */
 export function reviewDecisionColumns(decision: ReviewDecision, trx: Pick<Knex, "raw">): Record<string, unknown> {
   switch (decision.kind) {
@@ -84,7 +84,6 @@ export function reviewDecisionColumns(decision: ReviewDecision, trx: Pick<Knex, 
         status_reason: null,
         returned_fields: null,
         returned_snapshot: null,
-        needs_location_review: false,
       };
     case "reject":
       return { status: "rejected", status_reason: decision.reason, returned_fields: null, returned_snapshot: null };
@@ -120,11 +119,10 @@ export function typeCorrectionColumns(previousType: PropertyType, next: { proper
     ...(next.propertyType !== previousType ? clearedForType(next.propertyType) : {}),
     property_type: next.propertyType,
     land_zoning: next.landZoning,
-    needs_type_review: false,
   };
 }
 
-/** Sets the corrected property type and land zoning (`landZoning` is already null for other types) and clears the review flag. */
+/** Sets the corrected property type and land zoning (`landZoning` is already null for other types); the caller resolves the type-review flag. */
 export async function setListingType(trx: Knex.Transaction, id: number, previousType: PropertyType, next: { propertyType: PropertyType; landZoning: LandZoning | null }): Promise<void> {
   await trx("properties").where({ id }).update(typeCorrectionColumns(previousType, next));
 }

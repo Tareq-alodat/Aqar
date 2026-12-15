@@ -5,7 +5,7 @@ import { listQuickLoginUsers, stagingCaller } from "../../../server/modules/iden
 /**
  * The seeded accounts for the login page's quick-login panel, or null when it is off (always in production).
  * Development: every account (localhost only). Staging: only on the staging host for an Access-verified
- * tester, and the super_admin only for STAGING_ADMIN_EMAILS.
+ * tester, and the super_admin only for STAGING_ADMIN_EMAILS (with STAGING_REQUIRE_ACCESS=false: every account, for anyone on the host).
  */
 export async function quickLoginUsers(context: AppLoadContext): Promise<QuickLoginUser[] | null> {
   const staging = context.services.quickLoginStaging;

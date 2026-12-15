@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import { bboxAround, bboxContains, pointInRing, type BBox } from "~/kernel/shared";
 import { formatPrice, shortNumber, shortPrice } from "~/kernel";
 import { controlPosition, nameExpression, transformStyle } from "../../../kernel/map";
-import { PIN_STRETCH_X, PIN_TIP_OFFSET_PX } from "../../../kernel/map";
+import { basemapPaint, pinStretchX, PIN_TIP_OFFSET_PX, type BasemapPalette } from "../../../kernel/map";
 import { canReuse, countInView, padBBox, pinsDisagree, pinsToDraw, roundBBox, searchBBoxAfterMove, type PointsCacheEntry } from "./pointsCache";
+import { CLUSTER_MAX_ZOOM, featureKey, LABEL_MAX, LABEL_ZOOM, pickLabelled } from "./pinLabels";
+import { addSeen, parseSeen, SEEN_MAX } from "./seenListings";
 import type { PointFeature } from "./types";
 
 const t = (key: string) => ({ "map.per.monthly": "/mo", "map.per.yearly": "/yr", "listing.types.exchange": "Exchange" })[key] ?? key;
@@ -125,33 +127,62 @@ describe("basemap style", () => {
     expect(next.layers.at(-1)?.id).toBe("aqar-pins");
   });
 
-  it("tints water and green areas when a tint is given (design v2), and only then", () => {
-    const basemap = {
-      version: 8,
-      sources: {},
-      layers: [
-        { id: "water", type: "fill", source: "openmaptiles", "source-layer": "water", paint: { "fill-color": "rgb(194, 200, 202)", "fill-opacity": 1 } },
-        { id: "waterway", type: "line", source: "openmaptiles", "source-layer": "waterway", paint: { "line-color": "hsl(195,17%,78%)" } },
-        { id: "park", type: "fill", source: "openmaptiles", "source-layer": "park", paint: { "fill-color": "rgb(230, 233, 229)" } },
-        { id: "landuse_park", type: "fill", source: "openmaptiles", "source-layer": "landuse", paint: { "fill-color": "rgb(32,32,32)" } },
-        { id: "landuse_residential", type: "fill", source: "openmaptiles", "source-layer": "landuse", paint: { "fill-color": "rgb(234, 234, 230)" } },
-      ],
-    } as unknown as StyleSpecification;
-    const paint = (st: StyleSpecification, id: string) => (st.layers.find((l) => l.id === id) as { paint: Record<string, unknown> }).paint;
-    const tinted = transformStyle("en", { water: "#cfe3f0", green: "#dcebd6" })(undefined, basemap);
-    expect(paint(tinted, "water")).toEqual({ "fill-color": "#cfe3f0", "fill-opacity": 1 });
-    expect(paint(tinted, "waterway")["line-color"]).toBe("#cfe3f0");
-    expect(paint(tinted, "park")["fill-color"]).toBe("#dcebd6");
-    expect(paint(tinted, "landuse_park")["fill-color"]).toBe("#dcebd6");
-    expect(paint(tinted, "landuse_residential")["fill-color"]).toBe("rgb(234, 234, 230)");
-    expect(paint(transformStyle("en")(undefined, basemap), "water")["fill-color"]).toBe("rgb(194, 200, 202)");
+  const palette: BasemapPalette = { land: "#eef1ef", road: "#ffffff", casing: "#d5dcd9", label: "#44505a", water: "#cce2ec", green: "#ddeadb" };
+  const basemap = {
+    version: 8,
+    sources: {},
+    layers: [
+      { id: "background", type: "background", paint: { "background-color": "rgb(242,243,240)" } },
+      { id: "water", type: "fill", source: "openmaptiles", "source-layer": "water", paint: { "fill-color": "rgb(194, 200, 202)", "fill-opacity": 1 } },
+      { id: "waterway", type: "line", source: "openmaptiles", "source-layer": "waterway", paint: { "line-color": "hsl(195,17%,78%)" } },
+      { id: "park", type: "fill", source: "openmaptiles", "source-layer": "park", paint: { "fill-color": "rgb(230, 233, 229)" } },
+      { id: "landcover_wood", type: "fill", source: "openmaptiles", "source-layer": "landcover", paint: { "fill-color": "rgb(220,224,220)" } },
+      { id: "landuse_residential", type: "fill", source: "openmaptiles", "source-layer": "landuse", paint: { "fill-color": "rgb(234, 234, 230)", "fill-opacity": 0.6 } },
+      { id: "building", type: "fill", source: "openmaptiles", "source-layer": "building", paint: { "fill-color": "rgb(234, 234, 229)" } },
+      { id: "highway_major_casing", type: "line", source: "openmaptiles", "source-layer": "transportation", paint: { "line-color": "rgb(213, 213, 213)" } },
+      { id: "highway_major_inner", type: "line", source: "openmaptiles", "source-layer": "transportation", paint: { "line-color": "#fff" } },
+      { id: "railway", type: "line", source: "openmaptiles", "source-layer": "transportation", paint: { "line-color": "#ddd" } },
+      { id: "boundary_country", type: "line", source: "openmaptiles", "source-layer": "boundary", paint: { "line-color": "#aaa", "line-opacity": 0.5 } },
+      { id: "place_city", type: "symbol", source: "openmaptiles", "source-layer": "place", layout: { "text-field": "{name}" }, paint: { "text-color": "#333" } },
+      { id: "poi_icon", type: "symbol", source: "openmaptiles", "source-layer": "poi", layout: { "icon-image": "x" }, paint: {} },
+    ],
+  } as unknown as StyleSpecification;
+  const paintOf = (st: StyleSpecification, id: string) => (st.layers.find((l) => l.id === id) as { paint: Record<string, unknown> }).paint;
+
+  it("draws the basemap in the map-* tokens when a palette is given (UI-2 custom style)", () => {
+    const st = transformStyle("en", palette)(undefined, basemap);
+    expect(paintOf(st, "background")["background-color"]).toBe(palette.land);
+    expect(paintOf(st, "water")).toEqual({ "fill-color": palette.water, "fill-opacity": 1 });
+    expect(paintOf(st, "waterway")["line-color"]).toBe(palette.water);
+    expect(paintOf(st, "park")["fill-color"]).toBe(palette.green);
+    expect(paintOf(st, "landcover_wood")["fill-color"]).toBe(palette.green);
+    // Other land use blends into the land, keeping its own opacity.
+    expect(paintOf(st, "landuse_residential")).toEqual({ "fill-color": palette.land, "fill-opacity": 0.6 });
+    expect(paintOf(st, "building")["fill-color"]).toBe(palette.casing);
+    expect(paintOf(st, "highway_major_casing")["line-color"]).toBe(palette.casing);
+    expect(paintOf(st, "highway_major_inner")["line-color"]).toBe(palette.road);
+    expect(paintOf(st, "railway")["line-color"]).toBe(palette.casing);
+    expect(paintOf(st, "boundary_country")).toEqual({ "line-color": palette.label, "line-opacity": 0.5 });
+    expect(paintOf(st, "place_city")).toEqual({ "text-color": palette.label, "text-halo-color": palette.land });
+    // Icon-only symbols are left alone.
+    expect(paintOf(st, "poi_icon")).toEqual({});
   });
 
-  it("pin stretch zones are valid and equal, so MapLibre keeps the image and the tail stays centred", () => {
-    expect(PIN_STRETCH_X).toHaveLength(2);
-    for (const [from, to] of PIN_STRETCH_X) expect(to - from).toBeGreaterThan(0);
-    const [[a0, a1], [b0, b1]] = PIN_STRETCH_X as [[number, number], [number, number]];
-    expect(a1 - a0).toBe(b1 - b0);
+  it("leaves the basemap's colours alone without a palette", () => {
+    expect(paintOf(transformStyle("en")(undefined, basemap), "water")["fill-color"]).toBe("rgb(194, 200, 202)");
+    expect(basemapPaint({ id: "x", type: "fill-extrusion" } as never, palette)).toBeUndefined();
+  });
+
+  it("pin stretch zones are valid and equal in every shape and direction, so the tail stays under the label", () => {
+    for (const shape of ["pill", "box", "hex"] as const) {
+      for (const dir of ["ltr", "rtl"] as const) {
+        const zones = pinStretchX(shape, dir);
+        expect(zones).toHaveLength(2);
+        for (const [from, to] of zones) expect(to - from).toBeGreaterThan(0);
+        const [[a0, a1], [b0, b1]] = zones as [[number, number], [number, number]];
+        expect(a1 - a0).toBe(b1 - b0);
+      }
+    }
     expect(PIN_TIP_OFFSET_PX).toBeGreaterThan(0);
   });
 
@@ -233,5 +264,75 @@ describe("pins drawn = the box the list counts (SPEC §5.2)", () => {
 
   it("rounds the search box like the API request (5 decimals)", () => {
     expect(roundBBox([35.123456, 31.987654, 36.000004, 32.000006])).toEqual([35.12346, 31.98765, 36, 32.00001]);
+  });
+});
+
+describe("zoom-dependent dots: which pins get a price label (SPEC §5.7)", () => {
+  const listing = (id: number, lng: number, lat: number, extra: Record<string, unknown> = {}): PointFeature => ({
+    type: "Feature",
+    id,
+    geometry: { type: "Point", coordinates: [lng, lat] },
+    properties: { id, price: 1000 * id, currency: "JOD", listing_type: "sale", rent_period: null, property_type: "apartment", ...extra } as PointFeature["properties"],
+  });
+  const view = { zoom: LABEL_ZOOM, center: [35.9, 31.95] as [number, number], bbox: [35.8, 31.9, 36.0, 32.0] as [number, number, number, number] };
+
+  it("labels nothing below zoom 13: every unclustered listing is a dot", () => {
+    expect(pickLabelled([listing(1, 35.9, 31.95)], { ...view, zoom: LABEL_ZOOM - 0.01 }).size).toBe(0);
+  });
+
+  it("from zoom 13 labels at most about 40, nearest the centre first, and only those in view", () => {
+    const features = Array.from({ length: 60 }, (_, i) => listing(i + 1, 35.9 + (i + 1) * 0.001, 31.95));
+    features.push(listing(999, 36.5, 31.95)); // outside the view
+    const picked = pickLabelled(features, view);
+    expect(picked.size).toBe(LABEL_MAX);
+    expect(picked.has("l:1")).toBe(true);
+    expect(picked.has("l:40")).toBe(true);
+    expect(picked.has("l:41")).toBe(false);
+    expect(picked.has("l:999")).toBe(false);
+  });
+
+  it("depends on position only: price, type, lister or order in the data never change the choice (neutrality)", () => {
+    const a = [listing(1, 35.901, 31.95), listing(2, 35.95, 31.95)];
+    const b = [listing(2, 35.95, 31.95, { price: 1, listing_type: "exchange" }), listing(1, 35.901, 31.95, { price: 99_999_999, listing_type: "rent" })];
+    expect([...pickLabelled(a, view, 1)]).toEqual(["l:1"]);
+    expect([...pickLabelled(b, view, 1)]).toEqual(["l:1"]);
+  });
+
+  it("starts at zoom 13 (neighbourhood view), below the last clustering zoom", () => {
+    expect(LABEL_ZOOM).toBe(13);
+    expect(LABEL_ZOOM).toBeLessThanOrEqual(CLUSTER_MAX_ZOOM);
+  });
+
+  it("while the map clusters, only points drawn on their own take a pin: no slot goes to a clustered listing", () => {
+    const features = Array.from({ length: 5 }, (_, i) => listing(i + 1, 35.9 + (i + 1) * 0.001, 31.95));
+    // 1 and 2 are nearest the centre but inside a cluster; 3, 4 and 5 are drawn alone.
+    const alone = new Set(["l:3", "l:4", "l:5"]);
+    expect([...pickLabelled(features, view, 2, alone)]).toEqual(["l:3", "l:4"]);
+    expect(pickLabelled(features, view, LABEL_MAX, new Set()).size).toBe(0);
+  });
+
+  it("keys listings and buildings apart", () => {
+    const building = {
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [35.9, 31.95] },
+      properties: { group_id: "g7", count: 3, unit_types: [], listing_types: ["sale"], min_price: 1, currency: "JOD", rent_period: null },
+    } as unknown as PointFeature;
+    expect(featureKey(building)).toBe("b:g7");
+    expect(featureKey(listing(5, 35.9, 31.95))).toBe("l:5");
+  });
+});
+
+describe("visited pins (SPEC §14.3)", () => {
+  it("keeps the newest listings once each, up to the cap", () => {
+    expect(addSeen([1, 2, 3], 2)).toEqual([1, 3, 2]);
+    expect(addSeen([1, 2, 3], 4, 3)).toEqual([2, 3, 4]);
+    expect(SEEN_MAX).toBeGreaterThan(100);
+  });
+
+  it("reads only positive whole ids and treats anything malformed as empty", () => {
+    expect(parseSeen(null)).toEqual([]);
+    expect(parseSeen("not json")).toEqual([]);
+    expect(parseSeen('{"a":1}')).toEqual([]);
+    expect(parseSeen('[3, "x", -1, 2.5, 7]')).toEqual([3, 7]);
   });
 });

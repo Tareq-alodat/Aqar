@@ -1,9 +1,9 @@
 import type { Knex } from "knex";
-import { RETURN_FIELD_KEYS, type ListingStatus, type ListingType, type RentPeriod, type ReturnField, type Role } from "../../../../app/kernel/shared";
+import { OPEN_LISTING_STATUSES, RETURN_FIELD_KEYS, type ListingStatus, type ListingType, type RentPeriod, type ReturnField, type Role } from "../../../../app/kernel/shared";
 import { type PropertyType } from "../../../../app/modules/listings/shared";
 import { detectContacts, type ContactKind } from "../../../../app/modules/listings/shared";
 import type { AddressVisibility } from "../../../../app/kernel/shared";
-import { needsRenewalConfirmation, type LicenseState, type LicenseStatus } from "../../../../app/modules/organizations/shared";
+import type { LicenseStatus } from "../../../../app/modules/organizations/shared";
 import type { DraftView } from "../../../../app/modules/listings/shared";
 import type { Secrets } from "../../../kernel";
 import { recordAudit } from "../../../kernel";
@@ -16,7 +16,9 @@ import { isOwnListing, whereListingInScope } from "../../listings";
 import { applyReviewDecision, CONTACT_TEXT_FIELDS, fieldFingerprints, listingViewById, setListingType, type ContactTextField } from "../../listings";
 import { allowedRentPeriods, typeConfig, type LandZoning } from "../../../../app/modules/listings/shared";
 import { STAFF_EDIT_STATUSES, staffBlock } from "./staffAccess";
-import { DLS_WARNING_SQL, DUPLICATE_IDENTIFIER_SQL, identifierReview, NEEDS_DLS_NUMBERS_SQL, type IdentifierReview } from "../../listings";
+import { identifierReview, NEEDS_DLS_NUMBERS_SQL, refreshListingRisk, type IdentifierReview } from "../../listings";
+import { decideFlag, listingFlags, openFlagsByListing, openFlagsOf, raiseStaffFlag, resolveOpenFlags, RiskFlagError } from "../../risk";
+import { blocksBulkApprove, LOCATION_CHECKED, RENEWAL_CHECKED, TYPE_CORRECTED, type RiskFlagLevel, type RiskFlagType, type RiskFlagView } from "../../../../app/modules/risk/shared";
 import { getIdentifierScheme } from "../../listings";
 import type { Furnished } from "../../../../app/kernel/shared";
 
@@ -42,7 +44,12 @@ export type ModerationErrorCode =
   | "confirm_location"
   | "confirm_contact_details"
   | "confirm_license"
-  | "type_conflict";
+  | "confirm_danger"
+  | "danger_note_required"
+  | "flag_open"
+  | "flag_not_open"
+  | "type_conflict"
+  | "invalid_input";
 
 export class ModerationError extends Error {
   constructor(readonly code: ModerationErrorCode) {
@@ -52,6 +59,9 @@ export class ModerationError extends Error {
 
 export const QUEUES = ["mine", "all", "unassigned"] as const;
 export type Queue = (typeof QUEUES)[number];
+/** `pending`: the moderation queue; `open`: the actor's own workload (every open listing assigned to them, `mine` only). */
+export const QUEUE_STATUSES = ["pending", "open"] as const;
+export type QueueStatus = (typeof QUEUE_STATUSES)[number];
 
 const isStaff = (role: Role) => role === "super_admin" || role === "supervisor";
 
@@ -78,11 +88,11 @@ export interface QueueItem {
   titleAr: string | null;
   titleEn: string | null;
   propertyType: PropertyType;
-  /** Migrated or guessed type/zoning the reviewer should check (SPEC §4.1). */
-  needsTypeReview: boolean;
-  /** Identifier flags (SPEC §2.4, milestone 7d): another listing has the same identifier; a DLS check disagrees; DLS numbers missing. */
-  duplicateIdentifier: boolean;
-  dlsWarning: boolean;
+  status: ListingStatus;
+  updatedAt: string;
+  /** Open risk flags (SPEC §31), most serious first: staff only. */
+  riskFlags: Array<{ type: RiskFlagType; level: RiskFlagLevel }>;
+  /** DLS numbers missing (SPEC §2.4): not a risk flag, the lister is told about it. */
   needsDlsNumbers: boolean;
   listingType: ListingType;
   rentPeriod: RentPeriod | null;
@@ -97,15 +107,13 @@ export interface QueueItem {
   submittedAt: string;
   waitingHours: number;
   overdue: boolean;
-  needsLocationReview: boolean;
   contactDetails: boolean;
   resubmitted: boolean;
-  /** The agent's office licence when it is in its grace period or past it (SPEC §3); null otherwise. */
-  licenseState: Extract<LicenseState, "grace" | "expired"> | null;
 }
 
 export interface QueueResult {
   queue: Queue;
+  status: QueueStatus;
   items: QueueItem[];
   total: number;
   page: number;
@@ -124,21 +132,27 @@ const SUBMITTED_AT = `COALESCE(p.review_started_at, (SELECT max(h.created_at) FR
  * - `all`: every pending listing the actor may see (the super_admin: all; a supervisor: their scope);
  * - `unassigned`: the super_admin's queue (`assigned_supervisor_id IS NULL`), super_admin only.
  * `supervisorId` filters by assignee (super_admin only).
+ * `status: "open"` (with `mine` only) lists every open listing assigned to the actor instead
+ * (OPEN_LISTING_STATUSES), most recently updated first: a workload view, not a queue to clear.
  */
 export async function listQueue(
   db: Db,
   actor: Actor,
-  opts: { queue?: Queue; supervisorId?: number | null; page?: number; now?: Date } = {},
+  opts: { queue?: Queue; status?: QueueStatus; supervisorId?: number | null; page?: number; now?: Date } = {},
 ): Promise<QueueResult> {
   if (!isStaff(actor.role)) throw new ModerationError("forbidden");
   const queue: Queue = opts.queue ?? (actor.role === "super_admin" ? "all" : "mine");
   if (queue === "unassigned" && actor.role !== "super_admin") throw new ModerationError("forbidden");
   if (opts.supervisorId && actor.role !== "super_admin") throw new ModerationError("forbidden");
+  const status: QueueStatus = opts.status ?? "pending";
+  if (status === "open" && (queue !== "mine" || opts.supervisorId)) throw new ModerationError("invalid_input");
   const page = Math.max(1, opts.page ?? 1);
   const now = opts.now ?? new Date();
 
   const base = () => {
-    const q = whereListingInScope(db("properties as p").where("p.status", "pending"), actor);
+    const q = whereListingInScope(db("properties as p"), actor);
+    if (status === "open") q.whereIn("p.status", [...OPEN_LISTING_STATUSES]);
+    else q.where("p.status", "pending");
     if (queue === "mine") q.where("p.assigned_supervisor_id", actor.id);
     if (queue === "unassigned") q.whereNull("p.assigned_supervisor_id");
     if (opts.supervisorId) q.where("p.assigned_supervisor_id", opts.supervisorId);
@@ -157,9 +171,8 @@ export async function listQueue(
         "p.description_ar",
         "p.description_en",
         "p.property_type",
-        "p.needs_type_review",
-        db.raw(`${DUPLICATE_IDENTIFIER_SQL} AS duplicate_identifier`),
-        db.raw(`${DLS_WARNING_SQL} AS dls_warning`),
+        "p.status",
+        "p.updated_at",
         db.raw(`${NEEDS_DLS_NUMBERS_SQL} AS needs_dls_numbers`),
         "p.listing_type",
         "p.rent_period",
@@ -167,10 +180,8 @@ export async function listQueue(
         "p.currency",
         "c.currency_decimals",
         "c.review_deadline_hours",
-        "p.needs_location_review",
         "o.name as owner_name",
         "o.role as owner_role",
-        "o.company_id as owner_company_id",
         "a.name_ar as area_ar",
         "a.name_en as area_en",
         "s.id as assignee_id",
@@ -178,22 +189,22 @@ export async function listQueue(
         // Submitted = the latest move to `pending` (submission or resubmission).
         db.raw(SUBMITTED_AT),
         db.raw(`EXISTS (SELECT 1 FROM status_history h WHERE h.entity_type = 'listing' AND h.entity_id = p.id AND h.from_status = 'returned') AS resubmitted`),
-        db.raw("(SELECT i.thumbnail_url FROM property_images i WHERE i.property_id = p.id ORDER BY i.order_index LIMIT 1) AS thumbnail_url"),
+        db.raw("(SELECT i.thumbnail_url FROM property_images i WHERE i.property_id = p.id AND i.kind = 'photo' ORDER BY i.order_index LIMIT 1) AS thumbnail_url"),
       )
-      .orderBy("submitted_at", "asc")
-      .orderBy("p.id", "asc")
+      .modify((q) => {
+        if (status === "open") q.orderBy("p.updated_at", "desc").orderBy("p.id", "desc");
+        else q.orderBy("submitted_at", "asc").orderBy("p.id", "asc");
+      })
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE),
     base().count({ n: "*" }).first(),
   ]);
 
-  const licenses = await companyLicenses(
+  const flags = await openFlagsByListing(
     db,
-    rows.filter((r: Record<string, unknown>) => r.owner_role === "agent" && r.owner_company_id).map((r: Record<string, unknown>) => r.owner_company_id as number),
+    rows.map((r: Record<string, unknown>) => r.id as number),
   );
   const items = rows.map((r: Record<string, unknown>) => {
-    const license = r.owner_role === "agent" && r.owner_company_id ? licenses.get(r.owner_company_id as number) : undefined;
-    const licenseState = license && needsRenewalConfirmation(license.status) ? (license.status.state as "grace" | "expired") : null;
     const submitted = new Date(r.submitted_at as string | Date);
     const waitingHours = Math.max(0, (now.getTime() - submitted.getTime()) / 3_600_000);
     const spans = contactSpans({
@@ -207,9 +218,9 @@ export async function listQueue(
       titleAr: r.title_ar as string | null,
       titleEn: r.title_en as string | null,
       propertyType: r.property_type as PropertyType,
-      needsTypeReview: Boolean(r.needs_type_review),
-      duplicateIdentifier: Boolean(r.duplicate_identifier),
-      dlsWarning: Boolean(r.dls_warning),
+      status: r.status as ListingStatus,
+      updatedAt: new Date(r.updated_at as string | Date).toISOString(),
+      riskFlags: flags.get(r.id as number) ?? [],
       needsDlsNumbers: Boolean(r.needs_dls_numbers),
       listingType: r.listing_type as ListingType,
       rentPeriod: r.rent_period as RentPeriod | null,
@@ -225,13 +236,11 @@ export async function listQueue(
       waitingHours: Math.floor(waitingHours),
       // The country's review deadline (SPEC §4.2 B3; 48 h by default).
       overdue: waitingHours >= (r.review_deadline_hours as number),
-      needsLocationReview: Boolean(r.needs_location_review),
       contactDetails: Object.keys(spans).length > 0,
       resubmitted: Boolean(r.resubmitted),
-      licenseState,
     } satisfies QueueItem;
   });
-  return { queue, items, total: Number(total?.n ?? 0), page, pageSize: PAGE_SIZE };
+  return { queue, status, items, total: Number(total?.n ?? 0), page, pageSize: PAGE_SIZE };
 }
 
 /** Pending counts for the back-office navigation and home. */
@@ -284,8 +293,12 @@ export interface ReviewView {
   /** Super_admin only: supervisors this listing can be reassigned to. */
   assignees: AssignableSupervisor[] | null;
   hasPhone: boolean;
-  /** The type was set by the taxonomy migration (SPEC §4.1): the reviewer corrects or confirms it. */
+  /** The type was set by the taxonomy migration (SPEC §4.1): an open `type_review` flag; the reviewer corrects or confirms it. */
   needsTypeReview: boolean;
+  /** Risk flags (SPEC §31): every open one and the latest decided ones. Staff only. */
+  riskFlags: { open: RiskFlagView[]; decided: RiskFlagView[] };
+  /** The actor may raise, resolve and dismiss flags (staff in scope, never on their own listing). */
+  canFlag: boolean;
   /** The actor may correct the type (the assignee or the super_admin, never on their own listing). */
   canCorrectType: boolean;
   /** The submitter's office licence (agents with a company): in grace or expired, approval needs a confirmation. */
@@ -300,8 +313,6 @@ interface ListingRow {
   returned_fields: ReturnField[] | null;
   assigned_supervisor_id: number | null;
   admin_area_id: number | null;
-  needs_location_review: boolean;
-  needs_type_review: boolean;
   owner_phone_hash: string | null;
   title_ar: string | null;
   title_en: string | null;
@@ -318,8 +329,6 @@ const ROW_COLUMNS = [
   "p.returned_fields",
   "p.assigned_supervisor_id",
   "p.admin_area_id",
-  "p.needs_location_review",
-  "p.needs_type_review",
   "p.owner_phone_hash",
   "p.title_ar",
   "p.title_en",
@@ -435,6 +444,7 @@ export async function getReview(db: Knex, actor: Actor, id: number): Promise<Rev
     .filter((f) => (f.kind === "text" || f.kind === "number") && listing.address[f.field_key])
     .map((f) => ({ key: f.field_key, labelAr: f.label_ar, labelEn: f.label_en, visibility: f.visibility, value: listing.address[f.field_key]! }));
   const label = new Map(fields.map((f) => [f.field_key, f]));
+  const riskFlags = await listingFlags(db, id);
 
   return {
     listing,
@@ -465,7 +475,9 @@ export async function getReview(db: Knex, actor: Actor, id: number): Promise<Rev
     blocked: blockedFor(actor, row),
     assignees: actor.role === "super_admin" ? await listAssignable(db, { adminAreaId: row.admin_area_id, ownerId: row.owner_id, id: row.id }, { ignoreCap: true }) : null,
     hasPhone: row.owner_phone_hash !== null,
-    needsTypeReview: row.needs_type_review,
+    needsTypeReview: riskFlags.open.some((f) => f.type === "type_review"),
+    riskFlags,
+    canFlag: !isOwnListing(actor, { ownerId: row.owner_id }),
     canCorrectType: typeCorrectable(actor, row),
     submitterLicense: await submitterLicense(db, owner),
   };
@@ -495,29 +507,65 @@ async function decidable(trx: Knex.Transaction, actor: Actor, id: number): Promi
 
 const titles = (row: ListingRow) => ({ listingId: row.id, titleAr: row.title_ar, titleEn: row.title_en });
 
+/** What an approval must confirm, from the listing's open risk flags and its text (SPEC §4.2, §8.1, §31.3). */
+async function approvalNeeds(trx: Knex.Transaction, row: ListingRow) {
+  const open = await openFlagsOf(trx, row.id);
+  return {
+    location: open.some((f) => f.type === "location_review"),
+    license: open.some((f) => f.type === "licence_grace"),
+    danger: open.filter((f) => f.level === "danger"),
+    contacts: Object.keys(contactSpans(row)).length > 0,
+    open,
+  };
+}
+
 /**
- * Approve → `published` (SPEC §4.2). A listing flagged for location review needs `confirmLocation`
- * (the flag is then cleared); contact details in its text need `confirmContactDetails` — they stay
- * masked in public output (§8.1) — otherwise the reviewer returns it for changes.
+ * Approve → `published` (SPEC §4.2). The risk flags are re-checked first (SPEC §31). An open `location_review` flag
+ * needs `confirmLocation`, an open `licence_grace` flag `confirmLicenseRenewal`, any open **danger** flag
+ * `confirmDanger` with a note (`dangerNote`, audited); those flags are then resolved by the approver ("location
+ * checked", "renewal checked", the note). Contact details in the text need `confirmContactDetails` — they stay
+ * masked in public output (§8.1) — otherwise the reviewer returns it for changes. Other flags never block a
+ * single approval, and no flag changes the status by itself.
  */
 export async function approveListing(
   db: Knex,
   actor: Actor,
   id: number,
-  input: { confirmLocation?: boolean; confirmContactDetails?: boolean; confirmLicenseRenewal?: boolean; note?: string | null; bulk?: boolean },
+  input: {
+    confirmLocation?: boolean;
+    confirmContactDetails?: boolean;
+    confirmLicenseRenewal?: boolean;
+    confirmDanger?: boolean;
+    dangerNote?: string | null;
+    note?: string | null;
+    bulk?: boolean;
+  },
   ctx: DecisionContext = {},
 ): Promise<void> {
   await db.transaction(async (trx) => {
     const row = await decidable(trx, actor, id);
-    if (row.needs_location_review && !input.confirmLocation) throw new ModerationError("confirm_location");
-    const hasContacts = Object.keys(contactSpans(row)).length > 0;
-    if (hasContacts && !input.confirmContactDetails) throw new ModerationError("confirm_contact_details");
-    // The agent's office licence is in its grace period or past it (SPEC §3): confirm the renewal first.
-    const owner = await trx("users").where({ id: row.owner_id }).first("role", "company_id");
-    const license = await submitterLicense(trx, owner);
-    const licenseCheck = license !== null && needsRenewalConfirmation(license);
-    if (licenseCheck && !input.confirmLicenseRenewal) throw new ModerationError("confirm_license");
+    await refreshListingRisk(trx, id);
+    const needs = await approvalNeeds(trx, row);
+    if (needs.location && !input.confirmLocation) throw new ModerationError("confirm_location");
+    if (needs.contacts && !input.confirmContactDetails) throw new ModerationError("confirm_contact_details");
+    if (needs.license && !input.confirmLicenseRenewal) throw new ModerationError("confirm_license");
+    const dangerNote = clean(input.dangerNote);
+    if (needs.danger.length && !input.confirmDanger) throw new ModerationError("confirm_danger");
+    if (needs.danger.length && !dangerNote) throw new ModerationError("danger_note_required");
+    // The agent's licence state, recorded with the confirmation as before (SPEC §3).
+    const license = needs.license ? await submitterLicense(trx, await trx("users").where({ id: row.owner_id }).first("role", "company_id")) : null;
     await applyReviewDecision(trx, id, { kind: "publish" }, actor.id);
+    await resolveOpenFlags(
+      trx,
+      id,
+      [
+        ...(needs.location ? [{ type: "location_review" as const, reason: LOCATION_CHECKED }] : []),
+        ...(needs.license ? [{ type: "licence_grace" as const, reason: RENEWAL_CHECKED }] : []),
+        ...needs.danger.map((f) => ({ type: f.type, reason: dangerNote! })),
+      ],
+      actor.id,
+      ctx,
+    );
     await recordAudit(trx, {
       actorUserId: actor.id,
       action: "listing_approved",
@@ -526,9 +574,10 @@ export async function approveListing(
       before: { status: "pending" },
       after: {
         status: "published",
-        ...(row.needs_location_review ? { location_confirmed: true } : {}),
-        ...(hasContacts ? { contact_details_confirmed: true } : {}),
-        ...(licenseCheck ? { license_renewal_confirmed: true, license_state: license.state } : {}),
+        ...(needs.location ? { location_confirmed: true } : {}),
+        ...(needs.contacts ? { contact_details_confirmed: true } : {}),
+        ...(needs.license ? { license_renewal_confirmed: true, ...(license ? { license_state: license.state } : {}) } : {}),
+        ...(needs.danger.length ? { danger_confirmed: needs.danger.map((f) => f.type), danger_note: dangerNote } : {}),
         ...(clean(input.note) ? { note: clean(input.note) } : {}),
         ...(input.bulk ? { bulk: true } : {}),
       },
@@ -546,7 +595,7 @@ function typeCorrectable(actor: Actor, row: ListingRow): boolean {
 /**
  * Corrects or confirms a listing's property type and land zoning (SPEC §4.1): listings migrated to the taxonomy
  * (`commercial` → `shop`, land without zoning) are flagged; the assignee or the super_admin sets the right type.
- * Fields the new type does not have are cleared; the listing and rent types must suit it. Audited; clears the flag.
+ * Fields the new type does not have are cleared; the listing and rent types must suit it. Audited; resolves the `type_review` flag.
  */
 export async function correctListingType(
   db: Knex,
@@ -571,6 +620,9 @@ export async function correctListingType(
     if (current.rent_period && !allowedRentPeriods(input.propertyType, current.furnished).includes(current.rent_period)) throw new ModerationError("type_conflict");
     const zoning = input.propertyType === "land" ? input.landZoning : null;
     await setListingType(trx, id, current.property_type, { propertyType: input.propertyType, landZoning: zoning });
+    // The type-review flag is resolved by the correction; the new type may change the other checks (SPEC §31).
+    await resolveOpenFlags(trx, id, [{ type: "type_review", reason: TYPE_CORRECTED }], actor.id, ctx);
+    await refreshListingRisk(trx, id);
     await recordAudit(trx, {
       actorUserId: actor.id,
       action: "listing_type_corrected",
@@ -659,23 +711,13 @@ export async function viewListerPhone(db: Knex, actor: Actor, id: number, secret
 
 export const BULK_APPROVE_MAX = 50;
 
-export type BulkSkipReason =
-  | "not_found"
-  | "own_listing"
-  | "not_assignee"
-  | "not_pending"
-  | "location_review"
-  | "contact_details"
-  | "license"
-  | "type_review"
-  | "duplicate_identifier"
-  | "dls_warning"
-  | "needs_dls_numbers";
+export type BulkSkipReason = "not_found" | "own_listing" | "not_assignee" | "not_pending" | "contact_details" | "needs_dls_numbers" | RiskFlagType;
 
 /**
  * Approves several pending listings, each in its own transaction through `approveListing` (status history,
- * audit with `bulk: true`, notification). A listing that needs a confirmation or shows any warning is
- * skipped with the reason and must be approved on its own review screen.
+ * audit with `bulk: true`, notification). A listing is skipped with the reason, to be approved on its own review
+ * screen, when it has an open `warning` or `danger` risk flag (re-checked first; `info` never blocks, SPEC §31.3),
+ * contact details in its text, or missing DLS numbers. Bulk approve has no feature flag yet (7f-flags).
  */
 export async function bulkApprove(
   db: Knex,
@@ -687,36 +729,21 @@ export async function bulkApprove(
   const approved: number[] = [];
   const skipped: Array<{ id: number; reason: BulkSkipReason }> = [];
   for (const id of [...new Set(ids)].slice(0, BULK_APPROVE_MAX)) {
-    const row = (await whereListingInScope(db("properties as p").where("p.id", id), actor).first(
-      ...ROW_COLUMNS,
-      db.raw(`${DUPLICATE_IDENTIFIER_SQL} AS duplicate_identifier`),
-      db.raw(`${DLS_WARNING_SQL} AS dls_warning`),
-      db.raw(`${NEEDS_DLS_NUMBERS_SQL} AS needs_dls_numbers`),
-    )) as (ListingRow & { duplicate_identifier: boolean; dls_warning: boolean; needs_dls_numbers: boolean }) | undefined;
+    const row = (await whereListingInScope(db("properties as p").where("p.id", id), actor).first(...ROW_COLUMNS, db.raw(`${NEEDS_DLS_NUMBERS_SQL} AS needs_dls_numbers`))) as
+      | (ListingRow & { needs_dls_numbers: boolean })
+      | undefined;
     if (!row) {
       skipped.push({ id, reason: "not_found" });
       continue;
     }
     const blocked = blockedFor(actor, row);
-    const owner = await db("users").where({ id: row.owner_id }).first("role", "company_id");
-    const license = await submitterLicense(db, owner);
-    const reason: BulkSkipReason | null = blocked
-      ? blocked
-      : row.needs_location_review
-        ? "location_review"
-        : Object.keys(contactSpans(row)).length > 0
-          ? "contact_details"
-          : license !== null && needsRenewalConfirmation(license)
-            ? "license"
-            : row.needs_type_review
-              ? "type_review"
-              : row.duplicate_identifier
-                ? "duplicate_identifier"
-                : row.dls_warning
-                  ? "dls_warning"
-                  : row.needs_dls_numbers
-                    ? "needs_dls_numbers"
-                    : null;
+    if (blocked) {
+      skipped.push({ id, reason: blocked });
+      continue;
+    }
+    await db.transaction((trx) => refreshListingRisk(trx, id));
+    const flag = (await openFlagsOf(db, id)).find((f) => blocksBulkApprove(f.level));
+    const reason: BulkSkipReason | null = flag ? flag.type : Object.keys(contactSpans(row)).length > 0 ? "contact_details" : row.needs_dls_numbers ? "needs_dls_numbers" : null;
     if (reason) {
       skipped.push({ id, reason });
       continue;
@@ -725,10 +752,67 @@ export async function bulkApprove(
       await approveListing(db, actor, id, { bulk: true }, ctx);
       approved.push(id);
     } catch (error) {
-      // Changed meanwhile (e.g. decided by someone else): reported, not fatal for the others.
-      if (error instanceof ModerationError) skipped.push({ id, reason: error.code === "not_pending" ? "not_pending" : "not_found" });
+      // Changed meanwhile (decided by someone else, a flag raised since): reported, not fatal for the others.
+      if (error instanceof ModerationError) skipped.push({ id, reason: BULK_ERROR_REASON[error.code] ?? "not_found" });
       else throw error;
     }
   }
   return { approved, skipped };
+}
+
+const BULK_ERROR_REASON: Partial<Record<ModerationErrorCode, BulkSkipReason>> = {
+  not_pending: "not_pending",
+  confirm_location: "location_review",
+  confirm_license: "licence_grace",
+  confirm_contact_details: "contact_details",
+  confirm_danger: "price_below_admin_value",
+};
+
+// ── Risk flags (SPEC §31, milestone 7e-risk) ────────────────────────────────
+
+/** The listing for a flag action: in the actor's scope (else not found), never their own listing. */
+async function flaggable(trx: Knex.Transaction, actor: Actor, id: number): Promise<ListingRow> {
+  const row = await scopedRow(trx, actor, id, true);
+  if (isOwnListing(actor, { ownerId: row.owner_id })) throw new ModerationError("own_listing");
+  return row;
+}
+
+const flagError = (error: unknown): never => {
+  if (error instanceof RiskFlagError) throw new ModerationError(error.code === "not_found" ? "not_found" : error.code === "already_open" ? "flag_open" : "flag_not_open");
+  throw error;
+};
+
+/**
+ * Raises a staff flag on a listing (SPEC §31.1): the supervisor whose scope contains it or the super_admin, with a
+ * reason; never on their own listing. Staff only: the lister is not told.
+ */
+export async function raiseListingFlag(db: Knex, actor: Actor, id: number, input: { level: RiskFlagLevel; reason: string }, ctx: DecisionContext = {}): Promise<number> {
+  const reason = clean(input.reason);
+  if (!reason) throw new ModerationError("reason_required");
+  return db.transaction(async (trx) => {
+    await flaggable(trx, actor, id);
+    return raiseStaffFlag(trx, { propertyId: id, actorId: actor.id, level: input.level, reason }, ctx).catch(flagError);
+  });
+}
+
+/** Resolves or dismisses one of the listing's open flags, with a reason (SPEC §31.1); same people as raising. */
+export async function decideListingFlag(
+  db: Knex,
+  actor: Actor,
+  id: number,
+  input: { flagId: number; decision: "resolved" | "dismissed"; reason: string },
+  ctx: DecisionContext = {},
+): Promise<void> {
+  const reason = clean(input.reason);
+  if (!reason) throw new ModerationError("reason_required");
+  await db.transaction(async (trx) => {
+    await flaggable(trx, actor, id);
+    await decideFlag(trx, { propertyId: id, flagId: input.flagId, actorId: actor.id, decision: input.decision, reason }, ctx).catch(flagError);
+  });
+}
+
+/** The listing's flags for the back-office API (scope checked). */
+export async function getListingFlags(db: Knex, actor: Actor, id: number): Promise<{ open: RiskFlagView[]; decided: RiskFlagView[] }> {
+  await scopedRow(db, actor, id);
+  return listingFlags(db, id);
 }

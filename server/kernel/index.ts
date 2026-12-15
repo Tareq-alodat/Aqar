@@ -4,6 +4,7 @@
  * Modules and the composition root import the kernel only from here; kernel files import each other directly.
  * The kernel imports no module.
  */
+export * from "./api/admin";
 export * from "./api/health";
 export * from "./appEnv";
 export * from "./db/devTruncate";
@@ -20,14 +21,17 @@ export * from "./middleware/requestLog";
 export * from "./middleware/requireAuth";
 export * from "./ports";
 export * from "./services/accessService";
+export * from "./services/auditBrowserService";
 export * from "./services/auditService";
 export * from "./services/authCookies";
 export * from "./services/authService";
 export * from "./services/concurrency";
+export * from "./services/countryAdminService";
 export * from "./services/countryService";
 export * from "./services/cryptoService";
 export * from "./services/healthService";
 export * from "./services/imageService";
+export * from "./services/legalSettingsService";
 export * from "./services/notificationService";
 export * from "./services/passwordService";
 export * from "./services/privateStorage";

@@ -36,6 +36,12 @@ const MAX_PAGE = 500;
 export const Q_MAX_LENGTH = 100;
 /** "Near me" radius choices in km; the location is rounded to 3 decimals (~100 m) in the URL and API. */
 export const RADII_KM = [1, 2, 5, 10] as const;
+/** Price-change filter periods in days (`pcDays`, SPEC §5.3); 30 when `pc` is set without one. */
+export const PRICE_CHANGE_DAYS = [7, 30, 90] as const;
+export type PriceChangeDays = (typeof PRICE_CHANGE_DAYS)[number];
+export const DEFAULT_PRICE_CHANGE_DAYS: PriceChangeDays = 30;
+/** A price drop counts (the filter, the "Price reduced" tag and, from milestone 8, the alert) from 2 % (SPEC §5.7, §33.1). */
+export const PRICE_DROP_MIN = 0.02;
 export type RadiusKm = (typeof RADII_KM)[number];
 export const DEFAULT_RADIUS_KM: RadiusKm = 2;
 export const NEAR_DECIMALS = 3;
@@ -59,6 +65,13 @@ export interface SearchFilters {
   baths?: number;
   amen?: Amenity[];
   maxAge?: number;
+  /** Price per m² range (SPEC §5.7): `price / area_sqm`; listings without an area drop out only while it is set. */
+  ppm2Min?: number;
+  ppm2Max?: number;
+  /** `pc=reduced`: the asking price was lowered by 2 % or more within `pcDays` (from `price_history`, SPEC §5.7). */
+  pc?: "reduced";
+  /** Only with `pc`. */
+  pcDays?: PriceChangeDays;
   /** Governorate or city id: listings anywhere inside it. */
   area?: number;
 }
@@ -150,6 +163,14 @@ const FILTER_FIELDS = {
     .pipe(z.array(z.enum(AMENITIES)).min(1).max(AMENITIES.length))
     .transform((xs) => [...new Set(xs)].sort()),
   maxAge: smallInt(200),
+  ppm2Min: money,
+  ppm2Max: money,
+  pc: z.enum(["reduced"]),
+  pcDays: z.coerce
+    .number()
+    .int()
+    .refine((n): n is PriceChangeDays => (PRICE_CHANGE_DAYS as readonly number[]).includes(n))
+    .transform((n) => n as PriceChangeDays),
   area: z.coerce.number().int().positive().max(2_147_483_647),
 } satisfies Record<keyof SearchFilters, z.ZodType>;
 
@@ -168,7 +189,7 @@ const getParam = (p: Params, key: string): string | undefined => {
 };
 
 /** Ordered min/max: a reversed range is swapped rather than rejected. */
-function orderRange(f: SearchFilters, min: "minPrice" | "minArea", max: "maxPrice" | "maxArea") {
+function orderRange(f: SearchFilters, min: "minPrice" | "minArea" | "ppm2Min", max: "maxPrice" | "maxArea" | "ppm2Max") {
   const lo = f[min];
   const hi = f[max];
   if (lo !== undefined && hi !== undefined && lo > hi) {
@@ -237,6 +258,9 @@ export function parseMapSearch(params: Params): ParseResult {
   }
   orderRange(filters, "minPrice", "maxPrice");
   orderRange(filters, "minArea", "maxArea");
+  orderRange(filters, "ppm2Min", "ppm2Max");
+  // The period means nothing without the price-change filter (and 30 days is the default, never written).
+  if (!filters.pc || filters.pcDays === DEFAULT_PRICE_CHANGE_DAYS) delete filters.pcDays;
   normalizeTypes(filters);
   // Links from before the taxonomy (`cat=`, SPEC §4.1): read once, written back as g/pt.
   const rawCat = getParam(params, "cat");
@@ -347,9 +371,9 @@ export function toSearchParams(state: Partial<MapSearchState>): URLSearchParams 
   return out;
 }
 
-/** Number of active filters (for the mobile "Filters (3)" button). */
+/** Number of active filters (for the mobile "Filters (3)" button); the price-change period is part of its filter. */
 export function countFilters(f: SearchFilters): number {
-  return FILTER_KEYS.filter((k) => f[k] !== undefined && !(Array.isArray(f[k]) && (f[k] as unknown[]).length === 0)).length;
+  return FILTER_KEYS.filter((k) => k !== "pcDays" && f[k] !== undefined && !(Array.isArray(f[k]) && (f[k] as unknown[]).length === 0)).length;
 }
 
 export const SITE_COUNTRY_CODES = SITE_COUNTRIES.map(toCountryCode) as [string, ...string[]];
@@ -384,12 +408,28 @@ export const polygonSchema = z
  * the drawn polygon, the map view, prices (another currency) and the page are dropped.
  */
 export function paramsForCountrySwitch(state: MapSearchState): URLSearchParams {
-  const { area: _area, minPrice: _min, maxPrice: _max, ...filters } = state.filters;
+  const { area: _area, minPrice: _min, maxPrice: _max, ppm2Min: _pmin, ppm2Max: _pmax, ...filters } = state.filters;
   return toSearchParams({ filters, q: state.q, sort: state.sort, near: state.near, radius: state.radius });
 }
 
+/** The price-change period in effect (`pcDays`, else the default). */
+export const priceChangeDays = (f: SearchFilters): PriceChangeDays => f.pcDays ?? DEFAULT_PRICE_CHANGE_DAYS;
+
 /** Something narrowing the results, which the empty state names with a button to remove it. */
-export type NarrowingFilter = "near" | "area" | "poly" | "q" | "type" | "propertyType" | "price" | "rooms" | "size" | "amenities" | "age";
+export type NarrowingFilter =
+  | "near"
+  | "area"
+  | "poly"
+  | "q"
+  | "type"
+  | "propertyType"
+  | "price"
+  | "ppm2"
+  | "priceChange"
+  | "rooms"
+  | "size"
+  | "amenities"
+  | "age";
 
 /** The narrowing filters set in `state`, in display order, each with the state patch that removes it. */
 export function narrowingFilters(state: MapSearchState): Array<{ key: NarrowingFilter; remove: Partial<MapSearchState> }> {
@@ -407,6 +447,8 @@ export function narrowingFilters(state: MapSearchState): Array<{ key: NarrowingF
   if (f.type) out.push({ key: "type", remove: without("type") });
   if (f.g || f.pt?.length) out.push({ key: "propertyType", remove: without("g", "pt") });
   if (f.minPrice !== undefined || f.maxPrice !== undefined) out.push({ key: "price", remove: without("minPrice", "maxPrice") });
+  if (f.ppm2Min !== undefined || f.ppm2Max !== undefined) out.push({ key: "ppm2", remove: without("ppm2Min", "ppm2Max") });
+  if (f.pc) out.push({ key: "priceChange", remove: without("pc", "pcDays") });
   if (f.beds?.length || f.baths !== undefined) out.push({ key: "rooms", remove: without("beds", "baths") });
   if (f.minArea !== undefined || f.maxArea !== undefined) out.push({ key: "size", remove: without("minArea", "maxArea") });
   if (f.amen?.length) out.push({ key: "amenities", remove: without("amen") });

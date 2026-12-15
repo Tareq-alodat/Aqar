@@ -1,4 +1,5 @@
 import { PHOTO_MAX_EDGE } from "~/kernel/shared";
+import type { AssistantProposal } from "~/modules/listings/schemas/assistant";
 import type { DraftView, MissingField, SaveStep, SubmitInput } from "~/modules/listings/schemas/listingForm";
 
 /** Client for /api/v1/my/listings (submit wizard). Errors carry the API's error code. */
@@ -34,6 +35,10 @@ export const deleteImage = (id: number, imageId: number) => call<void>("DELETE",
 export const reorderImages = (id: number, ids: number[]) => call<void>("PUT", `/${id}/images/order`, { ids });
 export const submitDraft = (id: number, input: SubmitInput) => call<{ id: number; status: "pending" }>("POST", `/${id}/submit`, input);
 
+/** The listing assistant (SPEC §37.3): suggestions read from a pasted ad; nothing is saved by this call. */
+export const extractFromText = (id: number, text: string) =>
+  call<{ proposals: AssistantProposal[]; dropped: number; remainingToday: number }>("POST", `/${id}/assistant/extract`, { text });
+
 /** Supervisors the lister may choose (name and title only, SPEC §4.2). */
 export interface SupervisorChoice {
   supervisors: Array<{ id: number; name: string; titleAr: string | null; titleEn: string | null }>;
@@ -44,11 +49,11 @@ export const listerSupervisors = (id: number) => call<SupervisorChoice>("GET", `
 
 export type UploadedImage = DraftView["images"][number];
 
-/** Uploads one photo with progress (fetch has no upload progress, so XHR). */
-export function uploadImage(id: number, file: Blob, onProgress: (fraction: number) => void): Promise<UploadedImage> {
+/** Uploads one photo (or floor plan, SPEC §4.4) with progress (fetch has no upload progress, so XHR). */
+export function uploadImage(id: number, file: Blob, onProgress: (fraction: number) => void, kind: "photo" | "floor_plan" = "photo"): Promise<UploadedImage> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `/api/v1/my/listings/${id}/images`);
+    xhr.open("POST", `/api/v1/my/listings/${id}/images${kind === "floor_plan" ? "?kind=floor_plan" : ""}`);
     xhr.withCredentials = true;
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress(e.loaded / e.total);

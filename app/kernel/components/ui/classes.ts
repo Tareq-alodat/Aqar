@@ -2,10 +2,15 @@
  * Class helpers of the UI-1 primitives (SPEC §14.2, §14.3, §14.11). Only theme tokens (`--aqar-*` through the
  * Tailwind theme) and logical utilities: no hex values, no left/right, no ad-hoc pixel spacing.
  */
+import type { ListingStatus } from "~/kernel/shared/constants";
+
 export const cx = (...parts: Array<string | false | null | undefined>): string => parts.filter(Boolean).join(" ");
 
 /** The focus ring every interactive primitive shows (WCAG 1.4.11: `ring` reaches 3:1). */
 export const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+
+/** The same ring on the navy header, where `ring` (petrol) would not reach 3:1: white, like every control there. */
+export const FOCUS_RING_ON_HEADER = "outline-none focus-visible:ring-2 focus-visible:ring-on-header";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "accent" | "success";
 export type ButtonSize = "sm" | "md" | "lg";
@@ -75,6 +80,21 @@ export const STATUS_DOT: Record<StatusTone, string> = {
   error: "bg-error",
   primary: "bg-primary",
 };
+/** The calm status pill (§14.10 UI-4): outline on the surface colour, ink text; the dot alone carries the tone. */
+/** Listing status → its dot tone in the back office (UI-4): calm, and only the dot is coloured. */
+export const LISTING_STATUS_TONE: Record<ListingStatus, StatusTone> = {
+  draft: "neutral",
+  pending: "warning",
+  published: "success",
+  rejected: "error",
+  returned: "primary",
+  reserved: "neutral",
+  sold: "neutral",
+  rented: "neutral",
+  archived: "neutral",
+};
+export const STATUS_PILL =
+  "inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-surface px-2.5 text-xs font-semibold text-foreground";
 
 export type InputSize = "md" | "sm" | "pill" | "area";
 const INPUT_SIZE: Record<InputSize, string> = {
@@ -103,17 +123,19 @@ export const selectClasses = (className?: string): string => inputClasses(false,
 
 /** Icon-only button: 44 px on mobile, 36 px from md (`xs`: 24 px, only inside a chip or a pill that already has its own target). */
 export const ICON_BUTTON_SIZE = { md: "size-11 md:size-9", xs: "size-6" } as const;
-export type IconButtonTone = "default" | "onPrimary" | "onImage";
+export type IconButtonTone = "default" | "onPrimary" | "onImage" | "onHeader";
 const ICON_BUTTON_TONE: Record<IconButtonTone, string> = {
   default: "text-muted hover:bg-surface hover:text-foreground disabled:opacity-40",
   onPrimary: "text-on-primary hover:bg-primary-hover disabled:opacity-40",
   // Over a photo (gallery arrows): a dark scrim and white, the same for every photo.
   onImage: "bg-black/45 text-white hover:bg-black/65 disabled:opacity-0",
+  // On the navy header bar (the phone header's bell and menu): white, a light tint on hover and a white ring.
+  onHeader: "text-on-header hover:bg-on-header/10 disabled:opacity-40",
 };
 export function iconButtonClasses({ size = "md", tone = "default", className }: { size?: keyof typeof ICON_BUTTON_SIZE; tone?: IconButtonTone; className?: string } = {}): string {
   return cx(
     "inline-flex shrink-0 select-none items-center justify-center rounded-full transition-colors duration-150 disabled:pointer-events-none",
-    FOCUS_RING,
+    tone === "onHeader" ? FOCUS_RING_ON_HEADER : FOCUS_RING,
     ICON_BUTTON_SIZE[size],
     ICON_BUTTON_TONE[tone],
     className,

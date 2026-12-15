@@ -49,7 +49,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   // Public by nature (shown in the footer and on invoices).
   // Staging (APP_ENV=staging): the demo banner, noindex, demo phones only and no calls (docs/deploy/staging.md).
   const staging = context.services.appEnv === "staging";
-  return { locale, theme, user, unreadNotifications, company: loadCompanyLegal(), staging } satisfies RootData;
+  return { locale, theme, user, unreadNotifications, company: await loadCompanyLegal(context), staging } satisfies RootData;
 }
 
 /** Theme being submitted by the toggle, so the page switches before the round-trip ends. */
@@ -78,8 +78,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body
-        className={`min-h-dvh bg-background text-foreground antialiased ${
-          locale === "ar" ? "font-arabic" : "font-latin"
+        className={`min-h-dvh bg-background text-foreground antialiased ${locale === "ar" ? "font-arabic" : "font-latin"} ${
+          // The staging strip's height (StagingBanner.tsx): the full-height layouts subtract it.
+          staging ? "[--aqar-banner-h:1.5rem]" : ""
         }`}
       >
         {staging && <StagingBanner />}
@@ -104,7 +105,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   if (!notFound && import.meta.env.DEV) console.error(error);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 p-6 text-center">
+    <main className="mx-auto flex min-h-[calc(100dvh-var(--aqar-banner-h,0rem))] max-w-xl flex-col items-center justify-center gap-4 p-6 text-center">
       <title>{`${title} | ${t("app.name")}`}</title>
       <h1 className="text-2xl font-bold">{title}</h1>
       <p className="text-muted">{t(notFound ? "errors.notFoundBody" : "errors.genericBody")}</p>

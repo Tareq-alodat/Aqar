@@ -133,13 +133,19 @@ describe("DLS land parcel identifier (SPEC §2.4)", () => {
     const pendingDup = await db("property_identifiers as i").join("properties as p", "p.id", "i.property_id").where({ "p.status": "pending", "i.value_normalized": "018501200400456/4" }).first("p.id");
     const queue = (await bo(cookies.admin).queue("?queue=all")).body;
     const item = queue.items.find((i: { id: number }) => i.id === pendingDup.id);
-    expect(item.duplicateIdentifier).toBe(true);
-    // Every seeded pending listing carries a flag; clear one so it is a clean case.
-    const clean = await db("properties").where({ status: "pending" }).whereNot({ id: pendingDup.id }).orderBy("id").first("id", "owner_id");
-    await db("properties").where({ id: clean.id }).update({ needs_location_review: false, needs_type_review: false, description_ar: "وصف", description_en: null });
+    expect(item.riskFlags).toContainEqual({ type: "duplicate_identifier", level: "warning" });
+    // Every seeded pending listing carries a flag; pick one whose pin is inside the boundaries and clear the rest.
+    const clean = await db("properties as p")
+      .where({ "p.status": "pending" })
+      .whereNot({ "p.id": pendingDup.id })
+      .whereNotExists(db("listing_risk_flags as f").whereRaw("f.property_id = p.id").where({ "f.type": "location_review" }))
+      .orderBy("p.id")
+      .first("p.id", "p.owner_id");
+    await db("properties").where({ id: clean.id }).update({ description_ar: "وصف", description_en: null });
     await db("property_identifiers").where({ property_id: clean.id }).delete();
+    await db("listing_risk_flags").where({ property_id: clean.id }).delete();
     const flagged = (await bo(cookies.admin).queue("?queue=all")).body.items.find((i: { id: number }) => i.id === clean.id);
-    expect(flagged).toMatchObject({ duplicateIdentifier: false, dlsWarning: false, needsLocationReview: false, contactDetails: false, needsDlsNumbers: false });
+    expect(flagged).toMatchObject({ riskFlags: [], contactDetails: false, needsDlsNumbers: false });
     const res = await bo(cookies.admin).bulk([pendingDup.id, clean.id, 999999]);
     expect(res.status).toBe(200);
     expect(res.body.approved).toEqual([clean.id]);

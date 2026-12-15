@@ -1,14 +1,18 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { data, useLoaderData, useNavigate } from "react-router";
-import { Button, IconButton } from "~/kernel";
+import { data, useLoaderData, useLocation, useNavigate } from "react-router";
+import { Button, IconButton, useAuth } from "~/kernel";
 import { ListingCard } from "~/modules/listings";
 import { BuildingPreview } from "~/modules/search/components/Building";
 import { X } from "lucide-react";
 import { ActiveFilters, DiscoveryBar, MoreFiltersDialog } from "~/modules/search/components/DiscoveryBar";
 import { DiscoveryHero } from "~/modules/search/components/DiscoveryHero";
 import { fetchCountryAt } from "~/modules/search/components/api";
-import { AreaChip, AreaPath, JumpTo, MapControls, MapToolbar, MapToolsMenu, NearUnavailable, Notice } from "~/modules/search/components/MapChrome";
+import { ringBBox } from "~/modules/search/polygonBounds";
+import { AreaChip, AreaPath, EmptyMapCard, ExpandMapToggle, JumpTo, MapLegend, MapToolbar, MapToolsMenu, NearUnavailable, Notice, ProgressLine } from "~/modules/search/components/MapChrome";
 import { ResultsList } from "~/modules/search/components/ResultsList";
+import { ClosedPricesPanel, LayersControl, ListTabs, SaveSearchButton } from "~/modules/search/components/MarketItems";
+import { COUNTRY_TIME_ZONE } from "~/modules/search/components/dayHeaders";
+import { isReady } from "~/modules/search/notYet";
 import { NearMe, SearchBox } from "~/modules/search/components/SearchBar";
 import { countUnits } from "~/modules/search/components/pointsCache";
 import { isBuildingPoint, type AreaSuggestion, type AreaSummary, type ListingCard as Card, type ViewChange } from "~/modules/search/components/types";
@@ -34,7 +38,7 @@ import {
   type Sort,
 } from "~/modules/search/schemas/mapSearch";
 import { mapParamsSchema } from "~/kernel/shared";
-import { viewLeftArea } from "~/modules/search/areaJump";
+import { viewInArea, viewLeftArea } from "~/modules/search/areaJump";
 import { useMapUi } from "~/modules/search/mapUiStore";
 import { loadMapPage } from "~/modules/search/mapSearch.server";
 import { skipSearchOnlyRevalidation } from "~/kernel";
@@ -85,6 +89,19 @@ export default function MapPage() {
   const selectedId = useMapUi((s) => s.selectedId);
   const hoveredGroupId = useMapUi((s) => s.hoveredGroupId);
   const selectedGroupId = useMapUi((s) => s.selectedGroupId);
+  const seenIds = useMapUi((s) => s.seen);
+  // Expand map (a browser preference): the map takes the full width and grows taller; the list follows below it.
+  const expanded = useMapUi((s) => s.listCollapsed);
+  const setExpanded = useMapUi((s) => s.setListCollapsed);
+  const outlines = useMapUi((s) => s.outlines);
+  const setOutlines = useMapUi((s) => s.setOutlines);
+  const prices = useMapUi((s) => s.prices);
+  const setPrices = useMapUi((s) => s.setPrices);
+  const listTab = useMapUi((s) => s.listTab);
+  const setListTab = useMapUi((s) => s.setListTab);
+  const signedIn = useAuth() !== null;
+  const location = useLocation();
+  const loginHref = `/${locale}/login?next=${encodeURIComponent(location.pathname + location.search)}`;
   const drawing = useMapUi((s) => s.drawing);
   const fit = useMapUi((s) => s.fit);
   const filtersOpen = useMapUi((s) => s.filtersOpen);
@@ -113,6 +130,11 @@ export default function MapPage() {
   }, [dropNear, urlState.near, update]);
 
   const clearPolygon = useCallback(() => update({ poly: undefined, page: 1 }, { push: true }), [update]);
+  // Re-center (SPEC §5.2): only the camera moves back to the drawn area, like an area jump; the search is unchanged.
+  const recenterPolygon = () => {
+    const bbox = state.poly && ringBBox(state.poly);
+    if (bbox) fitTo(bbox);
+  };
   const search = useMapSearch({
     country: data.countryCode,
     locale,
@@ -130,10 +152,14 @@ export default function MapPage() {
     () => true,
     () => false,
   );
+  // Visited pins: read from this browser after hydration (the server knows nothing of them).
+  useEffect(() => useMapUi.getState().loadSeen(), []);
 
   // The area of a search-box jump (SPEC §5.6) and what the view-change callback needs to drop it. The callback is
   // created once, so it reads the latest values from here.
   const jumpLanded = useRef(false);
+  /** The zoom the jump landed at: the zoom-out tolerance counts from it (a short map fits the area lower). */
+  const jumpZoom = useRef<number | undefined>(undefined);
   const jumpRef = useRef<{ bbox: BBox; areaId: number } | null>(null);
   const filtersRef = useRef(state.filters);
   const jumpInUrl = useRef(false);
@@ -142,10 +168,14 @@ export default function MapPage() {
       search.onViewChange(v);
       const jump = jumpRef.current;
       if (jump) {
-        if (!viewLeftArea(v, jump.bbox)) jumpLanded.current = true;
+        // Landed: the first view centred inside the area, at whatever zoom the fit gave on this map's size.
+        if (!jumpLanded.current && viewInArea(v, jump.bbox)) {
+          jumpLanded.current = true;
+          jumpZoom.current = v.zoom;
+        }
         // Only once the map has landed in the area, and only while "search as I move" is on: with it off the area
         // stays until "Search this area". The old results are cancelled by the search key change (useMapSearch).
-        else if (jumpLanded.current && useMapUi.getState().searchAsMove) {
+        else if (jumpLanded.current && viewLeftArea(v, jump.bbox, jumpZoom.current) && useMapUi.getState().searchAsMove) {
           update({ filters: { ...filtersRef.current, area: undefined }, jump: false, page: 1, view: { lat: v.lat, lng: v.lng, z: v.zoom } });
           return;
         }
@@ -178,6 +208,7 @@ export default function MapPage() {
     fitTo(area.bbox);
     // A jump is armed once the map has landed in the area (the first view inside it): see `onViewChange`.
     jumpLanded.current = false;
+    jumpZoom.current = undefined;
     jumpRef.current = jump ? { bbox: area.bbox, areaId: area.id } : null;
     // An area and "near me" are mutually exclusive (SPEC §5.6): choosing an area turns "near me" off.
     if (state.near) setNotice("near_cleared_by_area");
@@ -203,6 +234,7 @@ export default function MapPage() {
       jumpInUrl.current = false;
       jumpRef.current = null;
       jumpLanded.current = false;
+      jumpZoom.current = undefined;
     }
   });
   // A link with an area but no map position: fit the real map size to the area once (the server started from a guess).
@@ -252,10 +284,12 @@ export default function MapPage() {
     [state.near, state.radius],
   );
 
-  const toolbarProps = { hasPolygon: Boolean(state.poly), pendingMove: search.pendingMove, onClearPolygon: clearPolygon, onSearchThisArea: searchThisArea };
+  const toolbarProps = { hasPolygon: Boolean(state.poly), pendingMove: search.pendingMove, onClearPolygon: clearPolygon, onRecenterPolygon: recenterPolygon, onSearchThisArea: searchThisArea };
 
   // Map padding (px) so fits and the centre stay clear of the overlays where the tools are compact.
   const overlayRef = useRef<HTMLDivElement>(null);
+  // The map and its fixed controls: fits keep clear of every control marked `data-map-reserve` (overlayInsets.ts).
+  const mapAreaRef = useRef<HTMLDivElement>(null);
   const [overlayHeight, setOverlayHeight] = useState(0);
   useEffect(() => {
     const el = overlayRef.current;
@@ -264,10 +298,6 @@ export default function MapPage() {
     ro.observe(el);
     return () => ro.disconnect();
   }, [mounted]);
-  // The map's own controls (UI only, not part of the search).
-  const [expanded, setExpanded] = useState(false);
-  const [showLabels, setShowLabels] = useState(true);
-  const [showPrices, setShowPrices] = useState(true);
   // The compact tools menu is used where the map is narrow: phones and the side-by-side view below xl (not expanded).
   const narrowMap = useMediaQuery("(max-width: 1279.98px)");
   const compactTools = narrowMap && !expanded;
@@ -309,6 +339,8 @@ export default function MapPage() {
       bathrooms: null,
       areaSqm: null,
       thumbnailUrl: null,
+      publishedAt: null,
+      priceDrop: null,
     };
   }, [selectedId, search.listings.items, search.points.features, t]);
 
@@ -335,9 +367,25 @@ export default function MapPage() {
       onClearAll={onClearAll}
       onSort={onSort}
       onPage={onPage}
+      timeZone={COUNTRY_TIME_ZONE[data.country]}
+      breadcrumb={compactTools || expanded ? undefined : <AreaPath country={data.country} countryBBox={countryBBox} path={search.path} plain />}
+      tabs={<ListTabs tab={listTab} onTab={setListTab} />}
+      replacement={listTab === "closed" && isReady("closedPrices") ? <ClosedPricesPanel summary={null} /> : undefined}
     />
   );
+  // No results in the view: a card over the map zooms out (four times the area around the same centre).
+  const zoomOut = () => {
+    const v = search.view;
+    if (!v) return;
+    const [w, so, e, n] = v.bbox;
+    const dx = (e - w) / 2;
+    const dy = (n - so) / 2;
+    fitTo([Math.max(-180, w - dx), Math.max(-85, so - dy), Math.min(180, e + dx), Math.min(85, n + dy)]);
+  };
+  const showEmptyMap = !search.listingsLoading && !search.listingsError && search.total === 0 && search.scope === "view" && !drawing;
   const areaChip = selectedArea.area && <AreaChip area={selectedArea.area} onRemove={clearArea} jump={Boolean(state.jump)} />;
+  const saveSearch = isReady("saveSearch") && <SaveSearchButton signedIn={signedIn} loginHref={loginHref} />;
+  const tilesFailed = useCallback(() => setNotice("tiles_failed"), [setNotice]);
   const mapHeight = expanded ? "md:h-[38.75rem]" : "md:h-[31rem]";
 
   return (
@@ -348,139 +396,168 @@ export default function MapPage() {
         filters={<DiscoveryBar filters={state.filters} currency={data.currency} onChange={onFilters} onMore={() => setFiltersOpen(true)} />}
       />
 
-      {(areaChip || narrowing.length > 0) && (
+      {(areaChip || narrowing.length > 0 || saveSearch) && (
         <div className="flex flex-wrap items-center gap-2">
           {areaChip}
           <ActiveFilters narrowing={narrowing.filter((n) => n.key !== "area").map((n) => n.key)} onRemove={onRemoveFilter} onReset={onClearAll} />
+          {saveSearch && <div className="ms-auto">{saveSearch}</div>}
         </div>
       )}
 
       {/* Map and results together. Phones: the map first, then the list (the page scrolls). From md: side by side,
           the map on the left in both languages; expanded, the map takes the full width and the list follows. */}
-      <div className={`grid grid-cols-1 gap-3 md:gap-4 ${expanded ? "" : "md:grid-cols-[minmax(0,1fr)_minmax(20rem,0.95fr)] lg:grid-cols-[minmax(0,1.12fr)_minmax(24rem,0.88fr)]"}`}>
-        {/* Pins drawn and the results total, for the dev hydration check (both are public counts). */}
-        <div
-          className={`relative h-[clamp(17rem,45vh,24rem)] overflow-hidden rounded-aq-lg border border-border bg-map-land ${mapHeight} ${expanded ? "" : "rtl:md:order-last"}`}
-          data-map-pins={countUnits(search.points.features)}
-          data-map-total={search.listingsLoading || search.listingsError ? undefined : search.total}
-          data-map-truncated={search.truncated || undefined}
-          data-map-expanded={expanded || undefined}
-        >
-          {mounted ? (
-            <Suspense fallback={<MapLoading label={t("map.loadingMap")} />}>
-              <MapView
-                locale={locale}
-                dir={dir}
-                country={data.countryCode}
-                styleUrl={data.styles[theme]}
-                initialView={{ lng: data.view.lng, lat: data.view.lat, zoom: data.view.z }}
-                levels={data.levels}
-                points={search.points}
-                polygon={state.poly ?? nearRing}
-                padding={mapPadding}
-                selectedArea={selectedArea.area ? { id: selectedArea.area.id, level: selectedArea.area.level } : null}
-                activeId={hoveredId ?? selectedId}
-                activeGroupId={hoveredGroupId ?? selectedGroupId}
-                drawing={drawing}
-                showLabels={showLabels}
-                showPrices={showPrices}
-                fit={fit}
-                controlLabels={controlLabels}
-                onViewChange={onViewChange}
-                onPinClick={select}
-                onPinHover={setHovered}
-                onBuildingClick={(id) => {
-                  selectGroup(id);
-                  if (id) useMapUi.getState().setExpandedGroup(id);
-                }}
-                onBuildingHover={setHoveredGroup}
-                onDrawFinish={onDrawFinish}
-              />
-            </Suspense>
-          ) : (
-            <MapLoading label={t("map.loadingMap")} />
-          )}
+      <div className="flex flex-col gap-2">
+        {/* While the pins or the list load: a 2 px line above the map and the list (never loops). */}
+        <ProgressLine active={search.loading} />
+        <div className={`grid grid-cols-1 gap-3 md:gap-4 ${expanded ? "" : "md:grid-cols-[minmax(0,1fr)_minmax(20rem,0.95fr)] lg:grid-cols-[minmax(0,1.12fr)_minmax(24rem,0.88fr)]"}`}>
+          {/* Pins drawn and the results total, for the dev hydration check (both are public counts). */}
+          <div
+            ref={mapAreaRef}
+            className={`relative h-[clamp(17rem,45vh,24rem)] overflow-hidden rounded-aq-lg border border-border bg-map-land ${mapHeight} ${expanded ? "" : "rtl:md:order-last"}`}
+            data-map-pins={countUnits(search.points.features)}
+            data-map-total={search.listingsLoading || search.listingsError ? undefined : search.total}
+            data-map-truncated={search.truncated || undefined}
+            data-map-expanded={expanded || undefined}
+          >
+            {mounted ? (
+              <Suspense fallback={<MapLoading label={t("map.loadingMap")} />}>
+                <MapView
+                  locale={locale}
+                  dir={dir}
+                  country={data.countryCode}
+                  styleUrl={data.styles[theme]}
+                  initialView={{ lng: data.view.lng, lat: data.view.lat, zoom: data.view.z }}
+                  levels={data.levels}
+                  points={search.points}
+                  polygon={state.poly ?? nearRing}
+                  padding={mapPadding}
+                  overlayRoot={mapAreaRef}
+                  selectedArea={selectedArea.area ? { id: selectedArea.area.id, level: selectedArea.area.level } : null}
+                  activeId={hoveredId ?? selectedId}
+                  seenIds={seenIds}
+                  activeGroupId={hoveredGroupId ?? selectedGroupId}
+                  drawing={drawing}
+                  fit={fit}
+                  controlLabels={controlLabels}
+                  onViewChange={onViewChange}
+                  onPinClick={select}
+                  onPinHover={setHovered}
+                  onBuildingClick={(id) => {
+                    selectGroup(id);
+                    if (id) useMapUi.getState().setExpandedGroup(id);
+                  }}
+                  onBuildingHover={setHoveredGroup}
+                  onDrawFinish={onDrawFinish}
+                  onTileError={tilesFailed}
+                  outlines={outlines}
+                  showPrices={prices}
+                />
+              </Suspense>
+            ) : (
+              <MapLoading label={t("map.loadingMap")} />
+            )}
 
-          {/* Overlays at the top start corner: the address path, the jump-to dropdowns and the draw tools. Where the
-              map is narrow, the jump and draw controls sit behind one menu button so they do not cover the pins; the
-              map is padded below them. */}
-          <div ref={overlayRef} className="pointer-events-none absolute start-3 end-16 top-3 z-10 flex flex-col items-start gap-2">
-            <div className="pointer-events-auto flex max-w-full items-start gap-2">
-              {compactTools && (
-                <MapToolsMenu>
-                  <JumpTo areas={data.jumpAreas} selectedPath={selectedArea.path} onArea={onArea} />
-                  <MapToolbar show="controls" {...toolbarProps} />
-                </MapToolsMenu>
-              )}
-              <div className="min-w-0">
-                <AreaPath country={data.country} countryBBox={countryBBox} path={search.path} />
+            {/* Overlays at the top start corner. Where the map is narrow (below xl, not expanded): one tools menu (the
+                jump-to dropdowns and the draw tools), the address path and the draw prompts; the map is padded below
+                them. Wider: the jump-to dropdowns here, the draw pill centred at the top, the path in the list head. */}
+            <div ref={overlayRef} data-map-reserve="top" className="pointer-events-none absolute start-3 end-16 top-3 z-10 flex flex-col items-start gap-2">
+              <div className="pointer-events-auto flex max-w-full items-start gap-2">
+                {compactTools && (
+                  <MapToolsMenu>
+                    <JumpTo areas={data.jumpAreas} selectedPath={selectedArea.path} onArea={onArea} />
+                    <MapToolbar show="controls" {...toolbarProps} />
+                  </MapToolsMenu>
+                )}
+                {(compactTools || expanded) && (
+                  <div className="min-w-0">
+                    <AreaPath country={data.country} countryBBox={countryBBox} path={search.path} />
+                  </div>
+                )}
               </div>
-            </div>
-            {!compactTools && (
-              <>
+              {!compactTools && (
                 <div className="pointer-events-auto flex flex-wrap items-start gap-2">
                   <JumpTo areas={data.jumpAreas} selectedPath={selectedArea.path} onArea={onArea} />
                 </div>
+              )}
+              {compactTools && (
                 <div className="pointer-events-auto">
+                  <MapToolbar show="prompts" {...toolbarProps} />
+                </div>
+              )}
+            </div>
+
+            {/* Draw area and "search as I move": one pill, centred at the top of the map (where the tools are not compact). */}
+            {!compactTools && (
+              <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center">
+                <div data-map-reserve="top" className="pointer-events-auto">
                   <MapToolbar {...toolbarProps} />
                 </div>
-              </>
+              </div>
             )}
-            {compactTools && (
-              <div className="pointer-events-auto">
-                <MapToolbar show="prompts" {...toolbarProps} />
+
+            {/* The map's own controls at the end side, below the zoom buttons (shown where there is a mouse):
+                expand / collapse and the layers control. */}
+            <div data-map-reserve="end" className="absolute end-3 top-3 z-10 flex flex-col items-end gap-1.5 md:top-24">
+              <ExpandMapToggle expanded={expanded} onExpanded={setExpanded} />
+              <LayersControl outlines={outlines} onOutlines={setOutlines} prices={prices} onPrices={setPrices} />
+            </div>
+
+            {showEmptyMap && (
+              <div className="pointer-events-none absolute inset-x-3 top-1/3 z-10 flex justify-center">
+                <EmptyMapCard onZoomOut={zoomOut} />
+              </div>
+            )}
+
+            {/* Bottom start, above the map credits: the legend (from lg), "near me", and the text-search scope (the
+                whole country ↔ the map area). */}
+            <div className="pointer-events-none absolute start-3 bottom-10 z-10 flex max-w-[calc(100%-1.5rem)] flex-col items-start gap-2">
+              <div className="hidden lg:flex">
+                <MapLegend />
+              </div>
+              <div data-map-reserve="bottom" className="flex flex-wrap items-end gap-2">
+                <div className="pointer-events-auto">
+                  <NearMe near={state.near} radius={state.radius} onNear={onNear} onRadius={onRadius} />
+                </div>
+                {search.scope === "country" && (
+                  <Button size="sm" onClick={searchThisArea} className="pointer-events-auto shadow-lg">
+                    {t("map.searchThisArea")}
+                  </Button>
+                )}
+                {state.q && state.inView && search.scope === "view" && (
+                  <Button variant="secondary" size="sm" onClick={searchEverywhere} className="pointer-events-auto shadow-lg">
+                    {t("search.everywhere", { country: countryName })}
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            <div className="pointer-events-none absolute inset-x-3 bottom-28 z-10">
+              {nearUnavailable && <NearUnavailable countries={data.activeCountries} onDismiss={() => setNearUnavailable(false)} />}
+              <Notice />
+            </div>
+
+            {/* A building pin's preview (SPEC §4.3): the same place as a listing's preview card. */}
+            <div className="pointer-events-none absolute inset-x-3 bottom-3 z-30 flex justify-center">
+              <BuildingPreview filters={state.filters} q={state.q} currencyDecimals={data.currencyDecimals} />
+            </div>
+
+            {/* One preview card for a clicked pin (no popups), at the map's bottom centre. */}
+            {selected && (
+              <div className="absolute inset-x-3 bottom-3 z-30 flex justify-center" data-pin-preview={selected.id}>
+                <div className="relative w-full max-w-[30rem] shadow-lg">
+                  <ListingCard item={selected} currencyDecimals={data.currencyDecimals} active />
+                  <IconButton onClick={() => select(null)} label={t("map.closeCard")} className="absolute -top-2 end-2 border border-border bg-surface shadow">
+                    <X aria-hidden="true" className="size-4" />
+                  </IconButton>
+                </div>
               </div>
             )}
           </div>
 
-          {/* The map's own controls at the end side, below the zoom buttons (shown where there is a mouse). */}
-          <div className="absolute end-3 top-3 z-10 md:top-24">
-            <MapControls expanded={expanded} onExpanded={setExpanded} showLabels={showLabels} onShowLabels={setShowLabels} showPrices={showPrices} onShowPrices={setShowPrices} />
-          </div>
-
-          {/* Bottom start, above the map credits: "near me", and the text-search scope (the whole country ↔ the map area). */}
-          <div className="pointer-events-none absolute start-3 bottom-12 z-10 flex max-w-[calc(100%-1.5rem)] flex-wrap items-end gap-2">
-            <div className="pointer-events-auto">
-              <NearMe near={state.near} radius={state.radius} onNear={onNear} onRadius={onRadius} />
-            </div>
-            {search.scope === "country" && (
-              <Button size="sm" onClick={searchThisArea} className="pointer-events-auto shadow-lg">
-                {t("map.searchThisArea")}
-              </Button>
-            )}
-            {state.q && state.inView && search.scope === "view" && (
-              <Button variant="secondary" size="sm" onClick={searchEverywhere} className="pointer-events-auto shadow-lg">
-                {t("search.everywhere", { country: countryName })}
-              </Button>
-            )}
-          </div>
-
-          <div className="pointer-events-none absolute inset-x-3 bottom-28 z-10">
-            {nearUnavailable && <NearUnavailable countries={data.activeCountries} onDismiss={() => setNearUnavailable(false)} />}
-            <Notice />
-          </div>
-
-          {/* A building pin's preview (SPEC §4.3), at the map's bottom start. */}
-          <div className="pointer-events-none absolute inset-x-3 bottom-3 z-30 flex md:inset-x-auto md:start-3">
-            <BuildingPreview filters={state.filters} q={state.q} currencyDecimals={data.currencyDecimals} />
-          </div>
-
-          {/* Phones: a clicked pin's card over the map's bottom (the list is further down the page). */}
-          {selected && (
-            <div className="absolute inset-x-3 bottom-3 z-30 md:hidden">
-              <div className="relative">
-                <ListingCard item={selected} currencyDecimals={data.currencyDecimals} active />
-                <IconButton onClick={() => select(null)} label={t("map.closeCard")} className="absolute -top-2 end-2 border border-border bg-surface shadow">
-                  <X aria-hidden="true" className="size-4" />
-                </IconButton>
-              </div>
-            </div>
-          )}
+          <aside aria-label={t("map.listHeading")} className={`flex flex-col overflow-hidden rounded-aq-lg border border-border bg-card ${expanded ? "md:max-h-[38.75rem]" : "md:h-[31rem]"}`}>
+            {list}
+          </aside>
         </div>
-
-        <aside aria-label={t("map.listHeading")} className={`flex flex-col overflow-hidden rounded-aq-lg border border-border bg-card ${expanded ? "md:max-h-[38.75rem]" : "md:h-[31rem]"}`}>
-          {list}
-        </aside>
       </div>
 
       <MoreFiltersDialog

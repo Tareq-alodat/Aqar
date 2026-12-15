@@ -184,7 +184,7 @@ describe("GET /api/v1/listings", () => {
     const p2 = await request(app).get(`/api/v1/listings?country=JO&bbox=${JORDAN}&page=2`);
     expect(p2.body.items).toHaveLength(features.length - 20);
     expect(Object.keys(p1.body.items.find((i: { building?: unknown }) => !i.building)).sort()).toEqual(
-      ["areaName", "areaSqm", "bathrooms", "bedrooms", "currency", "id", "listingType", "price", "propertyType", "rentPeriod", "slug", "thumbnailUrl", "title"].sort(),
+      ["areaName", "areaSqm", "bathrooms", "bedrooms", "currency", "id", "listingType", "price", "priceDrop", "propertyType", "publishedAt", "rentPeriod", "slug", "thumbnailUrl", "title"].sort(),
     );
     expect(JSON.stringify(p1.body)).not.toMatch(/phone|"point"|address|identifier/i);
   });
@@ -222,6 +222,85 @@ describe("GET /api/v1/listings", () => {
     expect(res.status).toBe(200);
     expect(res.body.total).toBeGreaterThan(0);
     for (const i of res.body.items) expect(i.areaName).toBe("عبدون");
+  });
+});
+
+describe("price per m² and price change (SPEC §5.7)", () => {
+  type Item = { id: number; price: number | null; areaSqm: number | null; publishedAt: string | null; priceDrop: { pct: number; at: string } | null };
+  const all = async (qs: string): Promise<Item[]> => {
+    const out: Item[] = [];
+    for (let page = 1; ; page++) {
+      const res = await request(app).get(`/api/v1/listings?country=JO&bbox=${JORDAN}&${qs}&page=${page}`);
+      expect(res.status, qs).toBe(200);
+      out.push(...res.body.items);
+      if (res.body.items.length < res.body.pageSize) return out;
+    }
+  };
+
+  it("price per m²: only listings with an area, inside the range", async () => {
+    const items = await all("ppm2Min=300&ppm2Max=1500");
+    expect(items.length).toBeGreaterThan(0);
+    for (const i of items) {
+      expect(i.areaSqm, `${i.id}`).toBeGreaterThan(0);
+      const ppm2 = i.price! / i.areaSqm!;
+      expect(ppm2).toBeGreaterThanOrEqual(300);
+      expect(ppm2).toBeLessThanOrEqual(1500);
+    }
+    // A reversed range is read in order.
+    expect((await all("ppm2Min=1500&ppm2Max=300")).map((i) => i.id).sort()).toEqual(items.map((i) => i.id).sort());
+  });
+
+  it("price reduced: the latest change was a drop of 2 % or more within the period; the card says by how much and when", async () => {
+    const reduced = await all("pc=reduced");
+    expect(reduced.length).toBeGreaterThan(0);
+    for (const i of reduced) {
+      expect(i.priceDrop, `${i.id}`).not.toBeNull();
+      expect(i.priceDrop!.pct).toBeGreaterThanOrEqual(2);
+      expect(Number.isNaN(Date.parse(i.priceDrop!.at))).toBe(false);
+    }
+    // Every card with a recent drop is in the filter, and every other card has none (seeded drops are all recent).
+    const everything = await all("");
+    expect(everything.filter((i) => i.priceDrop).map((i) => i.id).sort()).toEqual(reduced.map((i) => i.id).sort());
+    expect(everything.every((i) => i.publishedAt === null || !Number.isNaN(Date.parse(i.publishedAt)))).toBe(true);
+  });
+
+  it("a drop older than the period leaves the filter but keeps the tag; a later rise or a drop under 2 % removes both", async () => {
+    const [target] = await all("pc=reduced");
+    const id = target!.id;
+    const history = await db("price_history").where({ property_id: id }).orderBy([{ column: "changed_at", order: "desc" }, { column: "id", order: "desc" }]);
+    const latest = history[0] as { id: number; changed_at: Date };
+    const listing = (await db("properties").where({ id }).first("price", "currency")) as { price: string; currency: string };
+    try {
+      await db("price_history").where({ id: latest.id }).update({ changed_at: db.raw("now() - interval '40 days'") });
+      await db("price_history").whereIn("id", history.slice(1).map((h: { id: number }) => h.id)).update({ changed_at: db.raw("now() - interval '60 days'") });
+      expect((await all("pc=reduced")).some((i) => i.id === id)).toBe(false);
+      expect((await all("pc=reduced&pcDays=90")).some((i) => i.id === id)).toBe(true);
+      expect((await all("")).find((i) => i.id === id)!.priceDrop).not.toBeNull();
+
+      // The price goes back up: no tag, not "reduced".
+      const raised = Math.round(Number(listing.price) * 1.1);
+      const [rise] = await db("price_history").insert({ property_id: id, price: raised, currency: listing.currency.trim() }).returning("id");
+      await db("properties").where({ id }).update({ price: raised });
+      expect((await all("")).find((i) => i.id === id)!.priceDrop).toBeNull();
+      expect((await all("pc=reduced&pcDays=90")).some((i) => i.id === id)).toBe(false);
+
+      // A drop of 1 % is not a reduction.
+      const small = Math.round(raised * 0.99);
+      const [drop] = await db("price_history").insert({ property_id: id, price: small, currency: listing.currency.trim() }).returning("id");
+      await db("properties").where({ id }).update({ price: small });
+      expect((await all("")).find((i) => i.id === id)!.priceDrop).toBeNull();
+      expect((await all("pc=reduced")).some((i) => i.id === id)).toBe(false);
+      await db("price_history").whereIn("id", [rise.id ?? rise, drop.id ?? drop]).delete();
+    } finally {
+      await db("properties").where({ id }).update({ price: listing.price });
+      for (const h of history as Array<{ id: number; changed_at: Date }>) await db("price_history").where({ id: h.id }).update({ changed_at: h.changed_at });
+    }
+  });
+
+  it("the price-change filter never changes the order", async () => {
+    const reduced = new Set((await all("pc=reduced")).map((i) => i.id));
+    const ordered = (await all("")).map((i) => i.id).filter((id) => reduced.has(id));
+    expect((await all("pc=reduced")).map((i) => i.id)).toEqual(ordered);
   });
 });
 
@@ -391,6 +470,9 @@ describe("pins and list agree for the same search (map/list sync)", () => {
       "q=%D8%B9%D8%A8%D8%AF%D9%88%D9%86",
       "q=apartment&bbox=35.80,31.90,35.95,32.02&in=view",
       "near=35.87,31.95&radius=5",
+      `bbox=${JORDAN}&pc=reduced`,
+      `bbox=${JORDAN}&pc=reduced&pcDays=7`,
+      `bbox=${JORDAN}&ppm2Min=300&ppm2Max=1500`,
     ];
     for (const st of states) {
       const points = await request(app).get(`/api/v1/map/points?country=JO&${st}`);

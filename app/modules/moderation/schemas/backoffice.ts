@@ -49,6 +49,11 @@ export const BACKOFFICE_ERROR_CODES = [
   "proposal_closed",
   "invalid_order",
   "needs_dls_numbers",
+  // Milestone 7e-risk: risk flags (SPEC §31).
+  "confirm_danger",
+  "danger_note_required",
+  "flag_open",
+  "flag_not_open",
 ] as const;
 export type BackofficeErrorCode = (typeof BACKOFFICE_ERROR_CODES)[number];
 
@@ -89,6 +94,10 @@ export const BACKOFFICE_ERROR_STATUS: Record<BackofficeErrorCode, number> = {
   proposal_closed: 409,
   invalid_order: 400,
   needs_dls_numbers: 409,
+  confirm_danger: 409,
+  danger_note_required: 400,
+  flag_open: 409,
+  flag_not_open: 409,
 };
 
 // The shared pieces (ids, reason, reassignment, issue codes) are the kernel's; re-exported for this module's callers.
@@ -150,12 +159,19 @@ export const capacitySchema = z.object({
 
 // ── Moderation (SPEC §4.2, §9) ──────────────────────────────────────────────
 
-/** GET /backoffice/listings: which queue, an assignee filter (super_admin) and the page. */
-export const queueQuerySchema = z.object({
-  queue: z.enum(["mine", "all", "unassigned"]).optional(),
-  supervisor: z.preprocess(emptyToNull, idSchema.nullable()).optional(),
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
-});
+/**
+ * GET /backoffice/listings: which queue, an assignee filter (super_admin) and the page.
+ * `status`: `pending` (the moderation queue, default) or `open` (every open listing assigned to me:
+ * a personal workload view, so only with `queue=mine` and no supervisor filter).
+ */
+export const queueQuerySchema = z
+  .object({
+    queue: z.enum(["mine", "all", "unassigned"]).optional(),
+    status: z.enum(["pending", "open"]).default("pending"),
+    supervisor: z.preprocess(emptyToNull, idSchema.nullable()).optional(),
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+  })
+  .refine((v) => v.status === "pending" || (v.queue === "mine" && !v.supervisor), { path: ["status"], message: "invalid_input" });
 
 const decisionReasonSchema = z
   .string({ error: "reason_required" })
@@ -170,6 +186,9 @@ export const approveSchema = z.object({
   confirmContactDetails: checkbox.default(false),
   /** The agent's office licence is in its grace period or past it (SPEC §3): the reviewer confirms the renewal first. */
   confirmLicenseRenewal: checkbox.default(false),
+  /** An open danger risk flag (SPEC §31.3): the reviewer confirms with a note (audited; the flag is resolved with it). */
+  confirmDanger: checkbox.default(false),
+  dangerNote: noteSchema,
   note: noteSchema,
 });
 /**

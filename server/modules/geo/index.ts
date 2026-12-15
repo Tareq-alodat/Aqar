@@ -33,3 +33,33 @@ export {
   type AreaPathItem,
   type LngLat,
 } from "./services/locationService";
+export {
+  GeoAdminError,
+  boundaryFeatures,
+  boundaryOverview,
+  geoReadinessChecks,
+  getAddressSettings,
+  updateAddressSettings,
+  type AddressFieldInput,
+  type AddressFieldSetting,
+  type AddressSettingsView,
+  type BoundaryFeatureCollection,
+  type BoundaryLevelSummary,
+} from "./services/geoAdminService";
+export {
+  APPROXIMATE_AREA_ALIASES,
+  AREA_ALIASES,
+  GOVERNORATE_ALIASES,
+  activeAreaRef,
+  areaRefs,
+  createAreaMatcher,
+  listAreaOptions,
+  listGovernorates,
+  foldAreaName,
+  type AreaAliasTarget,
+  type AreaMatchResult,
+  type AreaMatcher,
+  type AreaNames,
+  type AreaOption,
+  type AreaRef,
+} from "./services/areaMatchService";

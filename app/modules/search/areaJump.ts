@@ -31,12 +31,18 @@ export function boundsZoom(bbox: BBox): number {
   return Math.min(22, Math.max(0, Math.log2(PANE_PX / span)));
 }
 
+/** Whether the view is centred inside the area's bounds: a jump has landed once a view is. */
+export function viewInArea(view: { lng: number; lat: number }, bbox: BBox): boolean {
+  return view.lng >= bbox[0] && view.lng <= bbox[2] && view.lat >= bbox[1] && view.lat <= bbox[3];
+}
+
 /**
  * Whether the view has left the area of a jump, so the area is dropped and the results follow the map: its centre
  * is outside the area's bounds, or it is zoomed out more than JUMP_ZOOM_LEVELS below the zoom that fits the area.
- * Panning or zooming inside the area keeps it.
+ * Panning or zooming inside the area keeps it. `landedZoom`: the zoom the jump landed at. A short map (with its fixed
+ * controls kept clear) fits the area lower than the typical pane, and the tolerance then counts from that zoom.
  */
-export function viewLeftArea(view: { lng: number; lat: number; zoom: number }, bbox: BBox): boolean {
-  const inside = view.lng >= bbox[0] && view.lng <= bbox[2] && view.lat >= bbox[1] && view.lat <= bbox[3];
-  return !inside || view.zoom < boundsZoom(bbox) - JUMP_ZOOM_LEVELS;
+export function viewLeftArea(view: { lng: number; lat: number; zoom: number }, bbox: BBox, landedZoom?: number): boolean {
+  const fitZoom = Math.min(boundsZoom(bbox), landedZoom ?? Number.POSITIVE_INFINITY);
+  return !viewInArea(view, bbox) || view.zoom < fitZoom - JUMP_ZOOM_LEVELS;
 }

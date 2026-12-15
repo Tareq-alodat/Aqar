@@ -2,8 +2,8 @@ import { lazy, Suspense, useMemo, useState, useSyncExternalStore } from "react";
 import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
 import { HighlightedText, StatusBadge, Warning } from "~/modules/moderation/components/moderation";
 import { joinList } from "~/kernel";
-import { backofficeErrorText, Card, Notice, PrimaryButton, SelectField, TextAreaField } from "~/kernel";
-import { FeatureGrid } from "~/modules/listings";
+import { backofficeErrorText, BO_ROW, BO_TABLE, BO_TH, boCellClasses, Button, buttonClasses, Card, Chip, Notice, PrimaryButton, SelectField, TextAreaField, useBackofficeDensity } from "~/kernel";
+import { FeatureGrid, IntakeSummary, intakeStated } from "~/modules/listings";
 import { Gallery } from "~/modules/listings";
 import { useTheme } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
@@ -12,12 +12,16 @@ import { LAND_ZONINGS, PROPERTY_GROUPS, typesInGroup, type PropertyType } from "
 import { dirFor } from "~/kernel/shared";
 import { approveSchema, dlsCheckSchema, issueCodes, priceProposalSchema, reassignSchema, rejectSchema, returnSchema, typeCorrectionSchema } from "~/modules/moderation/schemas/backoffice";
 import { IdentifierPanel, identifierWarnings, PriceProposalPanel } from "~/modules/moderation/components/ListingTools";
-import { formatDay, formatPrice } from "~/kernel";
+import { RiskFlagsPanel } from "~/modules/risk";
+import { decideFlagSchema, raiseFlagSchema } from "~/modules/risk/shared";
+import { formatPrice } from "~/kernel";
 import { auditContext, BACKOFFICE_HEADERS, idParam, requireStaff } from "~/kernel/index.server";
 import {
   approveListing,
   AssignmentError,
   correctListingType,
+  decideListingFlag,
+  raiseListingFlag,
   DlsError,
   listingProposals,
   proposePrice,
@@ -65,8 +69,8 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   }
 }
 
-type Intent = "approve" | "reject" | "return" | "reassign" | "type" | "dls" | "propose" | "phone";
-type DecisionResult = { intent: Exclude<Intent, "phone">; ok: boolean; error?: string; fields?: Record<string, string> };
+type Intent = "approve" | "reject" | "return" | "reassign" | "type" | "dls" | "propose" | "phone" | "flag" | "flagDecision";
+type DecisionResult = { intent: Exclude<Intent, "phone">; ok: boolean; error?: string; fields?: Record<string, string>; flagId?: number };
 type ActionResult = DecisionResult | { intent: "phone"; ok: true; phone: string | null };
 
 export async function action({ params, request, context }: Route.ActionArgs) {
@@ -86,6 +90,8 @@ export async function action({ params, request, context }: Route.ActionArgs) {
           confirmLocation: str("confirmLocation"),
           confirmContactDetails: str("confirmContactDetails"),
           confirmLicenseRenewal: str("confirmLicenseRenewal"),
+          confirmDanger: str("confirmDanger"),
+          dangerNote: str("dangerNote"),
           note: str("note"),
         });
         if (!input.success) return reply({ intent, ok: false, fields: issueCodes(input.error) }, 400);
@@ -131,6 +137,24 @@ export async function action({ params, request, context }: Route.ActionArgs) {
         await proposePrice(db, staff, id, input.data, ctx);
         return reply({ intent, ok: true });
       }
+      // Risk flags (SPEC §31): staff in scope, never on their own listing; the lister is not told.
+      case "flag": {
+        const input = raiseFlagSchema.safeParse({ level: str("level"), reason: str("reason") });
+        if (!input.success) return reply({ intent, ok: false, fields: issueCodes(input.error) }, 400);
+        await raiseListingFlag(db, staff, id, input.data, ctx);
+        return reply({ intent, ok: true });
+      }
+      case "flagDecision": {
+        const input = decideFlagSchema.safeParse({ flagId: str("flagId"), decision: str("decision"), reason: str("reason") });
+        if (!input.success) return reply({ intent, ok: false, fields: issueCodes(input.error), flagId: Number(str("flagId")) || undefined }, 400);
+        try {
+          await decideListingFlag(db, staff, id, input.data, ctx);
+        } catch (error) {
+          if (error instanceof ModerationError && error.code !== "not_found") return reply({ intent, ok: false, error: error.code, flagId: input.data.flagId }, error.code === "own_listing" ? 403 : 409);
+          throw error;
+        }
+        return reply({ intent, ok: true });
+      }
       case "phone": {
         // Shown in this response only (private, no-store); the view is audited.
         return reply({ intent, ok: true, phone: await viewListerPhone(db, staff, id, phoneSecrets, ctx) });
@@ -151,6 +175,7 @@ export default function ListingReview() {
   const t = useT();
   const locale = useLocale();
   const theme = useTheme();
+  const { density } = useBackofficeDensity();
   const mounted = useSyncExternalStore(noSubscribe, () => true, () => false);
   const { review: r, proposals, role, styles } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
@@ -190,7 +215,7 @@ export default function ListingReview() {
         </div>
         <div className="flex items-center gap-3">
           {r.canEdit && (
-            <Link to={`/${locale}/backoffice/listings/${l.id}/edit`} className="rounded-lg border border-muted px-3 py-1.5 text-sm font-medium hover:bg-card">
+            <Link to={`/${locale}/backoffice/listings/${l.id}/edit`} className={buttonClasses({ variant: "secondary", size: "sm" })}>
               {t("staffEdit.open")}
             </Link>
           )}
@@ -207,27 +232,35 @@ export default function ListingReview() {
           {r.returnedFields.length > 0 && ` ${t("moderation.review.returnedFields", { fields: joinList(r.returnedFields.map((f) => t(`moderation.fields.${f}`)), locale) })}`}
         </Notice>
       )}
-      {l.location.needsReview && <Warning>{t("moderation.review.locationFlag")}</Warning>}
-      {r.needsTypeReview && <Warning>{t("moderation.typeReview.hint")}</Warning>}
-      {res("type")?.ok && <Notice tone="success">{t("moderation.typeReview.saved")}</Notice>}
-      {Object.keys(r.contacts).length > 0 && <Warning>{t("moderation.review.contactFlag")}</Warning>}
-      {identifierWarnings(r.identifiers).map((w) => (
-        <Warning key={w}>{t(`dls.warnings.${w}`)}</Warning>
-      ))}
-      {licenseFlag(r.submitterLicense) && (
+      {r.riskFlags.open.some((f) => f.level !== "info") && (
         <Warning>
-          {t(`agents.license.listingFlag.${r.submitterLicense!.state}`, {
-            office: lang(r.submitterLicense!.nameAr, r.submitterLicense!.nameEn ?? r.submitterLicense!.nameAr),
-            expiresOn: formatDay(r.submitterLicense!.expiresOn!, locale),
-            graceUntil: formatDay(r.submitterLicense!.graceUntil!, locale),
-          })}
+          <a href="#risk-flags" className="underline">
+            {t("risk.summary", { count: r.riskFlags.open.filter((f) => f.level !== "info").length })}
+          </a>
         </Warning>
       )}
+      {res("type")?.ok && <Notice tone="success">{t("moderation.typeReview.saved")}</Notice>}
+      {Object.keys(r.contacts).length > 0 && <Warning>{t("moderation.review.contactFlag")}</Warning>}
+      {/* DLS numbers missing is not a risk flag (SPEC §31.2): the lister is told about it. */}
+      {identifierWarnings(r.identifiers)
+        .filter((w) => w === "needsDls")
+        .map((w) => (
+          <Warning key={w}>{t(`dls.warnings.${w}`)}</Warning>
+        ))}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-5">
-          {l.images.length > 0 ? (
-            <Gallery images={l.images} alt={title} />
+          <RiskFlagsPanel
+            flags={r.riskFlags}
+            canAct={r.canFlag}
+            office={r.submitterLicense ? lang(r.submitterLicense.nameAr, r.submitterLicense.nameEn ?? r.submitterLicense.nameAr) : null}
+            decimals={r.currencyDecimals}
+            busy={busy}
+            result={result && (result.intent === "flag" || result.intent === "flagDecision") ? (result as DecisionResult & { intent: "flag" | "flagDecision" }) : undefined}
+          />
+
+          {l.images.length > 0 || l.floorPlans.length > 0 ? (
+            <Gallery images={l.images} floorPlans={l.floorPlans} alt={title} />
           ) : (
             <p className="rounded-2xl border border-border bg-card p-6 text-center text-muted">{t("moderation.review.noPhotos")}</p>
           )}
@@ -237,6 +270,7 @@ export default function ListingReview() {
               <Row k={t("moderation.fields.price")} v={d.price === null ? t("listing.types.exchange") : <bdi>{formatPrice(d.price, r.currency, r.currencyDecimals, locale)}</bdi>} />
               {l.rentPeriod && <Row k={t("moderation.review.rentPeriod")} v={t(`listing.per.${l.rentPeriod}`)} />}
               <Row k={t("moderation.review.photos")} v={String(l.images.length)} />
+              {l.floorPlans.length > 0 && <Row k={t("moderation.review.floorPlans")} v={String(l.floorPlans.length)} />}
             </dl>
             <div className="mt-4 flex flex-col gap-4">
               {(
@@ -261,26 +295,33 @@ export default function ListingReview() {
             </div>
           </Card>
 
-          {/* FeatureGrid brings its own heading. */}
-          <div className="rounded-2xl border border-border bg-card p-5">
-            <FeatureGrid
-              v={{
-                propertyType: l.propertyType,
-                areaSqm: d.areaSqm,
-                landAreaSqm: d.landAreaSqm,
-                landZoning: d.landZoning,
-                apartmentStyle: d.apartmentStyle,
-                bedrooms: d.bedrooms,
-                bathrooms: d.bathrooms,
-                floors: d.floors,
-                floorNumber: d.floorNumber,
-                ageYears: d.ageYears,
-                furnished: d.furnished,
-                features: { parking: d.parking, garden: d.garden, pool: d.pool, elevator: d.elevator },
-                amenities: d.amenities,
-              }}
-            />
-          </div>
+          {/* FeatureGrid brings its own card and heading. */}
+          <FeatureGrid
+            v={{
+              propertyType: l.propertyType,
+              areaSqm: d.areaSqm,
+              landAreaSqm: d.landAreaSqm,
+              landZoning: d.landZoning,
+              apartmentStyle: d.apartmentStyle,
+              bedrooms: d.bedrooms,
+              bathrooms: d.bathrooms,
+              floors: d.floors,
+              floorNumber: d.floorNumber,
+              ageYears: d.ageYears,
+              furnished: d.furnished,
+              features: { parking: d.parking, garden: d.garden, pool: d.pool, elevator: d.elevator },
+              amenities: d.amenities,
+            }}
+          />
+
+          {/* Listing intake facts (SPEC §7, phase 1): what the lister stated about ownership, price terms, payment plan and fit-out. */}
+          {intakeStated(l.intake) && (
+            <Card title={t("wizard.intake.reviewHeading")}>
+              <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                <IntakeSummary intake={l.intake} currency={r.currency} decimals={r.currencyDecimals} row={(k, v) => <Row k={k} v={v} />} />
+              </dl>
+            </Card>
+          )}
 
           <Card title={t("moderation.review.location")}>
             <p className="mb-2 text-sm">{l.location.areaPath.map((a) => lang(a.nameAr, a.nameEn)).join(" › ") || t("moderation.review.noArea")}</p>
@@ -328,19 +369,36 @@ export default function ListingReview() {
             {r.history.length === 0 ? (
               <p className="text-sm text-muted">{t("moderation.review.historyEmpty")}</p>
             ) : (
-              <ol className="flex flex-col gap-2 text-sm">
-                {r.history.map((h, i) => (
-                  <li key={i} className="border-s-2 border-border ps-3">
-                    <p className="text-xs text-muted">
-                      {new Date(h.at).toLocaleString(locale === "ar" ? "ar-u-nu-latn" : "en", { dateStyle: "medium", timeStyle: "short" })}
-                      {h.actor ? ` · ${h.actor}` : ` · ${t("moderation.review.system")}`}
-                    </p>
-                    <p>
-                      <HistoryText entry={h} />
-                    </p>
-                  </li>
-                ))}
-              </ol>
+              <div className="-mx-1 overflow-x-auto">
+                <table className={BO_TABLE}>
+                  <thead>
+                    <tr>
+                      <th scope="col" className={BO_TH}>
+                        {t("moderation.review.historyColumns.when")}
+                      </th>
+                      <th scope="col" className={BO_TH}>
+                        {t("moderation.review.historyColumns.by")}
+                      </th>
+                      <th scope="col" className={BO_TH}>
+                        {t("moderation.review.historyColumns.change")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {r.history.map((h, i) => (
+                      <tr key={i} className={BO_ROW}>
+                        <td className={boCellClasses(density, "tabular-nums text-muted")}>
+                          {new Date(h.at).toLocaleString(locale === "ar" ? "ar-u-nu-latn" : "en", { dateStyle: "medium", timeStyle: "short" })}
+                        </td>
+                        <td className={boCellClasses(density, h.actor ? undefined : "text-muted")}>{h.actor ?? t("moderation.review.system")}</td>
+                        <td className={boCellClasses(density, "min-w-64 whitespace-normal py-2")}>
+                          <HistoryText entry={h} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </Card>
         </div>
@@ -363,9 +421,9 @@ export default function ListingReview() {
                     </bdi>
                   </p>
                 ) : (
-                  <button type="submit" disabled={busy === "phone"} className="rounded-lg border border-muted px-3 py-1.5 text-sm font-medium hover:bg-surface">
+                  <Button type="submit" variant="secondary" size="sm" loading={busy === "phone"}>
                     {t("moderation.review.showPhone")}
-                  </button>
+                  </Button>
                 )}
                 <p className="mt-1 text-xs text-muted">{t("moderation.review.phoneAudited")}</p>
               </Form>
@@ -454,6 +512,9 @@ function Decisions({ review: r, busy, result }: { review: Review; busy: unknown;
   const [mode, setMode] = useState<"approve" | "return" | "reject">("approve");
   const err = (intent: string) => (result && result.intent === intent && !result.ok ? (result as { error?: string; fields?: Record<string, string> }) : undefined);
   const hasContacts = Object.keys(r.contacts).length > 0;
+  const locale = useLocale();
+  const openFlag = (type: string) => r.riskFlags.open.some((f) => f.type === type);
+  const danger = r.riskFlags.open.filter((f) => f.level === "danger");
   const tabs = [
     ["approve", t("moderation.actions.approve")],
     ["return", t("moderation.actions.return")],
@@ -462,18 +523,11 @@ function Decisions({ review: r, busy, result }: { review: Review; busy: unknown;
 
   return (
     <Card title={t("moderation.actions.heading")}>
-      <div role="tablist" aria-label={t("moderation.actions.heading")} className="mb-4 grid grid-cols-3 gap-1 rounded-lg bg-surface p-1">
+      <div role="tablist" aria-label={t("moderation.actions.heading")} className="mb-4 flex flex-wrap gap-2">
         {tabs.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={mode === key}
-            onClick={() => setMode(key)}
-            className={`rounded-md px-2 py-1.5 text-sm font-medium ${mode === key ? "bg-card shadow-sm" : "text-muted hover:text-foreground"}`}
-          >
+          <Chip key={key} role="tab" selected={mode === key} aria-selected={mode === key} aria-pressed={undefined} onClick={() => setMode(key)}>
             {label}
-          </button>
+          </Chip>
         ))}
       </div>
 
@@ -482,9 +536,22 @@ function Decisions({ review: r, busy, result }: { review: Review; busy: unknown;
           <input type="hidden" name="intent" value="approve" />
           {err("approve") && <Notice tone="error">{backofficeErrorText(t, err("approve")!.error ?? "invalid_input")}</Notice>}
           <p className="text-sm text-muted">{t("moderation.actions.approveHint")}</p>
-          {r.listing.location.needsReview && <Confirm name="confirmLocation" label={t("moderation.actions.confirmLocation")} />}
+          {openFlag("location_review") && <Confirm name="confirmLocation" label={t("moderation.actions.confirmLocation")} />}
           {hasContacts && <Confirm name="confirmContactDetails" label={t("moderation.actions.confirmContactDetails")} />}
-          {licenseFlag(r.submitterLicense) && <Confirm name="confirmLicenseRenewal" label={t("agents.license.confirmRenewal")} />}
+          {openFlag("licence_grace") && <Confirm name="confirmLicenseRenewal" label={t("agents.license.confirmRenewal")} />}
+          {danger.length > 0 && (
+            <div className="flex flex-col gap-2 rounded-xl border border-error/40 bg-error/10 p-3">
+              <Confirm name="confirmDanger" label={t("risk.confirmDanger", { flags: joinList(danger.map((f) => t(`risk.types.${f.type}`)), locale) })} />
+              <TextAreaField
+                label={t("risk.dangerNote")}
+                name="dangerNote"
+                rows={2}
+                maxLength={1000}
+                hint={t("moderation.actions.noteHint")}
+                error={err("approve")?.error === "danger_note_required" ? t("backoffice.errors.danger_note_required") : undefined}
+              />
+            </div>
+          )}
           <TextAreaField label={t("moderation.actions.note")} name="note" maxLength={1000} hint={t("moderation.actions.noteHint")} />
           <PrimaryButton busy={busy === "approve"}>{t("moderation.actions.approveSubmit")}</PrimaryButton>
         </Form>
@@ -543,9 +610,6 @@ function Decisions({ review: r, busy, result }: { review: Review; busy: unknown;
     </Card>
   );
 }
-
-/** The agent's office licence is in its grace period or past it (SPEC §3). */
-const licenseFlag = (l: { state: string } | null): boolean => l !== null && (l.state === "grace" || l.state === "expired");
 
 function Confirm({ name, label }: { name: string; label: string }) {
   return (

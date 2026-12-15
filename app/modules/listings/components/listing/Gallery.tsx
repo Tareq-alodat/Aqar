@@ -1,5 +1,6 @@
+import { Images, LayoutPanelTop } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Button, IconButton, useLocale, useT } from "~/kernel";
+import { Button, IconButton, Segmented, useLocale, useT } from "~/kernel";
 import { dirFor } from "~/kernel/shared";
 
 export interface GalleryImage {
@@ -9,18 +10,31 @@ export interface GalleryImage {
   height: number;
 }
 
+type GalleryView = "photos" | "plans";
+
 /**
  * Listing photos (SPEC §10; milestone 5 decision: our own component).
  * Touch swipe is the browser's native scroll-snap, which mirrors in RTL (the
  * first photo sits on the right in Arabic); arrow keys follow the reading
  * direction; only the visible photo and its neighbours are loaded; a
  * full-screen lightbox uses <dialog> (Esc closes it, focus stays inside).
+ * UI-3 (SPEC §10, §4.4): the photo counter ("3 / 12", photos only) and, when the
+ * listing has floor plans, a Photos / Floor plans switch: the same viewer with the
+ * plan's own counter; plans are shown whole (never cropped).
  */
-export function Gallery({ images, alt }: { images: GalleryImage[]; alt: string }) {
+export function Gallery({ images, floorPlans = [], alt }: { images: GalleryImage[]; floorPlans?: GalleryImage[]; alt: string }) {
   const t = useT();
+  const [view, setView] = useState<GalleryView>(images.length > 0 ? "photos" : "plans");
   const [index, setIndex] = useState(0);
   const [lightbox, setLightbox] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const shown = view === "plans" ? floorPlans : images;
+  const plans = view === "plans";
+  const itemAlt = plans ? t("detail.gallery.floorPlanAlt", { title: alt }) : alt;
+  const switchTo = (v: GalleryView) => {
+    setView(v);
+    setIndex(0);
+  };
 
   useEffect(() => {
     const d = dialogRef.current;
@@ -29,25 +43,37 @@ export function Gallery({ images, alt }: { images: GalleryImage[]; alt: string }
     if (!lightbox && d.open) d.close();
   }, [lightbox]);
 
-  if (images.length === 0) return null;
+  if (shown.length === 0) return null;
 
   return (
     <div className="flex flex-col gap-2">
-      <Slides images={images} alt={alt} index={index} onIndex={setIndex} onOpen={() => setLightbox(true)} size="page" />
-      {images.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label={t("detail.gallery.thumbnails")}>
-          {images.map((img, i) => (
+      {images.length > 0 && floorPlans.length > 0 && (
+        <Segmented
+          label={t("detail.gallery.switchLabel")}
+          value={view}
+          onChange={switchTo}
+          className="self-start"
+          options={[
+            { value: "photos", label: <TabLabel icon="photos" text={t("detail.gallery.photosTab")} count={images.length} /> },
+            { value: "plans", label: <TabLabel icon="plans" text={t("detail.gallery.floorPlansTab")} count={floorPlans.length} /> },
+          ]}
+        />
+      )}
+      <Slides key={view} images={shown} alt={itemAlt} plans={plans} index={index} onIndex={setIndex} onOpen={() => setLightbox(true)} size="page" />
+      {shown.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label={t(plans ? "detail.gallery.planThumbnails" : "detail.gallery.thumbnails")}>
+          {shown.map((img, i) => (
             // eslint-disable-next-line aqar/no-raw-button -- a photo thumbnail tab: the image is the control, not a labelled button
             <button
               key={img.url}
               type="button"
               role="tab"
               aria-selected={i === index}
-              aria-label={t("detail.gallery.photoOf", { n: i + 1, total: images.length })}
+              aria-label={t(plans ? "detail.gallery.planOf" : "detail.gallery.photoOf", { n: i + 1, total: shown.length })}
               onClick={() => setIndex(i)}
-              className={`h-14 w-20 shrink-0 overflow-hidden rounded-md border-2 ${i === index ? "border-primary-text" : "border-transparent opacity-70 hover:opacity-100"}`}
+              className={`h-14 w-20 shrink-0 overflow-hidden rounded-aq-xs border-2 ${plans ? "bg-card" : ""} ${i === index ? "border-primary-text" : "border-transparent opacity-70 hover:opacity-100"}`}
             >
-              <img src={img.thumbnailUrl} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
+              <img src={img.thumbnailUrl} alt="" loading="lazy" decoding="async" className={`size-full ${plans ? "object-contain" : "object-cover"}`} />
             </button>
           ))}
         </div>
@@ -66,7 +92,7 @@ export function Gallery({ images, alt }: { images: GalleryImage[]; alt: string }
               </Button>
             </div>
             <div className="min-h-0 flex-1">
-              <Slides images={images} alt={alt} index={index} onIndex={setIndex} size="lightbox" />
+              <Slides key={view} images={shown} alt={itemAlt} plans={plans} index={index} onIndex={setIndex} size="lightbox" />
             </div>
           </div>
         )}
@@ -75,9 +101,21 @@ export function Gallery({ images, alt }: { images: GalleryImage[]; alt: string }
   );
 }
 
+function TabLabel({ icon, text, count }: { icon: "photos" | "plans"; text: string; count: number }) {
+  const Icon = icon === "photos" ? Images : LayoutPanelTop;
+  return (
+    <>
+      <Icon aria-hidden="true" className="size-4" strokeWidth={1.75} />
+      {text}
+      <span className="text-muted tabular-nums">{count}</span>
+    </>
+  );
+}
+
 function Slides({
   images,
   alt,
+  plans = false,
   index,
   onIndex,
   onOpen,
@@ -85,6 +123,7 @@ function Slides({
 }: {
   images: GalleryImage[];
   alt: string;
+  plans?: boolean;
   index: number;
   onIndex(i: number): void;
   onOpen?(): void;
@@ -158,7 +197,7 @@ function Slides({
         aria-label={t("detail.gallery.label")}
         onKeyDown={onKeyDown}
         className={`flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-xl bg-card outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-ring ${
-          size === "lightbox" ? "size-full rounded-none bg-transparent" : "aspect-[3/2]"
+          size === "lightbox" ? "size-full rounded-none bg-transparent" : "aspect-[3/2] rounded-aq-lg md:aspect-[16/9] lg:aspect-auto lg:h-[26.25rem]"
         }`}
       >
         {images.map((img, i) => (
@@ -171,14 +210,24 @@ function Slides({
                 height={img.height}
                 decoding="async"
                 onClick={onOpen}
-                className={`max-h-full ${size === "lightbox" ? "object-contain" : "size-full cursor-zoom-in object-cover"}`}
+                className={`max-h-full ${size === "lightbox" ? "object-contain" : plans ? "size-full cursor-zoom-in bg-card object-contain p-3" : "size-full cursor-zoom-in object-cover"}`}
               />
             ) : (
-              <span className="sr-only">{t("detail.gallery.photoOf", { n: i + 1, total: images.length })}</span>
+              <span className="sr-only">{t(plans ? "detail.gallery.planOf" : "detail.gallery.photoOf", { n: i + 1, total: images.length })}</span>
             )}
           </div>
         ))}
       </div>
+      {/* The counter (SPEC §10): "3 / 12", Western digits; photos and floor plans each count their own. */}
+      {size === "page" && (
+        <span className="pointer-events-none absolute bottom-3 start-3 z-10 inline-flex h-8 items-center gap-1.5 rounded-full bg-card px-3 text-sm font-semibold text-foreground shadow-md" aria-live="polite">
+          {plans ? <LayoutPanelTop aria-hidden="true" className="size-4" strokeWidth={1.75} /> : <Images aria-hidden="true" className="size-4" strokeWidth={1.75} />}
+          <span className="sr-only">{t(plans ? "detail.gallery.planOf" : "detail.gallery.photoOf", { n: index + 1, total: images.length })}</span>
+          <bdi aria-hidden="true" className="tabular-nums">
+            {index + 1} / {images.length}
+          </bdi>
+        </span>
+      )}
       {images.length > 1 && (
         <>
           <IconButton tone="onImage" onClick={() => go(-1)} disabled={index === 0} label={t("detail.gallery.previous")} className={`${arrow} start-2`}>
@@ -187,11 +236,13 @@ function Slides({
           <IconButton tone="onImage" onClick={() => go(1)} disabled={index === images.length - 1} label={t("detail.gallery.next")} className={`${arrow} end-2`}>
             <Chevron />
           </IconButton>
-          <span className="absolute bottom-2 end-2 rounded-full bg-black/55 px-2.5 py-0.5 text-xs text-white" aria-live="polite">
-            <bdi>
-              {index + 1} / {images.length}
-            </bdi>
-          </span>
+          {size === "lightbox" && (
+            <span className="absolute bottom-2 end-2 rounded-full bg-black/55 px-2.5 py-0.5 text-xs text-white" aria-live="polite">
+              <bdi>
+                {index + 1} / {images.length}
+              </bdi>
+            </span>
+          )}
         </>
       )}
     </div>

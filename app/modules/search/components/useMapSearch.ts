@@ -9,6 +9,7 @@ import { fetchListings, fetchPathAt, fetchPoints, HttpError, RateLimitedError, t
 import { createPathLoader } from "./areaPathLoader";
 import { canReuse, countInView, countUnits, padBBox, pinsDisagree, pinsToDraw, roundBBox, searchBBoxAfterMove, type PointsCacheEntry } from "./pointsCache";
 import { buildingPinLabel, buildingStyle } from "./buildingLabel";
+import { featureKey } from "./pinLabels";
 import { isBuildingPoint, type AreaSummary, type ListingsPage, type MapPoints, type ViewChange } from "./types";
 
 const DEBOUNCE_MS = 300;
@@ -88,6 +89,8 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
   const [retryTick, setRetryTick] = useState(0);
   /** Reconciliation: refetch the pins (ignoring the cache) or the list when they disagree. */
   const [pointsTick, setPointsTick] = useState(0);
+  /** The pins request in flight (its key), for the progress line; null when none. */
+  const [pointsLoading, setPointsLoading] = useState<string | null>(null);
   const [listTick, setListTick] = useState(0);
   const reconciled = useRef(new Set<string>());
   const cacheRef = useRef(cache);
@@ -198,6 +201,12 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
     const controller = new AbortController();
     const padded = scope === "view" ? padBBox(searchBBox!) : null;
     const request: Promise<PointsResponse> = fetchPoints(country, padded ? { bbox: padded } : requestArea, state.filters, state.q, controller.signal);
+    const loadingTag = `${key}#${Math.random()}`;
+    setPointsLoading(loadingTag);
+    request
+      // Settled or aborted: done, unless a newer request has taken over.
+      .finally(() => setPointsLoading((cur) => (cur === loadingTag ? null : cur)))
+      .catch(() => undefined);
     request
       .then((res) => {
         const entry = { filtersKey: key, bbox: padded ?? WORLD, truncated: res.truncated, features: res.features };
@@ -266,10 +275,16 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
         if (isBuildingPoint(p)) {
           return {
             ...f,
-            properties: { ...p, units: p.count, style: buildingStyle(p.listing_types), label: buildingPinLabel(t, p.count, p.unit_types, p.min_price, p.rent_period) },
+            properties: {
+              ...p,
+              key: featureKey(f),
+              units: p.count,
+              style: buildingStyle(p.listing_types),
+              label: buildingPinLabel(t, p.count, p.unit_types, p.min_price, p.rent_period),
+            },
           };
         }
-        return { ...f, properties: { ...p, units: 1, label: shortPrice(p.price, p.rent_period, t) } };
+        return { ...f, properties: { ...p, key: featureKey(f), units: 1, label: shortPrice(p.price, p.rent_period, t) } };
       }),
     }),
     [cache, scope, searchBBox, t],
@@ -293,6 +308,8 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
     path,
     /** The view moved while "search as I move" is off (view scope only). */
     pendingMove: pendingMove && scope === "view",
+    /** Pins or the list are loading (the 2 px progress line). */
+    loading: pointsLoading !== null || listingsLoading,
     searchThisArea,
   };
 }

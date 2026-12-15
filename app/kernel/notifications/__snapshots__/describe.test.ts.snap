@@ -737,6 +737,65 @@ exports[`notification rendering (all kinds, ar and en) > listing_rejected 1`] = 
 }
 `;
 
+exports[`notification rendering (all kinds, ar and en) > listing_report 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "بلاغ عن إعلان «Villa»",
+    "link": {
+      "label": "افتح البلاغات",
+      "to": "/ar/backoffice/reports",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: price، photos",
+    "heading": "بلاغ عن إعلان «شقة في عبدون»",
+    "link": {
+      "label": "افتح البلاغات",
+      "to": "/ar/backoffice/reports",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "بلاغ عن إعلان «(بلا عنوان)»",
+    "link": {
+      "label": "افتح البلاغات",
+      "to": "/ar/backoffice/reports",
+    },
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "A problem was reported with “Villa”",
+    "link": {
+      "label": "Open the reports",
+      "to": "/en/backoffice/reports",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: price, photos",
+    "heading": "A problem was reported with “Apartment in Abdoun”",
+    "link": {
+      "label": "Open the reports",
+      "to": "/en/backoffice/reports",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "A problem was reported with “(no title)”",
+    "link": {
+      "label": "Open the reports",
+      "to": "/en/backoffice/reports",
+    },
+    "reason": null,
+  },
+}
+`;
+
 exports[`notification rendering (all kinds, ar and en) > listing_returned 1`] = `
 {
   "ar/entityOnly": {
@@ -785,6 +844,65 @@ exports[`notification rendering (all kinds, ar and en) > listing_returned 1`] = 
     "fields": null,
     "heading": "Your listing “(no title)” needs changes",
     "link": null,
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > official_stats_fetch_failed 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "تعذّر جلب الإحصاءات الرسمية من «Villa»",
+    "link": {
+      "label": "فتح الإحصاءات الرسمية",
+      "to": "/ar/backoffice/official-stats",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: price، photos",
+    "heading": "تعذّر جلب الإحصاءات الرسمية من «شقة في عبدون»",
+    "link": {
+      "label": "فتح الإحصاءات الرسمية",
+      "to": "/ar/backoffice/official-stats",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "تعذّر جلب الإحصاءات الرسمية من «(بلا عنوان)»",
+    "link": {
+      "label": "فتح الإحصاءات الرسمية",
+      "to": "/ar/backoffice/official-stats",
+    },
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "Fetching official statistics from “Villa” failed",
+    "link": {
+      "label": "Open the official statistics",
+      "to": "/en/backoffice/official-stats",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: price, photos",
+    "heading": "Fetching official statistics from “Apartment in Abdoun” failed",
+    "link": {
+      "label": "Open the official statistics",
+      "to": "/en/backoffice/official-stats",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "Fetching official statistics from “(no title)” failed",
+    "link": {
+      "label": "Open the official statistics",
+      "to": "/en/backoffice/official-stats",
+    },
     "reason": null,
   },
 }
@@ -943,6 +1061,271 @@ exports[`notification rendering (all kinds, ar and en) > price_proposal_declined
   "en/minimal": {
     "fields": null,
     "heading": "The lister declined the proposed price for “(no title)”",
+    "link": null,
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > reference_batch_decided 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "صدر القرار في نموذج الصفقات المرجعية Villa",
+    "link": {
+      "label": "فتح الدفعة",
+      "to": "/ar/backoffice/reference-deals/9",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: price، photos",
+    "heading": "صدر القرار في نموذج الصفقات المرجعية شقة في عبدون",
+    "link": {
+      "label": "فتح الدفعة",
+      "to": "/ar/backoffice/reference-deals/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "صدر القرار في نموذج الصفقات المرجعية (بلا عنوان)",
+    "link": null,
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "Your reference deals form Villa was decided",
+    "link": {
+      "label": "Open the batch",
+      "to": "/en/backoffice/reference-deals/9",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: price, photos",
+    "heading": "Your reference deals form Apartment in Abdoun was decided",
+    "link": {
+      "label": "Open the batch",
+      "to": "/en/backoffice/reference-deals/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "Your reference deals form (no title) was decided",
+    "link": null,
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > reference_batch_overdue 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "نموذج الصفقات المرجعية Villa بانتظار الاعتماد منذ أكثر من 48 ساعة",
+    "link": {
+      "label": "فتح الدفعة",
+      "to": "/ar/backoffice/reference-deals/9",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: price، photos",
+    "heading": "نموذج الصفقات المرجعية شقة في عبدون بانتظار الاعتماد منذ أكثر من 48 ساعة",
+    "link": {
+      "label": "فتح الدفعة",
+      "to": "/ar/backoffice/reference-deals/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "نموذج الصفقات المرجعية (بلا عنوان) بانتظار الاعتماد منذ أكثر من 48 ساعة",
+    "link": null,
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "Reference deals form Villa has waited over 48 hours for approval",
+    "link": {
+      "label": "Open the batch",
+      "to": "/en/backoffice/reference-deals/9",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: price, photos",
+    "heading": "Reference deals form Apartment in Abdoun has waited over 48 hours for approval",
+    "link": {
+      "label": "Open the batch",
+      "to": "/en/backoffice/reference-deals/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "Reference deals form (no title) has waited over 48 hours for approval",
+    "link": null,
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > reference_batch_returned 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "أُعيد نموذج الصفقات المرجعية Villa للتعديل",
+    "link": {
+      "label": "فتح الدفعة",
+      "to": "/ar/backoffice/reference-deals/9",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: price، photos",
+    "heading": "أُعيد نموذج الصفقات المرجعية شقة في عبدون للتعديل",
+    "link": {
+      "label": "فتح الدفعة",
+      "to": "/ar/backoffice/reference-deals/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "أُعيد نموذج الصفقات المرجعية (بلا عنوان) للتعديل",
+    "link": null,
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "Your reference deals form Villa was returned for changes",
+    "link": {
+      "label": "Open the batch",
+      "to": "/en/backoffice/reference-deals/9",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: price, photos",
+    "heading": "Your reference deals form Apartment in Abdoun was returned for changes",
+    "link": {
+      "label": "Open the batch",
+      "to": "/en/backoffice/reference-deals/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "Your reference deals form (no title) was returned for changes",
+    "link": null,
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > reference_batch_rolled_back 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "تم التراجع عن نموذج الصفقات المرجعية Villa",
+    "link": {
+      "label": "فتح الدفعة",
+      "to": "/ar/backoffice/reference-deals/9",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: price، photos",
+    "heading": "تم التراجع عن نموذج الصفقات المرجعية شقة في عبدون",
+    "link": {
+      "label": "فتح الدفعة",
+      "to": "/ar/backoffice/reference-deals/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "تم التراجع عن نموذج الصفقات المرجعية (بلا عنوان)",
+    "link": null,
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "Reference deals form Villa was rolled back",
+    "link": {
+      "label": "Open the batch",
+      "to": "/en/backoffice/reference-deals/9",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: price, photos",
+    "heading": "Reference deals form Apartment in Abdoun was rolled back",
+    "link": {
+      "label": "Open the batch",
+      "to": "/en/backoffice/reference-deals/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "Reference deals form (no title) was rolled back",
+    "link": null,
+    "reason": null,
+  },
+}
+`;
+
+exports[`notification rendering (all kinds, ar and en) > reference_batch_submitted 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "نموذج الصفقات المرجعية Villa بانتظار اعتمادك",
+    "link": {
+      "label": "فتح الدفعة",
+      "to": "/ar/backoffice/reference-deals/9",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: price، photos",
+    "heading": "نموذج الصفقات المرجعية شقة في عبدون بانتظار اعتمادك",
+    "link": {
+      "label": "فتح الدفعة",
+      "to": "/ar/backoffice/reference-deals/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "نموذج الصفقات المرجعية (بلا عنوان) بانتظار اعتمادك",
+    "link": null,
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "Reference deals form Villa is waiting for your approval",
+    "link": {
+      "label": "Open the batch",
+      "to": "/en/backoffice/reference-deals/9",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: price, photos",
+    "heading": "Reference deals form Apartment in Abdoun is waiting for your approval",
+    "link": {
+      "label": "Open the batch",
+      "to": "/en/backoffice/reference-deals/12",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "Reference deals form (no title) is waiting for your approval",
     "link": null,
     "reason": null,
   },

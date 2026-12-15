@@ -1,6 +1,6 @@
 import { maskContacts } from "../../../../app/modules/listings/shared";
 import type { Knex } from "knex";
-import { AMENITY_TAGS, PUBLIC_DETAIL_STATUSES, type AmenityTag, type Furnished, type ListingStatus, type ListingType, type LocationPrecision, type RentPeriod, type Role } from "../../../../app/kernel/shared";
+import { AMENITY_TAGS, PUBLIC_DETAIL_STATUSES, type AmenityTag, type Furnished, LEASE_TENURES, type TenureKind, type ServiceChargePeriod, type ListingStatus, type ListingType, type LocationPrecision, type RentPeriod, type Role } from "../../../../app/kernel/shared";
 import { type PropertyType } from "../../../../app/modules/listings/shared";
 import type { ApartmentStyle, LandZoning } from "../../../../app/modules/listings/shared";
 import type { BBox } from "../../../../app/kernel/shared";
@@ -32,6 +32,8 @@ export interface AreaCrumb {
 
 export interface ListingDetail {
   id: number;
+  /** The listing's market (public: it is in the URL of the map); the footer shows that country's legal details. */
+  countryCode: string;
   slug: string | null;
   status: ListingStatus;
   title: string;
@@ -56,6 +58,10 @@ export interface ListingDetail {
   furnished: Furnished | null;
   features: { parking: boolean; garden: boolean; pool: boolean; elevator: boolean };
   amenities: AmenityTag[];
+  /** Tenure (SPEC §4.1, 7g), only while the country still offers the value; years only for leasehold / usufruct. */
+  tenure: { kind: TenureKind; yearsRemaining: number | null } | null;
+  /** Service charge (SPEC §4.1): a cost description in the listing's currency, never part of the price. */
+  serviceCharge: { amount: number; period: ServiceChargePeriod; currency: string; decimals: number } | null;
   viewCount: number;
   publishedAt: string | null;
   /** The public point only (display_point), always shown as an approximate area (circle). */
@@ -63,7 +69,10 @@ export interface ListingDetail {
   areaPath: AreaCrumb[];
   /** Typed address fields allowed for this listing (§4.3), labelled in `locale`. */
   address: Array<{ key: string; label: string; value: string }>;
+  /** Photos only, cover first. */
   images: Array<{ url: string; thumbnailUrl: string; width: number; height: number }>;
+  /** Floor plans (SPEC §4.4), re-encoded like photos: no file name or metadata. Empty when the listing has none. */
+  floorPlans: Array<{ url: string; thumbnailUrl: string; width: number; height: number }>;
   owner: {
     /** Agents: full name. Individuals (owners, admins): first name only — see publicOwnerName. */
     name: string;
@@ -108,6 +117,7 @@ interface DetailRow {
   id: number;
   owner_id: number;
   country_code: string;
+  country_active: boolean;
   admin_area_id: number | null;
   assigned_supervisor_id: number | null;
   slug: string | null;
@@ -137,6 +147,11 @@ interface DetailRow {
   pool: boolean;
   elevator: boolean;
   amenities: string[];
+  tenure: TenureKind | null;
+  lease_years_remaining: number | null;
+  service_charge: string | null;
+  service_charge_period: ServiceChargePeriod | null;
+  tenure_options: string[];
   view_count: number;
   published_at: Date | null;
   location_precision: LocationPrecision;
@@ -155,6 +170,7 @@ interface DetailRow {
 }
 
 const num = (v: string | number | null) => (v === null ? null : Number(v));
+const publicImage = (i: { url: string; thumbnail_url: string; width: number; height: number }) => ({ url: i.url, thumbnailUrl: i.thumbnail_url, width: i.width, height: i.height });
 /** Unpublished listings: the owner, the super_admin, or a supervisor (active profile) with the listing in scope. */
 async function canPreview(db: Knex, viewer: Viewer, row: { owner_id: number; admin_area_id: number | null }): Promise<boolean> {
   if (viewer.userId === row.owner_id) return true;
@@ -210,6 +226,7 @@ export async function getListingDetail(
       "p.id",
       "p.owner_id",
       "p.country_code",
+      "c.is_active as country_active",
       "p.admin_area_id",
       "p.assigned_supervisor_id",
       "p.slug",
@@ -239,6 +256,11 @@ export async function getListingDetail(
       "p.pool",
       "p.elevator",
       "p.amenities",
+      "p.tenure",
+      "p.lease_years_remaining",
+      "p.service_charge",
+      "p.service_charge_period",
+      "c.tenure_options",
       "p.view_count",
       "p.published_at",
       "p.location_precision",
@@ -258,7 +280,8 @@ export async function getListingDetail(
   if (!row) return null;
 
   let access: DetailAccess;
-  if (isPublicStatus(row.status)) access = "public";
+  // A deactivated country's listings leave every public output (SPEC §2.1); the owner and staff still preview them.
+  if (isPublicStatus(row.status) && row.country_active) access = "public";
   else if (viewer && (await canPreview(db, viewer, row))) access = "preview";
   else return null;
 
@@ -266,7 +289,7 @@ export async function getListingDetail(
   const [fields, path, images, contact] = await Promise.all([
     getCountryAddressFields(db, row.country_code),
     areaPath(db, row.admin_area_id, locale),
-    db("property_images").where({ property_id: row.id }).orderBy("order_index").select("url", "thumbnail_url", "width", "height"),
+    db("property_images").where({ property_id: row.id }).orderBy(["kind", "order_index"]).select("kind", "url", "thumbnail_url", "width", "height"),
     hasContact(row.status)
       ? resolveContactNumber(db, {
           id: row.id,
@@ -288,6 +311,7 @@ export async function getListingDetail(
     access,
     listing: {
       id: row.id,
+      countryCode: row.country_code.trim(),
       slug: row.slug,
       status: row.status,
       // Contact details written into listing text are masked in public output, previews included (§8.1).
@@ -312,6 +336,14 @@ export async function getListingDetail(
       furnished: row.furnished,
       features: { parking: row.parking, garden: row.garden, pool: row.pool, elevator: row.elevator },
       amenities: (row.amenities ?? []).filter((a): a is AmenityTag => (AMENITY_TAGS as readonly string[]).includes(a)),
+      tenure:
+        row.tenure && (row.tenure_options ?? []).includes(row.tenure)
+          ? { kind: row.tenure, yearsRemaining: (LEASE_TENURES as readonly string[]).includes(row.tenure) ? row.lease_years_remaining : null }
+          : null,
+      serviceCharge:
+        row.service_charge !== null && row.service_charge_period
+          ? { amount: Number(row.service_charge), period: row.service_charge_period, currency: row.currency.trim(), decimals: row.currency_decimals }
+          : null,
       viewCount: row.view_count,
       publishedAt: row.published_at ? row.published_at.toISOString() : null,
       location:
@@ -322,7 +354,8 @@ export async function getListingDetail(
       address: fields
         .filter((f) => visible[f.field_key] !== undefined)
         .map((f) => ({ key: f.field_key, label: locale === "ar" ? f.label_ar : f.label_en, value: visible[f.field_key]! })),
-      images: images.map((i) => ({ url: i.url, thumbnailUrl: i.thumbnail_url, width: i.width, height: i.height })),
+      images: images.filter((i) => i.kind === "photo").map(publicImage),
+      floorPlans: images.filter((i) => i.kind === "floor_plan").map(publicImage),
       owner: {
         name: publicOwnerName(row.owner_name, listedAs(row)),
         role: listedAs(row),

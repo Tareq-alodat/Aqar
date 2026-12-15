@@ -1,5 +1,8 @@
-import { BadgeAlert, Clock, Fingerprint, KeyRound, MapPinOff, MessageSquareWarning, RotateCcw, Shapes } from "lucide-react";
-import { useId, useMemo, useState, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { BadgeAlert, Clock, Fingerprint, Flag as FlagMark, KeyRound, MapPinOff, MessageSquareWarning, RotateCcw, Shapes, TrendingDown } from "lucide-react";
+import { useId, useMemo, useState, type ButtonHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { CircleAlert } from "lucide-react";
+import { Button } from "~/kernel/components/ui/Button";
+import { inputClasses, selectClasses } from "~/kernel/components/ui/classes";
 import { TextField } from "~/kernel/components/ui/TextField";
 import type { TFunction } from "~/kernel/i18n";
 import { useLocale, useT } from "~/kernel/i18n/useT";
@@ -42,18 +45,15 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "error" | 
   );
 }
 
-export function PrimaryButton({ children, busy, tone = "primary", ...rest }: { children: ReactNode; busy?: boolean; tone?: "primary" | "danger" } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  const cls = tone === "danger" ? "bg-error text-on-primary hover:opacity-90" : "bg-primary text-on-primary hover:bg-primary-hover";
+/**
+ * The back office's submit button: the `Button` primitive in the compact size (44 px on mobile, 36 px from md), `primary`
+ * or `danger`. `busy` shows the spinner and disables it, keeping its width.
+ */
+export function PrimaryButton({ children, busy, tone = "primary", className, ...rest }: { children: ReactNode; busy?: boolean; tone?: "primary" | "danger" } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button
-      type="submit"
-      disabled={busy}
-      aria-busy={busy || undefined}
-      className={`self-start rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-150 disabled:opacity-60 ${cls}`}
-      {...rest}
-    >
+    <Button type="submit" size="sm" variant={tone === "danger" ? "danger" : "primary"} loading={busy ?? false} className={`self-start ${className ?? ""}`} {...rest}>
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -64,7 +64,7 @@ export function SelectField({ label, children, ...rest }: { label: string; child
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
-      <select id={id} className="rounded-lg border border-input-border bg-background px-3 py-2 text-foreground" {...rest}>
+      <select id={id} className={selectClasses("w-full")} {...rest}>
         {children}
       </select>
     </div>
@@ -84,7 +84,7 @@ export function TextAreaField({ label, hint, error, ...rest }: { label: string; 
         rows={2}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={`rounded-lg border bg-background px-3 py-2 text-foreground ${error ? "border-error-text" : "border-input-border"}`}
+        className={inputClasses(Boolean(error), "", "area")}
         {...rest}
       />
       {hint && (
@@ -93,8 +93,9 @@ export function TextAreaField({ label, hint, error, ...rest }: { label: string; 
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="text-xs text-error-text">
-          {error}
+        <p id={`${id}-error`} className="flex items-start gap-1.5 text-sm text-error-text">
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
+          <span>{error}</span>
         </p>
       )}
     </div>
@@ -130,9 +131,10 @@ export function SupervisorProfileFields({
   const err = (k: string) => backofficeErrorText(t, fields?.[k]);
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <TextField label={t("backoffice.form.name")} name="name" required maxLength={80} defaultValue={values.name} error={err("name")} autoComplete="off" />
+      <TextField compact label={t("backoffice.form.name")} name="name" required maxLength={80} defaultValue={values.name} error={err("name")} autoComplete="off" />
       {withEmail && (
         <TextField
+          compact
           label={t("backoffice.form.email")}
           name="email"
           type="email"
@@ -158,8 +160,8 @@ export function SupervisorProfileFields({
         <input type="checkbox" name="whatsapp" defaultChecked={values.whatsapp} className="size-4 accent-primary" />
         {t("backoffice.form.whatsapp")}
       </label>
-      <TextField label={t("backoffice.form.titleAr")} name="titleAr" dir="rtl" lang="ar" maxLength={80} defaultValue={values.titleAr} hint={t("backoffice.form.optional")} error={err("titleAr")} />
-      <TextField label={t("backoffice.form.titleEn")} name="titleEn" dir="ltr" lang="en" maxLength={80} defaultValue={values.titleEn} hint={t("backoffice.form.optional")} error={err("titleEn")} />
+      <TextField compact label={t("backoffice.form.titleAr")} name="titleAr" dir="rtl" lang="ar" maxLength={80} defaultValue={values.titleAr} hint={t("backoffice.form.optional")} error={err("titleAr")} />
+      <TextField compact label={t("backoffice.form.titleEn")} name="titleEn" dir="ltr" lang="en" maxLength={80} defaultValue={values.titleEn} hint={t("backoffice.form.optional")} error={err("titleEn")} />
     </div>
   );
 }
@@ -266,23 +268,49 @@ export function ScopePicker({ countries, selected }: { countries: Array<{ code: 
   );
 }
 
-/** A queue flag (back-office lists; SPEC §9). */
-export function Flag({ icon, tone = "warn", children }: { icon: "location" | "contact" | "overdue" | "resubmitted" | "license" | "type" | "identifier"; tone?: "warn" | "info"; children: ReactNode }) {
-  const Icon = { location: MapPinOff, contact: MessageSquareWarning, overdue: Clock, resubmitted: RotateCcw, license: BadgeAlert, type: Shapes, identifier: Fingerprint }[icon];
+export type FlagIcon = "location" | "contact" | "overdue" | "resubmitted" | "license" | "type" | "identifier" | "price" | "flag";
+
+/**
+ * A queue flag (back-office lists; SPEC §9). `iconOnly` (the queue tables of UI-4, after the row's first flag)
+ * shows only the icon in a 24 px chip; the text stays as its tooltip and for screen readers.
+ */
+export function Flag({ icon, tone = "warn", iconOnly = false, truncate = false, children }: { icon: FlagIcon; tone?: "warn" | "info"; iconOnly?: boolean; truncate?: boolean; children: ReactNode }) {
+  const Icon = { location: MapPinOff, contact: MessageSquareWarning, overdue: Clock, resubmitted: RotateCcw, license: BadgeAlert, type: Shapes, identifier: Fingerprint, price: TrendingDown, flag: FlagMark }[icon];
+  const toneClasses = tone === "warn" ? "border-error/40 bg-error/10 text-error-text" : "border-border bg-background text-foreground";
+  if (iconOnly) {
+    return (
+      <span title={typeof children === "string" ? children : undefined} className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full border ${toneClasses}`}>
+        <Icon aria-hidden="true" className="size-3.5" />
+        <span className="sr-only">{children}</span>
+      </span>
+    );
+  }
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${
-        tone === "warn" ? "border-error/40 bg-error/10 text-error-text" : "border-border bg-background text-foreground"
-      }`}
+      title={truncate && typeof children === "string" ? children : undefined}
+      className={`inline-flex min-w-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${toneClasses}`}
     >
-      <Icon aria-hidden="true" className="size-3.5" />
-      {children}
+      <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+      {truncate ? <span className="max-w-32 truncate">{children}</span> : children}
     </span>
   );
 }
 
-/** Waiting time as hours under two days, then days. */
-export function Waiting({ hours }: { hours: number }) {
+/** Waiting time as hours under two days, then days. `short` (the queue table's "Waiting" column) drops the word "waiting". */
+export function Waiting({ hours, short = false }: { hours: number; short?: boolean }) {
   const t = useT();
-  return <>{hours < 48 ? t("moderation.queue.waitingHours", { count: hours }) : t("moderation.queue.waitingDays", { count: Math.floor(hours / 24) })}</>;
+  const suffix = short ? "Short" : "";
+  return <>{hours < 48 ? t(`moderation.queue.waitingHours${suffix}`, { count: hours }) : t(`moderation.queue.waitingDays${suffix}`, { count: Math.floor(hours / 24) })}</>;
+}
+
+/** An on/off status pill (active country, active account, active number). */
+export function StatusPill({ on, children }: { on: boolean; children: ReactNode }) {
+  return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${on ? "bg-success/15 text-foreground" : "bg-muted/20 text-muted"}`}>{children}</span>;
+}
+
+/** Date and time in the page's language, Jordan time (back-office lists and histories). */
+export function DateTime({ iso }: { iso: string }) {
+  const locale = useLocale();
+  const text = new Intl.DateTimeFormat(locale === "ar" ? "ar-JO-u-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Amman" }).format(new Date(iso));
+  return <time dateTime={iso}>{text}</time>;
 }

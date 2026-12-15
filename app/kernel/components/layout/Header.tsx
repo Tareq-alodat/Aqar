@@ -1,6 +1,6 @@
 import { Globe, LayoutDashboard, MapPin, Plus } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
-import { buttonClasses } from "~/kernel/components/ui/classes";
+import { buttonClasses, iconButtonClasses } from "~/kernel/components/ui/classes";
 import { ThemeToggle } from "~/kernel/components/ui/ThemeToggle";
 import { useActiveCountries } from "~/kernel/hooks/useActiveCountries";
 import { useAuth } from "~/kernel/hooks/useAuth";
@@ -12,14 +12,15 @@ import { canonicalSearch, switchLocalePath } from "~/kernel/shared/locales";
 import { countrySlugSchema } from "~/kernel/shared/schemas/routeParams";
 import { HeaderLockup } from "./Brand";
 import { HEADER_GLOBE_CONTROL, HEADER_TEXT_CONTROL, headerNavLink } from "./headerStyles";
-import { MobileMenu } from "./MobileMenu";
-import { UserMenu } from "./UserMenu";
+import { HeaderMenu } from "./HeaderMenu";
+import { NotificationsLink, UserMenu } from "./UserMenu";
 
 /**
  * Site header (SPEC §14.7, the warm direction): a white bar, 60 px on mobile and 74 px from `md`, gutters 16 / 24.
  * Desktop: the lockup, the selected country, the main navigation, then sign in, the theme, the globe language switch
  * and "List your property" (the one primary button). Below `md`: the lockup and the country together at the start,
- * the menu button at the far end; everything else, the globe included, is in the menu.
+ * the notifications bell (signed in) and the menu button (`HeaderMenu`) at the far end; everything else, the globe
+ * language switch included, is in the menu.
  */
 export function Header() {
   const t = useT();
@@ -31,13 +32,13 @@ export function Header() {
   const mapHref = `/${locale}/${DEFAULT_COUNTRY}/map`;
 
   return (
-    <header className="sticky top-0 z-20 flex h-15 items-center gap-3 border-b border-border bg-header px-4 text-on-header md:h-18.5 md:gap-5 md:px-6">
+    <header className="sticky top-0 z-40 flex h-15 items-center gap-3 border-b border-border bg-header px-4 text-on-header md:h-18.5 md:gap-5 md:px-6">
       {/* The lockup's images are decorative; the link is named once. */}
       <Link
         to={mapHref}
         title={t("header.home")}
         aria-label={t("header.logoAlt")}
-        className="flex shrink-0 items-center rounded-aq-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-11 shrink-0 items-center rounded-aq-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <HeaderLockup />
       </Link>
@@ -72,13 +73,17 @@ export function Header() {
         )}
       </div>
 
-      <MobileMenu className="ms-auto md:hidden" canAdd={canAdd} mapHref={mapHref} />
+      {/* Phone: the bell (signed in) and the one menu at the far end; the globe is inside the menu. */}
+      <div className="ms-auto flex shrink-0 items-center gap-1 md:hidden">
+        {user && <NotificationsLink className={iconButtonClasses({ tone: "onHeader", className: "relative" })} />}
+        <HeaderMenu />
+      </div>
     </header>
   );
 }
 
-/** The globe language switch: the icon only; its accessible name and tooltip name the other language. `inMenu`: the copy in the mobile menu. */
-export function LanguageSwitch({ inMenu = false }: { inMenu?: boolean }) {
+/** The globe language switch (from `md`): the icon only; its accessible name and tooltip name the other language. The phone menu has its own row. */
+export function LanguageSwitch() {
   const t = useT();
   const locale = useLocale();
   const location = useLocation();
@@ -89,8 +94,7 @@ export function LanguageSwitch({ inMenu = false }: { inMenu?: boolean }) {
       hrefLang={otherLocale}
       aria-label={t("header.switchLanguageLabel")}
       title={t("header.switchLanguageLabel")}
-      data-header-language={inMenu ? undefined : true}
-      data-menu-language={inMenu || undefined}
+      data-header-language
       className={HEADER_GLOBE_CONTROL}
     >
       <Globe aria-hidden="true" className="size-5" strokeWidth={1.75} />

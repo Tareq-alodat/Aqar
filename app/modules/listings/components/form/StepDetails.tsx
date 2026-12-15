@@ -1,9 +1,9 @@
 import { Check } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Chip, chipClasses, useT } from "~/kernel";
-import { AMENITY_TAGS, FURNISHED_OPTIONS, type AmenityTag, type Furnished } from "~/kernel/shared";
+import { AMENITY_TAGS, FURNISHED_OPTIONS, LEASE_TENURES, SERVICE_CHARGE_PERIODS, type AmenityTag, type Furnished, type ServiceChargePeriod, type TenureKind } from "~/kernel/shared";
 import { toWesternDigits } from "~/kernel/shared";
-import { APARTMENT_STYLES, hasField, LAND_ZONINGS, typeConfig, type ApartmentStyle, type DetailField, type LandZoning } from "~/modules/listings/propertyTypes";
+import { APARTMENT_STYLES, hasField, hasServiceCharge, hasTenure, LAND_ZONINGS, typeConfig, type ApartmentStyle, type DetailField, type LandZoning } from "~/modules/listings/propertyTypes";
 import { hasAtMostDecimals, type DetailsStep, type DraftView } from "~/modules/listings/schemas/listingForm";
 import type { FieldErrors } from "./api";
 import { card, field, fieldClasses, selectField, textareaField } from "./types";
@@ -14,7 +14,7 @@ const DECIMAL_KEYS: readonly NumKey[] = ["price", "areaSqm", "landAreaSqm"];
 const BOOL_KEYS = ["parking", "garden", "pool", "elevator"] as const;
 
 /** "1,250.5" / "١٢٥٠" → 1250.5; "" → null; anything else → NaN. */
-function parseNumber(raw: string): number | null {
+export function parseNumber(raw: string): number | null {
   const s = toWesternDigits(raw)
     .replace(/[,\s٬]/g, "")
     .replace("٫", ".");
@@ -34,6 +34,10 @@ export function StepDetails({
   errors,
   onSave,
   priceLocked = false,
+  showPrice = true,
+  showFurnished = true,
+  tenureOptions,
+  onValidity,
 }: {
   draft: DraftView;
   currency: string;
@@ -42,6 +46,13 @@ export function StepDetails({
   onSave: (v: DetailsStep) => void;
   /** Staff on a published listing: the price changes only through a proposal the lister accepts (SPEC §9). */
   priceLocked?: boolean;
+  /** The listing-intake wizard asks the price on its ownership & price step and furnishing on its finishes step (SPEC §7). */
+  showPrice?: boolean;
+  showFurnished?: boolean;
+  /** The tenure values the country offers (SPEC §4.1, set with its address fields). */
+  tenureOptions: readonly TenureKind[];
+  /** Told whether a typed value is invalid (not saved), so the wizard does not move on past it. */
+  onValidity?: (invalid: boolean) => void;
 }) {
   const t = useT();
   const d = draft.details;
@@ -73,6 +84,10 @@ export function StepDetails({
     if (!DECIMAL_KEYS.includes(key) && !Number.isInteger(v)) return t("wizard.location.fieldErrors.invalid");
     return null;
   };
+
+  const [chargeInvalid, setChargeInvalid] = useState(false);
+  const invalid = chargeInvalid || (Object.keys(nums) as NumKey[]).some((k) => (k !== "price" || showPrice) && numError(k) !== null);
+  useEffect(() => onValidity?.(invalid), [invalid, onValidity]);
 
   const setNum = (key: NumKey, raw: string) => {
     setNums((prev) => ({ ...prev, [key]: raw }));
@@ -136,10 +151,10 @@ export function StepDetails({
     <div className="flex flex-col gap-5">
       <section className={card} aria-labelledby="details-price-heading">
         <h2 id="details-price-heading" className="mb-3 text-lg font-semibold">
-          {t("wizard.details.heading")}
+          {t(showPrice ? "wizard.details.heading" : "wizard.details.headingNoPrice")}
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          {priceLocked ? (
+          {!showPrice ? null : priceLocked ? (
             <div className="flex flex-col gap-1.5">
               <span className="text-sm font-medium">{priceLabel}</span>
               <p dir="ltr" className="text-start font-semibold">
@@ -215,7 +230,7 @@ export function StepDetails({
             {has("floors") && numInput("floors", t("detail.features.floors"))}
             {has("floorNumber") && numInput("floorNumber", t("detail.features.floorNumber"))}
             {has("ageYears") && numInput("ageYears", t("detail.features.age"))}
-            {has("furnished") && (
+            {showFurnished && has("furnished") && (
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="details-furnished" className="text-sm font-medium">
                   {t("detail.features.furnished")}
@@ -242,6 +257,10 @@ export function StepDetails({
           </div>
           <Amenities draft={draft} onSave={onSave} />
         </section>
+      )}
+
+      {(hasTenure(type) || hasServiceCharge(type)) && (
+        <TenureAndCharge draft={draft} currency={currency} decimals={decimals} errors={errors} tenureOptions={tenureOptions} onSave={onSave} onValidity={setChargeInvalid} />
       )}
 
       <section className={card} aria-labelledby="details-text-heading">
@@ -292,6 +311,180 @@ export function StepDetails({
 
 /** A checkbox chip: the label is the chip; the focus ring shows on the label when the hidden checkbox has focus. */
 const CHIP_LABEL = "cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring";
+
+/**
+ * Tenure and service charge (SPEC §4.1, 7g): all optional. Only the values the country offers are listed (a saved
+ * value the country later dropped stays selectable so it is not lost silently); lease years only for leasehold /
+ * usufruct. The service charge is in the country's currency and is saved together with its period.
+ */
+function TenureAndCharge({
+  draft,
+  currency,
+  decimals,
+  errors,
+  tenureOptions,
+  onSave,
+  onValidity,
+}: {
+  draft: DraftView;
+  currency: string;
+  decimals: number;
+  errors: FieldErrors;
+  tenureOptions: readonly TenureKind[];
+  onSave: (v: DetailsStep) => void;
+  onValidity: (invalid: boolean) => void;
+}) {
+  const t = useT();
+  const d = draft.details;
+  const type = draft.propertyType;
+  const [tenure, setTenure] = useState<TenureKind | null>(d.tenure);
+  const [years, setYears] = useState(d.leaseYearsRemaining?.toString() ?? "");
+  const [charge, setCharge] = useState(d.serviceCharge?.toString() ?? "");
+  const [period, setPeriod] = useState<ServiceChargePeriod>(d.serviceChargePeriod ?? "monthly");
+  const isLease = tenure !== null && (LEASE_TENURES as readonly string[]).includes(tenure);
+  const options = d.tenure && !tenureOptions.includes(d.tenure) ? [...tenureOptions, d.tenure] : tenureOptions;
+
+  const yearsValue = parseNumber(years);
+  const yearsError = yearsValue !== null && (Number.isNaN(yearsValue) || !Number.isInteger(yearsValue) || yearsValue < 1 || yearsValue > 999);
+  const chargeValue = parseNumber(charge);
+  const chargeError =
+    chargeValue !== null && (Number.isNaN(chargeValue) || chargeValue < 0)
+      ? t("wizard.location.fieldErrors.invalid")
+      : chargeValue !== null && !hasAtMostDecimals(chargeValue, decimals)
+        ? t("wizard.details.priceDecimals", { decimals })
+        : errors.serviceCharge
+          ? t("wizard.location.fieldErrors.invalid")
+          : null;
+  const invalid = (isLease && yearsError) || chargeError !== null;
+  useEffect(() => onValidity(Boolean(invalid)), [invalid, onValidity]);
+
+  const saveCharge = (raw: string, p: ServiceChargePeriod) => {
+    const v = parseNumber(raw);
+    if (v === null) onSave({ serviceCharge: null, serviceChargePeriod: null });
+    else if (!Number.isNaN(v) && v >= 0 && hasAtMostDecimals(v, decimals)) onSave({ serviceCharge: v, serviceChargePeriod: p });
+  };
+
+  return (
+    <section className={card} aria-labelledby="details-tenure-heading">
+      <h2 id="details-tenure-heading" className="mb-1 text-lg font-semibold">
+        {t("wizard.details.tenureHeading")}
+      </h2>
+      <p className="mb-3 text-sm text-muted">{t("wizard.details.tenureHint")}</p>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {hasTenure(type) && options.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="details-tenure" className="text-sm font-medium">
+              {t("wizard.details.tenure")}
+            </label>
+            <select
+              id="details-tenure"
+              value={tenure ?? ""}
+              onChange={(e) => {
+                const v = (e.target.value || null) as TenureKind | null;
+                setTenure(v);
+                if (!(v && (LEASE_TENURES as readonly string[]).includes(v))) setYears("");
+                onSave({ tenure: v });
+              }}
+              aria-invalid={errors.tenure ? true : undefined}
+              aria-describedby={errors.tenure ? "details-tenure-error" : undefined}
+              className={selectField}
+            >
+              <option value="">{t("wizard.details.notSet")}</option>
+              {options.map((k) => (
+                <option key={k} value={k}>
+                  {t(`detail.tenure.${k}`)}
+                </option>
+              ))}
+            </select>
+            {errors.tenure && (
+              <p id="details-tenure-error" className="text-xs text-error-text">
+                {t("wizard.details.tenureNotOffered")}
+              </p>
+            )}
+          </div>
+        )}
+        {hasTenure(type) && isLease && (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="details-lease-years" className="text-sm font-medium">
+              {t("wizard.details.leaseYears")}
+            </label>
+            <input
+              id="details-lease-years"
+              dir="ltr"
+              inputMode="numeric"
+              value={years}
+              onChange={(e) => {
+                setYears(e.target.value);
+                const v = parseNumber(e.target.value);
+                if (v === null || (Number.isInteger(v) && v >= 1 && v <= 999)) onSave({ leaseYearsRemaining: v });
+              }}
+              aria-invalid={yearsError ? true : undefined}
+              aria-describedby={yearsError ? "details-lease-years-error" : undefined}
+              className={fieldClasses(yearsError, "text-start")}
+            />
+            {yearsError && (
+              <p id="details-lease-years-error" className="text-xs text-error-text">
+                {t("wizard.location.fieldErrors.invalid")}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+      {hasServiceCharge(type) && (
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="details-service-charge" className="text-sm font-medium">
+              {t("wizard.details.serviceCharge")}
+            </label>
+            <input
+              id="details-service-charge"
+              dir="ltr"
+              inputMode="decimal"
+              value={charge}
+              onChange={(e) => {
+                setCharge(e.target.value);
+                saveCharge(e.target.value, period);
+              }}
+              aria-invalid={chargeError ? true : undefined}
+              aria-describedby={chargeError ? "details-service-charge-error" : "details-service-charge-hint"}
+              className={fieldClasses(Boolean(chargeError), "text-start")}
+            />
+            {chargeError ? (
+              <p id="details-service-charge-error" className="text-xs text-error-text">
+                {chargeError}
+              </p>
+            ) : (
+              <p id="details-service-charge-hint" className="text-xs text-muted">
+                {t("wizard.details.serviceChargeHint", { currency, decimals })}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="details-service-period" className="text-sm font-medium">
+              {t("wizard.details.serviceChargePeriod")}
+            </label>
+            <select
+              id="details-service-period"
+              value={period}
+              onChange={(e) => {
+                const p = e.target.value as ServiceChargePeriod;
+                setPeriod(p);
+                if (charge.trim()) saveCharge(charge, p);
+              }}
+              className={selectField}
+            >
+              {SERVICE_CHARGE_PERIODS.map((p) => (
+                <option key={p} value={p}>
+                  {t(`wizard.details.servicePeriod.${p}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
 
 function Amenities({ draft, onSave }: { draft: DraftView; onSave: (v: DetailsStep) => void }) {
   const t = useT();

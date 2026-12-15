@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button, TextButton, useLocale, useT } from "~/kernel";
 import { PhoneField } from "~/kernel/phone";
@@ -8,6 +8,7 @@ import type { DraftView, MissingField, WizardStep } from "~/modules/listings/sch
 import { formatPrice } from "~/kernel";
 import { ApiError, listerSupervisors, submitDraft, type SupervisorChoice } from "./api";
 import { SubmitBlockNotice } from "./SubmitBlockNotice";
+import { IntakeSummary } from "../listing/IntakeSummary";
 import { card, selectField, type WizardData } from "./types";
 
 /**
@@ -19,6 +20,7 @@ export function StepReview({
   data,
   draft,
   missing,
+  intake = false,
   onGo,
   onOffers,
   beforeSubmit,
@@ -27,6 +29,8 @@ export function StepReview({
   data: WizardData;
   draft: DraftView;
   missing: MissingField[];
+  /** The listing-intake steps are on: the summary shows their facts. */
+  intake?: boolean;
   onGo: (step: WizardStep) => void;
   onOffers: (v: OffersVisibility) => void;
   beforeSubmit: () => Promise<void>;
@@ -143,6 +147,8 @@ export function StepReview({
           <Row k={t("wizard.details.title")} v={title} />
           <Row k={t("wizard.location.area")} v={area} />
           <Row k={t("wizard.photos.heading")} v={String(draft.images.length)} />
+          {draft.floorPlans.length > 0 && <Row k={t("wizard.floorPlans.heading")} v={String(draft.floorPlans.length)} />}
+          {intake && <IntakeSummary intake={draft.intake} currency={data.country.currency} decimals={data.country.currencyDecimals} row={(k, v) => <Row k={k} v={v} />} />}
         </dl>
       </section>
 
@@ -266,7 +272,7 @@ export function StepReview({
   );
 }
 
-function Row({ k, v, ltr }: { k: string; v: string; ltr?: boolean }) {
+function Row({ k, v, ltr }: { k: string; v: ReactNode; ltr?: boolean }) {
   return (
     <div className="flex justify-between gap-3 border-b border-border py-1.5 sm:block sm:border-0">
       <dt className="text-muted">{k}</dt>

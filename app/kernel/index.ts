@@ -4,11 +4,11 @@
  * and not the map kit, which loads MapLibre (`map.ts`).
  */
 export * from "./components/backoffice/parts";
+export * from "./components/backoffice/density";
 export * from "./components/layout/Brand";
 export * from "./components/layout/Footer";
 export * from "./components/layout/Header";
 export * from "./components/layout/headerStyles";
-export * from "./components/layout/MobileMenu";
 export * from "./components/layout/StagingBanner";
 export * from "./components/layout/UserMenu";
 export * from "./components/legal/CompanyLegalDetails";
@@ -16,6 +16,7 @@ export * from "./components/ui/Badge";
 export * from "./components/ui/Button";
 export * from "./components/ui/Chip";
 export * from "./components/ui/classes";
+export * from "./components/ui/Menu";
 export * from "./components/ui/PropertyCardSkeleton";
 export * from "./components/ui/Skeleton";
 export * from "./components/ui/TextField";

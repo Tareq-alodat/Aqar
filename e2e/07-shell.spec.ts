@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { waitForMap } from "./helpers";
+import { openMenu, waitForMap, waitHydrated } from "./helpers";
 
 /**
  * Journey 7 — the shell and the discovery page (SPEC §14.7, §14.12, the warm direction): the white header in /ar and
  * /en (dir, logo link, country, language globe, theme, "List your property"); the discovery page's hero, map and
  * results with the footer below; at phone width a 60 px header with the logo and country at the start and the menu
- * at the end (the globe, "List your property" and sign in inside it), the map before the list, no photo in the hero,
+ * and the bell and menu at the end (Explore homes, the globe, "List your property" and sign in inside it), the map before the list, no photo in the hero,
  * and no horizontal overflow at 390 px.
  */
 
@@ -15,7 +15,7 @@ const overflow = (page: Page) => page.evaluate(() => document.documentElement.sc
 for (const lang of ["ar", "en"] as const) {
   const other = lang === "ar" ? "en" : "ar";
   const dir = lang === "ar" ? "rtl" : "ltr";
-  const menuLabel = lang === "ar" ? "فتح القائمة" : "Open menu";
+  const menuLabel = lang === "ar" ? "القائمة" : "Menu";
 
   test(`desktop header and discovery page in /${lang}: dir, logo, country, globe, theme, List your property; hero, map, results, footer`, async ({ page }) => {
     await page.goto(`/${lang}/jo/map`);
@@ -36,7 +36,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(globe).toHaveText("");
     await expect(header.getByRole("button", { name: /dark|light|داكن|فاتح/i })).toBeVisible();
     // The menu button is for phones only.
-    await expect(header.getByRole("button", { name: menuLabel })).toBeHidden();
+    await expect(header.getByRole("button", { name: menuLabel, exact: true })).toBeHidden();
 
     // The logo sits at the start edge, the controls at the end (RTL mirrors them).
     const l = (await logo.boundingBox())!;
@@ -58,8 +58,9 @@ for (const lang of ["ar", "en"] as const) {
     await page.goto(`/${lang}/login`);
     await expect(page.locator("footer")).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("dir", dir);
-    // Theme: the toggle flips the class on <html> (a click before hydration would post the form natively).
-    await page.waitForLoadState("networkidle").catch(() => undefined);
+    // Hydrated first: before that the toggle's form is a plain POST to /theme and the page ends on its JSON answer.
+    await waitHydrated(page);
+    // Theme: the toggle flips the class on <html>.
     const before = await page.locator("html").getAttribute("class");
     await page.locator("header").getByRole("button", { name: /dark|light|داكن|فاتح/i }).first().click();
     await expect.poll(() => page.locator("html").getAttribute("class")).not.toBe(before);
@@ -78,11 +79,11 @@ for (const lang of ["ar", "en"] as const) {
       await expect(page.locator("html")).toHaveAttribute("dir", dir);
       const header = page.locator("header").first();
       expect(Math.round((await header.boundingBox())!.height)).toBe(60);
-      // Logo and country together at the start, the menu button at the far end; nothing else in the bar.
+      // Logo and country together at the start, the menu button at the far end (the bell too, when signed in).
       await expect(header.locator("[data-header-country]")).toBeVisible();
       await expect(header.locator("[data-header-add]")).toBeHidden();
       await expect(header.locator("[data-header-language]")).toBeHidden();
-      const menu = header.getByRole("button", { name: menuLabel });
+      const menu = header.getByRole("button", { name: menuLabel, exact: true });
       await expect(menu).toBeVisible();
       const logo = (await header.locator(`a[href="/${lang}/jo/map"]`).first().boundingBox())!;
       const m = (await menu.boundingBox())!;
@@ -98,15 +99,14 @@ for (const lang of ["ar", "en"] as const) {
       expect(map.y + map.height).toBeLessThanOrEqual(list.y);
       expect(await overflow(page)).toBe(0);
 
-      // The menu: the globe, "List your property" and sign in; Escape closes it.
-      await menu.click();
-      const dialog = page.getByRole("dialog");
-      await expect(dialog).toBeVisible();
-      await expect(dialog.locator("[data-menu-language]")).toHaveAttribute("href", new RegExp(`^/${other}/jo/map`));
-      await expect(dialog.locator("[data-menu-add]")).toBeVisible();
-      await expect(dialog.locator(`a[href^="/${lang}/login"]`)).toBeVisible();
+      // The menu: Explore homes, the globe, "List your property" and sign in; Escape closes it.
+      const panel = await openMenu(page);
+      await expect(panel.locator("[data-menu-explore]")).toBeVisible();
+      await expect(panel.locator("[data-menu-language]")).toHaveAttribute("href", new RegExp(`^/${other}/jo/map`));
+      await expect(panel.locator("[data-menu-add]")).toBeVisible();
+      await expect(panel.locator("[data-menu-login]")).toBeVisible();
       await page.keyboard.press("Escape");
-      await expect(dialog).toBeHidden();
+      await expect(panel).toBeHidden();
     });
 
     test("other pages: no horizontal overflow, the menu holds List your property, the footer shows", async ({ page }) => {
@@ -114,9 +114,8 @@ for (const lang of ["ar", "en"] as const) {
         await page.goto(p);
         expect(await overflow(page), p).toBe(0);
         await expect(page.locator("footer"), p).toBeVisible();
-        await page.waitForLoadState("networkidle").catch(() => undefined);
-        await page.locator("header").getByRole("button", { name: menuLabel }).click();
-        await expect(page.getByRole("dialog").locator("[data-menu-add]"), p).toBeVisible();
+        const panel = await openMenu(page);
+        await expect(panel.locator("[data-menu-add]"), p).toBeVisible();
         await page.keyboard.press("Escape");
       }
     });

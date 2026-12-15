@@ -6,16 +6,32 @@ import {
   type FilterSpecification,
   type GeoJSONSource,
   type MapLayerMouseEvent,
+  type MapGeoJSONFeature,
 } from "maplibre-gl";
 import "../../../kernel/map"; // the map kit: MapLibre worker and CSS
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { TerraDraw, TerraDrawPolygonMode } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { BBox } from "~/kernel/shared";
 import type { Locale } from "~/kernel/shared";
 import type { LngLatPair } from "~/kernel/shared";
-import { ATTRIBUTION, controlPosition, isTouchOnly, OWN, transformStyle, type BasemapTint } from "../../../kernel/map";
-import { BUILDING_IMAGE_EXPRESSION, buildingTextColor, makeBuildingImage, makePinImage, PIN_IMAGE_EXPRESSION, PIN_TIP_OFFSET_PX, pinTextColor, themeColor } from "../../../kernel/map";
+import { ATTRIBUTION, basemapPalette, controlPosition, isTouchOnly, OWN, transformStyle } from "../../../kernel/map";
+import {
+  ACTIVE_SCALE,
+  buildingImageExpression,
+  buildingTextColor,
+  DOT_IMAGE_EXPRESSION,
+  makeMarkerImage,
+  PIN_TEXT_MAX_WIDTH,
+  PIN_TEXT_SIZE,
+  PIN_TIP_OFFSET_PX,
+  pinImageExpression,
+  pinTextColor,
+  SEEN_OPACITY,
+  themeColor,
+} from "../../../kernel/map";
+import { CLUSTER_MAX_ZOOM, LABEL_MAX, LABEL_ZOOM, pickLabelled } from "./pinLabels";
+import { fitPadding, measureOverlayInsets, NO_INSETS, syncControlFade } from "./overlayInsets";
 import type { AreaLevelInfo, MapPoints, ViewChange } from "./types";
 
 export interface MapViewProps {
@@ -27,18 +43,22 @@ export interface MapViewProps {
   levels: AreaLevelInfo[];
   points: MapPoints;
   polygon?: LngLatPair[];
-  /** Map padding (px) kept clear of the overlays: fits and the centre use the rest. */
+  /** Map padding (px) kept clear of overlays and the results sheet: fits and the centre use the rest. */
   padding?: { top: number; bottom: number };
+  /**
+   * The element holding the map and its fixed controls (`data-map-reserve`, overlayInsets.ts): fits keep their
+   * bounds clear of those controls.
+   */
+  overlayRoot?: RefObject<HTMLElement | null>;
   /** The selected-area filter (`area=`): its outline stays highlighted (SPEC §5.2). */
   selectedArea?: { id: number; level: string } | null;
   /** Pin to emphasise (hovered card or selected pin). */
   activeId: number | null;
   /** Building pin to emphasise (hovered building card or the open building). */
   activeGroupId: string | null;
+  /** Listings opened in this browser: their pins fade (SPEC §14.3). */
+  seenIds: readonly number[];
   drawing: boolean;
-  /** Layers menu: the area names over the outlines, and the prices in the pins (off: plain markers). Default on. */
-  showLabels?: boolean;
-  showPrices?: boolean;
   /** Fit the map to these bounds when `key` changes (jump-to, breadcrumb). */
   fit?: { bbox: BBox; key: number };
   /** MapLibre control labels in the page language. */
@@ -50,6 +70,12 @@ export interface MapViewProps {
   onBuildingClick(groupId: string): void;
   onBuildingHover(groupId: string | null): void;
   onDrawFinish(ring: LngLatPair[]): void;
+  /** Basemap tiles failed to load (design State-Error: "some map tiles did not load"). */
+  onTileError?(): void;
+  /** The layers control's "Area outlines and names" (SPEC §5.7); on unless turned off. */
+  outlines?: boolean;
+  /** The layers control's "Prices in the pins": off, every listing is drawn as a dot (no price pins). */
+  showPrices?: boolean;
 }
 
 const SRC_POINTS = `${OWN}points`;
@@ -64,11 +90,6 @@ function viewOf(map: MapLibreMap): ViewChange {
   const b = map.getBounds();
   const c = map.getCenter();
   return { lng: c.lng, lat: c.lat, zoom: map.getZoom(), bbox: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] };
-}
-
-/** Basemap tint from the theme tokens (design v2): read when the style is (re)loaded, so it follows the theme. */
-function basemapTint(): BasemapTint {
-  return { water: themeColor("--color-map-water"), green: themeColor("--color-map-green") };
 }
 
 const hoverCase = (on: unknown, off: unknown) => ["case", ["boolean", ["feature-state", "hover"], false], on, off] as unknown as ExpressionSpecification;
@@ -102,12 +123,16 @@ function ownPaint(levels: AreaLevelInfo[]): Record<string, Record<string, unknow
   paint[`${OWN}selected-line`] = { "line-color": primary, "line-width": 2 };
   paint[`${OWN}poly-fill`] = { "fill-color": primary, "fill-opacity": 0.08 };
   paint[`${OWN}poly-line`] = { "line-color": primary, "line-width": 2 };
-  // Clusters are neutral (SPEC §14): `cluster` disc and halo, `on-cluster` count and ring; never a type colour.
-  // Hover strengthens the halo instead of changing the colour.
-  paint[`${OWN}cluster-halo`] = { "circle-color": cluster, "circle-opacity": hoverCase(0.3, 0.18) };
-  paint[`${OWN}clusters`] = { "circle-color": cluster, "circle-stroke-color": onCluster };
+  // Clusters are neutral (SPEC §14.3): a `cluster` disc with a two-step halo and an `on-cluster` count; never a
+  // type colour. Hover strengthens the halo instead of changing the colour.
+  paint[`${OWN}cluster-halo-outer`] = { "circle-color": cluster, "circle-opacity": hoverCase(0.16, 0.1) };
+  paint[`${OWN}cluster-halo`] = { "circle-color": cluster, "circle-opacity": hoverCase(0.36, 0.24) };
+  paint[`${OWN}clusters`] = { "circle-color": cluster };
   paint[`${OWN}cluster-count`] = { "text-color": onCluster };
-  paint[`${OWN}pins`] = { "text-color": pinTextColor() };
+  // Visited pins and dots fade to 72 % (feature-state `seen`); the selected pin never does.
+  const seen = ["case", ["boolean", ["feature-state", "seen"], false], SEEN_OPACITY, 1] as unknown as ExpressionSpecification;
+  paint[`${OWN}dots`] = { "icon-opacity": seen };
+  paint[`${OWN}pins`] = { "text-color": pinTextColor(), "icon-opacity": seen, "text-opacity": seen };
   paint[`${OWN}buildings`] = { "text-color": buildingTextColor() };
   paint[`${OWN}building-active`] = { "text-color": buildingTextColor() };
   paint[`${OWN}pin-active`] = { "text-color": pinTextColor() };
@@ -121,15 +146,28 @@ function applyOwnPaint(map: MapLibreMap, levels: AreaLevelInfo[]) {
   }
 }
 
-/** Cluster size grows with the number of listings it holds (a building counts its units). */
-const CLUSTER_RADIUS: ExpressionSpecification = ["step", ["get", "units"], 17, 10, 21, 50, 26, 200, 32];
+/** Cluster discs are 36 / 44 / 58 px (fewer than 10, fewer than 50, 50+ listings; a building counts its units). */
+const CLUSTER_RADIUS: ExpressionSpecification = ["step", ["get", "units"], 18, 10, 22, 50, 29];
+const CLUSTER_TEXT: ExpressionSpecification = ["step", ["get", "units"], 13, 10, 14, 50, 16];
 /** Not a cluster, not a building: a listing's price pin. */
 const IS_LISTING: FilterSpecification = ["all", ["!", ["has", "point_count"]], ["!", ["has", "count"]]];
 /** A building with 2+ matching units (it has `count`). */
 const IS_BUILDING: FilterSpecification = ["all", ["!", ["has", "point_count"]], ["has", "count"]];
+/** Not a cluster: a listing or a building. */
+const UNCLUSTERED: FilterSpecification = ["!", ["has", "point_count"]];
+/** The feature's key (pinLabels.ts) is one of `keys`. */
+const keyIn = (keys: readonly string[]) => ["in", ["get", "key"], ["literal", keys]] as unknown as FilterSpecification;
+/** Price pins: the labelled listings (pinLabels.ts); dots: every other unclustered feature except the active one. */
+const pinsFilter = (labelled: readonly string[]) => ["all", IS_LISTING, keyIn(labelled)] as unknown as FilterSpecification;
+const buildingsFilter = (labelled: readonly string[]) => ["all", IS_BUILDING, keyIn(labelled)] as unknown as FilterSpecification;
+const dotsFilter = (hidden: readonly string[]) => ["all", UNCLUSTERED, ["!", keyIn(hidden)]] as unknown as FilterSpecification;
+/** Layers that set the hovered pin or building, topmost first (the active pin wins over what it covers). */
+const HOVER_LAYERS = [`${OWN}pin-active`, `${OWN}building-active`, `${OWN}pins`, `${OWN}buildings`, `${OWN}building-hit`, `${OWN}dots`, `${OWN}dot-hit`];
+/** Dots grow slightly with zoom (SPEC §5.7). */
+const DOT_SIZE: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 10, 0.85, 14, 1, 18, 1.3];
 
 /** Adds our sources/layers (once per style; style swaps carry them over via transformStyle). */
-function addOwnLayers(map: MapLibreMap, levels: AreaLevelInfo[], locale: Locale) {
+function addOwnLayers(map: MapLibreMap, levels: AreaLevelInfo[], locale: Locale, dir: "rtl" | "ltr") {
   if (map.getSource(SRC_POINTS)) return;
   const paint = ownPaint(levels);
   const name: ExpressionSpecification = locale === "ar" ? ["get", "name_ar"] : ["get", "name_en"];
@@ -183,49 +221,76 @@ function addOwnLayers(map: MapLibreMap, levels: AreaLevelInfo[], locale: Locale)
     data: EMPTY,
     cluster: true,
     clusterRadius: 48,
-    clusterMaxZoom: 14,
+    clusterMaxZoom: CLUSTER_MAX_ZOOM,
     clusterProperties: { units: ["+", ["get", "units"]] },
+  });
+  map.addLayer({
+    id: `${OWN}cluster-halo-outer`,
+    type: "circle",
+    source: SRC_POINTS,
+    filter: ["has", "point_count"],
+    paint: { ...paint[`${OWN}cluster-halo-outer`], "circle-radius": ["+", CLUSTER_RADIUS, 9] },
   });
   map.addLayer({
     id: `${OWN}cluster-halo`,
     type: "circle",
     source: SRC_POINTS,
     filter: ["has", "point_count"],
-    paint: { ...paint[`${OWN}cluster-halo`], "circle-radius": ["+", CLUSTER_RADIUS, 6] },
+    paint: { ...paint[`${OWN}cluster-halo`], "circle-radius": ["+", CLUSTER_RADIUS, 5] },
   });
   map.addLayer({
     id: `${OWN}clusters`,
     type: "circle",
     source: SRC_POINTS,
     filter: ["has", "point_count"],
-    paint: { ...paint[`${OWN}clusters`], "circle-radius": CLUSTER_RADIUS, "circle-stroke-width": 2.5 },
+    paint: { ...paint[`${OWN}clusters`], "circle-radius": CLUSTER_RADIUS },
   });
   map.addLayer({
     id: `${OWN}cluster-count`,
     type: "symbol",
     source: SRC_POINTS,
     filter: ["has", "point_count"],
-    layout: { "text-field": ["to-string", ["get", "units"]], "text-font": FONT, "text-size": 13, "text-allow-overlap": true },
+    layout: { "text-field": ["to-string", ["get", "units"]], "text-font": FONT, "text-size": CLUSTER_TEXT, "text-allow-overlap": true },
     paint: paint[`${OWN}cluster-count`],
   });
-  // Callout pins: the text box sits inside the pill; lifting it by the tail's height puts the tail's tip on the listing.
-  const pinLayout = (size: number) => ({
-    "icon-image": PIN_IMAGE_EXPRESSION as unknown as ExpressionSpecification,
+  // Dots: every unclustered listing or building without a price pin. An invisible 22 px-radius disc keeps the
+  // touch target at least 44 px.
+  map.addLayer({
+    id: `${OWN}dot-hit`,
+    type: "circle",
+    source: SRC_POINTS,
+    filter: dotsFilter([]),
+    paint: { "circle-radius": 22, "circle-opacity": 0 },
+  });
+  map.addLayer({
+    id: `${OWN}dots`,
+    type: "symbol",
+    source: SRC_POINTS,
+    filter: dotsFilter([]),
+    layout: { "icon-image": DOT_IMAGE_EXPRESSION, "icon-size": DOT_SIZE, "icon-allow-overlap": true, "icon-ignore-placement": true },
+    paint: paint[`${OWN}dots`],
+  });
+  // Price pins: the label box sits inside the shape; lifting it by the tail's height puts the tail's tip on the listing.
+  // The selected pin is the same image 1.15× larger (pins.ts) with its label scaled to match.
+  const pinLayout = (image: ExpressionSpecification, size: number) => ({
+    "icon-image": image,
     "icon-text-fit": "both" as const,
     "icon-allow-overlap": true,
     "text-allow-overlap": true,
     "text-field": ["get", "label"] as ExpressionSpecification,
     "text-font": FONT,
     "text-size": size,
+    "text-max-width": PIN_TEXT_MAX_WIDTH,
     "text-anchor": "bottom" as const,
-    "text-offset": [0, -PIN_TIP_OFFSET_PX / size] as [number, number],
+    "text-offset": [0, -PIN_TIP_OFFSET_PX / PIN_TEXT_SIZE] as [number, number],
   });
+  const activeSize = PIN_TEXT_SIZE * ACTIVE_SCALE;
   map.addLayer({
     id: `${OWN}pins`,
     type: "symbol",
     source: SRC_POINTS,
-    filter: IS_LISTING,
-    layout: pinLayout(13),
+    filter: pinsFilter([]),
+    layout: pinLayout(pinImageExpression("plain", dir), PIN_TEXT_SIZE),
     paint: paint[`${OWN}pins`],
   });
   // Buildings: an invisible 22 px-radius disc under the pin keeps the touch target at least 44 px.
@@ -233,34 +298,24 @@ function addOwnLayers(map: MapLibreMap, levels: AreaLevelInfo[], locale: Locale)
     id: `${OWN}building-hit`,
     type: "circle",
     source: SRC_POINTS,
-    filter: IS_BUILDING,
+    filter: buildingsFilter([]),
     paint: { "circle-radius": 22, "circle-opacity": 0, "circle-translate": [0, -18] },
-  });
-  const buildingLayout = (size: number) => ({
-    ...pinLayout(size),
-    "icon-image": BUILDING_IMAGE_EXPRESSION as unknown as ExpressionSpecification,
-    "icon-text-fit-padding": [2, 4, 2, 4] as [number, number, number, number],
   });
   map.addLayer({
     id: `${OWN}buildings`,
     type: "symbol",
     source: SRC_POINTS,
-    filter: IS_BUILDING,
-    layout: buildingLayout(13),
+    filter: buildingsFilter([]),
+    layout: pinLayout(buildingImageExpression("plain", dir), PIN_TEXT_SIZE),
     paint: paint[`${OWN}buildings`],
   });
-  // The hovered/selected pin, drawn on top, slightly larger with a stronger shadow
-  // (feature-state cannot change layout images or sizes).
+  // The hovered/selected pin, drawn on top whatever the zoom (a dot becomes its price pin while it is active).
   map.addLayer({
     id: `${OWN}pin-active`,
     type: "symbol",
     source: SRC_POINTS,
     filter: ["==", ["get", "id"], -1],
-    layout: {
-      ...pinLayout(14.5),
-      "icon-image": ["concat", "aqar-pin-", ["get", "listing_type"], "-active"],
-      "icon-text-fit-padding": [1, 2, 1, 2],
-    },
+    layout: pinLayout(pinImageExpression("active", dir), activeSize),
     paint: paint[`${OWN}pin-active`],
   });
   map.addLayer({
@@ -268,9 +323,17 @@ function addOwnLayers(map: MapLibreMap, levels: AreaLevelInfo[], locale: Locale)
     type: "symbol",
     source: SRC_POINTS,
     filter: ["==", ["get", "group_id"], ""],
-    layout: { ...buildingLayout(14.5), "icon-image": ["concat", "aqar-building-", ["get", "style"], "-active"] },
+    layout: pinLayout(buildingImageExpression("active", dir), activeSize),
     paint: paint[`${OWN}building-active`],
   });
+}
+
+/** A fit's padding: 48 px beyond the fixed controls over the map (overlayInsets.ts). */
+function fitPaddingFor(map: MapLibreMap, props: MapViewProps) {
+  const root = props.overlayRoot?.current;
+  const insets = root ? measureOverlayInsets(root, map.getContainer(), props.dir) : NO_INSETS;
+  const p = map.getPadding();
+  return fitPadding(insets, { top: p.top ?? 0, bottom: p.bottom ?? 0, left: p.left ?? 0, right: p.right ?? 0 });
 }
 
 export default function MapView(props: MapViewProps) {
@@ -280,6 +343,8 @@ export default function MapView(props: MapViewProps) {
   const loadedLevels = useRef(new Set<string>());
   /** Outline collections per level, shared by the level layers and the selected-area highlight. */
   const outlines = useRef(new Map<string, Promise<OutlineFC>>());
+  /** Keys of the features drawn as price pins in this view (pinLabels.ts). */
+  const labelled = useRef<string[]>([]);
   // Latest props for map event handlers registered once (synced before the effects below run).
   const latest = useRef(props);
   useEffect(() => {
@@ -297,7 +362,7 @@ export default function MapView(props: MapViewProps) {
       zoom: initialView.zoom,
       attributionControl: false,
       locale: controlLabels,
-      transformStyle: transformStyle(locale, basemapTint()),
+      transformStyle: transformStyle(locale, basemapPalette()),
       dragRotate: false,
       pitchWithRotate: false,
       maxZoom: 18,
@@ -308,16 +373,21 @@ export default function MapView(props: MapViewProps) {
     if (import.meta.env.DEV) (window as unknown as { __aqarMap?: MapLibreMap }).__aqarMap = map;
     map.touchZoomRotate.disableRotation();
     // Zoom buttons only where there is a mouse; touch devices pinch to zoom.
-    if (!isTouchOnly()) map.addControl(new NavigationControl({ showCompass: false }), controlPosition("top-end", dir));
+    if (!isTouchOnly()) {
+      map.addControl(new NavigationControl({ showCompass: false }), controlPosition("top-end", dir));
+      // Narrow and tall in the top-end corner: fits keep the end side clear of it (overlayInsets.ts).
+      map.getContainer().querySelector(".maplibregl-ctrl-group")?.setAttribute("data-map-reserve", "end");
+    }
     const pad = latest.current.padding;
     if (pad) map.setPadding({ top: pad.top, bottom: pad.bottom, left: 0, right: 0 });
     map.addControl(new AttributionControl({ compact: false, customAttribution: ATTRIBUTION }), controlPosition("bottom-end", dir));
+    map.getContainer().querySelector(".maplibregl-ctrl-attrib")?.setAttribute("data-map-reserve", "bottom");
 
     // Pin images are drawn on demand; MapLibre awaits the resolver for every tile that needs one
     // (the older `styleimagemissing` event only served the first tile).
     map.setMissingStyleImageResolver((id) => {
-      const pin = makePinImage(id) ?? makeBuildingImage(id);
-      if (pin && !map.hasImage(id)) map.addImage(id, pin.data, pin.options);
+      const image = makeMarkerImage(id);
+      if (image && !map.hasImage(id)) map.addImage(id, image.data, image.options);
     });
 
     const loadOutlines = () => {
@@ -337,11 +407,16 @@ export default function MapView(props: MapViewProps) {
       }
     };
     const showSelected = () => void syncSelected(map, outlines.current, latest.current);
+    // Load / theme swap: the source is new, so its data is set again.
+    const sync = () => {
+      lastPoints.delete(map);
+      labelled.current = labelledKeys(map, latest.current);
+      syncData(map, latest.current, labelled.current);
+    };
 
     map.on("load", () => {
-      addOwnLayers(map, latest.current.levels, latest.current.locale);
-      syncData(map, latest.current);
-      syncLayers(map, latest.current);
+      addOwnLayers(map, latest.current.levels, latest.current.locale, latest.current.dir);
+      sync();
       loadOutlines();
       showSelected();
       latest.current.onViewChange(viewOf(map));
@@ -349,18 +424,55 @@ export default function MapView(props: MapViewProps) {
     // After a theme swap our layers come back through transformStyle; refill outline data if it was lost.
     map.on("style.load", () => {
       if (!map.getSource(SRC_POINTS)) {
-        addOwnLayers(map, latest.current.levels, latest.current.locale);
+        addOwnLayers(map, latest.current.levels, latest.current.locale, latest.current.dir);
         loadedLevels.current.clear();
       } else {
         // Carried over from the previous theme: recolour for the current one.
         applyOwnPaint(map, latest.current.levels);
       }
-      syncData(map, latest.current);
-      syncLayers(map, latest.current);
+      sync();
       loadOutlines();
       showSelected();
     });
+    // A basemap tile that failed (not our own GeoJSON sources): tell the page once a minute at most.
+    let lastTileError = 0;
+    map.on("error", (ev) => {
+      const e = ev as unknown as { sourceId?: string; tile?: unknown };
+      if (!e.tile || !e.sourceId || e.sourceId.startsWith(OWN)) return;
+      const now = Date.now();
+      if (now - lastTileError < 60_000) return;
+      lastTileError = now;
+      latest.current.onTileError?.();
+    });
+    // Which pins get a label depends on the view (nearest the centre first) and, up to the last clustering zoom,
+    // on which points are drawn on their own: relabel after a move and once the clustered tiles are ready.
+    const relabel = () => {
+      const next = labelledKeys(map, latest.current);
+      if (!sameKeys(next, labelled.current)) {
+        labelled.current = next;
+        syncData(map, latest.current, next);
+      }
+    };
+    map.on("sourcedata", (e) => {
+      if (e.sourceId === SRC_POINTS && e.isSourceLoaded && map.getZoom() < CLUSTER_MAX_ZOOM + 1) relabel();
+    });
+    // A fixed control with a pin under it fades (overlayInsets.ts, app.css): checked once per frame while the map
+    // moves and once it settles (new pins, a resize).
+    const FADE_LAYERS = [`${OWN}pins`, `${OWN}pin-active`, `${OWN}buildings`, `${OWN}building-active`, `${OWN}dots`, `${OWN}clusters`];
+    let fadeFrame = 0;
+    const scheduleFade = () => {
+      if (fadeFrame) return;
+      fadeFrame = requestAnimationFrame(() => {
+        fadeFrame = 0;
+        const root = latest.current.overlayRoot?.current;
+        if (!root || !map.getLayer(`${OWN}pins`)) return;
+        syncControlFade(root, map.getContainer(), (box) => map.queryRenderedFeatures(box, { layers: FADE_LAYERS }).length > 0);
+      });
+    };
+    map.on("move", scheduleFade);
+    map.on("idle", scheduleFade);
     map.on("moveend", () => {
+      relabel();
       loadOutlines();
       latest.current.onViewChange(viewOf(map));
     });
@@ -374,31 +486,21 @@ export default function MapView(props: MapViewProps) {
       map.easeTo({ center: f.geometry.coordinates as [number, number], zoom });
     });
     const pinId = (e: MapLayerMouseEvent) => Number(e.features?.[0]?.properties?.id);
-    for (const layer of [`${OWN}pins`, `${OWN}pin-active`]) {
-      map.on("click", layer, (e) => latest.current.onPinClick(pinId(e)));
-      map.on("mouseenter", layer, (e) => {
-        map.getCanvas().style.cursor = "pointer";
-        latest.current.onPinHover(pinId(e));
-      });
-      map.on("mouseleave", layer, () => {
-        map.getCanvas().style.cursor = "";
-        latest.current.onPinHover(null);
+    // Dots: a listing's opens like its pin, a building's like the building pin.
+    for (const layer of [`${OWN}dots`, `${OWN}dot-hit`]) {
+      map.on("click", layer, (e) => {
+        const props = e.features?.[0]?.properties;
+        if (props?.count !== undefined && props.group_id) latest.current.onBuildingClick(String(props.group_id));
+        else if (props?.id !== undefined) latest.current.onPinClick(Number(props.id));
       });
     }
+    for (const layer of [`${OWN}pins`, `${OWN}pin-active`]) map.on("click", layer, (e) => latest.current.onPinClick(pinId(e)));
     // Buildings: the preview opens on click (the pin or its 44 px touch disc).
     const groupOf = (e: MapLayerMouseEvent) => String(e.features?.[0]?.properties?.group_id ?? "");
     for (const layer of [`${OWN}buildings`, `${OWN}building-active`, `${OWN}building-hit`]) {
       map.on("click", layer, (e) => {
         const id = groupOf(e);
         if (id) latest.current.onBuildingClick(id);
-      });
-      map.on("mouseenter", layer, (e) => {
-        map.getCanvas().style.cursor = "pointer";
-        latest.current.onBuildingHover(groupOf(e) || null);
-      });
-      map.on("mouseleave", layer, () => {
-        map.getCanvas().style.cursor = "";
-        latest.current.onBuildingHover(null);
       });
     }
     // Clusters: pointer cursor and a slightly darker colour on hover.
@@ -416,6 +518,36 @@ export default function MapView(props: MapViewProps) {
     map.on("mouseleave", `${OWN}clusters`, () => {
       map.getCanvas().style.cursor = "";
       clusterHover(null);
+    });
+
+    // Pins, buildings and dots: one hover target, decided on every mouse move from everything under the cursor.
+    // Per-layer mouseenter/mouseleave flickered: the active pin is drawn larger and above the point while its dot
+    // and hit disc were hidden, so the cursor left the hit area the moment it became active, which cleared the
+    // hover, which brought the dot back under the cursor (grow, leave, shrink, enter…). Now the hit discs stay
+    // and the current target is kept while it is still anywhere under the cursor, so the hovered area only grows.
+    let hoverKey: string | null = null;
+    const setHoverKey = (key: string | null) => {
+      if (key === hoverKey) return;
+      hoverKey = key;
+      latest.current.onPinHover(key?.startsWith("l:") ? Number(key.slice(2)) : null);
+      latest.current.onBuildingHover(key?.startsWith("b:") ? key.slice(2) : null);
+    };
+    const hoverKeyOf = (f: MapGeoJSONFeature): string | null => {
+      const p = f.properties;
+      if (p?.count !== undefined && p.group_id) return `b:${String(p.group_id)}`;
+      if (p?.id !== undefined && p.count === undefined) return `l:${Number(p.id)}`;
+      return null;
+    };
+    map.on("mousemove", (e) => {
+      const layers = HOVER_LAYERS.filter((l) => map.getLayer(l));
+      const under = map.queryRenderedFeatures(e.point, { layers: [...layers, `${OWN}clusters`] });
+      const keys = under.map(hoverKeyOf).filter((k): k is string => k !== null);
+      setHoverKey(hoverKey !== null && keys.includes(hoverKey) ? hoverKey : (keys[0] ?? null));
+      map.getCanvas().style.cursor = under.length ? "pointer" : "";
+    });
+    map.on("mouseout", () => {
+      setHoverKey(null);
+      map.getCanvas().style.cursor = "";
     });
 
     // Areas: hover highlight; click zooms to the area (unless a pin or cluster was hit).
@@ -437,21 +569,18 @@ export default function MapView(props: MapViewProps) {
       map.on("mouseleave", layer, clearHover);
       map.on("click", layer, (e) => {
         if (latest.current.drawing) return;
-        const onPin = map.queryRenderedFeatures(e.point, { layers: [`${OWN}pins`, `${OWN}pin-active`, `${OWN}clusters`, `${OWN}buildings`, `${OWN}building-active`, `${OWN}building-hit`] });
+        const onPin = map.queryRenderedFeatures(e.point, {
+          layers: [`${OWN}pins`, `${OWN}pin-active`, `${OWN}clusters`, `${OWN}buildings`, `${OWN}building-active`, `${OWN}building-hit`, `${OWN}dots`, `${OWN}dot-hit`],
+        });
         if (onPin.length) return;
         const raw = e.features?.[0]?.properties?.bbox;
         const bbox = typeof raw === "string" ? (JSON.parse(raw) as BBox) : (raw as BBox | undefined);
-        if (bbox) map.fitBounds([bbox[0], bbox[1], bbox[2], bbox[3]], { padding: 48, maxZoom: 16 });
+        if (bbox) map.fitBounds([bbox[0], bbox[1], bbox[2], bbox[3]], { padding: fitPaddingFor(map, latest.current), maxZoom: 16 });
       });
     }
 
-    // The container changes size without a window resize (the map's expand button, the page layout).
-    const container = containerRef.current;
-    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => map.resize());
-    if (container) ro?.observe(container);
-
     return () => {
-      ro?.disconnect();
+      cancelAnimationFrame(fadeFrame);
       drawRef.current?.stop();
       drawRef.current = null;
       map.remove();
@@ -464,14 +593,10 @@ export default function MapView(props: MapViewProps) {
   // search. Our sources exist from the first load on; before that, the load handler syncs.
   useEffect(() => {
     const map = mapRef.current;
-    if (map?.getSource(SRC_POINTS)) syncData(map, props);
-  }, [props.points, props.polygon, props.activeId, props.activeGroupId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Layers menu.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (map?.getSource(SRC_POINTS)) syncLayers(map, props);
-  }, [props.showLabels, props.showPrices]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!map?.getSource(SRC_POINTS)) return;
+    labelled.current = labelledKeys(map, props);
+    syncData(map, props, labelled.current);
+  }, [props.points, props.polygon, props.activeId, props.activeGroupId, props.seenIds, props.showPrices]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Selected-area outline (`area=`).
   useEffect(() => {
@@ -481,7 +606,7 @@ export default function MapView(props: MapViewProps) {
     if (map?.getSource(SRC_SELECTED)) void syncSelected(map, outlines.current, props);
   }, [props.selectedArea?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Padding for the overlays.
+  // Padding for overlays (below md) and the results sheet (below lg).
   useEffect(() => {
     const p = props.padding;
     if (p) mapRef.current?.setPadding({ top: p.top, bottom: p.bottom, left: 0, right: 0 });
@@ -493,13 +618,14 @@ export default function MapView(props: MapViewProps) {
     const map = mapRef.current;
     if (!map || props.styleUrl === firstStyle.current) return;
     firstStyle.current = props.styleUrl;
-    map.setStyle(props.styleUrl, { transformStyle: transformStyle(props.locale, basemapTint()) });
+    map.setStyle(props.styleUrl, { transformStyle: transformStyle(props.locale, basemapPalette()) });
   }, [props.styleUrl, props.locale]);
 
   // Jump-to / breadcrumb.
   useEffect(() => {
     const b = props.fit?.bbox;
-    if (b) mapRef.current?.fitBounds([b[0], b[1], b[2], b[3]], { padding: 48, maxZoom: 15 });
+    const map = mapRef.current;
+    if (b && map) map.fitBounds([b[0], b[1], b[2], b[3]], { padding: fitPaddingFor(map, props), maxZoom: 15 });
   }, [props.fit?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Draw to search (terra-draw polygon mode).
@@ -530,6 +656,36 @@ export default function MapView(props: MapViewProps) {
     else map.once("idle", start);
   }, [props.drawing]);
 
+  // The container changes size without a window resize (the expand-map button folds the list, SPEC §5.7).
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    // Only a real change: `resize()` ends with a moveend, which writes the URL, and the observer also calls back once
+    // at the start (a write then could cancel a form the user has just sent, such as Log out).
+    const observer = new ResizeObserver(([entry]) => {
+      const map = mapRef.current;
+      if (!map || !entry) return;
+      const canvas = map.getCanvas();
+      const { width, height } = entry.contentRect;
+      if (Math.round(width) === canvas.clientWidth && Math.round(height) === canvas.clientHeight) return;
+      map.resize();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Area outlines and names on or off (the layers control); kept after a style swap brings our layers back.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const apply = () => setOutlineVisibility(map, latest.current.outlines !== false);
+    apply();
+    map.on("styledata", apply);
+    return () => {
+      map.off("styledata", apply);
+    };
+  }, [props.outlines]);
+
   // MapLibre's CSS makes its container `position: relative`, so it needs a sized wrapper.
   return (
     <div className="absolute inset-0">
@@ -538,20 +694,57 @@ export default function MapView(props: MapViewProps) {
   );
 }
 
-const PRICE_LAYERS = [`${OWN}pins`, `${OWN}pin-active`, `${OWN}buildings`, `${OWN}building-active`];
-
-/** The layers menu: area-name visibility, and the price text in the pins (an empty text leaves a small marker). */
-function syncLayers(map: MapLibreMap, p: MapViewProps) {
-  for (const lv of p.levels) {
-    const id = `${OWN}area-label-${lv.level}`;
-    if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", p.showLabels === false ? "none" : "visible");
+/** Shows or hides our area outline, fill and label layers (not the selected area's own outline). */
+function setOutlineVisibility(map: MapLibreMap, on: boolean) {
+  const visibility = on ? "visible" : "none";
+  for (const layer of map.getStyle()?.layers ?? []) {
+    if (!layer.id.startsWith(`${OWN}area-`)) continue;
+    if (map.getLayoutProperty(layer.id, "visibility") !== visibility) map.setLayoutProperty(layer.id, "visibility", visibility);
   }
-  const text = (p.showPrices === false ? "" : ["get", "label"]) as ExpressionSpecification;
-  for (const id of PRICE_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, "text-field", text);
 }
 
-function syncData(map: MapLibreMap, p: MapViewProps) {
-  (map.getSource(SRC_POINTS) as GeoJSONSource | undefined)?.setData(p.points as never);
+/** The features that get a price pin in the map's current view (pinLabels.ts). */
+function labelledKeys(map: MapLibreMap, p: MapViewProps): string[] {
+  const v = viewOf(map);
+  if (p.showPrices === false || v.zoom < LABEL_ZOOM) return [];
+  return [...pickLabelled(p.points.features, { zoom: v.zoom, center: [v.lng, v.lat], bbox: v.bbox }, LABEL_MAX, drawnAlone(map, v.zoom))];
+}
+
+/**
+ * Up to the last clustering zoom: the keys of the points the map draws on their own (not inside a cluster), from the
+ * source's loaded tiles. Above it nothing is clustered (undefined: every point qualifies).
+ */
+function drawnAlone(map: MapLibreMap, zoom: number): Set<string> | undefined {
+  if (zoom >= CLUSTER_MAX_ZOOM + 1 || !map.getSource(SRC_POINTS)) return undefined;
+  const keys = new Set<string>();
+  for (const f of map.querySourceFeatures(SRC_POINTS, { filter: UNCLUSTERED })) {
+    const key = f.properties?.key;
+    if (typeof key === "string") keys.add(key);
+  }
+  return keys;
+}
+
+const sameKeys = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((k, i) => k === b[i]);
+
+/** Last points collection set on each map: setData only when it changed (a relabel alone keeps the data). */
+const lastPoints = new WeakMap<MapLibreMap, MapPoints>();
+
+function syncData(map: MapLibreMap, p: MapViewProps, labelled: readonly string[]) {
+  if (lastPoints.get(map) !== p.points) {
+    lastPoints.set(map, p.points);
+    (map.getSource(SRC_POINTS) as GeoJSONSource | undefined)?.setData(p.points as never);
+  }
+  // Visited listings (feature-state, so the paint fades them without touching the data).
+  const seen = new Set(p.seenIds);
+  for (const f of p.points.features) {
+    if (typeof f.id === "number" && seen.has(f.id)) map.setFeatureState({ source: SRC_POINTS, id: f.id }, { seen: true });
+  }
+  const hidden = [...labelled, ...(p.activeId !== null ? [`l:${p.activeId}`] : []), ...(p.activeGroupId ? [`b:${p.activeGroupId}`] : [])];
+  for (const layer of [`${OWN}pins`]) if (map.getLayer(layer)) map.setFilter(layer, pinsFilter(labelled));
+  for (const layer of [`${OWN}buildings`, `${OWN}building-hit`]) if (map.getLayer(layer)) map.setFilter(layer, buildingsFilter(labelled));
+  if (map.getLayer(`${OWN}dots`)) map.setFilter(`${OWN}dots`, dotsFilter(hidden));
+  // The active feature keeps its hit disc under its enlarged pin, so hovering it never moves the hover target away.
+  if (map.getLayer(`${OWN}dot-hit`)) map.setFilter(`${OWN}dot-hit`, dotsFilter(labelled));
   (map.getSource(SRC_POLY) as GeoJSONSource | undefined)?.setData(
     (p.polygon ? { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [p.polygon] } } : EMPTY) as never,
   );

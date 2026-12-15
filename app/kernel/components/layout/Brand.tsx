@@ -27,8 +27,8 @@ export function Wordmark({ className = "" }: { className?: string }) {
 
 /**
  * Header lockup on the white bar (the warm direction): the blue mark (its dark-theme variant in dark), the wordmark
- * in brand blue and the Arabic company name below it in muted text (no English descriptor line). Below 400 px only
- * the mark (32 px, above the 28 px minimum for the lockup rule).
+ * in brand blue and the Arabic company name below it in muted text (no English descriptor line). The full lockup at
+ * every width, down to 360 px.
  */
 export function HeaderLockup() {
   const t = useT();
@@ -36,7 +36,7 @@ export function HeaderLockup() {
     <span className="flex items-center gap-2.5">
       <img src={BRAND_LOGOS.mark} alt="" aria-hidden="true" width={48} height={48} className="size-8 md:size-9 dark:hidden" />
       <img src={BRAND_LOGOS.markDarkTheme} alt="" aria-hidden="true" width={48} height={48} className="hidden size-8 md:size-9 dark:block" />
-      <span className="flex flex-col items-start leading-none max-[399px]:hidden">
+      <span className="flex min-w-0 flex-col items-start leading-none">
         <Wordmark className="text-[1.375rem] leading-none text-primary-text md:text-2xl" />
         <span lang="ar" dir="rtl" className="mt-1 font-arabic text-xs font-medium leading-none text-muted">
           {t("brand.logoCompany")}

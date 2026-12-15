@@ -20,6 +20,7 @@ import {
   Stethoscope,
   Store,
   Tractor,
+  TrendingDown,
   TreePalm,
   Warehouse,
   type LucideIcon,
@@ -27,11 +28,24 @@ import {
 import { Link } from "react-router";
 import type { ListingCard as Card } from "~/modules/search/shared";
 import { useLocale, useT } from "~/kernel";
-import type { ListingType, RentPeriod } from "~/kernel/shared";
+import { ltrIsolate, type ListingType, type RentPeriod } from "~/kernel/shared";
 import type { PropertyType } from "~/modules/listings/propertyTypes";
 import { hasField } from "~/modules/listings/propertyTypes";
 import { listingPath } from "~/modules/listings/listingUrl";
-import { Badge, CARD_BODY, CARD_FACTS, CARD_FOOTER, CARD_IMAGE, CARD_META, CARD_PRICE, CARD_TITLE, formatNumber, formatPrice, propertyCardClasses, type BadgeTone } from "~/kernel";
+import {
+  Badge,
+  CARD_BODY,
+  CARD_FACTS,
+  CARD_FOOTER,
+  CARD_IMAGE,
+  CARD_META,
+  CARD_PRICE,
+  CARD_TITLE,
+  formatNumber,
+  formatPrice,
+  propertyCardClasses,
+  type BadgeTone,
+} from "~/kernel";
 
 /** Solid badge per listing type (SPEC §14 colours): white on sale and rent, dark ink on the amber exchange. */
 export const TYPE_BADGE: Record<ListingType, string> = {
@@ -95,6 +109,13 @@ export function PriceText({
   );
 }
 
+/** "Dec 12" / "12 ديسمبر" (Western digits), for the price-reduced tag. */
+function shortDay(iso: string, locale: "ar" | "en"): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-u-nu-latn" : "en", { day: "numeric", month: "short", timeZone: "UTC" }).format(d);
+}
+
 interface ListingCardProps {
   item: Card;
   currencyDecimals: number;
@@ -103,8 +124,8 @@ interface ListingCardProps {
 }
 
 /** Badge tone per listing type: the type is always an icon and a label, never colour alone (SPEC §14.3). */
-const TYPE_TONE: Record<ListingType, BadgeTone> = { sale: "primary", rent: "rent", exchange: "warning" };
-const TYPE_GLYPH: Record<ListingType, LucideIcon> = { sale: House, rent: KeyRound, exchange: Repeat };
+export const TYPE_TONE: Record<ListingType, BadgeTone> = { sale: "primary", rent: "rent", exchange: "warning" };
+export const TYPE_GLYPH: Record<ListingType, LucideIcon> = { sale: House, rent: KeyRound, exchange: Repeat };
 
 /**
  * Result card (SPEC §5.4, §14.3): horizontal, 150 px image, price 21/700 in ink, a one-line title, the location,
@@ -135,6 +156,14 @@ export function ListingCard({ item, currencyDecimals, active, onHover }: Listing
       </div>
       <div className={CARD_BODY}>
         <PriceText price={item.price} currency={item.currency} decimals={currencyDecimals} rentPeriod={item.rentPeriod} className={CARD_PRICE} />
+        {/* "Price reduced" (SPEC §5.7): the latest asking-price change was a drop of 2 % or more. One muted line in the
+            card's spare height (the card never grows); never a coloured deal badge. */}
+        {item.priceDrop && (
+          <p data-price-drop className="-mt-1 flex min-w-0 items-center gap-1 text-xs font-medium text-muted">
+            <TrendingDown aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.75} />
+            <span className="truncate">{t("listing.priceReduced", { pct: ltrIsolate(`${formatNumber(item.priceDrop.pct, locale)}%`), date: shortDay(item.priceDrop.at, locale) })}</span>
+          </p>
+        )}
         <Link
           to={listingPath(locale, item.id, item.slug)}
           className={`${CARD_TITLE} outline-none after:absolute after:inset-0 after:rounded-aq-lg group-hover:text-primary-text focus-visible:text-primary-text focus-visible:after:ring-2 focus-visible:after:ring-ring`}
@@ -154,7 +183,7 @@ export function ListingCard({ item, currencyDecimals, active, onHover }: Listing
           </ul>
         )}
         <div className={CARD_FOOTER}>
-          <Badge tone={TYPE_TONE[item.listingType]} icon={TYPE_GLYPH[item.listingType]}>
+          <Badge tone={TYPE_TONE[item.listingType]} icon={TYPE_GLYPH[item.listingType]} className="shrink-0 whitespace-nowrap">
             {t(`listing.types.${item.listingType}`)}
           </Badge>
           <Badge icon={CategoryIcon} className="min-w-0 truncate">

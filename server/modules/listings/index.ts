@@ -6,12 +6,18 @@
  */
 export * from "./api/listing";
 export * from "./api/myListings";
+export * from "./api/reportsBackoffice";
+export { listingReportsEnabled } from "./reportsFlag";
+export { listingIntakeEnabled } from "./intakeFlag";
+export { listReports, openReportCount } from "./services/reportService";
 export * from "./services/buildingService";
 export * from "./services/contactService";
 export * from "./services/dlsService";
 export * from "./services/identifierService";
 export * from "./services/listingScope";
 export * from "./services/listingService";
+export * from "./services/priceHistoryRead";
+export * from "./services/riskChecks";
 export * from "./services/submissionService";
 export * from "./services/viewService";
 // The listing owner's write functions for other modules (docs/architecture/modules.md §3.2).
@@ -27,3 +33,5 @@ export {
   type DueReview,
   type ReviewDecision,
 } from "./services/listingWriteService";
+// Administration (milestone 7g): contact numbers, basic counts, the address-value probe and the audit scopes.
+export * from "./services/listingAdminService";

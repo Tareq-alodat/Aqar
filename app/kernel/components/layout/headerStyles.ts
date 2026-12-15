@@ -20,7 +20,3 @@ export const headerNavLink = (current: boolean) =>
   `inline-flex h-9 items-center rounded-aq-sm px-3 text-sm whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
     current ? "bg-primary font-medium text-on-primary" : "text-muted hover:bg-primary-tint hover:text-primary-text"
   }`;
-
-/** A full-width row in the mobile menu (theme, log out): 44 px, outlined. */
-export const HEADER_MENU_ACTION =
-  "flex min-h-11 w-full items-center justify-center gap-2 rounded-aq-sm border border-border bg-card px-3 text-sm text-foreground transition-colors duration-150 hover:bg-primary-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";

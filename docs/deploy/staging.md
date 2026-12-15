@@ -37,11 +37,24 @@ The scripts in `deploy/` are written for reuse: milestone 16 runs them for produ
    - A staging build (`build/build-mode.json` = `staging`) refuses to start as production, and the reverse.
    - The production build has no panel code (`npm run check:client`).
 5. **Testers are untrusted:**
-   - a fixed banner "نسخة تجريبية — بيانات وهمية / Test version — demo data";
+   - a thin banner strip "نسخة تجريبية — بيانات وهمية / Test version — demo data" in the normal flow above the header (24 px, never over it; the full-height pages subtract it with `--aqar-banner-h`, SPEC §14.7);
    - `X-Robots-Tag: noindex, nofollow` on every response, `robots.txt` disallows everything;
    - **demo phone numbers only** (`079 000 XXXX`, the seeded range): any other number is refused wherever a phone is entered, and call/WhatsApp buttons are disabled with a note. Jordan publishes no fictitious range, so this block is a convention; the disabled buttons make sure nobody is called;
    - no email or WhatsApp provider may be configured (the server refuses to start), so notifications are in-app only;
    - uploads keep the normal image rules plus a total quota (`UPLOAD_QUOTA_MB`, 5,000 MB), with a warning in the app log at 80 % and `507 storage_quota_exceeded` past it.
+6. **Turning Cloudflare Access off (explicit, reversible opt-out): `STAGING_REQUIRE_ACCESS=false`.** The default (unset or `true`) is everything above: the Access settings are required at startup and every request needs a valid Access JWT. With `STAGING_REQUIRE_ACCESS=false`:
+   - **the whole staging host, the dev quick-login panel and the demo back office are reachable by anyone with the link, with no login at all.** The quick login offers every demo account, **the super_admin included**, to anyone on `STAGING_HOST`; `STAGING_ADMIN_EMAILS` no longer matters;
+   - the app does not check Access JWTs at all (no gate is mounted), and `CF_ACCESS_TEAM_DOMAIN` / `CF_ACCESS_AUD` are not required at startup. `STAGING_HOST` and `PUBLIC_BASE_URL=https://<STAGING_HOST>` still are, and the quick login still works only on that host;
+   - each quick login is still audited (`dev_quick_login`), with the reason `Cloudflare Access: disabled` instead of an email, so the audit trail shows it was an open-access login, not a verified tester;
+   - the server logs a warning at startup. Everything in point 5 (banner, noindex, demo phones only, no email/WhatsApp, upload quota) stays.
+
+   Also remove or bypass the Cloudflare Access application for the host in the Zero Trust dashboard, or Cloudflare's edge keeps asking for a login. **Turn it back on (the default) as soon as open access is no longer needed.**
+
+   To switch it, either:
+   - add `STAGING_REQUIRE_ACCESS="false"` to `/etc/aqar/site.conf` (or the config env file passed to the setup) and run `sudo deploy/setup-server.sh deploy/config/staging.env` again; `--access-team` / `--access-aud` are then not needed. The setup writes the value into `/etc/aqar/aqar.env` and keeps the line when it rewrites `site.conf`; or
+   - for a quick change, edit `STAGING_REQUIRE_ACCESS="false"` in `/etc/aqar/aqar.env` (the file the service reads) and `sudo systemctl restart aqar`. The next setup run rewrites it from the config and `site.conf`, so set it there too to keep it.
+
+   To turn Access back on: delete the line (or set `"true"`) in the same places, make sure the Access values are set (`--access-team` / `--access-aud`), re-enable the Access application, and restart `aqar`.
 
 ## First setup (once; already done for the current VM)
 
@@ -121,13 +134,14 @@ Zero Trust dashboard → **Access → Applications → "AQAR Staging" → Polici
 - **Everyone with an email** (current policy "Testers - everyone"): the selector "Emails ending in" / "Everyone" with the one-time PIN. Anyone with the link can test.
 - **Only invited testers:** change the policy's Include rule to **Emails**, list the addresses (or an Access group), and save. To remove someone, delete their email.
 - **Revoke an active session:** Access → Applications → "AQAR Staging" → **Revoke existing tokens**, or **My Team → Users** → the user → Revoke.
+- **No Access at all (open to anyone with the link):** `STAGING_REQUIRE_ACCESS=false`, see point 6 of [How staging is protected](#how-staging-is-protected). Every demo account, the super_admin included, becomes usable without any login; turn it back on when you're done.
 - **Super_admin demo account:** only the emails in `STAGING_ADMIN_EMAILS`. Change them with `sudo deploy/setup-server.sh … --admin-emails "<emails>"` (or edit `/etc/aqar/site.conf` and run the setup again), then `sudo systemctl restart aqar`.
 
 ## Before production (milestone 16)
 
 Reuse `setup-server.sh` and `deploy.sh` with `deploy/config/production.env`:
 - `APP_ENV=production`, `BUILD_SCRIPT=build`, `ALLOW_SEED=false`, `DEV_QUICK_LOGIN=false`;
-- the company legal settings in the env file;
+- the company legal settings entered per country on the back office countries screen (SPEC §2.1; the `COMPANY_*` env values are read only once, by the 7g migration, if still set when it runs);
 - no `session_replication_role` grant;
 - off-server backup copies.
 

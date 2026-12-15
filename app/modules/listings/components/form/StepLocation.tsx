@@ -105,7 +105,6 @@ export function StepLocation({
                 <span className="text-muted">{t("wizard.location.area")}: </span>
                 <span className="font-medium">{draft.location.areaPath.map(name).join(" › ") || "—"}</span>
               </p>
-              {draft.location.needsReview && <p className="text-muted">{t("wizard.location.needsReview")}</p>}
               <p className="text-muted">{t("wizard.location.yourPin")}</p>
               <p className="text-muted">{t("wizard.location.publicPreview")}</p>
             </>

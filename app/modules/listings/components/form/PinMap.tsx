@@ -2,7 +2,7 @@ import { AttributionControl, Map as MapLibreMap, Marker, NavigationControl, type
 import "~/kernel/map"; // the map kit: MapLibre worker and CSS
 import { useEffect, useRef } from "react";
 import { APPROXIMATE_CIRCLE_M } from "~/modules/listings/components/listing/DetailMap";
-import { ATTRIBUTION, controlPosition, isTouchOnly, transformStyle } from "~/kernel/map";
+import { ATTRIBUTION, basemapPalette, controlPosition, isTouchOnly, transformStyle } from "~/kernel/map";
 import { themeColor } from "~/kernel/map";
 import { circleRing, type BBox } from "~/kernel/shared";
 import type { Locale } from "~/kernel/shared";
@@ -52,7 +52,7 @@ export default function PinMap(props: PinMapProps) {
     const map = new MapLibreMap({
       container: containerRef.current,
       style: styleUrl,
-      transformStyle: transformStyle(locale),
+      transformStyle: transformStyle(locale, basemapPalette()),
       center: point ? [point.lng, point.lat] : [center.lng, center.lat],
       zoom: point ? PLACE_ZOOM : zoom,
       attributionControl: false,

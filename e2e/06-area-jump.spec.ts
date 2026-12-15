@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectPinsMatchList, waitForMap } from "./helpers";
+import { expectPinsMatchList, waitForMap, centreMap, waitForPins } from "./helpers";
 
 /**
  * Journey 6 — an area name in the search box is a jump, not a filter (SPEC §5.6): the map flies to the area, the box is
@@ -16,6 +16,7 @@ async function openMap(page: Page) {
   await page.goto("/en/jo/map");
   await waitForMap(page);
   await page.waitForLoadState("networkidle").catch(() => undefined);
+  await waitForPins(page);
 }
 
 async function search(page: Page, text: string) {
@@ -23,11 +24,15 @@ async function search(page: Page, text: string) {
   await box(page).press("Enter");
 }
 
-/** Drags the map by `dx`, `dy` pixels (one pan step). */
+/**
+ * Drags the map by `dx`, `dy` pixels (one pan step). It grabs the map in its lower part: the empty-map card sits
+ * over the middle once the view has no results, and a drag that starts on it does not move the map.
+ */
 async function pan(page: Page, dx: number, dy: number) {
+  await centreMap(page);
   const canvas = (await page.locator("canvas.maplibregl-canvas").first().boundingBox())!;
   const cx = canvas.x + canvas.width / 2;
-  const cy = canvas.y + canvas.height / 2;
+  const cy = canvas.y + canvas.height * 0.75;
   await page.mouse.move(cx, cy);
   await page.mouse.down();
   await page.mouse.move(cx + dx, cy + dy, { steps: 12 });

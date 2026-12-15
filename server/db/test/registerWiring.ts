@@ -1,10 +1,7 @@
-import { registerEventHandler, registerStaffDirectory } from "../../kernel";
-import { moderationStaffDirectory, onListingSubmitted } from "../../modules/moderation";
+import { registerModuleWiring } from "../../app/wiring";
 
 /**
  * Setup file for the DB tests (vitest.db.config.ts): they build routers and call services without `createServer`,
- * so the supervisor directory port (server/kernel/ports.ts) and the domain event handlers (server/kernel/events.ts)
- * are registered here, as `createServer` does.
+ * so the ports, domain event handlers, readiness checks and audit scopes are registered here, as `createServer` does.
  */
-registerStaffDirectory(moderationStaffDirectory);
-registerEventHandler("listing.submitted", onListingSubmitted);
+registerModuleWiring();

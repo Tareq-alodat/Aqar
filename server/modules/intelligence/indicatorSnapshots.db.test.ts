@@ -73,7 +73,11 @@ describe("listing_indicator_snapshots", () => {
   });
 
   it("writes 'published' when a listing is approved (the real moderation path)", async () => {
-    const pending = await db("properties").where({ status: "pending" }).whereNotNull("assigned_supervisor_id").where({ needs_location_review: false }).first("id", "assigned_supervisor_id", "price", "property_type", "admin_area_id");
+    const pending = await db("properties as p")
+      .where({ "p.status": "pending" })
+      .whereNotNull("p.assigned_supervisor_id")
+      .whereNotExists(db("listing_risk_flags as f").whereRaw("f.property_id = p.id").where({ "f.type": "location_review", "f.status": "open" }))
+      .first("p.id", "p.assigned_supervisor_id", "p.price", "p.property_type", "p.admin_area_id");
     await db("property_identifiers").where({ property_id: pending.id }).delete(); // no duplicate-identifier confirmation needed
     await approveListing(db, { id: pending.assigned_supervisor_id, role: "supervisor" }, pending.id, { confirmContactDetails: true });
     expect(await snapshots(pending.id)).toEqual([

@@ -14,6 +14,9 @@ import {
   clearAllFilters,
   narrowingFilters,
   paramsForCountrySwitch,
+  DEFAULT_PRICE_CHANGE_DAYS,
+  PRICE_DROP_MIN,
+  priceChangeDays,
 } from "./mapSearch";
 
 const ring: Array<[number, number]> = [
@@ -285,5 +288,41 @@ describe("an area the search box jumped to (aj=1, SPEC §5.6)", () => {
     const filter = parseMapSearch(new URLSearchParams("area=42&q=villa&in=view")).state;
     expect(toSearchParams({ filters: jump.filters, q: jump.q }).toString()).toBe(toSearchParams({ filters: filter.filters, q: filter.q }).toString());
     expect(searchScope(jump)).toBe(searchScope(filter));
+  });
+});
+
+describe("price per m² and price change (SPEC §5.3, §5.7)", () => {
+  it("parses ppm2Min/ppm2Max, swaps a reversed range and writes them back", () => {
+    const { state, invalid } = parseMapSearch(new URLSearchParams("ppm2Min=1500&ppm2Max=300"));
+    expect(invalid).toEqual([]);
+    expect(state.filters).toEqual({ ppm2Min: 300, ppm2Max: 1500 });
+    expect(toSearchParams(state).toString()).toBe("ppm2Min=300&ppm2Max=1500");
+    expect(parseMapSearch(new URLSearchParams("ppm2Min=-5")).invalid).toEqual(["ppm2Min"]);
+  });
+
+  it("pc=reduced with a period of 7, 30 or 90 days; 30 is the default and never written; no period without pc", () => {
+    expect(parseMapSearch(new URLSearchParams("pc=reduced&pcDays=7")).state.filters).toEqual({ pc: "reduced", pcDays: 7 });
+    expect(parseMapSearch(new URLSearchParams("pc=reduced&pcDays=30")).state.filters).toEqual({ pc: "reduced" });
+    expect(parseMapSearch(new URLSearchParams("pcDays=90")).state.filters).toEqual({});
+    expect(parseMapSearch(new URLSearchParams("pc=reduced&pcDays=14")).invalid).toEqual(["pcDays"]);
+    expect(parseMapSearch(new URLSearchParams("pc=raised")).invalid).toEqual(["pc"]);
+    expect(priceChangeDays({ pc: "reduced" })).toBe(DEFAULT_PRICE_CHANGE_DAYS);
+    expect(toSearchParams({ filters: { pc: "reduced", pcDays: 90 } }).toString()).toBe("pc=reduced&pcDays=90");
+    expect(PRICE_DROP_MIN).toBe(0.02);
+  });
+
+  it("each counts as one filter, names itself in the empty state and is removable", () => {
+    expect(countFilters({ pc: "reduced", pcDays: 7 })).toBe(1);
+    expect(countFilters({ ppm2Min: 1, ppm2Max: 2 })).toBe(2);
+    const state = parseMapSearch(new URLSearchParams("ppm2Max=900&pc=reduced&pcDays=90")).state;
+    const narrowing = narrowingFilters(state);
+    expect(narrowing.map((n) => n.key)).toEqual(["ppm2", "priceChange"]);
+    expect(narrowing[0]!.remove.filters).toEqual({ pc: "reduced", pcDays: 90 });
+    expect(narrowing[1]!.remove.filters).toEqual({ ppm2Max: 900 });
+  });
+
+  it("a country switch drops price per m² (another currency) and keeps the price-change filter", () => {
+    const state = parseMapSearch(new URLSearchParams("ppm2Min=500&pc=reduced&type=sale")).state;
+    expect(paramsForCountrySwitch(state).toString()).toBe("type=sale&pc=reduced");
   });
 });

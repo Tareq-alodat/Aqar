@@ -4,7 +4,10 @@ import type { Knex } from "knex";
 import { z } from "zod";
 import { DEFAULT_LOCALE } from "../../../../app/kernel/shared";
 import { localeSchema } from "../../../../app/kernel/shared";
-import { isCountryActive, requestMeta } from "../../../kernel";
+import { hashIp, isCountryActive, requestMeta } from "../../../kernel";
+import { listingReportSchema, REPORT_ERROR_STATUS } from "../../../../app/modules/listings/shared";
+import { listingReportsEnabled } from "../reportsFlag";
+import { createReport, ReportError } from "../services/reportService";
 import { rateLimit } from "../../../kernel";
 import { requireAuth } from "../../../kernel";
 import { BuildingQueryError, buildingUnits, getListingDetail, saveListing, similarListings, unsaveListing, type Viewer } from "../services/listingService";
@@ -15,6 +18,8 @@ export interface ListingApiDeps {
   db: Knex;
   views: ViewConfig;
   limiters?: Limiters;
+  /** "Report a problem with this listing" (flag `listing_reports`); default from `LISTING_REPORTS`. */
+  reportsEnabled?: boolean;
 }
 
 const idParam = z.coerce.number().int().positive().max(2_147_483_647);
@@ -35,9 +40,9 @@ function markPreview(res: Response) {
 /**
  * Listing detail API (SPEC §10):
  * GET /listings/:id, GET /listings/:id/similar, POST /listings/:id/view,
- * PUT|DELETE /listings/:id/save; and the units of a building (SPEC §4.3, §5.4): GET /map/groups/:groupId.
+ * PUT|DELETE /listings/:id/save, POST /listings/:id/reports (flag `listing_reports`); and the units of a building (SPEC §4.3, §5.4): GET /map/groups/:groupId.
  */
-export function listingRouter({ db, views, limiters }: ListingApiDeps): Router {
+export function listingRouter({ db, views, limiters, reportsEnabled = listingReportsEnabled() }: ListingApiDeps): Router {
   const router = Router();
 
   // The matching published units of one building, with the map's filters (same rate-limit bucket as /map/points).
@@ -128,6 +133,30 @@ export function listingRouter({ db, views, limiters }: ListingApiDeps): Router {
       next(error);
     }
   });
+
+  // "Report a problem with this listing" (SPEC §10): with the flag off the route does not exist (404).
+  if (reportsEnabled) {
+    const reportLimit = limiters ? [rateLimit(limiters.reports)] : [];
+    router.post("/listings/:id/reports", ...reportLimit, async (req, res, next) => {
+      try {
+        const id = idParam.safeParse(req.params.id);
+        if (!id.success) return void res.status(404).json({ error: "not_found" });
+        const body = listingReportSchema.safeParse(req.body);
+        if (!body.success) return void res.status(400).json({ error: "invalid_input", fields: [...new Set(body.error.issues.map((i) => String(i.path[0])))] });
+        await createReport(db, {
+          propertyId: id.data,
+          reason: body.data.reason,
+          note: body.data.note,
+          reporterUserId: res.locals.session?.user.id ?? null,
+          reporterIpHash: hashIp(requestMeta(req).ip, views.secret),
+        });
+        res.status(201).json({ ok: true });
+      } catch (error) {
+        if (error instanceof ReportError) return void res.status(REPORT_ERROR_STATUS[error.code]).json({ error: error.code });
+        next(error);
+      }
+    });
+  }
 
   return router;
 }

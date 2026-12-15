@@ -11,13 +11,13 @@
   },
   "header": {
     "home": "Home",
+    "menu": "Menu",
     "country": "Country: {country}",
     "switchLanguage": "العربية",
     "switchLanguageLabel": "التبديل إلى العربية",
     "switchToLight": "Switch to light theme",
     "switchToDark": "Switch to dark theme",
     "logoAlt": "Aqarest – شركة الذكاء العقاري",
-    "menu": "Menu",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "countrySelect": "Search country",
@@ -41,6 +41,7 @@
     "drawHint": "Click to add corners; click the first corner to finish.",
     "cancelDraw": "Cancel",
     "clearArea": "Clear area",
+    "recenterArea": "Re-center",
     "truncated": "Showing the first 3,000 properties. Zoom in to see all of them.",
     "rateLimited": "You are moving quickly — results will refresh in a moment.",
     "loadError": "Could not load results. Check your connection and try again.",
@@ -81,7 +82,25 @@
     "countryMap": "Open the {country} map",
     "nearClearedByArea": "Near me is off: you chose an area.",
     "areaClearedByNear": "The area filter was removed: searching near you.",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "neutralNote": "Every listing is reviewed by an Aqarest supervisor. No paid ranking.",
+    "emptyMap": "No properties within the current map with these filters",
+    "zoomOut": "Expand the map",
+    "tilesFailed": "Some map tiles didn't load",
+    "legend": {
+      "title": "Legend",
+      "sale": "For sale — house icon, solid pill",
+      "rent": "For rent — key icon, outlined",
+      "exchange": "Exchange — swap icon, hexagon",
+      "cluster": "Cluster — tap to zoom in"
+    },
+    "howWeOrder": "How we order",
+    "saveSearch": "Save this search",
+    "layers": {
+      "title": "Map layers",
+      "outlines": "Area outlines and names",
+      "prices": "Prices on the pins"
+    }
   },
   "list": {
     "empty": "No properties in this part of the map. Try zooming out or moving the map.",
@@ -101,7 +120,7 @@
     "loading": "Updating results…",
     "loadError": "Couldn't load the results.",
     "retry": "Try again",
-    "emptyFiltered": "No properties match. These filters narrow the results:",
+    "emptyFiltered": "These filters narrow the results. Remove one to see more:",
     "removeFilter": "Remove: {filter}",
     "clearAll": "Clear all filters",
     "narrowing": {
@@ -115,7 +134,33 @@
       "rooms": "Rooms",
       "size": "Size",
       "amenities": "Amenities",
-      "age": "Building age"
+      "age": "Building age",
+      "ppm2": "Price per m²",
+      "priceChange": "Price reduced"
+    },
+    "emptyTitle": "No matching results",
+    "remove": "Remove",
+    "errorTitle": "Couldn't load the properties",
+    "errorHint": "Check your connection and try again. Your search and filters are kept.",
+    "day": {
+      "today": "Today",
+      "yesterday": "Yesterday"
+    },
+    "tabs": {
+      "label": "Results",
+      "available": "Available",
+      "closed": "Closed prices"
+    },
+    "closed": {
+      "title": "Closed prices in this area",
+      "median": "{value} per m² (median)",
+      "basis": {
+        "one": "Based on {count} completed deal, updated {date}",
+        "other": "Based on {count} completed deals, updated {date}"
+      },
+      "period": "Period: {period}",
+      "insufficient": "Insufficient data: a figure needs at least 5 completed deals from at least 2 offices in the last 12 months.",
+      "disclaimer": "Reference estimate, not an official valuation."
     }
   },
   "filters": {
@@ -157,7 +202,17 @@
     "onlyIn": "Only in",
     "allTypes": "All",
     "group": "Property group",
-    "propertyType": "Property type"
+    "propertyType": "Property type",
+    "category": "Category",
+    "ppm2": "Price per m²",
+    "ppm2Min": "Min per m²",
+    "ppm2Max": "Max per m²",
+    "ppm2Value": "{range}/m²",
+    "priceChange": "Price reduced",
+    "reducedIn": {
+      "one": "Last {count} day",
+      "other": "Last {count} days"
+    }
   },
   "listing": {
     "types": {
@@ -192,7 +247,8 @@
       "weekly": "/week",
       "monthly": "/month",
       "yearly": "/year"
-    }
+    },
+    "priceReduced": "Price reduced {pct} · {date}"
   },
   "nav": {
     "label": "Main"
@@ -280,7 +336,13 @@
       "lightbox": "Photos, full screen",
       "close": "Close",
       "previous": "Previous photo",
-      "next": "Next photo"
+      "next": "Next photo",
+      "switchLabel": "Photos or floor plans",
+      "photosTab": "Photos",
+      "floorPlansTab": "Floor plans",
+      "floorPlanAlt": "Floor plan — {title}",
+      "planOf": "Floor plan {n} of {total}",
+      "planThumbnails": "Choose a floor plan"
     },
     "features": {
       "title": "Features",
@@ -297,7 +359,13 @@
         "one": "1 year",
         "other": "{count} years"
       },
-      "furnished": "Furnished"
+      "furnished": "Furnished",
+      "tenure": "Tenure",
+      "serviceCharge": "Service charge",
+      "yearsLeft": {
+        "one": "1 year left",
+        "other": "{count} years left"
+      }
     },
     "furnished": {
       "yes": "Furnished",
@@ -330,7 +398,88 @@
       "memberSince": "Member since {date}",
       "verified": "Verified"
     },
-    "saveError": "Could not update your saved properties. Try again."
+    "saveError": "Could not update your saved properties. Try again.",
+    "reference": "Ref.",
+    "askingPrice": "Asking price",
+    "pricePerSqmLabel": "Price per m²",
+    "perSqmValue": "{price} / m²",
+    "indicator": {
+      "title": "Asking-price index",
+      "class": {
+        "within": "Within the range",
+        "below": "Below the range",
+        "above": "Above the range"
+      },
+      "confidence": {
+        "high": "High confidence",
+        "medium": "Medium confidence",
+        "low": "Low confidence",
+        "insufficient": "Not enough data"
+      },
+      "range": "Estimated range:",
+      "markerLabel": "Asking price {price}; the marker shows where it falls in the range.",
+      "insufficient": "There is not enough data yet to show an estimate for this property.",
+      "basisAsking": {
+        "one": "Based on the asking price of 1 similar listing — updated {date}.",
+        "other": "Based on asking prices of {count} similar listings — updated {date}."
+      },
+      "basisDeals": {
+        "one": "Based on 1 completed deal — updated {date}.",
+        "other": "Based on {count} completed deals — updated {date}."
+      },
+      "disclaimer": "Reference estimate, not an official valuation."
+    },
+    "visited": {
+      "badge": "Visited by an Aqarest supervisor",
+      "on": "Visited on {date}",
+      "checks": {
+        "location": "The pin on the map is right",
+        "photos": "The photos match the property",
+        "specs": "Size, rooms and floor match the listing",
+        "condition": "The condition is as described"
+      },
+      "wording": "The visit confirms only the visible information on the visit date: not ownership, and not that the property is free of mortgage or seizure."
+    },
+    "watch": {
+      "watch": "Watch listing",
+      "watching": "Watching",
+      "hint": "We'll tell you when the price drops."
+    },
+    "report": {
+      "open": "Report a problem with this listing",
+      "title": "Report a problem with this listing",
+      "intro": "Your report goes to the area's supervisor, who checks it. A report never changes the listing by itself.",
+      "reasonLabel": "What is wrong?",
+      "reasons": {
+        "wrong_price": "Wrong price",
+        "wrong_details": "Wrong details",
+        "not_available": "No longer available",
+        "wrong_location": "Wrong location",
+        "other": "Something else"
+      },
+      "noteLabel": "Note",
+      "optional": "(optional)",
+      "privacy": "We never show the lister who reported.",
+      "sent": "Thank you. Your report has reached the supervisor.",
+      "close": "Close",
+      "cancel": "Cancel",
+      "submit": "Send report",
+      "errors": {
+        "already_reported": "You already reported this listing today. Thank you.",
+        "rate_limited": "Too many reports. Try again later.",
+        "generic": "The report couldn't be sent. Try again."
+      }
+    },
+    "tenure": {
+      "freehold": "Freehold",
+      "leasehold": "Leasehold",
+      "usufruct": "Usufruct",
+      "other": "Other"
+    },
+    "serviceChargePer": {
+      "monthly": "a month",
+      "yearly": "a year"
+    }
   },
   "errors": {
     "notFoundTitle": "Page not found",
@@ -355,7 +504,10 @@
       "location": "Location",
       "details": "Details",
       "photos": "Photos",
-      "review": "Review"
+      "review": "Review",
+      "ownership": "Ownership & price",
+      "payment": "Payment plan",
+      "finishes": "Finishes"
     },
     "stepOf": "Step {n} of {total}",
     "stepsLabel": "Listing steps",
@@ -409,7 +561,6 @@
       "noPin": "No pin placed yet.",
       "area": "Detected area",
       "outOfArea": "This location is outside the areas we cover. Place the pin inside Jordan.",
-      "needsReview": "This pin is just outside our area boundaries; our team will check the location.",
       "yourPin": "Your exact pin — only you and our team see it.",
       "publicPreview": "What the public sees: an approximate area of about 150 m around the property. The exact location and address are shared at the viewing.",
       "address": "Address",
@@ -449,6 +600,18 @@
       "features": "Features",
       "notSet": "Not set",
       "amenities": "Amenities",
+      "tenureHeading": "Tenure and service charge",
+      "tenureHint": "Optional. The service charge is a running cost (maintenance, common areas, parking), not part of the price.",
+      "tenure": "Tenure",
+      "leaseYears": "Lease years remaining",
+      "serviceCharge": "Service charge",
+      "serviceChargeHint": "In {currency}, up to {decimals} decimal places.",
+      "serviceChargePeriod": "Charged",
+      "servicePeriod": {
+        "monthly": "Monthly",
+        "yearly": "Yearly"
+      },
+      "tenureNotOffered": "This value is not offered in this country.",
       "text": "Title and description",
       "textHint": "Fill in at least one language; the other falls back to it.",
       "languages": {
@@ -460,7 +623,8 @@
       "landArea": "Land area (m²)",
       "landAreaHint": "The plot the property stands on (optional).",
       "landZoning": "Zoning",
-      "apartmentStyle": "Apartment style"
+      "apartmentStyle": "Apartment style",
+      "headingNoPrice": "Details"
     },
     "photos": {
       "heading": "Photos",
@@ -494,7 +658,16 @@
         "images": "At least one photo",
         "landZoning": "The land's zoning",
         "listingType": "A listing type that suits the property type",
-        "rentPeriod": "A rent period that suits the property (daily and weekly: furnished apartments only)"
+        "rentPeriod": "A rent period that suits the property (daily and weekly: furnished apartments only)",
+        "areaBasis": "How the area was measured (enter the area too)",
+        "landAreaBasis": "How the land area was measured (enter the land area too)",
+        "constructionStatus": "Construction status (not used for this type)",
+        "expectedDeliveryDate": "Expected delivery (only while under construction)",
+        "sharedFraction": "The share being sold (for example 2/15)",
+        "sharedCoOwnersCount": "The number of owners",
+        "priceState": "Price terms: \"reduced\" needs a lower price than before",
+        "paymentPlan": "The payment plan's down payment, instalment and months",
+        "finishes": "Finishes (not used for this type)"
       },
       "fix": "Fix",
       "summary": "Summary",
@@ -545,6 +718,101 @@
       "supervisorCurrent": "Current supervisor",
       "supervisorKept": "Your listing stays with its current supervisor (the one change has been used).",
       "commissionRate": "Commission if the property is sold or rented through Aqarest: {rate} of the final price (of the annual rent for rentals), plus general sales tax where applicable. This rate is stored with your listing."
+    },
+    "stepBlocked": "Fix the marked fields on this step before moving on.",
+    "intake": {
+      "errors": {
+        "required": "Required.",
+        "invalid": "Check this value.",
+        "fraction": "The share must be less than the whole (for example 2/15).",
+        "decimals": "Use at most {decimals} decimal places.",
+        "reduced_needs_history": "\"Reduced\" needs an earlier, higher asking price for this listing.",
+        "over_price": "The down payment can't be more than the price.",
+        "not_applicable": "Not used for this property or listing type.",
+        "area_missing": "Enter the area first, then say how it was measured."
+      },
+      "specs": {
+        "heading": "Measurement and construction",
+        "hint": "Say where each area comes from. Optional, but it helps the reviewer.",
+        "areaBasis": "The area above is",
+        "landAreaBasisOfLand": "The land area above is",
+        "landAreaBasis": "The land area is",
+        "separateAreas": "Building, land and title-deed areas are kept as separate numbers and never added together.",
+        "construction": "Construction",
+        "expectedDelivery": "Expected delivery",
+        "expectedDeliveryHint": "Optional. Leave empty if there is no date yet."
+      },
+      "ownership": {
+        "heading": "Ownership",
+        "hint": "Is the property owned outright, or a share in a jointly owned title?",
+        "status": "Ownership",
+        "fraction": "Share being sold",
+        "numerator": "Shares",
+        "denominator": "Out of",
+        "fractionHint": "As on the title deed, for example 2 / 15.",
+        "coOwners": "Number of owners",
+        "coOwnersHint": "Everyone on the title, including you.",
+        "listerType": "You are listing as",
+        "listerTypeHint": "For our team only. It never affects where the listing appears."
+      },
+      "price": {
+        "heading": "Price",
+        "state": "Price terms",
+        "reducedHint": "\"Reduced\" becomes available once the asking price is lower than an earlier one.",
+        "previous": "Earlier asking price: {price}",
+        "feeExempt": "Exempt from the registration fee",
+        "feeExemptHint": "Tick only if the sale is exempt from the land registration fee.",
+        "feeExemptShort": "Registration fee exempt"
+      },
+      "payment": {
+        "heading": "Payment plan",
+        "saleOnly": "Payment plans apply to properties for sale only.",
+        "hint": "If the buyer can pay in instalments, add the plan's terms.",
+        "has": "This property has a payment plan",
+        "downPayment": "Down payment",
+        "monthly": "Monthly instalment",
+        "months": "Number of months",
+        "deliveryPct": "Due at delivery (%)",
+        "deliveryPctHint": "Optional: the share of the price paid on handover.",
+        "moneyHint": "In {currency}, up to {decimals} decimal places.",
+        "total": "Plan total: {total}",
+        "summary": "{down} down, {monthly} × {months} months"
+      },
+      "finishes": {
+        "heading": "Finishes",
+        "notForLand": "Finishes don't apply to land.",
+        "hint": "All optional. Fill in what you know.",
+        "fixtureBrand": "Bathroom and kitchen fixtures brand",
+        "mixerOrigin": "Mixer taps",
+        "securityDoor": "Front door",
+        "quality": "Home systems quality",
+        "qualityHint": "One overall score from 1 (basic) to 5 (excellent) for heating, cooling, water and electrics.",
+        "furnitureHeading": "Furniture",
+        "furnishing": "Furnishing",
+        "furnitureBrand": "Furniture brand",
+        "warranty": "Furniture under warranty",
+        "warrantyYes": "Yes",
+        "warrantyNo": "No",
+        "notes": "Other finishing details",
+        "notesHint": "For example air conditioning per room or water tank sizes. No phone numbers or links."
+      },
+      "reviewHeading": "Ownership, payment and finishes (stated by the lister)"
+    },
+    "floorPlans": {
+      "heading": "Floor plans",
+      "optional": "(optional)",
+      "count": "{count} of {max}",
+      "hint": "Add up to {max} floor-plan images. They don't count as photos, never become the cover, and must not show contact numbers.",
+      "add": "Add a floor plan",
+      "plan": "Floor plan {n}",
+      "errors": {
+        "unsupported": "{name}: only JPG, PNG and WebP images are accepted.",
+        "too_large": "{name}: larger than 10 MB.",
+        "too_many": "A listing can have at most {max} floor plans.",
+        "invalid": "{name}: couldn't be read as an image.",
+        "rate_limited": "Too many uploads. Wait a minute and try again.",
+        "generic": "{name}: upload failed. Try again."
+      }
     }
   },
   "terms": {
@@ -573,7 +841,8 @@
     "rights": "© {year} {company}. All rights reserved.",
     "operatedBy": "Aqarest is operated by {company}.",
     "map": "Map search",
-    "terms": "Commission terms"
+    "terms": "Commission terms",
+    "howWeOrder": "How we order"
   },
   "search": {
     "label": "Search properties",
@@ -614,13 +883,32 @@
     "title": "Back office",
     "link": "Back office",
     "navLabel": "Back office",
+    "density": {
+      "label": "Row density",
+      "default": "Standard rows",
+      "compact": "Compact rows"
+    },
     "nav": {
+      "analytics": "Counts",
+      "audit": "Audit log",
+      "users": "Users",
+      "countries": "Countries",
+      "addressFields": "Address fields",
+      "contactNumbers": "Contact numbers",
+      "boundaries": "Boundaries",
       "home": "Overview",
       "listings": "Listing review",
       "availability": "My availability",
       "supervisors": "Supervisors",
       "agents": "Agent registrations",
-      "settings": "Settings"
+      "officialStats": "Official statistics",
+      "referenceDeals": "Reference deals",
+      "settings": "Settings",
+      "reports": "Reports",
+      "openCount": {
+        "one": "1 open report",
+        "other": "{count} open reports"
+      }
     },
     "home": {
       "heading": "Overview",
@@ -720,6 +1008,18 @@
       "reset": "Issue a new one-time password"
     },
     "errors": {
+      "no_change": "Nothing changed.",
+      "country_not_ready": "The country is not ready: these checklist items are not met:",
+      "last_active_country": "This is the only active country: at least one must stay active.",
+      "legal_incomplete": "An active country's legal settings must be complete. Missing:",
+      "invalid_format": "Check the format.",
+      "cannot_suspend_self": "You cannot suspend your own account.",
+      "cannot_suspend_super_admin": "A super admin account cannot be suspended here.",
+      "supervisor_active": "This supervisor is active: deactivate them on the supervisors screen first (that reassigns their open work).",
+      "area_levels_locked": "The area levels are locked because the country has boundaries.",
+      "visibility_widen_has_values": "These fields cannot be made more public because listings already have values in them:",
+      "area_level_required": "Keep at least one area level.",
+      "target_invalid": "Choose an area or listing of this country for this kind of number.",
       "invalid_input": "Please check the form.",
       "name_invalid": "Enter a name (2 to 80 characters).",
       "email_invalid": "Enter a valid email address.",
@@ -755,6 +1055,10 @@
       "price_unchanged": "The proposed price equals the current price.",
       "proposal_closed": "The proposal is no longer open.",
       "invalid_order": "The photo order is not valid.",
+      "confirm_danger": "The listing has an open danger flag: confirm it with a note before approving.",
+      "danger_note_required": "Write a note on the danger flag.",
+      "flag_open": "This listing already has an open staff flag: decide it first.",
+      "flag_not_open": "This flag is no longer open.",
       "needs_dls_numbers": "Enter the DLS numbers first."
     }
   },
@@ -866,14 +1170,42 @@
         "one": "waiting 1 day",
         "other": "waiting {count} days"
       },
+      "waitingHoursShort": {
+        "one": "1 hour",
+        "other": "{count} hours"
+      },
+      "waitingDaysShort": {
+        "one": "1 day",
+        "other": "{count} days"
+      },
       "overdue": "Overdue",
       "resubmitted": "Resubmitted",
-      "locationFlag": "Check location",
       "contactFlag": "Contact details in text",
       "pagination": "Pages",
       "prev": "Previous",
       "next": "Next",
-      "pageOf": "Page {page} of {pages}"
+      "pageOf": "Page {page} of {pages}",
+      "unassignedShort": "Unassigned",
+      "columns": {
+        "select": "Select",
+        "ref": "#",
+        "listing": "Listing",
+        "type": "Type",
+        "area": "Area",
+        "price": "Price",
+        "submitter": "Submitted by",
+        "supervisor": "Supervisor",
+        "waiting": "Waiting",
+        "updated": "Updated",
+        "flags": "Flags",
+        "status": "Status"
+      },
+      "open": {
+        "heading": "My open listings",
+        "intro": "Every open listing assigned to you (pending, returned for changes, published or reserved), most recently updated first.",
+        "empty": "No open listings are assigned to you.",
+        "updatedAt": "Updated {date}"
+      }
     },
     "review": {
       "untitled": "(no title)",
@@ -886,7 +1218,6 @@
       },
       "statusReason": "Reason given to the lister:",
       "returnedFields": "Requested changes: {fields}.",
-      "locationFlag": "The pin is outside or at the edge of our areas. Check the location on the map before approving.",
       "contactFlag": "The text contains contact details (highlighted). Return the listing for changes, or confirm publishing — they are masked on public pages.",
       "contactHighlight": "Contact details",
       "noPhotos": "No photos.",
@@ -911,6 +1242,11 @@
       "verified": "Verified",
       "history": "History",
       "historyEmpty": "No history yet.",
+      "historyColumns": {
+        "when": "When",
+        "by": "By",
+        "change": "Change"
+      },
       "system": "Automatic",
       "people": "People",
       "submitter": "Submitted by",
@@ -918,7 +1254,8 @@
       "assignee": "Supervisor",
       "phone": "Lister's phone",
       "showPhone": "Show the lister's phone",
-      "phoneAudited": "Every view of the phone is recorded."
+      "phoneAudited": "Every view of the phone is recorded.",
+      "floorPlans": "Floor plans"
     },
     "actions": {
       "heading": "Decision",
@@ -964,14 +1301,10 @@
       }
     },
     "flags": {
-      "typeReview": "Check the property type",
-      "duplicateIdentifier": "Duplicate parcel",
-      "dlsWarning": "DLS warning",
       "needsDlsNumbers": "DLS numbers missing"
     },
     "typeReview": {
       "title": "Property type",
-      "hint": "This type was set automatically when listings moved to the new taxonomy. Correct or confirm it.",
       "save": "Save type",
       "saved": "Property type saved."
     }
@@ -999,11 +1332,18 @@
       "agent_application_assigned": "Agent registration to review: “{title}”",
       "agent_application_answered": "The applicant answered: “{title}”",
       "license_expiring": "The office licence of “{title}” expires on {expiresOn}",
+      "official_stats_fetch_failed": "Fetching official statistics from “{title}” failed",
       "license_grace": "The office licence of “{title}” expired on {expiresOn}: you can submit listings until {graceUntil}",
       "listing_edited_by_staff": "Aqarest edited your listing “{title}”",
       "price_proposal": "A new price is proposed for your listing “{title}”",
       "price_proposal_accepted": "The lister accepted the proposed price for “{title}”",
-      "price_proposal_declined": "The lister declined the proposed price for “{title}”"
+      "price_proposal_declined": "The lister declined the proposed price for “{title}”",
+      "listing_report": "A problem was reported with “{title}”",
+      "reference_batch_submitted": "Reference deals form {title} is waiting for your approval",
+      "reference_batch_decided": "Your reference deals form {title} was decided",
+      "reference_batch_returned": "Your reference deals form {title} was returned for changes",
+      "reference_batch_overdue": "Reference deals form {title} has waited over 48 hours for approval",
+      "reference_batch_rolled_back": "Reference deals form {title} was rolled back"
     },
     "reviewListing": "Open the review",
     "reason": "Reviewer's note:",
@@ -1011,9 +1351,12 @@
     "viewListing": "View the listing",
     "editListing": "Edit and resubmit",
     "reviewApplication": "Open the application",
+    "openOfficialStats": "Open the official statistics",
     "viewApplication": "View the registration",
     "renewLicense": "Renew the licence",
-    "viewProposal": "View the proposal"
+    "viewProposal": "View the proposal",
+    "openReports": "Open the reports",
+    "openReferenceBatch": "Open the batch"
   },
   "legal": {
     "cr": "Commercial registration no. {number}",
@@ -1184,14 +1527,6 @@
         "unknown": "No expiry date recorded"
       },
       "expiredBlock": "You can't submit new listings until the renewed licence is approved. Your existing listings stay published.",
-      "listingFlag": {
-        "grace": "The agent's office licence ({office}) expired on {expiresOn} – grace period until {graceUntil}. Confirm the renewal before approving.",
-        "expired": "The agent's office licence ({office}) expired on {expiresOn}; the grace period ended {graceUntil}. Confirm the renewal before approving."
-      },
-      "queueFlag": {
-        "grace": "Licence: grace period",
-        "expired": "Licence expired"
-      },
       "confirmRenewal": "I checked that the office licence has been renewed (or the renewal is in progress)."
     },
     "renewal": {
@@ -1403,6 +1738,74 @@
       "conflict": "Edit conflict"
     }
   },
+  "risk": {
+    "heading": "Risk flags",
+    "intro": "Staff only: the lister is never told about a flag. A flag never changes the status by itself.",
+    "none": "No open flags.",
+    "summary": {
+      "one": "1 open risk flag: see Risk flags.",
+      "other": "{count} open risk flags: see Risk flags."
+    },
+    "levels": {
+      "info": "Info",
+      "warning": "Warning",
+      "danger": "Danger"
+    },
+    "statuses": {
+      "open": "Open",
+      "resolved": "Resolved",
+      "dismissed": "Dismissed"
+    },
+    "types": {
+      "location_review": "Location to check",
+      "type_review": "Property type to check",
+      "dls_area_mismatch": "DLS area mismatch",
+      "dls_pin_distance": "Pin far from the DLS parcel",
+      "duplicate_identifier": "Duplicate land parcel",
+      "same_building": "Same building",
+      "licence_grace": "Office licence in grace",
+      "price_below_admin_value": "Price below DLS administrative value",
+      "staff_concern": "Staff flag"
+    },
+    "details": {
+      "location_review": "The pin is outside every area boundary, {distance} m from the centre of the nearest area.",
+      "type_review": "The property type came from the taxonomy migration: correct or confirm it.",
+      "dls_area_mismatch": "Listing area {listing} m² against the DLS area {dls} m²: {diff}% apart (allowed {tolerance}%).",
+      "dls_pin_distance": "The pin is {distance} m from the DLS parcel point (allowed {max} m).",
+      "duplicate_identifier": {
+        "one": "1 other listing uses the same land parcel.",
+        "other": "{count} other listings use the same land parcel."
+      },
+      "same_building": {
+        "one": "1 other listing is in the same building (a hint, not a duplicate).",
+        "other": "{count} other listings are in the same building (a hint, not a duplicate)."
+      },
+      "licence_grace": {
+        "grace": "The office licence ({office}) expired on {expiresOn}; its grace period runs until {graceUntil}.",
+        "expired": "The office licence ({office}) expired on {expiresOn}, and its grace period ended on {graceUntil}."
+      },
+      "price_below_admin_value": "Asking price {price} is below the DLS administrative value {value} ({perSqm} per m² × {area} m²): {shortfall}% below."
+    },
+    "system": "the system",
+    "raised": "Raised by {by}, {at}",
+    "decided": "{by}, {at}",
+    "decidedHeading": {
+      "one": "1 closed flag",
+      "other": "{count} closed flags"
+    },
+    "decide": "Resolve or dismiss",
+    "decision": "Decision",
+    "decideSubmit": "Save decision",
+    "raise": "Raise a flag",
+    "level": "Level",
+    "raiseSubmit": "Raise the flag",
+    "confirmDanger": "I checked the danger flag ({flags}) and approve anyway.",
+    "dangerNote": "Note on the danger flag (required)",
+    "done": {
+      "raised": "Flag raised.",
+      "decided": "Flag decision saved."
+    }
+  },
   "bulk": {
     "approve": "Approve selected",
     "hint": "Listings that need a confirmation or show a warning are skipped; approve them on their review page.",
@@ -1416,11 +1819,77 @@
       "not_pending": "no longer pending",
       "location_review": "needs the location confirmed",
       "contact_details": "has contact details",
-      "license": "office licence expired",
       "type_review": "property type needs review",
       "duplicate_identifier": "duplicate land parcel",
-      "dls_warning": "DLS check warning",
+      "licence_grace": "office licence in grace or expired",
+      "dls_area_mismatch": "DLS area mismatch",
+      "dls_pin_distance": "pin far from the DLS parcel",
+      "same_building": "same building",
+      "price_below_admin_value": "price below the DLS administrative value",
+      "staff_concern": "open staff flag",
       "needs_dls_numbers": "DLS numbers missing"
+    }
+  },
+  "officialStats": {
+    "heading": "Official market statistics",
+    "intro": "Official aggregate figures (tier T3) used later as priors for trends, liquidity and supply. Staff only: nothing here is shown to the public, and a figure is never a price of a property. A row counts only after you approve it.",
+    "statuses": {
+      "pending": "Pending",
+      "active": "Active",
+      "superseded": "Superseded",
+      "rejected": "Rejected",
+      "retired": "Retired"
+    },
+    "tabsLabel": "Status",
+    "empty": "No rows with this status.",
+    "metric": "Metric",
+    "area": "Area",
+    "type": "Type",
+    "period": "Period",
+    "value": "Value",
+    "source": "Source",
+    "kind": "Source kind",
+    "kinds": {
+      "official_pdf": "Official report (PDF)",
+      "official_api": "Official API",
+      "official_site": "Official site",
+      "secondary_press": "Press report of an official figure",
+      "aggregator": "Data aggregator",
+      "manual": "Entered by hand"
+    },
+    "derived": "Derived: {note}",
+    "approve": "Approve",
+    "reject": "Reject",
+    "rejectReason": "Reason for rejecting",
+    "rejectConfirm": "Reject this row",
+    "retire": "Retire",
+    "retireReason": "Reason for retiring (what is wrong with this value)",
+    "retireConfirm": "Retire this row",
+    "retiredDone": "Retired. Import the corrected value to replace it.",
+    "statusReason": "Note: {reason}",
+    "cancel": "Cancel",
+    "approved": "Approved.",
+    "approvedSuperseded": "Approved; {count} lower-precedence row(s) superseded.",
+    "rejected": "Rejected.",
+    "failed": "That did not work. Reload the page and try again.",
+    "upload": {
+      "heading": "Upload a CSV",
+      "help": "UTF-8 CSV with the columns of the template (docs/intelligence/seed). Rows arrive as pending; importing the same file again changes nothing.",
+      "file": "CSV file",
+      "check": "Check only",
+      "import": "Import",
+      "report": "{total} rows: {inserted} new, {updated} updated, {unchanged} unchanged, {superseded} superseded, {invalid} invalid.",
+      "dryRun": "Check only (nothing was written).",
+      "line": "Line {line}: {reason}"
+    },
+    "sources": {
+      "heading": "Sources",
+      "stale": "No data for a period ending in the last {days} days",
+      "lastError": "Last error",
+      "lastData": "Latest period ends",
+      "lastChecked": "Last checked",
+      "never": "never",
+      "inactive": "Inactive"
     }
   },
   "settings": {
@@ -1448,7 +1917,7 @@
     "quickLogin": {
       "badge": "DEVELOPMENT ONLY",
       "title": "Dev quick login",
-      "note": "Seeded demo accounts. One click signs in with a normal session, without a password. Development environment only; never available in production.",
+      "note": "No password · never in production",
       "failed": "Quick login failed. Is the database seeded?",
       "facts": {
         "allAreas": "All countries and areas",
@@ -1458,7 +1927,9 @@
         "agentApplication": "Agent registration: {status}",
         "registeredAsAgent": "Registered as an agent (can't list until approved)",
         "mustChangePassword": "Must change password"
-      }
+      },
+      "login": "Sign in",
+      "loginAs": "Sign in as {name} ({email})"
     }
   },
   "staging": {
@@ -1543,9 +2014,743 @@
   },
   "mapTools": {
     "expand": "Expand map",
-    "collapse": "Collapse map",
-    "layers": "Map layers",
-    "labels": "Neighbourhood names",
-    "prices": "Property prices"
+    "collapse": "Collapse map"
+  },
+  "howWeOrder": {
+    "title": "How we order results",
+    "lead": "The list and the map show listings in the order you choose. Nothing else changes it.",
+    "sortsTitle": "The sort you choose",
+    "sortsBody": "Results are ordered only by the sort selected above the list. Ties go to the newest listing.",
+    "sorts": {
+      "newest": "The most recently published listings first.",
+      "price_asc": "The lowest asking price first. Listings without a price come last.",
+      "price_desc": "The highest asking price first. Listings without a price come last.",
+      "views": "The listings viewed most often first.",
+      "ppsqm_asc": "The lowest asking price per square metre first, for listings that have both a price and an area.",
+      "relevance": "Only when you search for words: how closely the listing's title and description match them, then the newest first."
+    },
+    "paidTitle": "No paid ranking",
+    "paidBody": "No payment, package or subscription changes the order of the results, the size or look of a pin, or whether a listing is shown. There are no featured, promoted or sponsored listings.",
+    "matchTitle": "How \"Best match\" works",
+    "matchBody": "Best match compares the words you typed with each listing's title, description and area, allowing for spelling variants in Arabic. A closer match ranks higher; it never reads who the lister is or what they pay.",
+    "mapTitle": "On the map",
+    "mapBody": "Every listing of the same type gets the same pin. When the view is crowded, the listings nearest the centre of the map get a price label and the rest show as dots. Moving the map changes which ones are labelled.",
+    "backToMap": "Back to the map"
+  },
+  "listingIntake": {
+    "ownershipStatus": {
+      "full": "Full ownership",
+      "shared": "Shared (a share of the title)"
+    },
+    "areaBasis": {
+      "registered_title": "As registered on the title deed",
+      "computed_estimate": "Measured or estimated"
+    },
+    "constructionStatus": {
+      "ready": "Ready",
+      "under_construction": "Under construction"
+    },
+    "priceState": {
+      "fixed": "Fixed",
+      "negotiable": "Negotiable",
+      "slightly_negotiable": "Slightly negotiable",
+      "reduced": "Reduced"
+    },
+    "listerType": {
+      "developer": "Developer",
+      "owner": "Owner",
+      "broker": "Broker"
+    },
+    "mixerOrigin": {
+      "local": "Local",
+      "imported": "Imported"
+    },
+    "securityDoorType": {
+      "standard": "Standard",
+      "reinforced_turkish": "Reinforced (Turkish security door)",
+      "other": "Other"
+    },
+    "furnishing": {
+      "no": "Unfurnished",
+      "partial": "Semi-furnished",
+      "yes": "Fully furnished"
+    }
+  },
+  "reports": {
+    "heading": "Listing reports",
+    "intro": "Visitors' reports about listings in your scope. A report never changes the listing: fix it from the review or a staff edit, then mark the report handled, or dismiss it.",
+    "tabsLabel": "Report status",
+    "statuses": {
+      "open": "Open",
+      "handled": "Handled",
+      "dismissed": "Dismissed"
+    },
+    "empty": {
+      "open": "No open reports.",
+      "handled": "No handled reports.",
+      "dismissed": "No dismissed reports."
+    },
+    "pagesLabel": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "reasons": {
+      "wrong_price": "Wrong price",
+      "wrong_details": "Wrong details",
+      "not_available": "No longer available",
+      "wrong_location": "Wrong location",
+      "other": "Something else"
+    },
+    "reporter": {
+      "user": "Signed-in user",
+      "visitor": "Visitor"
+    },
+    "noteLabel": "Note (optional)",
+    "markHandled": "Mark handled",
+    "dismiss": "Dismiss",
+    "cancel": "Cancel",
+    "resolve": "Handle this report",
+    "failed": "Couldn't save. Try again.",
+    "columns": {
+      "listing": "Listing",
+      "listingStatus": "Listing status",
+      "reason": "Reason",
+      "note": "Reporter's note",
+      "reporter": "Reported by",
+      "reported": "Reported",
+      "action": "Action",
+      "outcome": {
+        "handled": "Handled",
+        "dismissed": "Dismissed"
+      }
+    }
+  },
+  "listingAssistant": {
+    "heading": "Listing assistant",
+    "hint": "Already have an ad written? Paste it here and the assistant suggests values for the form. You check and confirm each one; nothing is filled without you.",
+    "label": "Your ad text",
+    "privacy": "Phone numbers, emails and links are removed before the text is read, and the text isn't saved. The assistant only copies what your ad says; it never guesses a value.",
+    "read": "Read my ad",
+    "remaining": {
+      "zero": "No reads left today",
+      "one": "1 read left today",
+      "two": "2 reads left today",
+      "few": "{count} reads left today",
+      "many": "{count} reads left today",
+      "other": "{count} reads left today"
+    },
+    "found": {
+      "zero": "No suggestions.",
+      "one": "1 suggestion. Review it on its step.",
+      "two": "2 suggestions. Review each on its step.",
+      "few": "{count} suggestions. Review each on its step.",
+      "many": "{count} suggestions. Review each on its step.",
+      "other": "{count} suggestions. Review each on its step."
+    },
+    "foundNone": "The assistant couldn't read any value from this text. Fill in the form as usual.",
+    "errors": {
+      "assistant_daily_limit": "You've used today's {max} reads. Try again tomorrow, or fill in the form as usual.",
+      "assistant_failed": "The assistant isn't available right now. Try again in a moment, or fill in the form as usual.",
+      "invalid_input": "The text is too short or too long.",
+      "generic": "Something went wrong. Try again."
+    },
+    "suggestions": {
+      "heading": "Suggestions from your ad",
+      "hint": "Check each value. Confirm it to fill the field, or discard it. You can change any value afterwards.",
+      "quote": "From your ad: “{quote}”",
+      "current": "Now:",
+      "confirm": "Confirm",
+      "discard": "Discard",
+      "confirmField": "Confirm {field}",
+      "discardField": "Discard {field}"
+    },
+    "pendingBlocked": "Confirm or discard the assistant's suggestions on this step first.",
+    "filled": {
+      "heading": "Filled by the assistant",
+      "mark": "Assistant",
+      "hint": "You confirmed these values from your ad. Changing a field removes its mark."
+    },
+    "empty": "Empty",
+    "yes": "Yes",
+    "no": "No",
+    "fields": {
+      "price": "Price",
+      "areaSqm": "Area (m²)",
+      "landAreaSqm": "Land area (m²)",
+      "landZoning": "Zoning",
+      "apartmentStyle": "Apartment style",
+      "bedrooms": "Bedrooms",
+      "bathrooms": "Bathrooms",
+      "floors": "Floors",
+      "floorNumber": "Floor",
+      "ageYears": "Building age (years)",
+      "parking": "Parking",
+      "garden": "Garden",
+      "pool": "Pool",
+      "elevator": "Elevator",
+      "furnished": "Furnishing",
+      "areaBasis": "Area basis",
+      "landAreaBasis": "Land area basis",
+      "constructionStatus": "Construction",
+      "expectedDeliveryDate": "Expected delivery",
+      "ownershipStatus": "Ownership",
+      "sharedFractionNumerator": "Shares being sold",
+      "sharedFractionDenominator": "Out of (total shares)",
+      "sharedCoOwnersCount": "Number of owners",
+      "priceState": "Price terms",
+      "registrationFeeExempt": "Registration fee exempt",
+      "listerType": "Listing as",
+      "paymentPlan.downPayment": "Down payment",
+      "paymentPlan.monthlyInstallment": "Monthly instalment",
+      "paymentPlan.installmentMonths": "Number of months",
+      "paymentPlan.deliveryLinkedBalancePct": "Due at delivery (%)",
+      "finishes.fixtureBrand": "Fixtures brand",
+      "finishes.mixerOrigin": "Mixer taps",
+      "finishes.securityDoorType": "Front door",
+      "finishes.furnitureBrand": "Furniture brand",
+      "finishes.furnitureHasWarranty": "Furniture under warranty"
+    }
+  },
+  "admin": {
+    "save": "Save",
+    "saved": "Saved.",
+    "reason": "Reason (required, kept in the audit log)",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {page}",
+    "countryTabs": "Country",
+    "countries": {
+      "heading": "Countries",
+      "intro": "Every market with its status and readiness checklist. A country can be activated only when every item is met; the server checks it again.",
+      "back": "All countries",
+      "active": "Active",
+      "inactive": "Inactive",
+      "met": "met",
+      "unmet": "not met",
+      "checklistCount": "Checklist: {met} of {total} met",
+      "checklist": "Readiness checklist",
+      "checklistHint": "Checked by the server on activation. An item whose milestone is not built yet counts as not met.",
+      "items": {
+        "boundaries": "Boundaries imported",
+        "currency_phone": "Currency and phone rules",
+        "legal": "Legal settings, sales-tax rate and terms",
+        "commission_rules": "Commission rules",
+        "supervisors": "An active supervisor",
+        "address_fields": "Address fields"
+      },
+      "details": {
+        "currency_phone_missing": "Currency, decimals or phone prefix is missing.",
+        "phone_prefix_mismatch": "The phone prefix does not match the country's calling code.",
+        "legal_incomplete": {
+          "one": "1 legal detail is missing.",
+          "other": "{count} legal details are missing."
+        },
+        "sales_tax_rate_missing": "The sales-tax rate is not set.",
+        "no_terms_version": "No commission terms apply in this country yet.",
+        "terms_draft": "The commission terms are still a draft.",
+        "milestone_10b": "Comes with the commission rules (milestone 10b): no new country can be activated before then.",
+        "no_supervisor": "No active supervisor has an area in this country.",
+        "no_area_levels": "No area-backed level is set in the address fields.",
+        "levels_without_boundaries": {
+          "one": "1 level has no boundaries.",
+          "other": "{count} levels have no boundaries."
+        },
+        "not_built": "Not built yet."
+      },
+      "activate": "Activate country",
+      "deactivate": "Deactivate country",
+      "activateHint": "Activating opens the market: the map, search, listing pages and new submissions.",
+      "deactivateHint": "Deactivating hides the country's listings from every public page and refuses new drafts and submissions. All data and back-office work are kept.",
+      "notReady": {
+        "one": "1 checklist item is not met: activation will be refused.",
+        "other": "{count} checklist items are not met: activation will be refused."
+      },
+      "statusHistory": "Status history"
+    },
+    "salesTax": {
+      "heading": "Sales-tax rate",
+      "hint": "General sales tax added on top of commissions and subscriptions when the company is registered in this country (percent).",
+      "rate": "Rate (%)"
+    },
+    "legal": {
+      "heading": "Legal settings",
+      "hint": "The operating company's details in this country: shown in the footer and on invoices. An active country's record must stay complete.",
+      "history": "Change history",
+      "notSet": "Not set",
+      "fields": {
+        "nameAr": "Legal name (Arabic)",
+        "nameEn": "Legal name (English)",
+        "commercialRegistrationNumber": "Commercial registration number",
+        "taxNumber": "Tax number",
+        "salesTaxRegistered": "Sales-tax registration",
+        "dlsLicenseNumber": "Real-estate licence number (Jordan: DLS)"
+      },
+      "extra": {
+        "fal_license_number": "FAL licence number (REGA)"
+      }
+    },
+    "users": {
+      "heading": "Users",
+      "intro": "Find an account by id, name, email or phone. Suspend or reactivate with a reason; every change is audited.",
+      "search": "Search",
+      "searchHint": "Id, name, email or phone",
+      "find": "Find",
+      "role": "Role",
+      "status": "Status",
+      "name": "Name",
+      "joined": "Joined",
+      "lastLogin": "Last sign-in",
+      "empty": "No users match.",
+      "back": "All users",
+      "roles": {
+        "super_admin": "Super admin",
+        "supervisor": "Supervisor",
+        "agent": "Agent",
+        "owner": "Owner",
+        "financier": "Financier"
+      },
+      "statuses": {
+        "active": "Active",
+        "suspended": "Suspended"
+      },
+      "suspend": "Suspend account",
+      "reactivate": "Reactivate account",
+      "suspendHint": "A suspended account is signed out everywhere and cannot sign in. Its listings stay as they are.",
+      "reactivateHint": "The account can sign in again.",
+      "openSupervisor": "Open the supervisor",
+      "history": "Account history",
+      "noHistory": "No status changes yet."
+    },
+    "audit": {
+      "heading": "Audit log",
+      "introAll": "Every recorded back-office action, newest first. Read-only. Personal values are never stored.",
+      "introScope": "Actions on listings, reports and agent applications in your areas, and your own actions. Read-only.",
+      "action": "Action",
+      "entityType": "Type",
+      "entityId": "Id",
+      "actorId": "By user id",
+      "from": "From",
+      "to": "To",
+      "any": "Any",
+      "apply": "Filter",
+      "clear": "Clear",
+      "empty": "No entries match.",
+      "when": "When",
+      "actor": "By",
+      "entity": "About",
+      "before": "Before",
+      "after": "After",
+      "reason": "Reason",
+      "system": "System",
+      "pages": "Pages",
+      "entities": {
+        "user": "User",
+        "listing": "Listing",
+        "agent_application": "Agent application",
+        "company": "Office",
+        "country": "Country",
+        "official_stat": "Official statistic",
+        "listing_report": "Listing report",
+        "contact_number": "Contact number",
+        "partner_office": "Partner office",
+        "market_transaction_batch": "Reference deal batch"
+      }
+    },
+    "addressFields": {
+      "heading": "Address fields",
+      "intro": "Which fields describe an exact address in each country, their order, and who may see them. Area levels are filled from the pin.",
+      "fieldsHeading": "Fields",
+      "field": "Field",
+      "used": "Used",
+      "order": "Order",
+      "required": "Required",
+      "visibility": "Who sees it",
+      "zoom": "Map zoom",
+      "usedFor": "Use {field}",
+      "orderFor": "Order of {field}",
+      "requiredFor": "{field} required",
+      "visibilityFor": "Who sees {field}",
+      "zoomFor": "Map zoom for {field}",
+      "kinds": {
+        "admin_area": "Area level (from the pin)",
+        "text": "Typed",
+        "number": "Typed number",
+        "identifier": "Property identifier"
+      },
+      "visibilities": {
+        "public": "Public",
+        "exact_only": "Shared at a confirmed viewing",
+        "admin_only": "Staff only"
+      },
+      "levelsLocked": "This country has boundaries: its area levels and their order are locked (changing them needs a boundary re-import). Their map zoom can still change.",
+      "rules": "Identifiers are always staff only. A field cannot be made more public once listings have values in it."
+    },
+    "tenure": {
+      "heading": "Tenure values",
+      "hint": "Which tenure values listers in this country can choose (optional on every listing)."
+    },
+    "contactNumbers": {
+      "heading": "Contact numbers",
+      "intro": "Fallback public numbers, used when a listing has no active assigned supervisor: the listing's own number, then its area and the areas above it, the country, then the global default. Numbers are switched off, never deleted.",
+      "empty": "No numbers yet.",
+      "add": "Add a number",
+      "phone": "Phone number",
+      "label": "Label",
+      "scope": "Applies to",
+      "area": "Area",
+      "listing": "Listing id",
+      "whatsapp": "WhatsApp",
+      "active": "Active",
+      "inactive": "Off",
+      "scopes": {
+        "global": "Global default",
+        "country": "The whole country",
+        "admin_area": "An area",
+        "property": "One listing"
+      }
+    },
+    "boundaries": {
+      "heading": "Boundaries",
+      "intro": "The country's areas per level, read-only. Generated boundaries are dashed; areas whose English name still needs review are tinted.",
+      "mapLabel": "Boundaries map",
+      "noLevels": "This country has no area levels yet.",
+      "counts": "{total} areas · {generated} generated · {unreviewed} names to review",
+      "legend": "Dashed outline: generated boundary. Amber fill: English name not reviewed yet.",
+      "flaggedHeading": {
+        "one": "1 area to look at",
+        "other": "{count} areas to look at"
+      },
+      "noneFlagged": "Nothing to review on this level.",
+      "generated": "generated",
+      "unreviewed": "English name not reviewed"
+    },
+    "analytics": {
+      "heading": "Counts",
+      "introAll": "Listings by status, each supervisor's workload and overdue reviews, and the most viewed listings.",
+      "introScope": "Listings in your areas by status, your workload and the most viewed listings in your areas.",
+      "byStatus": {
+        "one": "Listings by status (1)",
+        "other": "Listings by status ({count})"
+      },
+      "none": "Nothing yet.",
+      "workload": "Supervisor workload",
+      "supervisor": "Supervisor",
+      "open": "Open listings",
+      "overdue": "Overdue reviews",
+      "topViewed": "Most viewed listings",
+      "views": {
+        "one": "1 view",
+        "other": "{count} views"
+      },
+      "noPrices": "No price figures here: they will come only from verified final prices, once deals are built (milestone 11)."
+    }
+  },
+  "referenceDeals": {
+    "heading": "Reference deals from offices",
+    "intro": "Final prices of completed deals from partner real-estate offices, collected on the printed form or in Excel and approved in two steps. Staff only: no single deal, office name or parcel is ever public.",
+    "statuses": {
+      "all": "All",
+      "draft": "Draft",
+      "awaiting_approval": "Awaiting approval",
+      "returned": "Returned",
+      "approved": "Approved",
+      "partially_approved": "Partially approved",
+      "rolled_back": "Rolled back"
+    },
+    "sources": {
+      "form": "Printed form",
+      "excel": "Excel file"
+    },
+    "dealTypes": {
+      "sale": "Sale",
+      "annual_lease": "Annual lease",
+      "investment_lease": "Investment lease"
+    },
+    "finishing": {
+      "super_deluxe": "Super deluxe",
+      "deluxe": "Deluxe",
+      "standard": "Standard",
+      "unfinished": "Unfinished"
+    },
+    "furnished": {
+      "yes": "Furnished",
+      "no": "Unfurnished",
+      "partial": "Partly furnished"
+    },
+    "paymentMethods": {
+      "cash": "Cash",
+      "bank_finance": "Bank finance",
+      "owner_instalments": "Instalments to the owner",
+      "mixed": "Mixed",
+      "unknown": "Unknown"
+    },
+    "buyerCategories": {
+      "jordanian_resident": "Jordanian, resident",
+      "jordanian_abroad": "Jordanian abroad",
+      "gulf": "Gulf national",
+      "other_nationality": "Other nationality",
+      "company": "Company",
+      "unknown": "Unknown"
+    },
+    "evidenceTypes": {
+      "sale_contract_or_title_deed": "Sale contract or title deed",
+      "lease_contract": "Lease contract",
+      "commission_invoice": "Commission invoice",
+      "office_records_only": "Office records only"
+    },
+    "verification": {
+      "unverified": "Unverified",
+      "evidence_seen": "Evidence seen",
+      "dls_matched": "Matched with DLS",
+      "rejected": "Rejected"
+    },
+    "approval": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "fields": {
+      "deal_type": "Deal type",
+      "deal_date": "Deal date",
+      "property_type": "Property type",
+      "governorate": "Governorate",
+      "city": "City",
+      "area": "Area / neighbourhood",
+      "final_price": "Final price",
+      "asking_price": "First asking price",
+      "area_sqm": "Built area (m²)",
+      "land_area_sqm": "Land area (m²)",
+      "land_zoning": "Land zoning",
+      "bedrooms": "Bedrooms",
+      "bathrooms": "Bathrooms",
+      "floor_number": "Floor",
+      "building_age_years": "Building age (years)",
+      "finishing": "Finishing",
+      "furnished": "Furnishing",
+      "days_on_market": "Days on the market",
+      "payment_method": "Payment method",
+      "buyer_category": "Buyer category",
+      "evidence_type": "Evidence",
+      "parcel_village": "Village (optional)",
+      "parcel_basin": "Basin (optional)",
+      "parcel_number": "Parcel (optional)",
+      "notes": "Notes",
+      "verification_status": "Verification",
+      "admin_area": "Area"
+    },
+    "list": {
+      "heading": "Batches",
+      "empty": "No batches here yet.",
+      "deals": {
+        "one": "{count} deal",
+        "other": "{count} deals"
+      },
+      "flagged": {
+        "one": "{count} flagged",
+        "other": "{count} flagged"
+      },
+      "overdue": "Waiting over 48 h",
+      "open": "Open",
+      "pages": "Pages",
+      "tabsLabel": "Batch status"
+    },
+    "download": {
+      "heading": "Printable form and Excel template",
+      "help": "Each download takes a new printed form number. Give the office the form (or the Excel template), then enter what comes back under that number.",
+      "office": "Office (cover page)",
+      "anyOffice": "Blank (office fills it in)",
+      "periodFrom": "Period from",
+      "periodTo": "Period to",
+      "deals": "Deal pages",
+      "lang": "Language",
+      "button": "Download Word form",
+      "template": "Download Excel template"
+    },
+    "newBatch": {
+      "heading": "Enter a batch",
+      "office": "Office",
+      "chooseOffice": "Choose an office",
+      "newOffice": "New office…",
+      "formNumber": "Form number",
+      "formNumberHelp": "As printed on the form, e.g. TX-FORM-000045.",
+      "source": "Received as",
+      "note": "Note (optional)",
+      "create": "Create batch"
+    },
+    "office": {
+      "heading": "New partner office",
+      "nameAr": "Name (Arabic)",
+      "nameEn": "Name (English, optional)",
+      "company": "Registered office on the platform (optional)",
+      "noCompany": "Not registered",
+      "area": "Office area",
+      "phone": "Office phone (optional)",
+      "consentOn": "Signed the data-sharing terms on (optional)",
+      "create": "Save office",
+      "created": "Office saved.",
+      "terms": "Terms version {version}"
+    },
+    "batch": {
+      "back": "All batches",
+      "title": "Form {formNumber}",
+      "office": "Office",
+      "period": "Period",
+      "source": "Received as",
+      "createdBy": "Entered by",
+      "submittedBy": "Submitted by",
+      "decidedBy": "Decided by",
+      "phone": "Office phone",
+      "scan": "Signed paper",
+      "noScan": "No scan uploaded yet.",
+      "viewScan": "Open the scan",
+      "uploadScan": "Upload scan",
+      "scanHelp": "A PDF or a photo of the signed form (at most 10 MB). Stored encrypted; every view is recorded.",
+      "note": "Note",
+      "history": "History",
+      "readOnly": "This batch can't be edited now.",
+      "notMine": "Only whoever entered this batch can edit it."
+    },
+    "deal": {
+      "add": "Add deal",
+      "addHeading": "Enter a deal",
+      "editHeading": "Edit deal #{id}",
+      "save": "Save deal",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "remove": "Remove",
+      "chooseArea": "Choose the area",
+      "listHeading": "Deals",
+      "none": "No deals yet.",
+      "duplicate": "Possible duplicate of deal #{id} ({form})",
+      "outlier": "Outlier for this area and type",
+      "perSqm": "{value} per m²",
+      "parcel": "Parcel",
+      "rejectedBecause": "Rejected: {reason}",
+      "rolledBack": "Rolled back",
+      "requiredMark": "* required",
+      "noPersonalData": "Never write names, phone numbers or ID numbers of buyers, sellers or tenants."
+    },
+    "excel": {
+      "heading": "Upload the office's Excel file",
+      "help": "Same columns as the form (use the template). Check first: each row is validated and its area matched; then import the valid rows.",
+      "file": "Excel file (.xlsx)",
+      "check": "Check",
+      "import": "Import valid rows",
+      "report": "{total} rows read, {valid} valid.",
+      "inserted": {
+        "one": "{count} deal imported.",
+        "other": "{count} deals imported."
+      },
+      "line": "Row {line}",
+      "matched": "Area: {name}",
+      "approximate": "(nearest area)",
+      "unmatchedHeading": "Areas not matched",
+      "unmatchedLine": "{names}: rows {lines}"
+    },
+    "errors": {
+      "required": "Required",
+      "invalid": "Not valid",
+      "not_for_type": "Not for this property type",
+      "out_of_range": "Out of range",
+      "out_of_period": "Outside the form's period",
+      "not_for_deal": "Doesn't fit the deal type",
+      "parcel_incomplete": "Give village, basin and parcel, or none",
+      "contact_details": "Remove contact details",
+      "too_long": "Too long",
+      "before_start": "Must be on or after the start",
+      "governorate_unmatched": "Governorate not recognised",
+      "city_unmatched": "City not recognised",
+      "area_unmatched": "Area not recognised",
+      "area_ambiguous": "Area name is ambiguous",
+      "area_unidentifiable": "Area can't be identified",
+      "api": {
+        "not_found": "Not found.",
+        "not_editable": "This batch can't be edited now.",
+        "not_awaiting": "This batch isn't awaiting approval.",
+        "not_decided": "Only an approved batch can be rolled back.",
+        "self_approval": "You submitted this batch, so someone else must decide it.",
+        "not_approver": "You can't decide this batch.",
+        "forbidden": "Not allowed.",
+        "form_number_unknown": "This form number was never printed.",
+        "form_number_used": "A batch with this form number already exists.",
+        "office_area_invalid": "Choose an area in your scope.",
+        "company_unknown": "That registered office isn't available.",
+        "company_taken": "That registered office already has a partner office.",
+        "phone_invalid": "Not a valid phone number.",
+        "area_invalid": "Choose a valid area.",
+        "out_of_period": "The deal date is outside the form's period.",
+        "no_deals": "Add at least one deal first.",
+        "too_many_deals": "A batch holds at most 500 deals.",
+        "scan_required": "Upload the signed form's scan before submitting.",
+        "decisions_incomplete": "Decide every deal.",
+        "none_approved": "Approve at least one deal, or return the batch.",
+        "document_unsupported": "Use a PDF, JPEG, PNG or WebP file.",
+        "document_too_large": "The file is larger than 10 MB.",
+        "document_invalid": "The file can't be read.",
+        "excel_invalid": "The Excel file can't be read (use the template's columns).",
+        "no_scan": "No scan.",
+        "invalid_input": "Check the highlighted fields.",
+        "failed": "Something went wrong. Try again."
+      }
+    },
+    "submit": {
+      "button": "Submit for approval",
+      "help": "A second person approves the batch: the super_admin, or for a batch entered by the super_admin, the supervisor of the office's area.",
+      "done": "Submitted for approval."
+    },
+    "review": {
+      "heading": "Decision",
+      "help": "Check the entries against the scan. Approve all, or reject some with a reason each. Possible duplicates and outliers are flagged, never removed.",
+      "approve": "Approve",
+      "reject": "Reject",
+      "reason": "Reason",
+      "verification": "Verification",
+      "keep": "Keep as entered",
+      "decide": "Save decision",
+      "approveAll": "Approve all",
+      "returnNote": "Note for the supervisor",
+      "returnButton": "Return for changes",
+      "selfApproval": "You submitted this batch: someone else decides it.",
+      "notApprover": "Waiting for its approver.",
+      "decided": "Decision saved.",
+      "returned": "Returned."
+    },
+    "rollback": {
+      "heading": "Roll back the batch",
+      "help": "Its deals stop counting anywhere. Nothing is deleted; recorded with your reason.",
+      "reason": "Reason",
+      "button": "Roll back",
+      "done": "Batch rolled back."
+    },
+    "saved": "Saved.",
+    "uploaded": "Uploaded.",
+    "form": {
+      "title": "Reference deals from a partner office",
+      "formNumber": "Form number",
+      "officeHeading": "The office",
+      "officeName": "Office name",
+      "officeArea": "Office area",
+      "officePhone": "Office phone",
+      "period": "Deals completed in the period",
+      "from": "from",
+      "to": "to",
+      "dealCount": "Deal pages in this form",
+      "termsHeading": "Data-sharing terms (version {version})",
+      "terms": {
+        "t1": "The office shares the final prices and details of deals it completed, for market statistics only.",
+        "t2": "The platform publishes them only as aggregates of at least 5 deals from at least 2 offices: never a single deal, never the office's name, never a parcel number.",
+        "t3": "The office writes no names, phone numbers or ID numbers of buyers, sellers or tenants on this form.",
+        "t4": "The parcel (village / basin / parcel) is optional; it is stored encrypted and used only to find duplicates and to check the deal with the Department of Lands and Survey.",
+        "t5": "The office confirms that the deals are real and that it may share them, and may be asked to show evidence (a contract or a commission invoice) to the supervisor."
+      },
+      "noPersonalData": "Do not write names, phone numbers or ID numbers of buyers, sellers or tenants.",
+      "signatoryRole": "Signed by (role in the office)",
+      "signature": "Signature",
+      "stamp": "Office stamp",
+      "signedOn": "Date",
+      "dealHeading": "Deal {n} of {total}",
+      "requiredNote": "Fields marked * are required. Tick one box per question.",
+      "headerLine": "Reference deals – staff only",
+      "footerLine": "Confidential. For market statistics only."
+    }
   }
 }

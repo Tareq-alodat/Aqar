@@ -74,6 +74,17 @@ describe("viewLeftArea: the area of a jump is dropped only when the view leaves 
     }
   });
 
+  it("a jump that landed below the typical fit (a short map) counts the tolerance from where it landed", () => {
+    const landed = fit - 2.2;
+    expect(viewLeftArea({ lng: 35.95, lat: 32.0, zoom: landed }, bbox)).toBe(true);
+    expect(viewLeftArea({ lng: 35.95, lat: 32.0, zoom: landed }, bbox, landed)).toBe(false);
+    expect(viewLeftArea({ lng: 35.96, lat: 32.01, zoom: landed }, bbox, landed)).toBe(false);
+    expect(viewLeftArea({ lng: 35.95, lat: 32.0, zoom: landed - JUMP_ZOOM_LEVELS - 0.1 }, bbox, landed)).toBe(true);
+    expect(viewLeftArea({ lng: 35.6, lat: 32.0, zoom: landed }, bbox, landed)).toBe(true);
+    // Landing zoomed in never raises the bar above the area's own fit.
+    expect(viewLeftArea({ lng: 35.95, lat: 32.0, zoom: fit - 1 }, bbox, fit + 3)).toBe(false);
+  });
+
   it("a country-sized area tolerates a much lower zoom than a neighbourhood", () => {
     const country: BBox = [34.9, 29.1, 39.4, 33.4];
     expect(boundsZoom(country)).toBeLessThan(boundsZoom(bbox));

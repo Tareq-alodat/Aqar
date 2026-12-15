@@ -6,7 +6,7 @@ import { assignQueuedInScopeOf, AUTO_REASONS, openListingCount, reassignOpenList
 import { recordAudit } from "../../../kernel";
 import { supervisorStatus, type SupervisorStatus } from "./availabilityService";
 import { hashPassword } from "../../../kernel";
-import type { Actor } from "../../../kernel";
+import type { Actor, ReadinessCheck } from "../../../kernel";
 
 /**
  * Supervisor accounts (SPEC §3, §9), managed by the super_admin only:
@@ -331,3 +331,19 @@ export async function scopeCountries(db: Knex): Promise<string[]> {
   const rows = await db("admin_areas").distinct("country_code").orderBy("country_code");
   return rows.map((r: { country_code: string }) => String(r.country_code).trim());
 }
+
+/**
+ * Readiness item 5 for country activation (SPEC §2.1): at least one active supervisor (active profile and account)
+ * whose scope is inside the country. Registered with the kernel's activation service by the composition root.
+ */
+export const supervisorReadinessCheck: ReadinessCheck = {
+  item: "supervisors",
+  key: "moderation.supervisors",
+  async check(db, code) {
+    // The supervisors list's own queries (active account and profile, then their scope areas).
+    const rows = ((await baseQuery(db)) as Row[]).filter((r) => r.is_active && r.status === "active");
+    const scopes = await scopesOf(db, rows.map((r) => r.id));
+    const n = rows.filter((r) => (scopes.get(r.id) ?? []).some((a) => a.countryCode === code)).length;
+    return n > 0 ? { met: true, count: n } : { met: false, detail: "no_supervisor" };
+  },
+};

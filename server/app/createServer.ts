@@ -8,8 +8,7 @@ import type { Knex } from "knex";
 import type { ServerBuild } from "react-router";
 import { setDemoPhonesOnly } from "../../app/kernel/shared";
 import type { AppEnv } from "../kernel";
-import { registerEventHandler, registerStaffDirectory } from "../kernel";
-import { moderationStaffDirectory, onListingSubmitted } from "../modules/moderation";
+import { registerModuleWiring } from "./wiring";
 import { isLocalBaseUrl, type AuthSecrets, type Secrets, type StagingConfig } from "../kernel";
 import { accessGate, createAccessVerifier, type AccessVerifier } from "../kernel";
 import { UploadQuota, withQuota } from "../kernel";
@@ -91,16 +90,14 @@ function assertBuildMode(appEnv: AppEnv, buildDir: string) {
 export async function createServer(o: ServerOptions): Promise<AqarServer> {
   const appEnv: AppEnv = o.appEnv ?? (o.isProduction ? "production" : "development");
   if (o.staging && appEnv !== "staging") throw new Error("Staging settings need APP_ENV=staging.");
-  if (appEnv === "staging" && !o.staging) throw new Error("APP_ENV=staging needs its settings (STAGING_HOST, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD).");
+  if (appEnv === "staging" && !o.staging) throw new Error("APP_ENV=staging needs its settings (STAGING_HOST, and CF_ACCESS_TEAM_DOMAIN + CF_ACCESS_AUD unless STAGING_REQUIRE_ACCESS=false).");
   // Second line of defence after server/kernel/launchChecks.ts: never in production.
   if (o.isProduction && o.devQuickLogin) throw new Error("Refusing to start: the dev quick login is development only.");
   if (appEnv === "production" && o.staging?.quickLogin) throw new Error("Refusing to start: the dev quick login is not allowed in production.");
   // Staging: only demo phone numbers anywhere (app/kernel/shared/phone.ts), in this process.
   setDemoPhonesOnly(appEnv === "staging");
-  // The kernel reaches the supervisor tables only through this port (server/kernel/ports.ts); moderation implements it.
-  registerStaffDirectory(moderationStaffDirectory);
-  // Domain events (server/kernel/events.ts): handlers run in the publisher's transaction, in registration order.
-  registerEventHandler("listing.submitted", onListingSubmitted);
+  // Ports, domain events, readiness checks and audit scopes (server/app/wiring.ts): the kernel reaches modules only through these.
+  registerModuleWiring();
   // Only on a local base URL, whatever NODE_ENV says (SPEC §20.2); otherwise off, with a warning.
   const localBase = isLocalBaseUrl(o.publicBaseUrl);
   if (o.devQuickLogin && !localBase) {
@@ -136,7 +133,7 @@ export async function createServer(o: ServerOptions): Promise<AqarServer> {
   };
   // Back office: audit entries carry an IP hash keyed like the refresh-token IP hashes.
   const backoffice = { db: o.db, ipHashSecret: o.authSecrets.refreshTokenSecret, phoneSecrets: o.phoneSecrets, agents };
-  const quickLoginStaging = stagingQuickLogin ? { host: o.staging!.host, adminEmails: o.staging!.adminEmails } : null;
+  const quickLoginStaging = stagingQuickLogin ? { host: o.staging!.host, adminEmails: o.staging!.adminEmails, requireAccess: o.staging!.access !== null } : null;
   const services = { auth, cookies, db: o.db, views, publicOrigin, submission, backoffice, agents, devQuickLogin, appEnv, quickLoginStaging };
   // Compute the dummy password hash now rather than on the first failed login.
   auth.warmUp().catch(() => console.error("[auth] could not prepare the dummy password hash"));
@@ -150,8 +147,9 @@ export async function createServer(o: ServerOptions): Promise<AqarServer> {
   // Caddy (production) or cloudflared (staging) runs on the same host: trust it for the client IP (rate limits).
   if (o.isProduction) app.set("trust proxy", "loopback");
   if (o.staging) {
-    // Every request needs a valid Cloudflare Access JWT (only the local health check is exempt).
-    app.use(accessGate(o.accessVerifier ?? createAccessVerifier(o.staging.access)));
+    // Every request needs a valid Cloudflare Access JWT (only the local health check is exempt). With
+    // STAGING_REQUIRE_ACCESS=false (access: null) there is no gate at all: res.locals.access stays unset.
+    if (o.staging.access) app.use(accessGate(o.accessVerifier ?? createAccessVerifier(o.staging.access)));
     // Never indexed: a header on every response, and robots.txt disallows everything.
     app.use((_req, res, next) => {
       res.set("X-Robots-Tag", "noindex, nofollow");
