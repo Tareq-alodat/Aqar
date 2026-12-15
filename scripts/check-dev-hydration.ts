@@ -88,12 +88,14 @@ async function checkPinsFollowList(page: Page, problems: string[]): Promise<void
   await page.waitForTimeout(300);
   const box = await page.locator("canvas.maplibregl-canvas").boundingBox();
   if (!box) return void problems.push("map canvas has no size");
+  // Grab the map in its lower part: with no results in view the empty-map card sits over the middle, and a drag that
+  // starts on it does not move the map.
   const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
+  const cy = box.y + box.height * 0.75;
   // Pan.
   await page.mouse.move(cx, cy);
   await page.mouse.down();
-  await page.mouse.move(cx + box.width / 4, cy + box.height / 5, { steps: 12 });
+  await page.mouse.move(cx + box.width / 4, cy - box.height / 5, { steps: 12 });
   await page.mouse.up();
   await page.waitForTimeout(1_500);
   if (!(await page.locator("[data-stale-results]:visible").count())) problems.push("no stale-results prompt after a pan with search-as-I-move off");
