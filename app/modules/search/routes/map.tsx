@@ -409,7 +409,7 @@ export default function MapPage() {
       <div className="flex flex-col gap-2">
         {/* While the pins or the list load: a 2 px line above the map and the list (never loops). */}
         <ProgressLine active={search.loading} />
-        <div className={`grid grid-cols-1 gap-3 md:gap-4 ${expanded ? "" : "md:grid-cols-[minmax(0,1fr)_minmax(20rem,0.95fr)] lg:grid-cols-[minmax(0,1.12fr)_minmax(24rem,0.88fr)]"}`}>
+        <div className={`grid grid-cols-1 gap-3 md:gap-4 ${expanded ? "" : "md:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)] rtl:md:grid-cols-[minmax(20rem,1fr)_minmax(0,2fr)]"}`}>
           {/* Pins drawn and the results total, for the dev hydration check (both are public counts). */}
           <div
             ref={mapAreaRef}
@@ -459,7 +459,7 @@ export default function MapPage() {
 
             {/* Overlays at the top start corner. Where the map is narrow (below xl, not expanded): one tools menu (the
                 jump-to dropdowns and the draw tools), the address path and the draw prompts; the map is padded below
-                them. Wider: the jump-to dropdowns here, the draw pill centred at the top, the path in the list head. */}
+                them. Wider: the jump-to dropdowns here with the draw pill directly below them, the path in the list head. */}
             <div ref={overlayRef} data-map-reserve="top" className="pointer-events-none absolute start-3 end-16 top-3 z-10 flex flex-col items-start gap-2">
               <div className="pointer-events-auto flex max-w-full items-start gap-2">
                 {compactTools && (
@@ -475,25 +475,24 @@ export default function MapPage() {
                 )}
               </div>
               {!compactTools && (
-                <div className="pointer-events-auto flex flex-wrap items-start gap-2">
+                <div data-map-no-fade className="pointer-events-auto flex flex-wrap items-start gap-2">
                   <JumpTo areas={data.jumpAreas} selectedPath={selectedArea.path} onArea={onArea} />
                 </div>
               )}
+              {/* Draw area and "search as I move": one pill directly below the jump-to dropdowns (where the tools are
+                  not compact). Neither row fades over a pin (data-map-no-fade): they show the chosen area and the
+                  switch's state, so they stay legible. */}
+              {!compactTools && (
+                <div data-map-no-fade>
+                  <MapToolbar {...toolbarProps} />
+                </div>
+              )}
               {compactTools && (
-                <div className="pointer-events-auto">
+                <div>
                   <MapToolbar show="prompts" {...toolbarProps} />
                 </div>
               )}
             </div>
-
-            {/* Draw area and "search as I move": one pill, centred at the top of the map (where the tools are not compact). */}
-            {!compactTools && (
-              <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center">
-                <div data-map-reserve="top" className="pointer-events-auto">
-                  <MapToolbar {...toolbarProps} />
-                </div>
-              </div>
-            )}
 
             {/* The map's own controls at the end side, below the zoom buttons (shown where there is a mouse):
                 expand / collapse and the layers control. */}
