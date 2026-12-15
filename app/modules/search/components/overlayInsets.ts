@@ -65,13 +65,15 @@ export function fitPadding(insets: Insets, mapPadding: Insets, base = 48): Inset
 /**
  * The boxes to fade when a pin is under them (SPEC §5.1): a marked control, or, for a full-width wrapper that lets
  * clicks through (`pointer-events: none`, e.g. the top row), each of its visible children, so a pin under the
- * wrapper's empty part does not fade the row.
+ * wrapper's empty part does not fade the row. A control marked `data-map-no-fade` (the jump-to dropdowns and the draw /
+ * "search as I move" pill, which show a state) never fades.
  */
 export function fadeTargets(root: HTMLElement): HTMLElement[] {
   const out: HTMLElement[] = [];
   for (const el of root.querySelectorAll<HTMLElement>("[data-map-reserve]")) {
     const parts = getComputedStyle(el).pointerEvents === "none" ? [...el.children].filter((c): c is HTMLElement => c instanceof HTMLElement) : [el];
     for (const part of parts) {
+      if (part.hasAttribute("data-map-no-fade")) continue;
       const r = part.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) out.push(part);
     }

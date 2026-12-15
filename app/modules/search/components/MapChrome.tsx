@@ -185,7 +185,7 @@ export function AreaChip({ area, onRemove, jump = false }: { area: AreaSummary; 
 }
 
 /**
- * Draw / clear / re-center area and the "search as I move" switch in one pill (SPEC §14.10 UI-2, §5.2), centred over the map from md;
+ * Draw / clear / re-center area and the "search as I move" switch in one pill (SPEC §14.10 UI-2, §5.2), below the jump-to dropdowns from xl;
  * below md the same controls sit in the tools menu. The prompts (draw hint, "Search this area") show under it.
  */
 export function MapToolbar({
@@ -216,9 +216,9 @@ export function MapToolbar({
   const prompts = show !== "controls";
 
   return (
-    <div className={`flex flex-col gap-2 ${show === "all" ? "items-center" : "items-start"}`}>
+    <div className="flex flex-col items-start gap-2">
       {prompts && !controls && (hasPolygon || drawing) && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
           <Button size="sm" variant={hasPolygon ? "primary" : "secondary"} onClick={hasPolygon ? onClearPolygon : () => setDrawing(false)} className="shadow-lg">
             {t(hasPolygon ? "map.clearArea" : "map.cancelDraw")}
           </Button>
@@ -231,7 +231,7 @@ export function MapToolbar({
         </div>
       )}
       {controls && (
-        <div data-map-pill className="flex flex-wrap items-center gap-1 rounded-full border border-border bg-card/95 p-1 shadow-md backdrop-blur">
+        <div data-map-pill className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-full border border-border bg-card/95 p-1 shadow-md backdrop-blur">
           {!hasPolygon && (
             <label htmlFor={checkboxId} className="flex min-h-9 cursor-pointer items-center gap-2 ps-3 pe-2 text-sm font-medium">
               {t("map.searchAsMove")}
@@ -280,10 +280,12 @@ export function MapToolbar({
           )}
         </div>
       )}
-      {prompts && drawing && <p className={`${panel} max-w-72 px-3 py-2 text-xs text-muted`}>{t("map.drawHint")}</p>}
+      {/* Only the pill and the buttons take clicks (the caller's wrapper lets them through): clicks go through the
+          hint to the map, so a corner can be placed under it while drawing. */}
+      {prompts && drawing && <p className={`${panel} pointer-events-none max-w-72 px-3 py-2 text-xs text-muted`}>{t("map.drawHint")}</p>}
       {/* "Search as I move" off and the map moved: the pins and list still show the previous area until the user searches. */}
       {prompts && pendingMove && !hasPolygon && (
-        <Button size="sm" onClick={onSearchThisArea} data-stale-results className="max-w-72 shadow-lg">
+        <Button size="sm" onClick={onSearchThisArea} data-stale-results className="pointer-events-auto max-w-72 shadow-lg">
           {t("map.staleResults")}
         </Button>
       )}
