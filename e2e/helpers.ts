@@ -97,11 +97,34 @@ export async function centreMap(page: Page): Promise<void> {
   await page.locator("[data-map-pins]").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
 }
 
-/** Waits until the map has drawn its first pins: its style has loaded, so drawing and dragging act on it. */
-export async function waitForPins(page: Page): Promise<void> {
-  await page.waitForFunction(() => Number(document.querySelector("[data-map-pins]")?.getAttribute("data-map-pins") ?? 0) > 0, undefined, { timeout: 60_000 });
-}
-
 export async function waitForMap(page: Page): Promise<void> {
   await page.waitForSelector("canvas.maplibregl-canvas", { state: "attached", timeout: 60_000 });
+}
+
+/** A pin feature of the map's `aqar-points` source, as the tests read it. */
+export type PinFeature = { at: [number, number]; properties: Record<string, unknown> };
+
+/**
+ * The pins' features once the first search has drawn some (dev builds expose the map as `window.__aqarMap`; the
+ * source exists from the map's load, the pins arrive with the first search). Polled from the test with
+ * `page.evaluate`, which awaits the page's promise: `page.waitForFunction` does not, so an async predicate is
+ * truthy at once and hands back whatever its first call found, often nothing yet.
+ */
+export async function waitForPins(page: Page): Promise<PinFeature[]> {
+  let pins: PinFeature[] = [];
+  await expect
+    .poll(
+      async () => {
+        pins = await page.evaluate(async () => {
+          type Data = { features: Array<{ geometry: { coordinates: [number, number] }; properties: Record<string, unknown> | null }> };
+          const map = (window as Window & { __aqarMap?: { getSource(id: string): { getData(): Promise<Data> } | undefined } }).__aqarMap;
+          const data = await map?.getSource("aqar-points")?.getData();
+          return (data?.features ?? []).map((f) => ({ at: f.geometry.coordinates, properties: f.properties ?? {} }));
+        });
+        return pins.length;
+      },
+      { timeout: 60_000 },
+    )
+    .toBeGreaterThan(0);
+  return pins;
 }
