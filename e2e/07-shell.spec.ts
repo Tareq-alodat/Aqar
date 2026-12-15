@@ -2,20 +2,22 @@ import { expect, test, type Page } from "@playwright/test";
 import { openMenu, waitForMap, waitHydrated } from "./helpers";
 
 /**
- * Journey 7 — the shell (SPEC §14.7, UI-1b): the header and navigation in /ar and /en (dir, logo link, language
- * switch, theme toggle, Add listing), the map page's full-height layout, the bottom nav and the header without
- * duplicates at phone width, the footer off the map and on other pages, and no horizontal overflow at 390 px.
+ * Journey 7 — the shell and the discovery page (SPEC §14.7, §14.12, the warm direction): the white header in /ar and
+ * /en (dir, logo link, country, language globe, theme, "List your property"); the discovery page's hero, map and
+ * results with the footer below; at phone width a 60 px header with the logo and country at the start and the menu
+ * and the bell and menu at the end (Explore homes, the globe, "List your property" and sign in inside it), the map before the list, no photo in the hero,
+ * and no horizontal overflow at 390 px.
  */
 
 const PHONE = { width: 390, height: 844 };
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const verticalOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
 
 for (const lang of ["ar", "en"] as const) {
   const other = lang === "ar" ? "en" : "ar";
   const dir = lang === "ar" ? "rtl" : "ltr";
+  const menuLabel = lang === "ar" ? "القائمة" : "Menu";
 
-  test(`desktop header and nav in /${lang}: dir, logo, language, theme, Add listing; the map fills the viewport without a footer`, async ({ page }) => {
+  test(`desktop header and discovery page in /${lang}: dir, logo, country, globe, theme, List your property; hero, map, results, footer`, async ({ page }) => {
     await page.goto(`/${lang}/jo/map`);
     await waitForMap(page);
     await expect(page.locator("html")).toHaveAttribute("dir", dir);
@@ -23,21 +25,32 @@ for (const lang of ["ar", "en"] as const) {
 
     const header = page.locator("header").first();
     await expect(header).toBeVisible();
-    expect(Math.round((await header.boundingBox())!.height)).toBe(64);
-    await expect(header.locator(`a[href="/${lang}/jo/map"]`)).toBeVisible();
+    expect(Math.round((await header.boundingBox())!.height)).toBe(74);
+    const logo = header.locator(`a[href="/${lang}/jo/map"]`).first();
+    await expect(logo).toBeVisible();
+    await expect(header.locator("[data-header-country]")).toContainText(lang === "ar" ? "الأردن" : "Jordan");
     await expect(header.locator("[data-header-add]")).toBeVisible();
-    await expect(header.locator("[data-header-language]")).toHaveAttribute("href", new RegExp(`^/${other}/jo/map`));
+    // The globe: an icon only, named after the other language, to the same page.
+    const globe = header.locator("[data-header-language]");
+    await expect(globe).toHaveAttribute("href", new RegExp(`^/${other}/jo/map`));
+    await expect(globe).toHaveText("");
     await expect(header.getByRole("button", { name: /dark|light|داكن|فاتح/i })).toBeVisible();
+    // The menu button is for phones only.
+    await expect(header.getByRole("button", { name: menuLabel, exact: true })).toBeHidden();
 
     // The logo sits at the start edge, the controls at the end (RTL mirrors them).
-    const logo = (await header.locator(`a[href="/${lang}/jo/map"]`).boundingBox())!;
+    const l = (await logo.boundingBox())!;
     const add = (await header.locator("[data-header-add]").boundingBox())!;
-    expect(logo.x < add.x).toBe(lang === "en");
+    expect(l.x < add.x).toBe(lang === "en");
 
-    // Full height: no page scroll, no footer, no bottom nav at desktop width.
-    expect(await verticalOverflow(page)).toBeLessThanOrEqual(1);
-    await expect(page.locator("footer")).toHaveCount(0);
-    await expect(page.locator("nav.lg\\:hidden")).toBeHidden();
+    // The hero names the country; the map is on the left of the results in both languages; the footer follows.
+    await expect(page.locator("#discover-title")).toBeVisible();
+    await expect(page.locator("section[aria-labelledby=discover-title]")).toContainText(lang === "ar" ? "الأردن" : "Jordan");
+    const map = (await page.locator("[data-map-pins]").boundingBox())!;
+    const list = (await page.locator("#results-heading").boundingBox())!;
+    expect(map.x).toBeLessThan(list.x);
+    expect(Math.round(map.height)).toBe(496);
+    await expect(page.locator("footer")).toBeVisible();
     expect(await overflow(page)).toBe(0);
   });
 
@@ -49,9 +62,9 @@ for (const lang of ["ar", "en"] as const) {
     await waitHydrated(page);
     // Theme: the toggle flips the class on <html>.
     const before = await page.locator("html").getAttribute("class");
-    await page.locator("header").getByRole("button", { name: /dark|light|داكن|فاتح/i }).click();
+    await page.locator("header").getByRole("button", { name: /dark|light|داكن|فاتح/i }).first().click();
     await expect.poll(() => page.locator("html").getAttribute("class")).not.toBe(before);
-    // Language: the link goes to the same page in the other language, with the other direction.
+    // Language: the globe goes to the same page in the other language, with the other direction.
     await page.locator("header [data-header-language]").click();
     await page.waitForURL(new RegExp(`/${other}/login`));
     await expect(page.locator("html")).toHaveAttribute("dir", other === "ar" ? "rtl" : "ltr");
@@ -60,39 +73,50 @@ for (const lang of ["ar", "en"] as const) {
   test.describe(`phone width, /${lang}`, () => {
     test.use({ viewport: PHONE });
 
-    test("the map page: a 56 px header without duplicates, the bottom nav, full height, no horizontal overflow", async ({ page }) => {
+    test("the discovery page: a 60 px header with the menu, no hero photo, the map before the list, no horizontal overflow", async ({ page }) => {
       await page.goto(`/${lang}/jo/map`);
       await waitForMap(page);
       await expect(page.locator("html")).toHaveAttribute("dir", dir);
       const header = page.locator("header").first();
-      expect(Math.round((await header.boundingBox())!.height)).toBe(56);
-      // The bottom nav has Add and Account, so the header drops its own (no duplicate controls).
+      expect(Math.round((await header.boundingBox())!.height)).toBe(60);
+      // Logo and country together at the start, the menu button at the far end (the bell too, when signed in).
+      await expect(header.locator("[data-header-country]")).toBeVisible();
       await expect(header.locator("[data-header-add]")).toBeHidden();
-      const nav = page.locator("nav.lg\\:hidden");
-      await expect(nav).toBeVisible();
-      const items = nav.locator("a");
-      await expect(items).toHaveCount(3);
-      for (let i = 0; i < 3; i++) expect((await items.nth(i).boundingBox())!.height, `nav item ${i}`).toBeGreaterThanOrEqual(44);
-      // The nav is at the bottom of the screen and the page does not scroll.
-      const navBox = (await nav.boundingBox())!;
-      expect(Math.round(navBox.y + navBox.height)).toBe(PHONE.height);
-      expect(await verticalOverflow(page)).toBeLessThanOrEqual(1);
+      await expect(header.locator("[data-header-language]")).toBeHidden();
+      const menu = header.getByRole("button", { name: menuLabel, exact: true });
+      await expect(menu).toBeVisible();
+      const logo = (await header.locator(`a[href="/${lang}/jo/map"]`).first().boundingBox())!;
+      const m = (await menu.boundingBox())!;
+      expect(logo.x < m.x).toBe(lang === "en");
+      // The menu button is a 44 px touch target.
+      expect(m.height).toBeGreaterThanOrEqual(43.5);
+
+      // No photo; the heading and filters stay on the page background; the map comes first.
+      await expect(page.locator("section[aria-labelledby=discover-title] img")).toBeHidden();
+      await expect(page.locator("#discover-title")).toBeVisible();
+      const map = (await page.locator("[data-map-pins]").boundingBox())!;
+      const list = (await page.locator("#results-heading").boundingBox())!;
+      expect(map.y + map.height).toBeLessThanOrEqual(list.y);
       expect(await overflow(page)).toBe(0);
-      // Header touch targets are at least 44 px (the logo, the menu; the bell when signed in).
-      const controls = await header.locator("a:visible, button:visible").all();
-      expect(controls.length).toBeGreaterThanOrEqual(2);
-      for (const el of controls) expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+
+      // The menu: Explore homes, the globe, "List your property" and sign in; Escape closes it.
+      const panel = await openMenu(page);
+      await expect(panel.locator("[data-menu-explore]")).toBeVisible();
+      await expect(panel.locator("[data-menu-language]")).toHaveAttribute("href", new RegExp(`^/${other}/jo/map`));
+      await expect(panel.locator("[data-menu-add]")).toBeVisible();
+      await expect(panel.locator("[data-menu-login]")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
     });
 
-    test("other pages: no horizontal overflow; Add listing is a menu row (no amber button in the header); the footer shows", async ({ page }) => {
+    test("other pages: no horizontal overflow, the menu holds List your property, the footer shows", async ({ page }) => {
       for (const p of [`/${lang}/login`, `/${lang}/register`, `/${lang}/terms/commission`]) {
         await page.goto(p);
         expect(await overflow(page), p).toBe(0);
-        // The phone header has no Add button; the bottom nav is on the map page only, so the menu has the link.
-        await expect(page.locator("header [data-header-add]"), p).toBeHidden();
-        await openMenu(page);
-        await expect(page.locator("header [data-menu-add]"), p).toBeVisible();
         await expect(page.locator("footer"), p).toBeVisible();
+        const panel = await openMenu(page);
+        await expect(panel.locator("[data-menu-add]"), p).toBeVisible();
+        await page.keyboard.press("Escape");
       }
     });
   });

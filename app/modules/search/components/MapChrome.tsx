@@ -1,4 +1,4 @@
-import { ArrowLeft, Expand, House, Info, KeyRound, Layers, LocateFixed, PenLine, Repeat, X } from "lucide-react";
+import { ArrowLeft, Expand, House, Info, KeyRound, LocateFixed, Maximize2, Minimize2, PenLine, PencilRuler, Repeat, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button, buttonClasses, IconButton, joinList, selectClasses, TextButton, useLocale, useT } from "~/kernel";
@@ -102,7 +102,7 @@ export function MapToolsMenu({ children }: { children: ReactNode }) {
   return (
     <div ref={ref} className="relative">
       <IconButton aria-expanded={open} aria-controls={menuId} label={t("map.tools")} onClick={() => setOpen((o) => !o)} className={`border border-border bg-surface/95 shadow-lg backdrop-blur ${open ? "text-primary-text" : ""}`}>
-        <Layers aria-hidden="true" className="size-5" />
+        <PencilRuler aria-hidden="true" className="size-5" />
       </IconButton>
       {open && (
         <div id={menuId} className="absolute start-0 top-11 z-20 flex w-max max-w-[calc(100vw-1.5rem)] flex-col gap-2">
@@ -342,6 +342,25 @@ export function Notice() {
     <div role="status" aria-live="polite" className="pointer-events-none flex justify-center">
       {text && <p className={`${panel} pointer-events-auto max-w-sm px-4 py-2 text-center text-sm`}>{text}</p>}
     </div>
+  );
+}
+
+/**
+ * Expand / collapse the map (the warm redesign, from md): expanded, the map takes the full width and grows taller and
+ * the list follows below it. A browser preference (`listCollapsed` in the map UI store).
+ */
+export function ExpandMapToggle({ expanded, onExpanded }: { expanded: boolean; onExpanded(expanded: boolean): void }) {
+  const t = useT();
+  return (
+    <IconButton
+      label={t(expanded ? "mapTools.collapse" : "mapTools.expand")}
+      aria-pressed={expanded}
+      onClick={() => onExpanded(!expanded)}
+      className="border border-border bg-card shadow-md max-md:hidden"
+      data-expand-map
+    >
+      {expanded ? <Minimize2 aria-hidden="true" className="size-5" strokeWidth={1.75} /> : <Maximize2 aria-hidden="true" className="size-5" strokeWidth={1.75} />}
+    </IconButton>
   );
 }
 

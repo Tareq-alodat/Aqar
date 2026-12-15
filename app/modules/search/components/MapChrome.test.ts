@@ -11,7 +11,7 @@ vi.mock("~/kernel", async (orig) => {
   const kernel = await orig<typeof Kernel>();
   return { ...kernel, useLocale: () => "en" as const, useT: () => kernel.getT("en") };
 });
-const { ClosedPricesPanel, ExpandMapButton, LayersControl, ListTabs, SaveSearchButton } = await import("./MarketItems");
+const { ClosedPricesPanel, LayersControl, ListTabs, SaveSearchButton } = await import("./MarketItems");
 const render = (el: ReactElement) => renderToStaticMarkup(createElement(MemoryRouter, null, el));
 
 describe("map breadcrumb", () => {
@@ -91,14 +91,13 @@ describe("market items (SPEC §5.7)", () => {
   });
 
   it("the layers control is hidden while it would hold only the outlines", () => {
-    expect(render(createElement(LayersControl, { outlines: true, onOutlines: () => {} }))).toBe("");
+    expect(render(createElement(LayersControl, { outlines: true, onOutlines: () => {}, layers: ["outlines"] }))).toBe("");
     const two = render(createElement(LayersControl, { outlines: true, onOutlines: () => {}, layers: ["outlines", "heat"] }));
     expect(two).toContain("Map layers");
   });
 
-  it("the expand-map button is desktop only and named", () => {
-    const out = render(createElement(ExpandMapButton, { onExpand: () => {} }));
-    expect(out).toMatch(/<span class="hidden[^"]*lg:contents"><button/);
-    expect(out).toContain('aria-label="Hide the list (full-width map)"');
+  it("the layers control holds the outlines and the prices on the pins", () => {
+    const out = render(createElement(LayersControl, { outlines: true, onOutlines: () => {}, prices: false, onPrices: () => {} }));
+    expect(out).toContain("Map layers");
   });
 });

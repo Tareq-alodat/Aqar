@@ -30,14 +30,16 @@ test("map search: pins and list agree; breadcrumb follows the centre", async ({ 
   await expect(crumb).toContainText("Jordan");
   for (const n of names) await expect(crumb).toContainText(n);
 
-  // A filter: listing type "For sale".
-  await page.locator("button:visible", { hasText: /^For sale$/ }).first().click();
+  // A filter: the transaction "Buy" (listing type sale) in the discovery bar.
+  await page.getByRole("group", { name: "Transaction" }).getByRole("button", { name: "Buy" }).click();
   await page.waitForURL(/type=sale/);
   const sale = await expectPinsMatchList(page, "after the sale filter");
   expect(sale).toBeLessThanOrEqual(all);
 
   // Search as I move off: pan, then zoom out — the previous results stay, with the prompt.
   await page.locator('input[name="searchAsMove"]:visible').first().uncheck();
+  // The map sits below the hero: centre it in the viewport so the drag stays on it.
+  await page.locator("[data-map-pins]").evaluate((el) => el.scrollIntoView({ block: "center" }));
   const box = (await page.locator("canvas.maplibregl-canvas").boundingBox())!;
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -126,6 +128,8 @@ test("near me: outside the active countries, and near and an area exclude each o
 test("building card: the size of a normal card, collapsed, opens only on its toggle", async ({ page }) => {
   await page.goto("/ar/jo/map");
   await waitForMap(page);
+  // The map settles its first view and the list reloads once: wait for that before opening a card.
+  await expectPinsMatchList(page, "on load");
   const building = page.locator("article[data-group-id]:visible").first();
   const single = page.locator("article[data-listing-id]:visible").first();
   await building.scrollIntoViewIfNeeded();

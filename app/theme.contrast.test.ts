@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * WCAG AA guard for the theme tokens in app.css (SPEC §14, Direction B): every text/background pair the UI
+ * WCAG AA guard for the theme tokens in app.css (SPEC §14, the warm direction): every text/background pair the UI
  * uses reaches 4.5:1, and input borders and focus rings 3:1 against the surfaces they sit on. Fails when a
  * palette change breaks contrast.
  */
@@ -57,7 +57,7 @@ const ON: Array<[string, string]> = [
 ];
 const TINTS = ["primary-tint", "secondary-tint", "accent-tint", "success-tint"];
 /** Non-text UI (WCAG 1.4.11): input borders and focus rings on the surfaces forms sit on. */
-const NON_TEXT = ["input-border", "ring"];
+const NON_TEXT = ["input-border", "ring", "clay"];
 /** UI-1a primitives: tinted badges (text on its tint) and status dots (non-text, 3:1 on the surfaces they sit on). */
 const BADGE_TEXT: Array<[string, string]> = [
   ["primary-tint", "primary-text"],
@@ -72,11 +72,11 @@ describe.each(["light", "dark"] as const)("%s theme tokens", (theme) => {
   const t = tokens(theme);
 
   it("has every colour token the components use", () => {
-    const names = [...BACKGROUNDS, ...TEXT, ...ON.flat(), ...TINTS, ...NON_TEXT, "border", "ink", "pin-outline", "map-land", "map-road", "map-casing", "map-label", "map-water", "map-green", "sk1", "sk2"];
+    const names = [...BACKGROUNDS, ...TEXT, ...ON.flat(), ...TINTS, ...NON_TEXT, "border", "ink", "pin-outline", "map-land", "map-road", "map-casing", "map-label", "map-water", "map-green", "sk1", "sk2", "surface-sunken", "clay"];
     for (const name of names) expect(t[name], name).toMatch(/^#[0-9a-fA-F]{6}$/);
   });
 
-  it("primary-text equals primary (Direction B: the brand colour passes AA as text)", () => {
+  it("primary-text equals primary (the brand blue passes AA as text)", () => {
     expect(t["primary-text"]).toBe(t["primary"]);
   });
 

@@ -74,6 +74,8 @@ export interface MapViewProps {
   onTileError?(): void;
   /** The layers control's "Area outlines and names" (SPEC §5.7); on unless turned off. */
   outlines?: boolean;
+  /** The layers control's "Prices in the pins": off, every listing is drawn as a dot (no price pins). */
+  showPrices?: boolean;
 }
 
 const SRC_POINTS = `${OWN}points`;
@@ -594,7 +596,7 @@ export default function MapView(props: MapViewProps) {
     if (!map?.getSource(SRC_POINTS)) return;
     labelled.current = labelledKeys(map, props);
     syncData(map, props, labelled.current);
-  }, [props.points, props.polygon, props.activeId, props.activeGroupId, props.seenIds]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [props.points, props.polygon, props.activeId, props.activeGroupId, props.seenIds, props.showPrices]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Selected-area outline (`area=`).
   useEffect(() => {
@@ -704,7 +706,7 @@ function setOutlineVisibility(map: MapLibreMap, on: boolean) {
 /** The features that get a price pin in the map's current view (pinLabels.ts). */
 function labelledKeys(map: MapLibreMap, p: MapViewProps): string[] {
   const v = viewOf(map);
-  if (v.zoom < LABEL_ZOOM) return [];
+  if (p.showPrices === false || v.zoom < LABEL_ZOOM) return [];
   return [...pickLabelled(p.points.features, { zoom: v.zoom, center: [v.lng, v.lat], bbox: v.bbox }, LABEL_MAX, drawnAlone(map, v.zoom))];
 }
 

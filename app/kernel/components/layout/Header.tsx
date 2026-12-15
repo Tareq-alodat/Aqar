@@ -1,7 +1,8 @@
-import { LayoutDashboard, Plus } from "lucide-react";
-import { Link, useLocation, useParams } from "react-router";
+import { Globe, LayoutDashboard, MapPin, Plus } from "lucide-react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { buttonClasses, iconButtonClasses } from "~/kernel/components/ui/classes";
 import { ThemeToggle } from "~/kernel/components/ui/ThemeToggle";
+import { useActiveCountries } from "~/kernel/hooks/useActiveCountries";
 import { useAuth } from "~/kernel/hooks/useAuth";
 import { useOnMap } from "~/kernel/hooks/useOnMap";
 import { useLocale, useT } from "~/kernel/i18n/useT";
@@ -10,96 +11,136 @@ import { DEFAULT_COUNTRY } from "~/kernel/shared/countries";
 import { canonicalSearch, switchLocalePath } from "~/kernel/shared/locales";
 import { countrySlugSchema } from "~/kernel/shared/schemas/routeParams";
 import { HeaderLockup } from "./Brand";
+import { HEADER_GLOBE_CONTROL, HEADER_TEXT_CONTROL, headerNavLink } from "./headerStyles";
 import { HeaderMenu } from "./HeaderMenu";
-import { HEADER_TEXT_CONTROL } from "./headerStyles";
 import { NotificationsLink, UserMenu } from "./UserMenu";
 
 /**
- * Site header (SPEC §14.7, UI-1b, UI-1d): navy bar (`header` token), 56 px on mobile and 64 px from `md`, gutters 16 / 24.
- * - **Below `md` (phones):** only the Aqarest lockup (always the full wordmark) at the start, and at the end the
- *   notifications bell (signed in) and one menu button; the language and theme switches, back office, account and log
- *   in / out are in the menu (`HeaderMenu`). No amber Add button: the bottom nav has Add on the map page and the menu
- *   has it elsewhere.
- * - **From `md`:** the country as a translucent chip, the amber "Add listing" button (the only amber control, §14.3),
- *   the back-office link, the language and theme switches and the user menu.
+ * Site header (SPEC §14.7, the warm direction): a white bar, 60 px on mobile and 74 px from `md`, gutters 16 / 24.
+ * Desktop: the lockup, the selected country, the main navigation, then sign in, the theme, the globe language switch
+ * and "List your property" (the one primary button). Below `md`: the lockup and the country together at the start,
+ * the notifications bell (signed in) and the menu button (`HeaderMenu`) at the far end; everything else, the globe
+ * language switch included, is in the menu.
  */
 export function Header() {
   const t = useT();
   const locale = useLocale();
-  const location = useLocation();
-  const params = useParams();
-  const country = countrySlugSchema.safeParse(params.country);
-  const otherLocale = locale === "ar" ? "en" : "ar";
   const user = useAuth();
+  const onMap = useOnMap();
   // Visitors are sent to log in first (the page requires a session); back-office roles do not list properties.
   const canAdd = !user || (LISTER_ROLES as readonly string[]).includes(user.role);
-  // The map page has the bottom nav (Add, Account) below lg: no duplicate buttons in the header there.
-  const onMap = useOnMap();
-  const hideOnPhoneMap = onMap ? "max-lg:hidden" : "";
+  const mapHref = `/${locale}/${DEFAULT_COUNTRY}/map`;
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 bg-header px-4 text-on-header shadow-sm md:h-16 md:px-6">
-      <div className="flex min-w-0 items-center gap-3">
-        {/* The lockup's images are decorative; the link is named once. */}
-        <Link
-          to={`/${locale}/${DEFAULT_COUNTRY}/map`}
-          title={t("header.home")}
-          aria-label={t("header.logoAlt")}
-          className="flex min-h-11 shrink-0 items-center rounded-aq-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-header"
-        >
-          <HeaderLockup />
+    <header className="sticky top-0 z-40 flex h-15 items-center gap-3 border-b border-border bg-header px-4 text-on-header md:h-18.5 md:gap-5 md:px-6">
+      {/* The lockup's images are decorative; the link is named once. */}
+      <Link
+        to={mapHref}
+        title={t("header.home")}
+        aria-label={t("header.logoAlt")}
+        className="flex min-h-11 shrink-0 items-center rounded-aq-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <HeaderLockup />
+      </Link>
+      <CountryControl />
+
+      <nav aria-label={t("nav.label")} className="hidden min-w-0 flex-1 items-center gap-2 md:flex">
+        <Link to={mapHref} className={headerNavLink(onMap)} aria-current={onMap ? "page" : undefined}>
+          {t("header.explore")}
         </Link>
-        {country.success && (
-          <span
-            className="hidden rounded-full bg-on-header/15 px-3 py-1 text-xs font-medium text-on-header md:inline"
-            title={t("header.country", { country: t(`countries.${country.data}`) })}
-          >
-            {t(`countries.${country.data}`)}
-          </span>
+        {user && isStaffRole(user.role) && (
+          <Link to={`/${locale}/backoffice`} className={`${HEADER_TEXT_CONTROL} text-muted`}>
+            <LayoutDashboard aria-hidden="true" className="size-4" strokeWidth={1.75} />
+            <span className="max-lg:sr-only">{t("backoffice.link")}</span>
+          </Link>
         )}
-      </div>
+      </nav>
 
-      {/* Phone: the bell (signed in) and one menu. */}
-      <div className="flex shrink-0 items-center gap-1 md:hidden">
-        {user && <NotificationsLink className={iconButtonClasses({ tone: "onHeader", className: "relative" })} />}
-        <HeaderMenu onMap={onMap} />
-      </div>
-
-      <nav className="hidden shrink-0 items-center gap-2 md:flex">
+      <div className="hidden shrink-0 items-center gap-1 md:flex lg:gap-2">
+        <UserMenu />
+        <ThemeToggle />
+        <LanguageSwitch />
         {canAdd && (
           <Link
             to={`/${locale}/listings/new`}
             aria-label={t("headerAdd.add")}
             data-header-add
-            className={buttonClasses({
-              variant: "accent",
-              size: "sm",
-              className: `${hideOnPhoneMap} gap-1.5 px-5 font-bold shadow-sm focus-visible:ring-on-header focus-visible:ring-offset-header`,
-            })}
+            className={buttonClasses({ size: "sm", className: "gap-1.5 px-3 lg:px-4" })}
           >
-            <Plus aria-hidden="true" className="size-4" strokeWidth={2.5} />
-            <span>{t("headerAdd.add")}</span>
+            <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
+            <span className="max-lg:sr-only">{t("headerAdd.add")}</span>
           </Link>
         )}
-        {user && isStaffRole(user.role) && (
-          <Link to={`/${locale}/backoffice`} aria-label={t("backoffice.link")} title={t("backoffice.link")} className={HEADER_TEXT_CONTROL}>
-            <LayoutDashboard aria-hidden="true" className="size-4" strokeWidth={1.75} />
-            <span>{t("backoffice.link")}</span>
-          </Link>
-        )}
-        <Link
-          to={switchLocalePath(location.pathname, otherLocale) + canonicalSearch(location.search)}
-          lang={otherLocale}
-          hrefLang={otherLocale}
-          aria-label={t("header.switchLanguageLabel")}
-          data-header-language
-          className={`${HEADER_TEXT_CONTROL} ${otherLocale === "ar" ? "font-arabic" : "font-latin"}`}
-        >
-          {t("header.switchLanguage")}
-        </Link>
-        <ThemeToggle />
-        <UserMenu hideLoginLink={onMap} />
-      </nav>
+      </div>
+
+      {/* Phone: the bell (signed in) and the one menu at the far end; the globe is inside the menu. */}
+      <div className="ms-auto flex shrink-0 items-center gap-1 md:hidden">
+        {user && <NotificationsLink className={iconButtonClasses({ tone: "onHeader", className: "relative" })} />}
+        <HeaderMenu />
+      </div>
     </header>
+  );
+}
+
+/** The globe language switch (from `md`): the icon only; its accessible name and tooltip name the other language. The phone menu has its own row. */
+export function LanguageSwitch() {
+  const t = useT();
+  const locale = useLocale();
+  const location = useLocation();
+  const otherLocale = locale === "ar" ? "en" : "ar";
+  return (
+    <Link
+      to={switchLocalePath(location.pathname, otherLocale) + canonicalSearch(location.search)}
+      hrefLang={otherLocale}
+      aria-label={t("header.switchLanguageLabel")}
+      title={t("header.switchLanguageLabel")}
+      data-header-language
+      className={HEADER_GLOBE_CONTROL}
+    >
+      <Globe aria-hidden="true" className="size-5" strokeWidth={1.75} />
+    </Link>
+  );
+}
+
+/**
+ * The selected country (SPEC §2.1): a switch between the live markets on the pages that load them (the map), else the
+ * current country as a label. Switching opens that country's map.
+ */
+function CountryControl() {
+  const t = useT();
+  const locale = useLocale();
+  const params = useParams();
+  const navigate = useNavigate();
+  const countries = useActiveCountries();
+  const country = countrySlugSchema.safeParse(params.country);
+  if (!country.success) return null;
+  const name = (c: { nameAr: string; nameEn: string }) => (locale === "ar" ? c.nameAr : c.nameEn);
+  const shell = "inline-flex h-9 min-w-0 shrink items-center gap-1.5 rounded-aq-sm border border-border bg-card px-2.5 text-sm text-primary-text";
+
+  if (countries.length < 2) {
+    return (
+      <span className={shell} title={t("header.country", { country: t(`countries.${country.data}`) })} data-header-country>
+        <MapPin aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+        <span className="truncate font-medium text-foreground">{t(`countries.${country.data}`)}</span>
+      </span>
+    );
+  }
+  return (
+    <label className={`${shell} focus-within:ring-2 focus-within:ring-ring`} data-header-country>
+      <MapPin aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+      <span className="sr-only">{t("header.countrySelect")}</span>
+      <select
+        name="country"
+        value={country.data}
+        onChange={(e) => void navigate(`/${locale}/${e.target.value}/map`)}
+        className="min-w-0 max-w-32 cursor-pointer truncate bg-transparent font-medium text-foreground outline-none"
+      >
+        {countries.map((c) => (
+          <option key={c.slug} value={c.slug}>
+            {name(c)}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

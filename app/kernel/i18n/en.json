@@ -17,7 +17,14 @@
     "switchLanguageLabel": "التبديل إلى العربية",
     "switchToLight": "Switch to light theme",
     "switchToDark": "Switch to dark theme",
-    "logoAlt": "Aqarest – شركة الذكاء العقاري"
+    "logoAlt": "Aqarest – شركة الذكاء العقاري",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "countrySelect": "Search country",
+    "explore": "Explore homes",
+    "exploreHint": "Search the map and browse homes",
+    "darkMode": "Dark mode",
+    "lightMode": "Light mode"
   },
   "map": {
     "title": "Map search",
@@ -88,12 +95,11 @@
       "cluster": "Cluster — tap to zoom in"
     },
     "howWeOrder": "How we order",
-    "hideList": "Hide the list (full-width map)",
-    "showList": "Show list",
     "saveSearch": "Save this search",
     "layers": {
       "title": "Map layers",
-      "outlines": "Area outlines and names"
+      "outlines": "Area outlines and names",
+      "prices": "Prices on the pins"
     }
   },
   "list": {
@@ -105,7 +111,8 @@
       "price_desc": "Price: high to low",
       "views": "Most viewed",
       "ppsqm_asc": "Price per m²: low to high",
-      "relevance": "Best match"
+      "relevance": "Best match",
+      "beds_desc": "Bedrooms"
     },
     "previous": "Previous",
     "next": "Next",
@@ -244,10 +251,7 @@
     "priceReduced": "Price reduced {pct} · {date}"
   },
   "nav": {
-    "label": "Main",
-    "map": "Map",
-    "account": "Account",
-    "add": "Add"
+    "label": "Main"
   },
   "auth": {
     "loginLink": "Log in",
@@ -824,7 +828,7 @@
     }
   },
   "headerAdd": {
-    "add": "Add listing",
+    "add": "List your property",
     "addShort": "Add"
   },
   "brand": {
@@ -879,7 +883,11 @@
     "title": "Back office",
     "link": "Back office",
     "navLabel": "Back office",
-    "density": { "label": "Row density", "default": "Standard rows", "compact": "Compact rows" },
+    "density": {
+      "label": "Row density",
+      "default": "Standard rows",
+      "compact": "Compact rows"
+    },
     "nav": {
       "analytics": "Counts",
       "audit": "Audit log",
@@ -1235,7 +1243,11 @@
       "verified": "Verified",
       "history": "History",
       "historyEmpty": "No history yet.",
-      "historyColumns": { "when": "When", "by": "By", "change": "Change" },
+      "historyColumns": {
+        "when": "When",
+        "by": "By",
+        "change": "Change"
+      },
       "system": "Automatic",
       "people": "People",
       "submitter": "Submitted by",
@@ -1911,7 +1923,13 @@
   "officialStats": {
     "heading": "Official market statistics",
     "intro": "Official aggregate figures (tier T3) used later as priors for trends, liquidity and supply. Staff only: nothing here is shown to the public, and a figure is never a price of a property. A row counts only after you approve it.",
-    "statuses": { "pending": "Pending", "active": "Active", "superseded": "Superseded", "rejected": "Rejected", "retired": "Retired" },
+    "statuses": {
+      "pending": "Pending",
+      "active": "Active",
+      "superseded": "Superseded",
+      "rejected": "Rejected",
+      "retired": "Retired"
+    },
     "tabsLabel": "Status",
     "empty": "No rows with this status.",
     "metric": "Metric",
@@ -1921,7 +1939,14 @@
     "value": "Value",
     "source": "Source",
     "kind": "Source kind",
-    "kinds": { "official_pdf": "Official report (PDF)", "official_api": "Official API", "official_site": "Official site", "secondary_press": "Press report of an official figure", "aggregator": "Data aggregator", "manual": "Entered by hand" },
+    "kinds": {
+      "official_pdf": "Official report (PDF)",
+      "official_api": "Official API",
+      "official_site": "Official site",
+      "secondary_press": "Press report of an official figure",
+      "aggregator": "Data aggregator",
+      "manual": "Entered by hand"
+    },
     "derived": "Derived: {note}",
     "approve": "Approve",
     "reject": "Reject",
@@ -2046,6 +2071,41 @@
     "otherUnits": "Other units listed in this building",
     "showAllOnMap": "Show all on the map ({count})"
   },
+  "discover": {
+    "eyebrow": "Discover homes in {country}",
+    "title": "Your next place starts here",
+    "lead": "Explore neighbourhoods in {country} and start where you feel at home.",
+    "filters": "Search filters",
+    "transaction": "Transaction",
+    "all": "All",
+    "buy": "Buy",
+    "rent": "Rent",
+    "exchange": "Exchange",
+    "budget": "Budget ({currency})",
+    "rentBudget": "Rent ({currency})",
+    "anyAmount": "Any",
+    "under": "Under {amount}",
+    "between": "{from}–{to}",
+    "over": "Over {amount}",
+    "custom": "Custom range",
+    "property": "Property",
+    "anyProperty": "Any",
+    "beds": "Beds",
+    "anyBeds": "Any",
+    "bedsMin": "{count} or more",
+    "more": "More filters",
+    "moreCount": "More filters ({count})",
+    "moreTitle": "Refine your search",
+    "active": "Active filters",
+    "resetAll": "Reset all",
+    "resultsIn": "Homes in {place}",
+    "sortedBy": "Sorted by: {sort}",
+    "close": "Close"
+  },
+  "mapTools": {
+    "expand": "Expand map",
+    "collapse": "Collapse map"
+  },
   "howWeOrder": {
     "title": "How we order results",
     "lead": "The list and the map show listings in the order you choose. Nothing else changes it.",
@@ -2148,7 +2208,10 @@
       "reporter": "Reported by",
       "reported": "Reported",
       "action": "Action",
-      "outcome": { "handled": "Handled", "dismissed": "Dismissed" }
+      "outcome": {
+        "handled": "Handled",
+        "dismissed": "Dismissed"
+      }
     }
   },
   "listingAssistant": {

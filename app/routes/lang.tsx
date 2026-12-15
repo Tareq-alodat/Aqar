@@ -1,5 +1,5 @@
 import { Outlet, data, redirect } from "react-router";
-import { Footer, useOnMap } from "~/kernel";
+import { Footer } from "~/kernel";
 import { Header } from "~/kernel";
 import { langParamsSchema } from "~/kernel/shared";
 import { changePasswordPath } from "~/kernel/index.server";
@@ -18,15 +18,14 @@ export function loader({ params, request, context }: Route.LoaderArgs) {
 }
 
 export default function LangLayout() {
-  // The map page fills the viewport below the header; every other page gets the footer.
-  const onMap = useOnMap();
+  // Every page, the map page included (a scrolling discovery page since the warm redesign), has the footer.
   return (
     <div className="flex min-h-[calc(100dvh-var(--aqar-banner-h,0rem))] flex-col">
       <Header />
       <main className="flex flex-1 flex-col">
         <Outlet />
       </main>
-      {!onMap && <Footer />}
+      <Footer />
     </div>
   );
 }

@@ -434,7 +434,7 @@ Up to 20 per listing; **at least 1 photo is required to submit, except for land*
 - **URL holds state:** `/ar/jo/map?lat=31.95&lng=35.91&z=12&type=sale&cat=apartment&minPrice=50000&maxPrice=150000&beds=2,3&poly=<encoded>`. Any view is shareable and restorable on refresh.
 - **Country switcher** in header flies the map to the country's default center and resets currency.
 - **Jump to location = area filter, and the search-box jump:** choosing a governorate/city in the jump dropdowns or the "only in" area select of the filters sets the **area filter** (`area=<admin_area id>` in the URL) **and** fits the map to the area's bounds. While an area is set, the list, the count and the pins include only listings whose `admin_area` is that area or a descendant — listings outside it are hidden even inside the viewport; with "search as I move" on, results = area ∩ viewport. The area shows as a removable chip next to the search bar ("الزرقاء ×"); removing it clears `area=` and returns to viewport results. The URL is the single source of truth: the dropdowns, the filters' area select and the chip all reflect `area=` ("All governorates" clears it, "All cities" keeps only the governorate). The selected area's outline stays highlighted (primary, 2 px, 8 % fill). A link with `area=` and no map position opens fitted to the area. Clicking an area outline on the map stays zoom-only (no filter), so drill-down browsing still works. No external geocoding API in phase 1.
-  - **The search-box jump (§5.6) is not a filter choice.** An area chosen from the search box sets `area=` **and `aj=1`**, fits the map to it, clears the box, and shows the chip as «في عمّان ×» / "In Amman ×" next to the breadcrumb. While the map stays in the area it limits the results like the filter. **It is dropped when the view leaves it:** the view's centre is outside the area's bounds, or it is zoomed out more than two levels below the zoom that fits the area (a small pan or zoom inside keeps it). Then `area=` and `aj` are removed and the list, count and pins follow the map (a keyword in the box stays and then searches the view). It is armed only once the map has landed in the area, so the flight to it never drops it. With **"search as I move" off** the area stays when the map moves, with the "Search this area" prompt, and gives way to the view when the user clicks it. Removing the chip, or choosing an area in the dropdowns or the filters ("only in"), makes it a normal filter choice again (no `aj`).
+  - **The search-box jump (§5.6) is not a filter choice.** An area chosen from the search box sets `area=` **and `aj=1`**, fits the map to it, clears the box, and shows the chip as «في عمّان ×» / "In Amman ×" next to the breadcrumb. While the map stays in the area it limits the results like the filter. **It is dropped when the view leaves it:** the view's centre is outside the area's bounds, or it is zoomed out more than two levels below the zoom that fits the area, or below the zoom it landed at when that is lower (a short map fits the area lower; a small pan or zoom inside keeps it). Then `area=` and `aj` are removed and the list, count and pins follow the map (a keyword in the box stays and then searches the view). It is armed only once the map has landed in the area (the first view centred inside it), so the flight to it never drops it. With **"search as I move" off** the area stays when the map moves, with the "Search this area" prompt, and gives way to the view when the user clicks it. Removing the chip, or choosing an area in the dropdowns or the filters ("only in"), makes it a normal filter choice again (no `aj`).
 - **Drill-down:** area outlines and labels appear by level as the user zooms in (each level's `map_min_zoom`, §2.3) — cities first, then neighbourhoods. The full address path of the area in view (country › governorate › city › area) is shown and updates while drilling down: it is the path of the deepest area containing the map centre among the levels visible at the current zoom; each part zooms back out to that area. Clicking an area zooms to it. **Breadcrumb loading:** the newest map move wins (older requests are aborted, and a late reply is ignored); a 429 from `/areas/at` retries after `Retry-After`; during that wait and on any other error only the country is shown, never a stale area.
 - **Basemap & credit:** OpenFreeMap `positron` (light, default theme) and `dark` — both muted so the pins stand out, with water and green areas softly tinted (§14); switching theme swaps the basemap. "© OpenStreetMap contributors" (linked to the OSM copyright page) is always visible next to OpenFreeMap's own credit, never collapsed.
 - **Pins:** price label in short form (`85K`, `1.2M`, `450/mo`) on a callout with a pointer tail, in the listing-type colours and shapes of §14.3 (`type-sale`, `type-rent`, `type-exchange`; labels in the matching `on-*` token) with a 2px outline (`ink` on amber) and a soft shadow; every listing gets the same pin, and only the hovered/selected pin grows slightly and is drawn on top.
@@ -724,7 +724,8 @@ Offers moved into phase 1 (§21). Larger later-phase items are in §27 (and fina
 
 ## 14. UI / design
 
-**Source of truth:** the approved redesign in `docs/design/2026-12-redesign/` (approved 2026-12-06): palette **Direction B "Petrol & Mist"**, the **Aqarest** logo, and every screen design (`screens/*.html`; the design-system text and the logo rules are in its `README.md`). UI-0 applied the tokens, the logo and the name. The layouts come with UI-1 to UI-4 (§14.10), after M-arch.
+**Source of truth:** the approved redesign in `docs/design/2026-12-redesign/` (approved 2026-12-06): the **Aqarest** logo, and every screen design (`screens/*.html`; the design-system text and the logo rules are in its `README.md`). UI-0 applied the tokens, the logo and the name. The layouts come with UI-1 to UI-4 (§14.10), after M-arch.
+**Palette and discovery page (2026-12-15):** the **warm direction** replaces Direction B "Petrol & Mist" site-wide: a milky white canvas, deep Aqarest blue, a restrained clay accent, a white header and the discovery map page (hero, quick filters, map and results together, §14.12). The token names and roles are unchanged; their values are in §14.2.
 
 ### 14.1 Name and brand
 - **The platform is "Aqarest".** It is written in Latin letters in both the Arabic and the English UI and is never transliterated (no عقارست). Always "Aqarest": never "AQAREST", "AqarEst" or the old "AQAR" / "عقار" as the name.
@@ -743,33 +744,36 @@ Offers moved into phase 1 (§21). Larger later-phase items are in §27 (and fina
 
   | Token | Light | Dark | Use |
   |---|---|---|---|
-  | `background` | `#F4F6F7` | `#0E1418` | page |
-  | `surface` | `#FAFBFB` | `#141C21` | panels, bars |
-  | `card` | `#FFFFFF` | `#1A242B` | cards, inputs on surfaces |
-  | `border` | `#DAE1E5` | `#2A3842` | decorative dividers and card edges only |
-  | `foreground` | `#15202B` | `#EAF0F2` | text, **prices** |
-  | `muted` | `#4E5A65` | `#9BA8B2` | secondary text |
-  | `primary` / `primary-hover` | `#0B6A7A` / `#08525F` | `#4CC2D1` / `#6AD0DC` | primary actions, sale |
-  | `on-primary` | `#FFFFFF` | `#06242A` | text on primary, success, error |
+  | `background` | `#F7F6F2` | `#171C1F` | page |
+  | `surface` | `#FFFFFF` | `#22292C` | panels, bars |
+  | `card` | `#FFFFFF` | `#293235` | cards, inputs on surfaces |
+  | `border` | `#E2DED6` | `#3A4548` | decorative dividers and card edges only |
+  | `foreground` | `#202326` | `#F3F1EC` | text, **prices** |
+  | `muted` | `#62676A` | `#B6BEBD` | secondary text |
+  | `primary` / `primary-hover` | `#174F70` / `#103C57` | `#6FA7BF` / `#8BBBD0` | primary actions, sale |
+  | `on-primary` | `#FFFFFF` | `#171C1F` | text on primary, success, error |
   | `primary-text` | = `primary` | = `primary` | brand colour as text and links |
   | `secondary` / `secondary-hover` | `#3556C7` / `#2644A3` | `#8FA6F2` / `#AABBF6` | rent |
   | `on-secondary` | `#FFFFFF` | `#0B1233` | text on secondary |
-  | `accent` / `accent-hover` | `#F2A93B` / `#E39A28` | `#F2A93B` / `#F6BB5C` | "Add listing", exchange, the logo dot |
+  | `accent` / `accent-hover` | `#F2A93B` / `#E39A28` | `#F2A93B` / `#F6BB5C` | exchange, the logo dot, the unread count |
   | `on-accent` | `#1B1300` | `#1B1300` | ink on amber |
-  | `header` / `on-header` | `#154E75` / `#FFFFFF` | `#0D2434` / `#FFFFFF` | the top bar |
-  | `success` | `#1F7A52` | `#4CC38A` | status |
+  | `header` / `on-header` | `#FFFFFF` / `#202326` | `#22292C` / `#F3F1EC` | the top bar (white, with a bottom border) |
+  | `success` | `#26735B` | `#77B79B` | status |
   | `error` = `error-text` | `#B3261E` | `#FF8A80` | errors (fill and text) |
   | `warning` | `#8A5A00` | `#F2B24A` | warning text and icons (on `accent-tint`) |
   | `input-border` | `#66737E` | `#7D8B96` | input, select and checkbox borders |
-  | `ring` | `#0B6A7A` | `#4CC2D1` | focus rings |
-  | `primary-tint`, `secondary-tint`, `accent-tint`, `success-tint` | `#DFF0F2`, `#E7ECFB`, `#FCEFD4`, `#E1F2EA` | `#12363C`, `#1C2447`, `#33260C`, `#12301F` | selected chips, badges, notes |
-  | `ink` | `#15202B` | `#0E1418` | outlines on amber (exchange pins) |
-  | `cluster` / `on-cluster` | `#154E75` / `#FFFFFF` | `#DCE8EE` / `#0E1418` | map clusters (neutral) |
-  | `map-land`, `map-road`, `map-casing`, `map-label` | `#EEF1EF`, `#FFFFFF`, `#D5DCD9`, `#44505A` | `#121B21`, `#1D2A33`, `#0C1317`, `#A9B6BF` | the custom basemap (UI-2) |
+  | `ring` | `#B96543` | `#D49573` | focus rings (clay) |
+  | `primary-tint`, `secondary-tint`, `accent-tint`, `success-tint` | `#EEF3F3`, `#E7ECFB`, `#FCEFD4`, `#E5F0EA` | `#29383B`, `#1C2447`, `#33260C`, `#12301F` | selected chips, badges, notes |
+  | `ink` | `#202326` | `#171C1F` | outlines on amber (exchange pins) |
+  | `cluster` / `on-cluster` | `#174F70` / `#FFFFFF` | `#DCE8EE` / `#171C1F` | map clusters (neutral) |
+  | `map-land`, `map-road`, `map-casing`, `map-label` | `#F0EEE8`, `#FFFFFF`, `#D9D5CB`, `#70766F` | `#121B21`, `#1D2A33`, `#0C1317`, `#A9B6BF` | the custom basemap (UI-2) |
   | `map-water` / `map-green` | `#CCE2EC` / `#DDEADB` | `#14283A` / `#172A21` | basemap tints |
-  | `sk1` / `sk2` | `#E7ECEE` / `#F3F6F7` | `#1F2B33` / `#27353F` | skeleton shimmer stops |
+  | `sk1` / `sk2` | `#EEEAE4` / `#F8F6F2` | `#1F2B33` / `#27353F` | skeleton shimmer stops |
   | `type-sale` / `type-rent` / `type-exchange` | aliases of `primary` / `secondary` / `accent` | | listing types (`--color-sale/rent/exchange` use them) |
   | `pin-outline` | `#FFFFFF` | `#FFFFFF` | the 2 px edge of sale and rent pins |
+  | `surface-sunken` | `#F2F0EB` | `#293235` | the segmented control's track |
+  | `clay` | `#B96543` | `#D49573` | the warm accent: the hero eyebrow dot, focus; never body text |
+  | `hero` / `on-hero` | `#253840` / `#FFFFFF` | same | the discovery hero (its photo is dark in both themes) |
 
 - **Shadows:** `shadow-sm` `0 1px 2px rgba(16,32,43,.07)` (resting cards, the favourite button), `shadow-md` `0 4px 14px rgba(16,32,43,.10)` (hover, map controls, the preview card) and `shadow-lg` `0 14px 34px rgba(16,32,43,.18)` (modals, popovers, the bottom sheet). Dark: `.4` / `.45` / `.6` black.
 - **Type scale** (IBM Plex Sans Arabic and IBM Plex Sans, 400–700, self-hosted via `@fontsource`, OFL):
@@ -791,7 +795,7 @@ Offers moved into phase 1 (§21). Larger later-phase items are in §27 (and fina
 - **Radii:** xs 6 (tags, checkbox), sm 10 (small buttons and inputs), md 12 (buttons, inputs, images), lg 16 (cards, panels, the preview card), xl 22 (bottom sheet, modals), full (chips, pills, sale pins).
 
 ### 14.3 Components
-- **Buttons:** heights 36 / 44 / 52; on mobile never below 44. **One primary per view**; amber (`accent`) only for "أضف إعلانك / Add listing". Hover darkens to `*-hover`; active presses 1 px; focus shows `ring`; loading replaces the label with a 16 px spinner and keeps the width.
+- **Buttons:** heights 36 / 44 / 52; on mobile never below 44. **One primary per view**; the header's "أضف عقارك / List your property" is a primary (blue) button. Amber (`accent`) is no longer a page button (only the kit page shows the variant). Hover darkens to `*-hover`; active presses 1 px; focus shows `ring`; loading replaces the label with a 16 px spinner and keeps the width.
 - **Chips and the segmented control:** a selected chip shows a **check and a tint**, so it never relies on colour. The chip border is decorative, because the text identifies the chip. A filter chip with a value shows it ("3+ beds") and opens a popover.
 - **Inputs:** 46 px, radius 12, 1.5 px `input-border`. Focus: `ring` border plus a 3 px halo at 28 %. Error: `error` border, an icon and a text message. Numeric fields: unit suffix, tabular figures, LTR digits inside RTL.
 - **Badges and status:** a type tag always has an icon and a label. The price indicator always has an icon, text and the 3-bar confidence glyph. Status is a dot plus text, never colour alone.
@@ -884,18 +888,12 @@ Offers moved into phase 1 (§21). Larger later-phase items are in §27 (and fina
   - `<meta name="theme-color">` follows the header per theme: `#154E75` light, `#0D2434` dark.
 
 ### 14.7 Header
-The `header` colour with `on-header` text and icons, 56 px on a phone and 64 px from `md`, gutters 16 / 24, `z-40` (its menu panel must stay above the map's overlays and the bottom nav).
-- **From `md`:** the lockup, the country as a translucent chip, and at the end the amber **"أضف إعلانك / Add listing"** button (`accent`, `on-accent`), the back-office link (staff), the language and theme switches and the user menu (bell, office link, name, log out or log in).
-- **Below `md` (phones, 360 px and up):** the bar holds **only** the full lockup at the inline-start edge and, at the inline-end edge, the notifications bell (signed in only) and **one menu button** (the `Menu` primitive, an `onHeader` icon button, 44 px). Nothing else is in the bar, so nothing can crowd or overlap it. **The menu** holds, in order:
-  - who is signed in;
-  - Add listing, as a plain row (off the map page: its bottom nav has Add);
-  - the back office (staff);
-  - the office / become-an-agent link (owners and agents);
-  - the language switch and the theme switch;
-  - log in or log out.
-  - It is a disclosure (`aria-expanded`, `aria-controls`); Escape, a click outside, focus leaving it and any navigation close it, and Escape returns focus to the button.
-- **The staging strip** (staging only, docs/deploy/staging.md): 24 px, full width, in the normal flow **above** the header, never over it. The body sets `--aqar-banner-h: 1.5rem` on staging, and the layouts that fill the viewport (the page shell, the map page, the error page) subtract it, so no full-height page scrolls because of it.
-- **Below the header on the map page,** the filter bar on `card` with a subtle bottom border. On mobile, a row of listing-type chips with the filters button. UI-1 / UI-2 bring the one-row filter bar of the design.
+**The warm direction (2026-12-15):** a white bar (`header`, `on-header`) with a bottom border, 60 px on mobile and 74 px from `md`, gutters 16 / 24, `z-40` (its menu panel must stay above the map's overlays).
+- **From md:** the lockup (the blue mark, the wordmark in `primary-text`, the Arabic company name below in `muted`), the selected country, the navigation ("اكتشاف العقارات / Explore homes" — only live pages are listed), then sign in, the theme switch, the **globe language switch** (an icon only; its label names the other language) and **"أضف عقارك / List your property"** (primary).
+- **The country:** on pages that load the live markets (the map page's `activeCountries`, read by `useActiveCountries()`), a select that opens the chosen country's map; elsewhere the current country as a label.
+- **Below md (phones, 360 px and up):** the full lockup and the country together at the start; at the far end the notifications bell (signed in only) and **one menu button** (`HeaderMenu`, the `Menu` primitive, an `onHeader` icon button, 44 px). **The menu** holds, in order: who is signed in; Explore homes; "List your property" (listers and visitors); the back office (staff); the office / become-an-agent link (owners and agents); the globe language switch and the theme switch; log in or log out. It is a disclosure (`aria-expanded`, `aria-controls`); Escape, a click outside, focus leaving it and any navigation close it, and Escape returns focus to the button.
+- The phone bottom nav is gone: the map page is a scrolling page with the footer.
+- **The staging strip** (staging only, docs/deploy/staging.md): 24 px, full width, in the normal flow **above** the header, never over it. The body sets `--aqar-banner-h: 1.5rem` on staging, and the layouts that fill the viewport (the page shell, the error page) subtract it.
 
 ### 14.8 Map
 - **Today:** the OpenFreeMap basemap follows the theme (`positron` light, `dark` dark), with water tinted `map-water` and parks `map-green`. Pins are callouts in the type colour with a white 2 px outline (exchange: `ink`) and a soft shadow. Clusters are neutral (`cluster`, `on-cluster`). Selected, hovered and drawn areas use a 2 px `primary` outline with an 8 % fill.
@@ -968,6 +966,16 @@ Implemented **after M-arch, before 7g**, one PR per phase. Each PR has before/af
 - **Same space in both directions:** spacing uses logical properties only (CLAUDE.md rule 7), so `/ar` and `/en` have the same rhythm.
 
 ---
+
+### 14.12 The discovery map page (the warm direction, 2026-12-15)
+The map route (`/:lang/:country/map`) is a scrolling page; every search state stays in the URL (`useMapUrlState`); the server and the API only gained the bedrooms sort.
+- **Hero:** from `md` the photograph (`/images/hero-aqarest.webp`) fills the width (`object-fit: cover`, no blurred fill) under a scrim from the text side; 320–350 px tall on tablets, 330–390 px on desktops. Below `md` there is no photograph: the heading, search and filters sit on the page background. The eyebrow and the sentence name the **selected country** (i18n `discover.*` with `countries.<slug>`), so the header's country switch changes them.
+- **Discovery bar** (`DiscoveryBar`): the transaction (All / Buy / Rent / Exchange → `type`), the budget (quick ranges per currency, rent ranges when the type is rent → `minPrice` / `maxPrice`; a range set elsewhere shows as "custom"), the property group (`g`), "N or more" bedrooms (`beds`), and "More filters" (the full filter panel in a dialog: bathrooms, size, amenities incl. furnished, age, area, the exact price range). Helpers and tests: `app/modules/search/discoveryFilters.ts`.
+- **Active filters:** every narrowing filter as a removable chip, with "Reset all" (`clearAllFilters`).
+- **Map and results together:** from `md` side by side (the map on the left in both languages, 496 px tall; the list scrolls inside a panel of the same height); below `md` the map first (45 vh, 272–384 px) and the list below it, with nothing over the map but its own controls.
+- **Map controls:** zoom (MapLibre, where there is a mouse), **expand / collapse** (`ExpandMapToggle`, from `md`: full width, 620 px, the list below; the UI-2c browser preference `listCollapsed`), the **layers control** (UI-2c `LayersControl`: area outlines and names, and **prices on the pins** — off, every listing is a dot; `MAP_LAYERS` now has two entries, so it shows), the draw, re-centre and "search as I move" tools (from `xl` one pill centred at the top of the map, with the address path heading the list; below `xl` behind the tools menu), "Search this area", the legend (from `lg`) and "Near me" at the bottom start. Hovering or selecting a card highlights its pin and the reverse; a selected pin's card scrolls into view inside the panel only, and the pin's preview card shows at the map's bottom centre.
+- **What it supersedes from UI-2 (§14.10):** the mobile bottom sheet (`BottomSheet`, the peek / half / full snaps) and the phone bottom nav are removed; the one-row filter bar (`FilterPanel layout="bar"`) gives way to the discovery bar, and the full panel (`layout="sheet"`, with the UI-2c price-per-m² and price-change filters) opens from "More filters" at every width; the list-head expand button and "Show list" give way to the map's expand / collapse. Kept from UI-2: the pins, dots and basemap, the preview cards, the progress line, the empty-map card, the legend, the calm neutrality line, day headers, and the hidden save-search and closed-prices items (`NOT_YET`).
+- **Results header:** "Homes in <the deepest area in view, else the country>", the live count, and the sort (newest, price low → high, price high → low, **bedrooms** (`beds_desc`, most first), most viewed, price per m², best match with a text query).
 
 ## 15. Folder structure and modules (milestone M-arch)
 

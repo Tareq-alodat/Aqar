@@ -92,6 +92,11 @@ export async function expectPinsMatchList(page: Page, step: string): Promise<num
 }
 
 /** The map canvas is rendered (MapLibre loads on the client only). */
+/** The map sits below the discovery hero (SPEC §14.12): scroll it to the middle of the viewport before mouse work on it. */
+export async function centreMap(page: Page): Promise<void> {
+  await page.locator("[data-map-pins]").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+}
+
 export async function waitForMap(page: Page): Promise<void> {
   await page.waitForSelector("canvas.maplibregl-canvas", { state: "attached", timeout: 60_000 });
 }

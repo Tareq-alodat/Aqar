@@ -17,7 +17,14 @@
     "switchLanguageLabel": "Switch to English",
     "switchToLight": "التبديل إلى المظهر الفاتح",
     "switchToDark": "التبديل إلى المظهر الداكن",
-    "logoAlt": "Aqarest – شركة الذكاء العقاري"
+    "logoAlt": "Aqarest – شركة الذكاء العقاري",
+    "openMenu": "فتح القائمة",
+    "closeMenu": "إغلاق القائمة",
+    "countrySelect": "دولة البحث",
+    "explore": "اكتشاف العقارات",
+    "exploreHint": "ابحث على الخريطة وتصفّح المنازل",
+    "darkMode": "الوضع الداكن",
+    "lightMode": "الوضع الفاتح"
   },
   "map": {
     "title": "البحث على الخريطة",
@@ -96,12 +103,11 @@
       "cluster": "مجموعة عقارات — اضغط للتكبير"
     },
     "howWeOrder": "كيف نرتّب النتائج",
-    "hideList": "إخفاء القائمة (خريطة بعرض الشاشة)",
-    "showList": "إظهار القائمة",
     "saveSearch": "احفظ هذا البحث",
     "layers": {
       "title": "طبقات الخريطة",
-      "outlines": "حدود المناطق وأسماؤها"
+      "outlines": "حدود المناطق وأسماؤها",
+      "prices": "الأسعار على الدبابيس"
     }
   },
   "list": {
@@ -113,7 +119,8 @@
       "price_desc": "السعر: من الأعلى",
       "views": "الأكثر مشاهدة",
       "ppsqm_asc": "سعر المتر: من الأقل",
-      "relevance": "الأكثر صلة"
+      "relevance": "الأكثر صلة",
+      "beds_desc": "عدد الغرف"
     },
     "previous": "السابق",
     "next": "التالي",
@@ -273,10 +280,7 @@
     "priceReduced": "السعر انخفض {pct} · {date}"
   },
   "nav": {
-    "label": "التنقل الرئيسي",
-    "map": "الخريطة",
-    "account": "الحساب",
-    "add": "أضف"
+    "label": "التنقل الرئيسي"
   },
   "auth": {
     "loginLink": "تسجيل الدخول",
@@ -876,7 +880,7 @@
     }
   },
   "headerAdd": {
-    "add": "أضف إعلانك",
+    "add": "أضف عقارك",
     "addShort": "أضف"
   },
   "brand": {
@@ -931,7 +935,11 @@
     "title": "لوحة الإدارة",
     "link": "لوحة الإدارة",
     "navLabel": "لوحة الإدارة",
-    "density": { "label": "كثافة الصفوف", "default": "صفوف عادية", "compact": "صفوف مضغوطة" },
+    "density": {
+      "label": "كثافة الصفوف",
+      "default": "صفوف عادية",
+      "compact": "صفوف مضغوطة"
+    },
     "nav": {
       "analytics": "الأرقام",
       "audit": "سجل التدقيق",
@@ -1325,7 +1333,11 @@
       "verified": "موثّق",
       "history": "السجل",
       "historyEmpty": "لا يوجد سجل بعد.",
-      "historyColumns": { "when": "الوقت", "by": "بواسطة", "change": "التغيير" },
+      "historyColumns": {
+        "when": "الوقت",
+        "by": "بواسطة",
+        "change": "التغيير"
+      },
       "system": "تلقائي",
       "people": "الأطراف",
       "submitter": "المعلِن",
@@ -2041,7 +2053,13 @@
   "officialStats": {
     "heading": "إحصاءات السوق الرسمية",
     "intro": "أرقام رسمية مجمّعة (مستوى T3) تُستخدم لاحقاً كقيم ابتدائية للاتجاه والسيولة والعرض. للموظفين فقط: لا يظهر شيء منها للعموم، ولا يُعدّ أي رقم منها سعر عقار بعينه. لا يُحتسب الصف إلا بعد اعتمادك له.",
-    "statuses": { "pending": "بانتظار الاعتماد", "active": "معتمد", "superseded": "مستبدل", "rejected": "مرفوض", "retired": "مسحوب الاعتماد" },
+    "statuses": {
+      "pending": "بانتظار الاعتماد",
+      "active": "معتمد",
+      "superseded": "مستبدل",
+      "rejected": "مرفوض",
+      "retired": "مسحوب الاعتماد"
+    },
     "tabsLabel": "الحالة",
     "empty": "لا توجد صفوف بهذه الحالة.",
     "metric": "المقياس",
@@ -2051,7 +2069,14 @@
     "value": "القيمة",
     "source": "المصدر",
     "kind": "نوع المصدر",
-    "kinds": { "official_pdf": "تقرير رسمي (PDF)", "official_api": "واجهة رسمية", "official_site": "موقع رسمي", "secondary_press": "خبر صحفي ينقل رقماً رسمياً", "aggregator": "مجمّع بيانات", "manual": "إدخال يدوي" },
+    "kinds": {
+      "official_pdf": "تقرير رسمي (PDF)",
+      "official_api": "واجهة رسمية",
+      "official_site": "موقع رسمي",
+      "secondary_press": "خبر صحفي ينقل رقماً رسمياً",
+      "aggregator": "مجمّع بيانات",
+      "manual": "إدخال يدوي"
+    },
     "derived": "محسوب: {note}",
     "approve": "اعتماد",
     "reject": "رفض",
@@ -2200,6 +2225,41 @@
     "otherUnits": "وحدات أخرى معروضة في نفس العمارة",
     "showAllOnMap": "عرض الكل على الخريطة ({count})"
   },
+  "discover": {
+    "eyebrow": "اكتشف البيوت في {country}",
+    "title": "مكانك القادم يبدأ من هنا",
+    "lead": "اكتشف أحياء {country}، وابدأ من المكان الذي يشبهك.",
+    "filters": "فلاتر البحث",
+    "transaction": "نوع العرض",
+    "all": "الكل",
+    "buy": "شراء",
+    "rent": "إيجار",
+    "exchange": "مبادلة",
+    "budget": "الميزانية ({currency})",
+    "rentBudget": "الإيجار ({currency})",
+    "anyAmount": "أي قيمة",
+    "under": "أقل من {amount}",
+    "between": "{from}–{to}",
+    "over": "أكثر من {amount}",
+    "custom": "نطاق مخصص",
+    "property": "العقار",
+    "anyProperty": "الكل",
+    "beds": "الغرف",
+    "anyBeds": "أي عدد",
+    "bedsMin": "{count} فأكثر",
+    "more": "فلاتر إضافية",
+    "moreCount": "فلاتر إضافية ({count})",
+    "moreTitle": "خصّص بحثك",
+    "active": "الفلاتر المفعّلة",
+    "resetAll": "إعادة ضبط الكل",
+    "resultsIn": "منازل في {place}",
+    "sortedBy": "الترتيب: {sort}",
+    "close": "إغلاق"
+  },
+  "mapTools": {
+    "expand": "تكبير الخريطة",
+    "collapse": "تصغير الخريطة"
+  },
   "howWeOrder": {
     "title": "كيف نرتّب النتائج",
     "lead": "تعرض القائمة والخريطة العقارات بالترتيب الذي تختاره أنت، ولا شيء غيره يغيّره.",
@@ -2302,7 +2362,10 @@
       "reporter": "المبلّغ",
       "reported": "تاريخ البلاغ",
       "action": "إجراء",
-      "outcome": { "handled": "عولج", "dismissed": "رُفض" }
+      "outcome": {
+        "handled": "عولج",
+        "dismissed": "رُفض"
+      }
     }
   },
   "listingAssistant": {

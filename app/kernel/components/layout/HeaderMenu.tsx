@@ -1,18 +1,19 @@
-import { BriefcaseBusiness, LayoutDashboard, Languages, LogIn, LogOut, Menu as MenuIcon, Plus } from "lucide-react";
+import { BriefcaseBusiness, Compass, Globe, LayoutDashboard, LogIn, LogOut, Menu as MenuIcon, Plus } from "lucide-react";
 import { Form, useLocation } from "react-router";
 import { Menu, MenuItem, MenuButton, MenuLabel, MenuLink, MenuSeparator } from "~/kernel/components/ui/Menu";
 import { ThemeToggle } from "~/kernel/components/ui/ThemeToggle";
 import { useAuth } from "~/kernel/hooks/useAuth";
 import { useLocale, useT } from "~/kernel/i18n/useT";
 import { isStaffRole, LISTER_ROLES } from "~/kernel/shared/constants";
+import { DEFAULT_COUNTRY } from "~/kernel/shared/countries";
 import { canonicalSearch, switchLocalePath } from "~/kernel/shared/locales";
 
 /**
- * The phone header's one menu (SPEC §14.7): below `md` the bar holds only the logo, the notifications bell and this
- * button; everything else is in the panel: who is signed in, Add listing (off the map page, whose bottom nav has
- * it), the back office (staff), the office/agent link, the language and theme switches and log in / out.
+ * The phone header's one menu (SPEC §14.7): below `md` the bar holds the logo, the country, the notifications bell
+ * and this button at the far end; everything else is in the panel: who is signed in, Explore homes, List your
+ * property, the back office (staff), the office/agent link, the globe language switch, the theme and log in / out.
  */
-export function HeaderMenu({ onMap }: { onMap: boolean }) {
+export function HeaderMenu() {
   const t = useT();
   const locale = useLocale();
   const location = useLocation();
@@ -27,7 +28,10 @@ export function HeaderMenu({ onMap }: { onMap: boolean }) {
   return (
     <Menu label={t("header.menu")} icon={MenuIcon} tone="onHeader">
       {user && <MenuLabel>{t("auth.signedInAs", { name: user.name })}</MenuLabel>}
-      {canAdd && !onMap && (
+      <MenuLink to={`/${locale}/${DEFAULT_COUNTRY}/map`} icon={Compass} data-menu-explore>
+        {t("header.explore")}
+      </MenuLink>
+      {canAdd && (
         <MenuLink to={`/${locale}/listings/new`} icon={Plus} data-menu-add>
           {t("headerAdd.add")}
         </MenuLink>
@@ -45,7 +49,7 @@ export function HeaderMenu({ onMap }: { onMap: boolean }) {
       {user && <MenuSeparator />}
       <MenuLink
         to={switchLocalePath(location.pathname, otherLocale) + canonicalSearch(location.search)}
-        icon={Languages}
+        icon={Globe}
         lang={otherLocale}
         hrefLang={otherLocale}
         aria-label={t("header.switchLanguageLabel")}

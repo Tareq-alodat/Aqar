@@ -1,4 +1,4 @@
-import { Bookmark, Layers, ListCollapse, Maximize2, ScrollText } from "lucide-react";
+import { Bookmark, Layers, ScrollText } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router";
 import { Button, buttonClasses, cx, IconButton, useT } from "~/kernel";
@@ -8,38 +8,22 @@ import { isReady, MAP_LAYERS, type NotYetFeature } from "~/modules/search/notYet
 type Ready = Partial<Record<NotYetFeature, boolean>>;
 
 /**
- * Expand-map button (desktop, SPEC §5.7): folds the list pane away so the map fills the width. Lives in the list
- * head; when the list is folded, `ShowListButton` on the map brings it back. A browser preference only.
+ * Layers control (SPEC §5.7): what is drawn over the basemap: "Area outlines and names" and "Prices in the pins"
+ * (`MAP_LAYERS`); hidden while it would hold a single entry. No satellite layer in phase 1.
  */
-export function ExpandMapButton({ onExpand }: { onExpand(): void }) {
-  const t = useT();
-  return (
-    // Desktop only: the wrapper hides it below lg (IconButton's own inline-flex would win over a `hidden` on it).
-    <span className="hidden shrink-0 lg:contents">
-      <IconButton label={t("map.hideList")} onClick={onExpand} className="shrink-0 border border-input-border bg-card" data-expand-map>
-        <Maximize2 aria-hidden="true" className="size-4" strokeWidth={1.75} />
-      </IconButton>
-    </span>
-  );
-}
-
-/** On the map while the list is folded (desktop): brings the list pane back. */
-export function ShowListButton({ onShow, count }: { onShow(): void; count: string }) {
-  const t = useT();
-  return (
-    <Button variant="secondary" size="sm" pill onClick={onShow} className="shadow-md" data-show-list>
-      <ListCollapse aria-hidden="true" className="size-4" strokeWidth={1.75} />
-      {t("map.showList")}
-      <span className="text-muted">· {count}</span>
-    </Button>
-  );
-}
-
-/**
- * Layers control (SPEC §5.7): what is drawn over the basemap. Until milestone 12d it would hold only "Area outlines
- * and names", so it is hidden (`MAP_LAYERS` has one entry); no satellite layer in phase 1.
- */
-export function LayersControl({ outlines, onOutlines, layers = MAP_LAYERS }: { outlines: boolean; onOutlines(on: boolean): void; layers?: readonly string[] }) {
+export function LayersControl({
+  outlines,
+  onOutlines,
+  prices = true,
+  onPrices,
+  layers = MAP_LAYERS,
+}: {
+  outlines: boolean;
+  onOutlines(on: boolean): void;
+  prices?: boolean;
+  onPrices?(on: boolean): void;
+  layers?: readonly string[];
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -56,6 +40,12 @@ export function LayersControl({ outlines, onOutlines, layers = MAP_LAYERS }: { o
             <span>{t("map.layers.outlines")}</span>
             <input type="checkbox" name="layerOutlines" checked={outlines} onChange={(e) => onOutlines(e.target.checked)} className="size-4 accent-primary" />
           </label>
+          {layers.includes("prices") && onPrices && (
+            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+              <span>{t("map.layers.prices")}</span>
+              <input type="checkbox" name="layerPrices" checked={prices} onChange={(e) => onPrices(e.target.checked)} className="size-4 accent-primary" />
+            </label>
+          )}
         </div>
       )}
     </div>

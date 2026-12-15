@@ -1,5 +1,5 @@
 import { RefreshCw, SearchX, ShieldCheck, TriangleAlert } from "lucide-react";
-import { useEffect, useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ListingCard } from "~/modules/listings";
 import { Button, PropertyCardSkeleton, selectClasses, TextButton, useLocale, useT } from "~/kernel";
@@ -11,6 +11,8 @@ import { dayLabel, groupByDay } from "./dayHeaders";
 import type { ListingsPage } from "./types";
 
 interface ResultsListProps {
+  /** Where the results are: the deepest area in view, else the country ("Homes in Khalda"). */
+  place: string;
   listings: ListingsPage;
   total: number;
   loading: boolean;
@@ -45,8 +47,12 @@ interface ResultsListProps {
   replacement?: ReactNode;
 }
 
-/** Result list (desktop side panel and mobile bottom sheet). */
+/**
+ * Result list: beside the map from md (its own scroll, the map's height), below the map on phones (the page scrolls).
+ * Selecting a pin brings its card into view inside the panel, never by scrolling the page away from the map.
+ */
 export function ResultsList({
+  place,
   listings,
   total,
   loading,
@@ -91,6 +97,15 @@ export function ResultsList({
   // Pages hold cards (a building is one card); the count header counts units.
   const pages = Math.max(1, Math.ceil((listings.cards ?? listings.total) / listings.pageSize));
   const sortId = useId();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  /** Scrolls the panel (when it scrolls on its own) so the card is visible. */
+  const reveal = (selector: string) => {
+    const box = scrollRef.current;
+    const el = box?.querySelector<HTMLElement>(selector);
+    if (!box || !el || box.scrollHeight <= box.clientHeight) return;
+    const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    if (top < box.scrollTop || top + el.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTo({ top: top - 8, behavior: "smooth" });
+  };
 
   // A new list (filters, sort, page or map view changed): no building stays open. Opening is a user action only.
   useEffect(() => {
@@ -101,40 +116,39 @@ export function ResultsList({
   const expandedGroupId = useMapUi((s) => s.expandedGroupId);
   useEffect(() => {
     if (expandedGroupId === null) return;
-    document.querySelector(`[data-group-id="${expandedGroupId}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    reveal(`[data-group-id="${expandedGroupId}"]`);
   }, [expandedGroupId]);
 
   // A pin was clicked: bring its card into view.
   useEffect(() => {
     if (selectedId === null) return;
-    document.querySelector(`[data-listing-id="${selectedId}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    reveal(`[data-listing-id="${selectedId}"]`);
   }, [selectedId]);
 
   return (
     <section aria-labelledby="results-heading" className="flex min-h-0 flex-1 flex-col">
-      {/* The head: the count and the sort first (the mobile sheet's peek shows only this row), then the path and the
-          calm "no paid ranking" line. */}
-      <div className="flex flex-col gap-2 px-4 pb-3 pt-1 lg:pt-4">
+      {/* The head: "Homes in <place>" with the live count, and the sort; then the calm "no paid ranking" line. */}
+      <div className="flex flex-col gap-2 border-b border-border px-4 py-3">
         {(breadcrumb || headEnd) && (
-          // Without a breadcrumb (the mobile sheet) the row would hold only the desktop-only expand button.
-          <div className={`order-first flex items-center justify-between gap-3 ${breadcrumb ? "" : "max-lg:hidden"}`}>
+          <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">{breadcrumb}</div>
             {headEnd}
           </div>
         )}
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div className="min-w-0">
-            <h1 id="results-heading" className="sr-only">
-              {t("map.listHeading")}
-            </h1>
-            {/* On an error the card below says what failed; the count stays for screen readers only. */}
-            <p className={`truncate text-base font-bold tabular-nums lg:text-lg ${error ? "sr-only" : ""}`} aria-live="polite" data-results-count>
-              {error ? t("list.loadError") : t(searching ? "map.resultsCountSearch" : "map.resultsCount", { count: total })}
+            <h2 id="results-heading" className="truncate text-base font-semibold">
+              {t("discover.resultsIn", { place })}
+            </h2>
+            <p className="mt-1" aria-live="polite">
+              <span data-results-count className="inline-flex min-h-6 items-center rounded-full bg-primary-tint px-2 text-xs font-semibold tabular-nums text-primary-text">
+                {error ? t("list.loadError") : t(searching ? "map.resultsCountSearch" : "map.resultsCount", { count: total })}
+              </span>
             </p>
           </div>
           <label htmlFor={sortId} className="flex shrink-0 items-center gap-2 text-sm">
-            <span className="sr-only">{t("list.sort")}</span>
-            <select id={sortId} name="sort" value={sort} onChange={(e) => onSort(e.target.value as Sort)} className={selectClasses("w-36 lg:w-44")}>
+            <span className="text-muted">{t("list.sort")}</span>
+            <select id={sortId} name="sort" value={sort} onChange={(e) => onSort(e.target.value as Sort)} className={selectClasses("max-w-44")}>
               {SORTS.filter((s) => hasQuery || s !== "relevance").map((s) => (
                 <option key={s} value={s}>
                   {t(`list.sorts.${s}`)}
@@ -143,15 +157,14 @@ export function ResultsList({
             </select>
           </label>
         </div>
-        {/* Neutrality (SPEC §14.4): one calm line, no badge or banner. Below lg it opens the list instead, so the sheet's peek shows only the count and sort. */}
-        {neutralNote("max-lg:hidden")}
+        {/* Neutrality (SPEC §14.4): one calm line, no badge or banner. */}
+        {neutralNote("")}
         {tabs}
       </div>
 
-      {truncated && <p className="mx-4 mb-1 rounded-aq-md bg-card px-3 py-2 text-xs text-muted">{t("map.truncated")}</p>}
+      {truncated && <p className="mx-4 mt-3 rounded-aq-md bg-card px-3 py-2 text-xs text-muted">{t("map.truncated")}</p>}
 
-      <div data-list-scroll className={`flex-1 overflow-y-auto px-4 pb-3 pt-1 transition-opacity ${loading ? "opacity-60" : ""}`} aria-busy={loading || undefined}>
-        {neutralNote("mb-3 lg:hidden")}
+      <div ref={scrollRef} data-list-scroll className={`flex-1 overflow-y-auto px-4 py-3 transition-opacity ${loading ? "opacity-60" : ""}`} aria-busy={loading || undefined}>
         {replacement ?? (
           <>
             {loading && <p className="sr-only">{t("list.loading")}</p>}

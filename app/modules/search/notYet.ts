@@ -19,8 +19,8 @@ export function isReady(feature: NotYetFeature, overrides: Partial<Record<NotYet
 }
 
 /**
- * The layers control's entries (SPEC §5.7): only the area outlines until milestone 12d adds the heat-map layers.
- * The control is hidden while it would have a single entry.
+ * The layers control's entries (SPEC §5.7): the area outlines and names, and the prices in the pins (off: every
+ * listing is a dot); milestone 12d adds the heat-map layers. The control is hidden while it would have a single entry.
  */
-export const MAP_LAYERS = ["outlines"] as const;
+export const MAP_LAYERS = ["outlines", "prices"] as const;
 export type MapLayer = (typeof MAP_LAYERS)[number];
