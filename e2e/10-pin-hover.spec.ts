@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectPinsMatchList, waitForMap, waitHydrated } from "./helpers";
+import { expectPinsMatchList, waitForMap, waitForPins, waitHydrated } from "./helpers";
 
 /**
  * Journey 10 — hovering a pin (SPEC §5.7, §14.3): a building drawn as a dot becomes its larger price pin while
@@ -22,14 +22,7 @@ type Target = { key: string; layer: string; on: string; at: [number, number] };
 
 /** The pin data's features (dev builds expose the map as `window.__aqarMap`): buildings and single listings. */
 async function features(page: Page): Promise<{ buildings: Target[]; listings: Target[] }> {
-  // The source exists from the map's load; the pins arrive with the first search.
-  await page.waitForFunction(async () => ((await (window as Win).__aqarMap?.getSource("aqar-points")?.getData())?.features.length ?? 0) > 0, null, {
-    timeout: 60_000,
-  });
-  const all = await page.evaluate(async () => {
-    const data = await (window as Win).__aqarMap!.getSource("aqar-points")!.getData();
-    return data.features.map((f) => ({ id: f.properties.id, group: f.properties.group_id, count: f.properties.count, at: f.geometry.coordinates }));
-  });
+  const all = (await waitForPins(page)).map((f) => ({ id: f.properties.id, group: f.properties.group_id, count: f.properties.count, at: f.at }));
   // `on` is how the active layer's filter names the feature while it is active.
   return {
     buildings: all
