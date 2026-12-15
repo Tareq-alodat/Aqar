@@ -48,3 +48,4 @@ export {
 } from "./services/membershipService";
 export { organizationsBackofficeRouter, type OrganizationsBackofficeDeps } from "./organizationsApi";
 export { agentAuditScope } from "./services/agentReviewService";
+export { officeCompaniesInScope, type OfficeCompany } from "./services/companyLookup";

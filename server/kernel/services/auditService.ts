@@ -72,6 +72,22 @@ export const AUDIT_ACTIONS = [
   "risk_flag_updated",
   "risk_flag_resolved",
   "risk_flag_dismissed",
+  // Reference deals from partner offices (milestone 12a, SPEC §28.9): staff only; office or batch entity.
+  "reference_office_created",
+  "reference_form_downloaded",
+  "reference_batch_created",
+  "reference_batch_changed",
+  "reference_deal_added",
+  "reference_deal_changed",
+  "reference_deal_removed",
+  "reference_excel_imported",
+  "reference_scan_uploaded",
+  "reference_scan_viewed",
+  "reference_batch_submitted",
+  "reference_batch_returned",
+  "reference_batch_approved",
+  "reference_batch_partially_approved",
+  "reference_batch_rolled_back",
   // Administration (milestone 7g, SPEC §2.1, §9): countries, legal settings, users, contact numbers, address fields.
   "country_activated",
   "country_deactivated",
@@ -88,10 +104,42 @@ export const AUDIT_ACTIONS = [
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 // `company`: audit rows written before milestone 7h (append-only); new ones use `organization`.
-export type AuditEntityType = "user" | "listing" | "agent_application" | "company" | "organization" | "country" | "official_stat" | "listing_report" | "contact_number";
-export const AUDIT_ENTITY_TYPES = ["user", "listing", "agent_application", "company", "organization", "country", "official_stat", "listing_report", "contact_number"] as const satisfies readonly AuditEntityType[];
+export type AuditEntityType =
+  | "user"
+  | "listing"
+  | "agent_application"
+  | "company"
+  | "organization"
+  | "country"
+  | "official_stat"
+  | "listing_report"
+  | "contact_number"
+  | "partner_office"
+  | "market_transaction_batch";
+export const AUDIT_ENTITY_TYPES = [
+  "user",
+  "listing",
+  "agent_application",
+  "company",
+  "organization",
+  "country",
+  "official_stat",
+  "listing_report",
+  "contact_number",
+  "partner_office",
+  "market_transaction_batch",
+] as const satisfies readonly AuditEntityType[];
 /** `country` and `user` from milestone 7g (activation, suspension); a country's `entity_id` is its ISO 3166 numeric code. */
-export type StatusEntityType = "listing" | "agent_application" | "official_stat" | "listing_report" | "country" | "user" | "listing_risk_flag" | "organization_member";
+export type StatusEntityType =
+  | "listing"
+  | "agent_application"
+  | "official_stat"
+  | "listing_report"
+  | "country"
+  | "user"
+  | "listing_risk_flag"
+  | "organization_member"
+  | "market_transaction_batch";
 
 export type AuditValue = string | number | boolean | null | number[] | string[];
 export type AuditValues = Record<string, AuditValue>;

@@ -129,7 +129,7 @@ describe("migrations", () => {
   });
 
   it("turn companies into organizations with their agents as members and their listings (SPEC §3.1), and back", async () => {
-    const organizations = await import("./migrations/20261217000100_organizations");
+    const organizations = await import("./migrations/20261218000100_organizations");
     await truncateForDev(db, ["users"]);
     let down = false;
     try {

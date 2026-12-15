@@ -37,6 +37,13 @@ export const DOT_IMAGE_EXPRESSION: ExpressionSpecification = ["concat", DOT_PREF
 export const ACTIVE_SCALE = 1.15;
 /** Pin label size (px); the selected pin's is ACTIVE_SCALE × this. */
 export const PIN_TEXT_SIZE = 13;
+/**
+ * Pin labels never wrap (MapLibre `text-max-width`, in ems; its default of 10 wrapped "2 offices · from 600/yr").
+ * A second line makes `icon-text-fit` stretch the image vertically, and its vertical stretch zone runs through
+ * the glyph (the shapes have no straight vertical edge clear of their corners), so the glyph grew taller.
+ * One line keeps every pin, and its glyph, the same height. The longest labels we make are about 30 characters.
+ */
+export const PIN_TEXT_MAX_WIDTH = 40;
 /** Visited pins (opened in this browser) fade to this opacity (SPEC §14.3). */
 export const SEEN_OPACITY = 0.72;
 

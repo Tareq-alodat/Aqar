@@ -105,7 +105,7 @@ export const AREAS: Array<[Area, ModuleDef]> = [
       tables: ["properties", "property_images", "property_identifiers", "property_identifier_dls_checks", "price_history", "property_views", "saved_properties", "contact_numbers", "location_groups", "listing_payment_plans", "listing_finishes", "listing_reports", "listing_assistant_runs"],
     },
   ],
-  ["intelligence", { paths: [re("^(server|app)/modules/intelligence/")], entries: ["server/modules/intelligence/index.ts", "app/modules/intelligence/index.ts", "app/modules/intelligence/index.server.ts"], tables: ["listing_indicator_snapshots", "official_sources", "official_market_stats", "official_source_files"] }],
+  ["intelligence", { paths: [re("^(server|app)/modules/intelligence/")], entries: ["server/modules/intelligence/index.ts", "app/modules/intelligence/index.ts", "app/modules/intelligence/shared.ts", "app/modules/intelligence/index.server.ts"], tables: ["listing_indicator_snapshots", "official_sources", "official_market_stats", "official_source_files", "partner_offices", "market_transaction_batches", "market_transactions", "market_transactions_approved"] }],
   // Public content (docs/architecture/modules.md §1.13): home, the terms pages and the legal document parts. No tables; no entries (nothing outside imports it).
   ["content", { paths: [re("^app/modules/content/")], entries: [], tables: [] }],
   // Risk & compliance (docs/architecture/modules.md §1.8): listing risk flags (7e-risk). Imports only the kernel; listings and moderation call it.
@@ -189,7 +189,7 @@ export const TESTS: Record<Area, string[]> = {
   ],
   composition: ["server/app/createServer.db.test.ts"],
   identity: ["app/modules/identity/schemas/auth.test.ts", "server/modules/identity/api/auth.db.test.ts", "server/modules/identity/api/devQuickLogin.db.test.ts", "server/modules/identity/usersAdmin.db.test.ts"],
-  geo: ["server/modules/geo/boundaries/importBoundaries.db.test.ts", "server/modules/geo/addressSettings.db.test.ts", "server/modules/geo/boundaries/transliterate.test.ts", "server/modules/geo/services/locationService.test.ts"],
+  geo: ["server/modules/geo/areaMatchService.db.test.ts", "server/modules/geo/boundaries/importBoundaries.db.test.ts", "server/modules/geo/addressSettings.db.test.ts", "server/modules/geo/boundaries/transliterate.test.ts", "server/modules/geo/services/locationService.test.ts"],
   listings: [
     "app/modules/listings/contactDetails.test.ts",
     "app/modules/listings/listingUrl.test.ts",
@@ -251,6 +251,8 @@ export const TESTS: Record<Area, string[]> = {
   deals: [],
   intelligence: [
     "server/modules/intelligence/indicatorSnapshots.db.test.ts",
+    "server/modules/intelligence/referenceDeals/referenceDeals.test.ts",
+    "server/modules/intelligence/referenceDeals/referenceDeals.db.test.ts",
     "server/modules/intelligence/official/importService.test.ts",
     "server/modules/intelligence/official/precedence.test.ts",
     "server/modules/intelligence/official/http.test.ts",

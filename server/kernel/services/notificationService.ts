@@ -48,7 +48,7 @@ export async function notify(
   db: Db,
   userId: number,
   kind: NotificationKind,
-  entity: { type: "listing" | "agent_application" | "company" | "organization" | "price_proposal"; id: number } | null,
+  entity: { type: "listing" | "agent_application" | "company" | "organization" | "price_proposal" | "market_transaction_batch"; id: number } | null,
   data: NotificationData,
 ): Promise<void> {
   await db("notifications").insert({

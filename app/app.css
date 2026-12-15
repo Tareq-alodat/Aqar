@@ -251,6 +251,17 @@
   }
 }
 
+/*
+ * A fixed map control with a pin under it fades so the pin shows through (overlayInsets.ts, syncControlFade); it
+ * stays clickable and comes back to full opacity while the pointer or keyboard focus is on it.
+ */
+[data-map-fade] {
+  transition: opacity 150ms ease;
+}
+[data-map-fade]:not(:hover):not(:focus-within) {
+  opacity: 0.4;
+}
+
 /* MapLibre's own controls (zoom, attribution) follow the dark theme (UI-2b): its stylesheet is light only. */
 .dark .maplibregl-ctrl-group {
   background-color: var(--color-card);
