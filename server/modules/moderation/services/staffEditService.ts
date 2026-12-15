@@ -5,7 +5,7 @@ import { recordAudit, type AuditValue } from "../../../kernel";
 import { getCountrySubmissionInfo } from "../../../kernel";
 import { notify } from "../../../kernel";
 import type { Actor } from "../../../kernel";
-import { refreshListingRisk, whereListingInScope } from "../../listings";
+import { canManageListing, refreshListingRisk, whereListingInScope } from "../../listings";
 import { STAFF_EDIT_STATUSES, staffBlock } from "./staffAccess";
 import {
   applyAcceptedPrice,
@@ -240,12 +240,12 @@ const proposalQuery = (db: Db) =>
   db("listing_price_proposals as pp")
     .join("properties as p", "p.id", "pp.property_id")
     .join("countries as c", "c.code", "p.country_code")
-    .select("pp.*", "p.title_ar", "p.title_en", "p.owner_id", "p.listing_type", "p.rent_period", "c.currency_decimals");
+    .select("pp.*", "p.title_ar", "p.title_en", "p.owner_id", "p.organization_id", "p.listing_type", "p.rent_period", "c.currency_decimals");
 
-/** A price proposal for the lister who owns the listing (anyone else: not found). */
+/** A price proposal for the lister: the holder, or any active member of the listing's organization (anyone else: not found). */
 export async function getProposalForLister(db: Knex, userId: number, proposalId: number): Promise<PriceProposalView> {
   const r = await proposalQuery(db).where("pp.id", proposalId).first();
-  if (!r || r.owner_id !== userId) throw new StaffEditError("not_found");
+  if (!r || !(await canManageListing(db, { id: userId }, r))) throw new StaffEditError("not_found");
   return toProposalView(r);
 }
 
@@ -265,8 +265,8 @@ export async function decideProposal(db: Knex, userId: number, proposalId: numbe
       .join("properties as p", "p.id", "pp.property_id")
       .where("pp.id", proposalId)
       .forUpdate()
-      .first("pp.id", "pp.property_id", "pp.status", "pp.proposed_price", "pp.old_price", "pp.currency", "pp.proposed_by", "p.owner_id", "p.status as listing_status", "p.title_ar", "p.title_en");
-    if (!p || p.owner_id !== userId) throw new StaffEditError("not_found");
+      .first("pp.id", "pp.property_id", "pp.status", "pp.proposed_price", "pp.old_price", "pp.currency", "pp.proposed_by", "p.owner_id", "p.organization_id", "p.status as listing_status", "p.title_ar", "p.title_en");
+    if (!p || !(await canManageListing(trx, { id: userId }, p))) throw new StaffEditError("not_found");
     if (p.status !== "pending" || (accept && p.listing_status !== "published")) throw new StaffEditError("proposal_closed");
     await trx("listing_price_proposals").where({ id: proposalId }).update({ status: accept ? "accepted" : "declined", decided_by: userId, decided_at: trx.fn.now() });
     if (accept) {

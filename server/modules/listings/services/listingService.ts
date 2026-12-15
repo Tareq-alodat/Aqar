@@ -9,6 +9,7 @@ import { publicAddress } from "../../../../app/modules/listings/shared";
 import { getCountryAddressFields } from "../../geo";
 import { resolveContactNumber, type ContactNumber } from "./contactService";
 import { getStaffAccess, isAreaInScope } from "../../../kernel";
+import { activeOrganizationId, organizationCards } from "../../organizations";
 import { applyFilters, filtersFromQuery, selectCards, toCard, type CardRow, type ListingCard } from "../../search";
 
 /**
@@ -102,13 +103,12 @@ export function publicOwnerName(fullName: string, role: Role): string {
 }
 
 /**
- * How the listing was listed (milestone 7c): an owner who later becomes an agent keeps their
- * earlier listings as owner listings (first name, no company), as recorded at submission
- * (`commission_payer_type`); listings without that record follow the current role.
+ * How the listing was listed (SPEC §3.1, milestone 7h): a listing with an organization is an agent listing (the
+ * organization is the lister); every other listing is a private owner's, including the earlier listings of an owner
+ * who later became an agent (first name, no organization).
  */
-function listedAs(row: { owner_role: Role; commission_payer_type: "agent" | "owner" | null }): Role {
-  if (row.commission_payer_type === "owner" && row.owner_role === "agent") return "owner";
-  return row.owner_role;
+function listedAs(row: { organization_id: number | null }): Role {
+  return row.organization_id !== null ? "agent" : "owner";
 }
 
 export type DetailAccess = "public" | "preview";
@@ -160,20 +160,18 @@ interface DetailRow {
   lng: number | null;
   lat: number | null;
   owner_name: string;
-  owner_role: Role;
-  commission_payer_type: "agent" | "owner" | null;
+  organization_id: number | null;
   owner_since: Date;
-  company_name_ar: string | null;
-  company_name_en: string | null;
-  company_logo: string | null;
-  company_verified: boolean | null;
 }
 
 const num = (v: string | number | null) => (v === null ? null : Number(v));
 const publicImage = (i: { url: string; thumbnail_url: string; width: number; height: number }) => ({ url: i.url, thumbnailUrl: i.thumbnail_url, width: i.width, height: i.height });
-/** Unpublished listings: the owner, the super_admin, or a supervisor (active profile) with the listing in scope. */
-async function canPreview(db: Knex, viewer: Viewer, row: { owner_id: number; admin_area_id: number | null }): Promise<boolean> {
-  if (viewer.userId === row.owner_id) return true;
+/**
+ * Unpublished listings: the holder (a private owner, or any active member of the listing's organization, SPEC §3.1),
+ * the super_admin, or a supervisor (active profile) with the listing in scope.
+ */
+async function canPreview(db: Knex, viewer: Viewer, row: { owner_id: number; organization_id: number | null; admin_area_id: number | null }): Promise<boolean> {
+  if (row.organization_id === null ? viewer.userId === row.owner_id : (await activeOrganizationId(db, viewer.userId)) === row.organization_id) return true;
   const actor = { id: viewer.userId, role: viewer.role };
   if ((await getStaffAccess(db, actor)) !== "ok") return false;
   return viewer.role === "super_admin" || (await isAreaInScope(db, viewer.userId, row.admin_area_id));
@@ -220,7 +218,6 @@ export async function getListingDetail(
   const row = (await db("properties as p")
     .join("countries as c", "c.code", "p.country_code")
     .join("users as u", "u.id", "p.owner_id")
-    .leftJoin("companies as co", "co.id", "u.company_id")
     .where("p.id", id)
     .first(
       "p.id",
@@ -269,13 +266,8 @@ export async function getListingDetail(
       db.raw("ST_X(p.display_point::geometry) AS lng"),
       db.raw("ST_Y(p.display_point::geometry) AS lat"),
       "u.name as owner_name",
-      "u.role as owner_role",
-      "p.commission_payer_type",
+      "p.organization_id",
       "u.created_at as owner_since",
-      "co.name_ar as company_name_ar",
-      "co.name_en as company_name_en",
-      "co.logo_url as company_logo",
-      "co.is_verified as company_verified",
     )) as DetailRow | undefined;
   if (!row) return null;
 
@@ -300,6 +292,8 @@ export async function getListingDetail(
       : Promise.resolve(null),
   ]);
   const visible = publicAddress(fields, row.address ?? {});
+  // The lister organization's public card (name, logo, verified badge; SPEC §3.1, §10).
+  const organization = row.organization_id !== null ? ((await organizationCards(db, [row.organization_id])).get(row.organization_id) ?? null) : null;
   const others =
     row.location_group_id && row.status === "published"
       ? await buildingUnits(db, row.location_group_id, {}, locale, { excludeId: row.id, limit: BUILDING_SECTION_MAX })
@@ -360,14 +354,13 @@ export async function getListingDetail(
         name: publicOwnerName(row.owner_name, listedAs(row)),
         role: listedAs(row),
         memberSince: row.owner_since.toISOString(),
-        company:
-          listedAs(row) === "agent" && (row.company_name_ar || row.company_name_en)
-            ? {
-                name: pick(row.company_name_ar, row.company_name_en) ?? "",
-                logoUrl: row.company_logo,
-                verified: Boolean(row.company_verified),
-              }
-            : null,
+        company: organization
+          ? {
+              name: pick(organization.nameAr, organization.nameEn) ?? "",
+              logoUrl: organization.logoUrl,
+              verified: organization.verified,
+            }
+          : null,
       },
       contact,
       building: others && others.total > 0 ? { groupId: others.groupId, total: others.total, units: others.units } : null,

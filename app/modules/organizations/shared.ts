@@ -4,3 +4,4 @@
  */
 export * from "./license";
 export * from "./schemas/agents";
+export * from "./schemas/members";

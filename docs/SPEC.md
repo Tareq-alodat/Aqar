@@ -19,7 +19,7 @@ Map-based real estate website for Jordan and the Gulf, Arabic-first (RTL) with E
 | Markets | Multi-country. Phase 1 launches **Jordan**; Saudi Arabia, Kuwait, UAE exist in the schema with `is_active = false`. The super_admin activates or deactivates a country, with a required reason and a readiness checklist the server enforces (§2.1, milestone 7g). A user's **phone country** is separate from the markets: a phone from any country may register, enquire and list in an active market (§8). |
 | Currency | One currency per country (JOD, SAR, KWD, AED). Not selectable per listing. All searches are scoped to one country. |
 | Roles | `super_admin`, `supervisor` (Aqarest employees with a geographic scope), `agent` (brokers and companies; registration needs approval), `owner`, `financier` [P2]; visitors browse without an account (§3). |
-| Organizations | Every agent belongs to an **organization**: a real-estate company or office; an unlicensed broker is an organization of one. Members are owner, org admin, agent or assistant. The organization is the lister for terms, consent, commission, invoices, licence checks and subscriptions; the submitting member is recorded for audit (§3.1, milestone 7h). |
+| Organizations | Every agent belongs to an **organization**: a real-estate company or office; an unlicensed broker is an organization of one. Members have equal rights and no roles; only staff add or remove them. The organization is the lister for terms, consent, commission, invoices, licence checks and subscriptions; the submitting member is recorded for audit (§3.1, milestone 7h). |
 | Supervisors | Every listing is **assigned to the supervisor whose scope contains its area**; all communication with interested users goes through that supervisor. Listers never receive buyers' contact details (§3, §8); the one exception is the introduction notice (buyer's first name and family initial with the reference number, §22.3). |
 | Offers | **Phase 1**, through the supervisor; minimum offer per country (default 80 % of the listed price). The public sees only the number of approved offers and the highest approved amount — never names. Replaces the owner-chosen `offers_visibility` (§21). |
 | Location privacy | **Every listing is shown publicly as an approximate area** (a 150 m circle; the public point is 50–100 m from the pin), for all property types (no owner choice). Units in one building share one public point and one map pin (§4.3). The owner places the exact pin; the supervisor shares the exact location and map link with the client when a viewing is confirmed (§22). |
@@ -178,9 +178,9 @@ JWT auth (details in §13). Roles (`users.role`): **`super_admin`**, **`supervis
 
 | Role | Who | Rights |
 |---|---|---|
-| **super_admin** | Aqarest management | Everything: all countries and areas; creates supervisors and sets their scopes; reassigns listings; suspends/reactivates agents and users; activates and deactivates countries (§2.1); country settings (address fields, contact numbers, minimum offer, cancellation fee); designs the commission and supervisor-share rules (§19.2) and the packages, and grants complimentary subscriptions (§38); transfers an organization's ownership (§3.1); confirms payments; approves waivers, downward final-price corrections, refunds and deal cancellations (§19); approves financiers [P2] |
-| **supervisor** | Aqarest employees, **created only by the super_admin** | Works **only within their geographic scope**: reviews agent registrations, moderates and is assigned listings, handles enquiries, viewings, offers and deals, records payments with proof; sees the lister's real phone for listings in scope (audited, §8). Has a **work mobile number** (an Aqarest number) on their profile — the public contact for their listings |
-| **agent** | Real-estate companies (licensed offices) and, from milestone 10b, **brokers** (unlicensed, verified by staff) — the lister type comes from the organization's kind (§19.1) | Registration needs approval (below); unlimited listings; **every agent belongs to an organization** (§3.1): a company or office (name ar/en, logo, licence, verified badge), or a broker's organization of one; what a member may do follows their organization role; dashboard (§11); declares their commission on each listing and pays Aqarest's share of it on deals (§19.2) |
+| **super_admin** | Aqarest management | Everything: all countries and areas; creates supervisors and sets their scopes; reassigns listings; suspends/reactivates agents and users; activates and deactivates countries (§2.1); country settings (address fields, contact numbers, minimum offer, cancellation fee); designs the commission and supervisor-share rules (§19.2) and the packages, and grants complimentary subscriptions (§38); adds and removes organization members (§3.1); confirms payments; approves waivers, downward final-price corrections, refunds and deal cancellations (§19); approves financiers [P2] |
+| **supervisor** | Aqarest employees, **created only by the super_admin** | Works **only within their geographic scope**: reviews agent registrations, adds and removes members of organizations whose office area is in scope (§3.1), moderates and is assigned listings, handles enquiries, viewings, offers and deals, records payments with proof; sees the lister's real phone for listings in scope (audited, §8). Has a **work mobile number** (an Aqarest number) on their profile — the public contact for their listings |
+| **agent** | Real-estate companies (licensed offices) and, from milestone 10b, **brokers** (unlicensed, verified by staff) — the lister type comes from the organization's kind (§19.1) | Registration needs approval (below); unlimited listings; **every agent belongs to an organization** (§3.1): a company or office (name ar/en, logo, licence, verified badge), or a broker's organization of one; every member has the same rights; dashboard (§11); declares their commission on each listing and pays Aqarest's share of it on deals (§19.2) |
 | **owner** | Property owners, and **property developers** listing their own projects (treated as direct owners, §19.1) | Self-registers; no limit on active listings (anti-spam: `SUBMISSIONS_PER_DAY` per rolling 24 h, default 10, §7); favorites; enquiries, viewings and offers as a buyer (§21–22); listing statistics (§11); pays the commission on deals for listings they submitted directly (§19) |
 | **financier** [P2] | Staff of a licensed bank or financial broker | Sees only financing requests addressed to their organisation (§25) |
 | **compliance_officer** | The money-laundering reporting officer (MLRO), **appointed by the super_admin** (milestone 11b) | AML/CFT only: customer due diligence records, risk flags and confidential compliance cases, reports to AMLU (§29). Does not moderate listings or run deals |
@@ -210,16 +210,16 @@ Visitors (not logged in) can browse the map, view listings, call the listing's s
     - **Under review:** the first time the assignee or the super_admin opens a submitted application.
     - **More information:** the reviewer picks the items to change and writes a message. The answer is refused until every requested item changed (fingerprints, as for returned listings).
   - **Routing:** the review goes to the **supervisor whose scope contains the office area** (deepest match, active, not on leave; ties → fewer open applications). Else it goes to the super_admin's queue. The super_admin may reassign with a reason.
-  - **Approval:** the reviewer confirms they **checked the licence with DLS** (manually; no API), recorded as `companies.license_verified_by` / `license_verified_at`. Approval sets `role = agent` (signs the user out once, §13) and **creates** the `company` (verified) or **links** an existing one with the same licence number (one licence = one office). It publishes the logo. **From milestone 7h** (§3.1): approval creates the **organization** with the applicant as its **owner**. An application whose licence number already belongs to an organization is no longer linked to it: the applicant is told to ask that organization for an invitation, so nobody joins an organization without its owner or an org admin.
+  - **Approval:** the reviewer confirms they **checked the licence with DLS** (manually; no API), recorded as `companies.license_verified_by` / `license_verified_at`. Approval sets `role = agent` (signs the user out once, §13) and **creates** the `company` (verified) or **links** an existing one with the same licence number (one licence = one office). It publishes the logo. **From milestone 7h** (§3.1): approval creates the **organization** with the applicant as its first **member**, or the reviewer links the applicant to the existing organization with that licence number as part of the approval. Both go through the staff add-member action (one membership, seats, audit); there are no invitations.
   - **While pending:**
     - Someone who **registered as an agent cannot submit listings** until approved (drafts are saved).
     - An **existing owner who applies keeps listing as an owner**. Their earlier listings stay owner listings after approval (owner card, owner pays the commission), and listings submitted after approval are agent listings.
 - **Office licence** (milestone 7c): the DLS licence belongs to the **office** (the `companies` row, the **organization** from 7h, §3.1); all its members inherit its status.
-  - **Reminders:** an in-app reminder to each agent every **2 days from 7 days before expiry**, until a renewed licence is approved or the grace period ends (§26).
+  - **Reminders:** an in-app reminder to each member every **2 days from 7 days before expiry**, until a renewed licence is approved or the grace period ends (§26).
   - **Grace period:** `countries.license_grace_days`, **default 15** (setting per country; no edit screen before 7d).
     - **During grace** the agent can still submit listings. The supervisor sees "licence expired – in grace period until <date>" on the agent's listings (queue flag and review screen). Approving them needs a "**renewal checked**" confirmation (audited).
     - **After the grace period** the agent **can't submit or resubmit** listings until a renewed licence is approved. Drafts are saved; existing listings stay and are flagged for the supervisor.
-  - **Renewal:** any agent of the office (from 7h: the organization's owner or an org admin) submits the renewed licence: number, a **later** expiry date and a copy. It goes through the same queue, routing and decisions. Approval updates the office's licence and verification, which ends the reminders and the block.
+  - **Renewal:** any member of the organization submits the renewed licence: number, a **later** expiry date and a copy. It goes through the same queue, routing and decisions. Approval updates the office's licence and verification, which ends the reminders and the block.
 - **Lister types** (§19.1, milestone 10b): **direct owner** (incl. developers), **real-estate company** (as above) and **broker** — an unlicensed person listing others' properties (an organization of one, §3.1), who registers **without licence documents**; staff verify identity and reputation by hand and record who, when and what (`identity_checked_by/at`, `identity_check_notes`). Brokers are enabled per country by the `brokers` feature flag at country level (§32; it replaces the planned `countries.brokers_enabled` column, which was never built). Brokers and companies declare, at registration and on each listing, that they **have the owner's consent** and that **their declared commission is their actual one**.
 - **Suspend / reactivate** (any user) — super_admin only, with a reason (screen in milestone 7g).
 - **Status history** for every registration and account status change: actor, time, reason (§26).
@@ -227,66 +227,62 @@ Visitors (not logged in) can browse the map, view listings, call the listing's s
 
 ### 3.1 Organizations with multiple users (milestone 7h, extends 7c)
 
-**Every agent belongs to an organization:** a real-estate **company** or **office** (licensed, 7c), or a **broker** (unlicensed, §19.1), which is an organization of one (no invitations).
+**Every agent belongs to an organization:** a real-estate **company** or **office** (licensed, 7c), or a **broker** (unlicensed, §19.1, from milestone 10b), which is an organization of one.
+
+**Flat membership (decided 2026-12-13):** members have **no roles**. There is no owner, no org admin, no assistant, no ownership transfer and no invitation. **Every active member has the same rights**, and only Aqarest staff add or remove members.
 
 **Tables.**
-- 7c's `companies` **becomes** `organizations`, keeping its rows, ids and licence columns. `kind` becomes `ENUM[company, office, broker]`: today's `company` stays `company`, `individual` becomes `office`, and `broker` comes with 10b.
-- `organization_members (id, organization_id FK, user_id FK, role ENUM[owner, org_admin, agent, assistant], joined_at, invited_by FK nullable, removed_at nullable, removed_by FK nullable, removal_reason)`.
-  - A user has **at most one active membership**.
-  - Each organization has **exactly one active owner** (a partial unique index).
-- `organization_invitations (id, organization_id FK, email_hash (keyed hash; the address itself encrypted), role, token_hash, expires_at, invited_by FK, accepted_by FK nullable, accepted_at, revoked_at, revoked_by)`.
-- `users.company_id` is replaced by the membership.
+- 7c's `companies` **becomes** `organizations`, keeping its rows, ids and licence columns. `kind` becomes `ENUM[company, office, broker]`: today's `company` stays `company`, `individual` (an agent's own office) becomes `office`, and `broker` comes with 10b.
+- `organization_members (id, organization_id FK, user_id FK, joined_at, added_by FK users, removed_at nullable, removed_by FK users nullable, removal_reason)`.
+  - No role column.
+  - A user has **at most one active membership** (a partial unique index).
+- `users.company_id` is replaced by the membership; `agent_applications.company_id` becomes `organization_id`.
+
+**What every member can do, equally:**
+- create, submit and manage the **organization's** listings (whoever created them);
+- see the organization's commission terms and amounts (§19.2, §19.4, §34);
+- submit its licence renewals (§3);
+- manage its subscription and seats (§38).
+
+**Adding a member (staff only, never self-service):**
+- **Who:** the super_admin, or a supervisor whose scope contains the organization's **office area** (an organization without one: the super_admin only). Out of scope is a 404.
+- **Where:** the back-office **Organization members** screen, or **inline while approving an agent registration** whose licence number already belongs to an organization: the reviewer (the assigned supervisor or the super_admin) links the applicant to it as part of the approval. A new organization created at approval gets the applicant as its first member the same way. Both entry points use **one service function** (`addMember`).
+- **Who can be added:** an existing, active `owner` or `agent` account with no active membership. Staff accounts can't be members. A member of another organization is removed there first (no "move").
+- **Effect:** the user becomes `role = agent` (signed out once, §13). Their earlier private listings stay owner listings (as for an existing owner who applies, §3).
+- **Seats:** limited by the `org_seats` entitlement (§38), checked at this action (`409 subscription_limit_reached`); from 9c; **before 9c there is no limit**. A `broker` organization has one member (`broker_single_member`).
+- **Audit:** `org_member_added` in `audit_log` (entity `organization`) and the membership's `status_history` (entity `organization_member`, `active`); the user gets an in-app notification.
+
+**Removing a member (staff only):**
+- the same staff and scope, with a **required reason**;
+- their listings **stay with the organization**: the remover picks the **active member** they move to (`properties.owner_id` changes, `organization_id` doesn't). Required while other members remain;
+- **the last member:** an organization may end up with **no members**. It keeps its listings and licence, dormant; the listings keep their last holder until staff add a member, who **takes them over** (audited). No owner logic is needed;
+- the removed user's role goes back to `owner` (signed out once) and they **lose access at once**; they keep their own private listings;
+- audited: `org_member_removed` (with the reason and the new holder), `org_listings_reassigned` (the listings moved), and `status_history` (`active` → `removed`, with the reason); the user is told only that they were removed.
 
 **Migration of today's data:**
-- each company becomes an organization, and its agents become its members;
-- the **first approved agent** (earliest approved registration) becomes the **owner**, the others are `agent`;
-- a company with no agent left keeps no owner until the super_admin assigns one; the migration lists these.
-
-**Roles inside an organization:**
-
-| Role | Can |
-|---|---|
-| **owner** | Everything an org admin can, and transfer the ownership |
-| **org admin** | Manage members (invite, change role, remove), the organization's settings and profile, its licence renewals (§3), its subscription (§38); everything an agent can |
-| **agent** | Create, submit and manage the **organization's** listings; sees their commission terms and amounts |
-| **assistant** | Create and edit **drafts** only; **can't submit**, and **never sees the lister's commission terms or amounts** (declared commission, commission box, commissions, invoices) |
-
-**Invitations:**
-- by email, with a **single-use token that expires** (7 days, setting) and the role;
-- the invitee signs in or registers, accepts, and becomes `role = agent` (signed out once, §13); an assistant gets `role = agent` too, and the membership role limits them;
-- **seats** are limited by the `org_seats` entitlement (§38); from 9c an invitation over the limit is refused (`org_seats_full`); before 9c there is no limit;
-- **before milestone 15** (no outgoing email, §20) the inviter copies the invitation link from the screen, and an invitee who already has an account also gets an in-app notification;
-- every step is audited (`org_invitation_sent` / `accepted` / `revoked`; the email is never copied into the log).
-
-**Removing a member or a member leaving:**
-- their listings **stay with the organization**: they are reassigned to the owner or a member the remover chooses (`properties.owner_id` changes, `organization_id` doesn't);
-- the removed user's role goes back to `owner` with no listings of the organization;
-- audited (`org_member_removed` / `org_member_left`, with the reassignment);
-- the owner can't leave or be removed: they transfer the ownership first.
-
-**Ownership transfer:**
-- by the **owner** to another active member, or by the **super_admin** with a required reason (e.g. the owner left the company);
-- the old owner becomes org admin;
-- audited (`org_ownership_transferred`).
+- each `companies` row becomes an `organizations` row (same ids);
+- its agents become its **members**, with no distinction (`joined_at`: their registration approval, else the account's creation; `added_by`: the reviewer who approved it, else null). A company with no agent has no members;
+- existing agent listings get their agent's organization; owner listings stay null.
 
 **Listings:**
-- `properties.organization_id FK nullable` (null for private owners) next to `owner_id`, the member who created or last holds it;
+- `properties.organization_id FK nullable` (null for private owners) next to `owner_id`, the member who created or now holds the listing;
 - the **organization is the lister** for the terms, consent (§19.4), commission (§19.2), invoices (§34), licence checks (§3) and subscriptions (§38);
+- a member's draft belongs to the organization from the start; a draft an agent submits gets their organization;
 - the **submitting user** is recorded for audit (`listing_consents.user_id`, `status_history.actor`);
-- existing agent listings get their company's organization in the migration; owner listings stay null.
+- notifications about a listing (approved, returned, price proposal…) go to its holder (`owner_id`), not to every member.
 
-**The licence** stays at organization level (7c); all members inherit its status (reminders to the owner and org admins).
+**The licence** stays at organization level (7c); all members inherit its status, and **every active member** gets the reminders.
 
 **Privacy:**
 - **members** see their organization's listings and deals;
-- **assistants** see no commission amounts;
+- the account's Organization tab shows members' **names and joining dates only** (never a phone or an email);
 - **supervisors** see the organization and the submitting member on a listing in scope;
 - the public listing card shows the organization (name, logo, verified badge), never members' phones (§10);
 - removed members lose access at once.
 
 **Screens:**
-- **Organization** tab in the account (§11): members, roles, invitations, seats, transfer;
-- **Organizations** screen in the back office (§9): the super_admin finds an organization, sees members and the licence, transfers ownership with a reason; supervisors see the ones in scope, read-only.
+- **Organization** tab in the account (§11), read-only to every member: members (names, joining dates), the licence, and from 9c the subscription and seats. Nobody adds or removes members here.
+- **Organization members** in the back office (§9): find an organization (supervisors: those whose office area is in their scope; the super_admin: all), see its members, former members and licence, add a member, remove one with a reason and the listings' new holder.
 
 ---
 
@@ -526,7 +522,7 @@ The `{type}-for-{sale|rent}` landing pages above stay as they are. Each area als
 2. **Location:** pick governorate/city to fly the map, then **drop/drag a pin**. Show the detected area path live (server lookup). Fill the country's typed address fields and property identifiers (§2.3–2.4; required ones as configured by the super_admin), with a note on which are never shown publicly. The lister sees their exact pin and a preview of what the public will see: the approximate area (~300 m circle) around the stored public point. There is no exact/approximate choice (§4.3).
 3. **Details:** price, area, the type's fields (§4.1: zoning for land, apartment style, land area for types on their own plot), amenities, titles/descriptions (ar/en tabs; from milestone 8 the lister picks the primary language, whose title is required, and the other language is optional, §4.1).
 4. **Photos:** upload, reorder, choose cover.
-5. **Contact & review:** confirm phone (shown with note "لن يظهر رقمك للعامة"), summary, from milestone 10b the **commission box** (the matching commission rule as it applies to this listing and the expected Aqarest commission; for companies and brokers their declared commission and the rule's share of it with its minimum; for short-term rentals the package and how many listings it has left; link to the terms; hidden from an organization's assistants, who can't submit, §3.1) and the **consent checkbox**, unticked by default, without which submit stays disabled and the server refuses (`terms_consent_required`, §19.4), **accept the listing terms** (required checkbox, link to the terms page in Arabic and English: commission §19, and data sharing with financiers §25), submit → `pending` and assigned to the area's supervisor (§4.2). (The offers-visibility setting is removed, §21.) The listing stores `commission_payer_type`, `commission_terms_version` and `commission_terms_accepted_at`.
+5. **Contact & review:** confirm phone (shown with note "لن يظهر رقمك للعامة"), summary, from milestone 10b the **commission box** (the matching commission rule as it applies to this listing and the expected Aqarest commission; for companies and brokers their declared commission and the rule's share of it with its minimum; for short-term rentals the package and how many listings it has left; link to the terms; shown to every member of an organization, §3.1) and the **consent checkbox**, unticked by default, without which submit stays disabled and the server refuses (`terms_consent_required`, §19.4), **accept the listing terms** (required checkbox, link to the terms page in Arabic and English: commission §19, and data sharing with financiers §25), submit → `pending` and assigned to the area's supervisor (§4.2). (The offers-visibility setting is removed, §21.) The listing stores `commission_payer_type`, `commission_terms_version` and `commission_terms_accepted_at`.
 
 **Intake facts (phase 1, approved 2026-12-12 ahead of the §18 order; flag `LISTING_INTAKE` until 7f-flags registers it, on in development, off elsewhere):** with the flag on the wizard has eight steps: type → location & parcel (the 7d DLS parcel key and its auto-fill, unchanged) → details (with each area's basis and the construction status) → **ownership & price** (full / shared with the fraction, e.g. 2/15, and the number of owners; who is listing: developer / owner / broker; the price; the price terms fixed / negotiable / slightly negotiable / reduced; registration-fee exemption) → **payment plan** (sale only: down payment, monthly instalment, months, optional share due at delivery) → **finishes** (fixtures brand, mixer taps local / imported, front door standard / reinforced Turkish / other, furnishing — the existing `furnished` field, not a second one — furniture brand and warranty, one 1–5 home-systems score, free-text notes) → photos → review. Every fact is optional ("not stated"); what is stated must be complete and consistent, checked with Zod before the lister moves on and again at submit (`app/modules/listings/schemas/intake.ts`). Each area keeps its own basis (`area_basis` for `area_sqm`, `land_area_basis` for `land_area_sqm`: title deed or measured/estimated); building, land and title-deed areas are never merged into one number. **`reduced`** is accepted only when the asking price is below an earlier one in the listing's own `price_history` (§28.2); there is no stored "old price". The fit-out notes and brands are checked for contact details at submit like the title and description (§8.1). The facts are private (owner, staff in scope; the supervisor's review shows them) and are not on public pages yet. Data: `properties` columns plus `listing_payment_plans` and `listing_finishes` (1:1). No price weight yet (§37.3a).
 
@@ -594,7 +590,7 @@ One back office for both roles; **supervisors see only their scope**, the super_
 - **Follow-up list:** archived listings that had enquiries (archive reason, enquiry count, last status), so the supervisor can check whether a deal went through Aqarest and open one (§23).
 - **Settings (super_admin):** per country — address fields (§2.3), contact numbers (§8), minimum offer %, cancellation fee %, payment due period, display currencies (§24); social channels (§30); deal-stage checklists and stalled-deal delays (§23.1); alert limits (§33); WhatsApp message templates (§33.3); remote-viewing fee (§22.2); visit cap and badge validity (§22.4); intelligence thresholds (§28.2); ownership-cost figures (§6.1). Feature flags have their own screen (§32), and brokers are switched by the `brokers` flag (§19.1). All audited.
 - **Countries** (super_admin, milestone 7g, §2.1): every country with its status and readiness checklist; activate / deactivate with a reason; the country's **legal settings** with their history, edited with a reason.
-- **Organizations** (milestone 7h, §3.1): find an organization, its members, roles and licence; ownership transfer with a reason (super_admin); supervisors see the ones in scope, read-only.
+- **Organization members** (milestone 7h, §3.1): find an organization, its members, former members and licence; add an existing user as a member, or remove one with a required reason and the member who takes over their listings. Supervisors: organizations whose office area is in their scope; the super_admin: all. Members have no roles.
 - **Commission rules** (super_admin, milestone 10b, §19.2): the platform-commission and supervisor-share rules per country — create, edit (a new version once used), retire, the version history and the **simulator**. Replaces the fixed per-country rates and shares.
 - **Packages and subscriptions** (super_admin, milestone 9c, §38): design packages (versions, features and limits, availability, trial), the subscriptions list (active / trial / grace / expired, by user or organization), complimentary subscriptions with a reason. Replaces the short-term subscription tiers.
 - **Boundaries viewer** (milestone 7g): map of `admin_areas` per country/level, read-only in phase 1; highlights `source = generated` boundaries and English names with `name_en_reviewed = false`.
@@ -643,9 +639,9 @@ Tabs:
 - **Notifications and channels** (milestone 8, §33): in-app list; per-channel opt-in (email from 15, WhatsApp when enabled) with the time and source recorded; opt-out.
 - **Readiness profile** (buyers, optional, milestone 9, §22.1).
 - **Introductions** (milestone 9, §22.3): the buyer sees the reference numbers of their introductions; the lister sees the introduction notices on their listings (reference, date, buyer's first name and family initial).
-- **My commissions** (listers; for an organization, its commissions, not shown to assistants, §3.1): amount, status, due date, payments, invoices (§19).
+- **My commissions** (listers; for an organization, its commissions, seen by every member, §3.1): amount, status, due date, payments, invoices (§19).
 - **My subscription** (milestone 9c, §38; short-term rentals §19.3): the package (mine, or my organization's), its features and limits used (e.g. short-term listings posted this year), trial, expiry, renewal and upgrade, invoices.
-- **Organization** (members of an organization, milestone 7h, §3.1): the organization's profile and listings; for the owner and org admins, members, roles, invitations, seats and the ownership transfer.
+- **Organization** (members of an organization, milestone 7h, §3.1): read-only to every member: the organization's profile, its members (names and joining dates only), the licence, and from 9c the subscription and seats. Members are added and removed only by staff (§9).
 - **Registration status** (agents): the approval steps and any request for more information (§3).
 - **Settings:** name, email, phone, password, language, theme, display currency (§24), time zone (for viewing times and reminders, §22.2); data export and account deletion from milestone 15 (§20).
 
@@ -1057,8 +1053,7 @@ Done: 1–6, 4b, 7a (supervisor model), 7b (moderation), 7b-2 (supervisor availa
 
 **Where this order meets a later milestone** (each handled by the later one, as above):
 - **7g → 10b:** the readiness item "commission rules" (§2.1) can't be met before 10b, so no new country is activated before 10b. Jordan stays active, and deactivation works from 7g.
-- **7h → 9c:** seats are limited by the `org_seats` entitlement from 9c; before 9c an organization has no seat limit.
-- **7h → 15:** invitations go by email only from 15 (no outgoing email before, §20). Until then the inviter copies the invitation link, and an existing user also gets an in-app notification.
+- **7h → 9c:** seats are limited by the `org_seats` entitlement from 9c, checked when staff add a member; before 9c an organization has no seat limit.
 - **7g, 7h → 7f-flags:** they come before the flag registry. Country activation and organizations are administration and the data model, not switchable features, so no flag is planned for them. 7f-flags adds one if any part of them should be switchable.
 - **8 → 9c:** milestone 8 builds instant alerts for everyone. From 9c, instant needs the `instant_alerts` entitlement (§33.1).
 - **9c → 10b:** until 10b adds the listing purpose, the `short_term_listings` limit counts daily and weekly rentals (§4.1). From 10b it counts the `short_term_rent` purpose (monthly under a year too).
@@ -1086,7 +1081,7 @@ Done: 1–6, 4b, 7a (supervisor model), 7b (moderation), 7b-2 (supervisor availa
 
 - **7g (built):** `/:lang/backoffice/users` (find by name, email or phone; suspend / reactivate with a reason, status history and audit; never yourself or a super_admin; a supervisor with an active profile is deactivated on the supervisors screen first), `/audit` (read-only, 50 a page; a supervisor sees their own actions and entries for listings, reports and agent applications in their scope, through a per-module audit-scope registry; IP hashes never shown), `/countries` and `/countries/:code` (checklist, activation, the sales-tax rate on `countries.sales_tax_rate`, legal settings with history; entity id for countries in the logs: `countries.iso_numeric`), `/address-fields/:code` (with the tenure values, `countries.tenure_options`), `/contact-numbers/:code`, `/boundaries/:code` (super_admin) and `/analytics` (scope-filtered counts, no price figures). The readiness checks are registered by each module (`registerReadinessCheck`, wired in `server/app/wiring.ts`); commission rules stay unmet until 10b. An inactive country's listings return 404 to the public (owner and staff can still preview). Tenure, lease years and service charge are on `properties`, edited on the details step (§4.1).
 
-**7h. Organizations with multiple users** (§3.1, extends 7c; before 8): 7c's companies become `organizations` (kinds company / office / broker), `organization_members` and `organization_invitations`; the data migration (each company with its agents, the first approved agent as owner, agent listings get their organization); member roles owner / org admin / agent / assistant (assistants: drafts only, no commission amounts); invitations by email with an expiring token (link copied until 15); removing or leaving with the listings reassigned inside the organization; ownership transfer by the owner, or by the super_admin with a reason; `properties.organization_id`, with the organization as the lister for terms, consent, commission, invoices, licence checks and subscriptions; licence at organization level; the organization tab (§11) and back-office screen (§9); all audited.
+**7h. Organizations with multiple users** (§3.1, extends 7c; before 8; flat model decided 2026-12-13): 7c's companies become `organizations` (kinds company / office / broker) and `organization_members` (no roles, no invitations, no owner); the data migration (each company with its agents as members, agent listings get their organization); every member has the same rights; staff (the super_admin, or the supervisor in scope of the office area) add members on the back-office "Organization members" screen or inline while approving a registration, and remove them with a reason, the listings moving to a member they pick (or waiting for the next member when the last one leaves); `properties.organization_id`, with the organization as the lister for terms, consent, commission, invoices, licence checks and subscriptions; licence at organization level; the read-only organization tab (§11) and the back-office screen (§9); all audited.
 
 8. **Profile, saved searches and alerts:** the profile phone uses the same phone validation as registration (any country's valid mobile, normalised to E.164, Jordan's rules on top, the "Phone country" selector, §8). My Listings (returned/rejected reasons, edit and resubmit, re-review on price/pin/photo edits, archive with reason), Saved, Settings (incl. display currency and time zone), registration status; agent company page; agent dashboard; owner statistics (§11). **Saved searches and followed listings** with alerts (new match, price drop ≥ 2 %; instant / daily / weekly), the **notification channel layer** (in-app now; email in 15; WhatsApp prepared, mock provider, off), the aggregated saved-search count on the lister's dashboard (§33). **Prepares the listing assistant:** primary language with the other optional, the `*_machine_translated` flags and the "assistant filled" marks on the review step (§4.1, §7).
 9. **Enquiries & viewings:** enquiry form and supervisor-logged calls (the caller's phone uses the same phone validation as registration: any country's valid mobile, normalised to E.164 with its phone country, Jordan's rules on top, §8, §22.1), enquiry pipeline, viewing appointments (request, propose, confirm, reschedule, cancel, outcome), exact-location sharing on confirmation (audited) (§22). Also: the **introduction record** (§22.3), **viewing feedback** (§22.2), **remote viewings** (fee off until 9b) and the user's time zone (§22.2), the **buyer readiness profile** and the **enquiry quality band** (§22.1), and the **visited badge** with the visit checklist (§22.4).
@@ -1113,7 +1108,7 @@ Done: 1–6, 4b, 7a (supervisor model), 7b (moderation), 7b-2 (supervisor availa
 - **Similar listings, improved:** replaces the milestone 5 rule (nearest same type and listing type within 5 km, then same city) with a transparent score on **public fields only**: same type and listing type, price within ±25 %, area within ±30 %, same bedrooms ±1, nearest first. Excludes the listing and the other units of its building (§10 shows those separately). The order is by that score, then newest; **it never uses a package, a visit badge or any paid signal** (a test guards it, like the search code).
 - **Cost calculator** (flag `cost_calculator`; extends the §25 calculator on the listing page): for a sale, the buyer's one-off costs: **registration / transfer fee, stamp duty or tax where the country has one, the valuation or survey fee if set, and the agent's fee if the country's setting says the buyer pays it**; for an annual rental, the deposit and the usual one-off charges. Every rate is a **per-country setting with an effective date** edited by the super_admin with a reason (audited), **never a constant in code**; Aqarest's own commission rules (§19.2) are not part of it. The result is labelled "estimate, not legal or tax advice" with the setting's date, and runs in the browser, nothing stored.
 - **Coming soon** (flag `coming_soon`): a lister may set **`available_from`** (§4.1) on a listing that **has been approved like any other**. While the date is in the future the card and page carry a plain "متاح من <date>" / "Available from <date>" label. **It is not a status** (the status vocabulary of §4.2 and CLAUDE.md rule 4 is unchanged) and not a pre-publication teaser: the listing is published, reviewed and contactable as usual. **No early access, no priority and no ordering effect**; a past date shows nothing.
-- **Lister statistics** (extends §11's owner statistics; free): per listing, over time, **views, saves/follows (aggregated count only), enquiries, viewings and offers (counts only)**, the days since publication, and the asking-price change history; for an organization, the roll-up for its owner and admins (§3.1; not for assistants). **Never a buyer's name or contact** (CLAUDE.md rule 1) and never the staff-only signals (risk flags, enquiry quality band, §31). Any later paid extension goes through the entitlement service (§38) and never changes ranking.
+- **Lister statistics** (extends §11's owner statistics; free): per listing, over time, **views, saves/follows (aggregated count only), enquiries, viewings and offers (counts only)**, the days since publication, and the asking-price change history; for an organization, the roll-up for its members (§3.1). **Never a buyer's name or contact** (CLAUDE.md rule 1) and never the staff-only signals (risk flags, enquiry quality band, §31). Any later paid extension goes through the entitlement service (§38) and never changes ranking.
 
 13. **SEO and market hub:** area pages, meta/JSON-LD, hreflang, sitemap, robots (§6); the area hub pages, calculators and buying guides (§6.1).
 
@@ -1252,7 +1247,6 @@ Short-term rentals pay through their package instead (§19.3). The supervisor sh
   - the **matching rule** as it applies to this listing (method, rate or amount, minimum, cap) and the **expected Aqarest commission** with tax;
   - for companies and brokers: their declared commission and the rule's share of it, with its minimum;
   - for short-term rentals: the package, its status and how many short-term listings it has left;
-  - assistants of an organization never see the box (§3.1);
   - a link to the full terms.
 - **Consent checkbox**, unticked by default: "I have read and accept the Listing & Commission Terms (version <v3 version>) and the platform's commission stated above". **Submit stays disabled until it is ticked**, and the **server refuses any submission without current consent** (`terms_consent_required`), so the API cannot bypass it.
 - **Stored per listing**, append-only: `listing_consents (id, property_id FK, user_id FK (the submitting member), organization_id FK nullable (the lister, §3.1), terms_version, purpose, lister_type, commission_rule_id FK, commission_rule_version, rule jsonb (method, value, minimum, cap as shown), declared_commission, expected_amount numeric(14,3), currency, subscription_id FK nullable (short-term), inputs_hash, consented_at, ip_hash)`. Audited (`listing_terms_consented`).
@@ -1666,7 +1660,7 @@ The history behind trends, time on market and the accuracy back-test. Both table
 Final prices from partner real-estate offices, collected on paper or Excel and approved in two steps, so that indicators can move from asking prices to completed deals.
 
 **Data** (all staff-only)
-- `partner_offices (id, country_code, name_ar, name_en, company_id FK nullable (when the office is a registered company, §3; `organization_id` from milestone 7h, §3.1), office_admin_area_id FK, contact_phone_encrypted, sharing_consent_at, sharing_terms_version, created_by, created_at)`.
+- `partner_offices (id, country_code, name_ar, name_en, organization_id FK nullable (when the office is a registered organization, §3.1; `company_id` until milestone 7h renamed it, migration `20261218000200_partner_offices_organization`; one partner office per organization), office_admin_area_id FK, contact_phone_encrypted, sharing_consent_at, sharing_terms_version, created_by, created_at)`.
 - `market_transaction_batches (id, office_id FK, form_number (printed reference, e.g. TX-FORM-000045), source ENUM[form, excel], period_from, period_to, scan_storage_key nullable (private file), status ENUM[draft, awaiting_approval, returned, approved, partially_approved, rolled_back], note, submitted_by, submitted_at, decided_by, decided_at)`.
 - `market_transactions`, one row per deal:
   - `source ENUM[office_survey, platform_deal, dls]` (`office_survey` now; the others later), `office_id`, `batch_id`, `form_number`;
@@ -1813,7 +1807,7 @@ Aqarest is a real-estate business. Under Jordan's **Anti-Money Laundering and Co
 21. **Buying guides:** each guide is reviewed before publication and on its review date (§6.1).
 22. **The rate in the terms:** terms v3 refer to "the rate shown and accepted at submission" instead of fixed numbers. Is a rate set by Aqarest's rules, shown in the commission box and stored with the consent, enough for the lister's agreement? And what notice is needed when the rules change for later listings (§19, §19.2, §19.4)?
 23. **Complimentary subscriptions:** granting packages free of charge (tax and invoicing, equal treatment of listers, the record kept), and the terms for packages, trials, renewals, grace and hiding over-limit listings (§38, §19.3).
-24. **Organization responsibility for members' listings:** whether the organization (company, office or broker) is responsible for what its members list and declare, and for the commission on them; what happens when a member leaves and their listings stay with the organization; and an assistant who drafts but can't submit (§3.1).
+24. **Organization responsibility for members' listings:** whether the organization (company, office or broker) is responsible for what its members list and declare, and for the commission on them; what happens when a member is removed and their listings stay with the organization, including an organization left with no members (§3.1).
 25. **Platform renamed to Aqarest:** the platform/service name changed from "عقار / AQAR" to "Aqarest" (Latin in both languages) in the terms, the privacy policy and every user-facing text; the operator stays "شركة الذكاء العقاري – Aqar Intelligence". Confirm the name-only edit of the live commission terms without a new version (`2026-12-v1`, §19; consent is recorded by version only), the trademark/name registration, and that the domain and the company name need no further notice (§14.1).
 
 ---
@@ -2122,7 +2116,7 @@ Paid packages give a user or an organization **entitlements**: the right to use 
   - **Purchase:** through an invoice of kind `subscription` (§34). Paying it makes the subscription active.
   - **Complimentary:** granted by the super_admin with a **required reason**, audited (`subscription_granted`), no invoice.
 - **Trial:** a package's trial, once per user or organization per package group.
-- **Organizations:** an organization's subscription covers **all its members** (§3.1). Only the owner and org admins buy or change it.
+- **Organizations:** an organization's subscription covers **all its members** (§3.1). Any member buys or changes it (members have equal rights).
 - **Lifecycle:**
   - entitlements turn on automatically when the subscription becomes `active` (or `trial`);
   - a **reminder** one week before the end;

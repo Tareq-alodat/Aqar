@@ -34,7 +34,6 @@ export interface SessionUser {
   email: string;
   role: Role;
   locale: Locale;
-  companyId: number | null;
   /** Signed in with a one-time password: only the change-password page and endpoint are allowed (milestone 7a). */
   mustChangePassword: boolean;
 }
@@ -105,7 +104,7 @@ export interface AuthDeps {
 
 export type AuthService = ReturnType<typeof createAuthService>;
 
-const USER_COLUMNS = ["u.id", "u.name", "u.email", "u.role", "u.status", "u.locale", "u.company_id", "u.must_change_password"] as const;
+const USER_COLUMNS = ["u.id", "u.name", "u.email", "u.role", "u.status", "u.locale", "u.must_change_password"] as const;
 
 interface UserRow {
   id: number;
@@ -114,7 +113,6 @@ interface UserRow {
   role: Role;
   status: "active" | "suspended";
   locale: Locale;
-  company_id: number | null;
   must_change_password: boolean;
 }
 
@@ -125,7 +123,6 @@ function toSessionUser(row: UserRow): SessionUser {
     email: row.email,
     role: row.role,
     locale: row.locale,
-    companyId: row.company_id,
     mustChangePassword: row.must_change_password,
   };
 }

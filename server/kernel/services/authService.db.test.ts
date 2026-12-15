@@ -72,7 +72,7 @@ beforeEach(async () => {
 describe("register", () => {
   it("creates an owner with a session and no phone", async () => {
     const r = await registerUser("new@aqar.test");
-    expect(r.session.user).toMatchObject({ email: "new@aqar.test", role: "owner", locale: "ar", companyId: null });
+    expect(r.session.user).toMatchObject({ email: "new@aqar.test", role: "owner", locale: "ar" });
     const row = await db("users").where({ id: r.session.user.id }).first();
     expect(row.password_hash).toBe("fake$correct-password");
     expect(row.phone_encrypted).toBeNull();

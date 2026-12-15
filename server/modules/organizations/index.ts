@@ -29,6 +29,23 @@ export {
   viewApplicationPhone,
   type AgentQueue,
 } from "./services/agentReviewService";
-export { agentLicense, companyLicense, companyLicenses, listingSubmitBlock, runLicenseReminders, type CompanyLicense } from "./services/licenseService";
+export { agentLicense, organizationLicense, organizationLicenses, listingSubmitBlock, runLicenseReminders, type OrganizationLicense } from "./services/licenseService";
+export {
+  activeMemberIds,
+  activeOrganizationId,
+  addMember,
+  getMyOrganization,
+  getOrganization,
+  listOrganizations,
+  memberCandidates,
+  organizationCards,
+  OrganizationError,
+  removeMember,
+  type MemberCandidate,
+  type MyOrganization,
+  type OrganizationDetail,
+  type OrganizationListItem,
+} from "./services/membershipService";
+export { organizationsBackofficeRouter, type OrganizationsBackofficeDeps } from "./organizationsApi";
 export { agentAuditScope } from "./services/agentReviewService";
 export { officeCompaniesInScope, type OfficeCompany } from "./services/companyLookup";

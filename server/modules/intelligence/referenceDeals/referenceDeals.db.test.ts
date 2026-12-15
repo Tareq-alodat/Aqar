@@ -32,7 +32,7 @@ function buildApp(enabled = true) {
   const a = express();
   a.use(express.json());
   a.use((_req, res, next) => {
-    res.locals.session = as ? { familyId: "f", user: { id: as.id, name: "x", email: "x@aqar.test", role: as.role, locale: "ar", companyId: null, mustChangePassword: false } } : undefined;
+    res.locals.session = as ? { familyId: "f", user: { id: as.id, name: "x", email: "x@aqar.test", role: as.role, locale: "ar", mustChangePassword: false } } : undefined;
     next();
   });
   a.use("/rd", referenceDealsRouter({ db, ipHashSecret: Buffer.alloc(32, 1), secrets: () => requireSecrets(), files, enabled }));
@@ -153,6 +153,35 @@ describe("offices and scope", () => {
     login("regions");
     const detail = (await request(app).get(`/rd/batches/${b}`)).body;
     expect(detail).toMatchObject({ id: b, status: "draft", can: { edit: true, submit: false } });
+  });
+});
+
+describe("linking a partner office to a registered organization (SPEC §28.9, §3.1)", () => {
+  it("stores organization_id, allows one partner office per organization in scope, and lists only unlinked ones", async () => {
+    const insertOrg = async (slug: string, areaId: number) =>
+      Number((await db("organizations").insert({ name_ar: `مكتب ${slug}`, slug, kind: "office", license_number: slug.toUpperCase(), office_admin_area_id: areaId }).returning("id"))[0].id);
+    const abdounOrg = await insertOrg("rd-org-abdoun", areas.abdoun);
+    const irbidOrg = await insertOrg("rd-org-irbid", areas.irbid);
+    try {
+      login("amman");
+      const listed = (await request(app).get("/rd/offices")).body as { organizations: Array<{ id: number }> };
+      expect(listed.organizations.map((o) => o.id)).toContain(abdounOrg);
+      expect(listed.organizations.map((o) => o.id)).not.toContain(irbidOrg);
+      expect((await request(app).post("/rd/offices").send({ nameAr: "مكتب إربد", officeAdminAreaId: areas.abdoun, organizationId: irbidOrg })).body).toMatchObject({ error: "organization_unknown" });
+
+      const id = await office("amman", areas.abdoun, { organizationId: abdounOrg });
+      expect(await db("partner_offices").where({ id }).first("organization_id")).toEqual({ organization_id: abdounOrg });
+      expect(((await request(app).get("/rd/offices")).body.offices as Array<{ id: number; organizationId: number | null }>).find((o) => o.id === id)).toMatchObject({ organizationId: abdounOrg });
+      expect(((await request(app).get("/rd/offices")).body.organizations as Array<{ id: number }>).map((o) => o.id)).not.toContain(abdounOrg);
+      const again = await request(app).post("/rd/offices").send({ nameAr: "مكتب ثان", officeAdminAreaId: areas.abdoun, organizationId: abdounOrg });
+      expect(again.status).toBe(409);
+      expect(again.body).toMatchObject({ error: "organization_taken" });
+      const audit = await db("audit_log").where({ action: "reference_office_created", entity_id: id }).where("id", ">", auditFrom).orderBy("id", "desc").first("after");
+      expect(audit.after).toMatchObject({ organization_id: abdounOrg });
+    } finally {
+      await db.raw("TRUNCATE market_transactions, market_transaction_batches, partner_offices RESTART IDENTITY CASCADE");
+      await db("organizations").whereIn("id", [abdounOrg, irbidOrg]).delete();
+    }
   });
 });
 

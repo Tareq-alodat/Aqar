@@ -1,4 +1,4 @@
-import { data, redirect, useActionData, useLoaderData, useNavigation, useSearchParams } from "react-router";
+import { data, Link, redirect, useActionData, useLoaderData, useNavigation, useSearchParams } from "react-router";
 import { ApplicationSteps, DocumentList, LicenseBadge, LicenseDates, RegistrationForm, RenewalForm, Section, type FormResult } from "~/modules/organizations/components/AgentForms";
 import { Notice } from "~/kernel";
 import { getT } from "~/kernel";
@@ -124,6 +124,11 @@ export default function AgentApplicationPage() {
             <Row k={t("agents.license.expiry")} v={<LicenseDates status={s.company.license} />} />
           </dl>
           {s.company.license.state === "expired" && <p className="mt-3 text-sm text-error-text">{t("agents.license.expiredBlock")}</p>}
+          <p className="mt-3 text-sm">
+            <Link to={`/${locale}/account/organization`} className="font-semibold text-primary-text hover:underline">
+              {t("organizations.account.link")}
+            </Link>
+          </p>
         </Section>
       )}
 

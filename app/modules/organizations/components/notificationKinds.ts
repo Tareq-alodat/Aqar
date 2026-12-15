@@ -24,4 +24,7 @@ export const agentsNotificationKinds: Record<string, NotificationKindDef> = {
   license_renewal_info_requested: { link: mine("notifications.viewApplication"), fieldLabelKey },
   license_expiring: { link: mine("notifications.renewLicense"), fieldLabelKey },
   license_grace: { link: mine("notifications.renewLicense"), fieldLabelKey },
+  // Organization members (milestone 7h): added by staff → the organization page; removed → no link (no access any more).
+  org_member_added: { link: (_n, { locale, t }) => ({ to: `/${locale}/account/organization`, label: t("notifications.viewOrganization") }) },
+  org_member_removed: {},
 };

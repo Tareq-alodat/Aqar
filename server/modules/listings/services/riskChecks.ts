@@ -4,7 +4,7 @@ import { needsRenewalConfirmation, todayIn } from "../../../../app/modules/organ
 import { typeConfig, type PropertyType } from "../../../../app/modules/listings/shared";
 import type { RiskFlagDetails } from "../../../../app/modules/risk/shared";
 import { findAdminAreaForPoint } from "../../geo";
-import { agentLicense } from "../../organizations";
+import { organizationLicense } from "../../organizations";
 import { syncAutoFlags, type DesiredFlag } from "../../risk";
 import { identifierFacts, type IdentifierFacts } from "./dlsService";
 
@@ -28,6 +28,7 @@ interface ListingFacts {
   id: number;
   status: ListingStatus;
   owner_id: number;
+  organization_id: number | null;
   country_code: string;
   property_type: PropertyType;
   listing_type: ListingType;
@@ -115,6 +116,7 @@ async function listingFacts(db: Db, id: number, lock: "wait" | "skip" | null): P
       "id",
       "status",
       "owner_id",
+      "organization_id",
       "country_code",
       "property_type",
       "listing_type",
@@ -144,7 +146,8 @@ export async function refreshListingRisk(trx: Knex.Transaction, id: number, opts
     if (!match || match.needsLocationReview) location = { areaId: match?.areaId ?? null, distanceM: match?.distanceM ?? null };
   }
   const identifiers = await identifierFacts(trx, id);
-  const license = await agentLicense(trx, listing.owner_id, opts.today ?? todayIn());
+  // The licence of the lister organization (SPEC §3.1); private owners have none.
+  const license = listing.organization_id !== null ? await organizationLicense(trx, listing.organization_id, opts.today ?? todayIn()) : null;
   const licence = license && needsRenewalConfirmation(license.status) ? license.status : null;
   await syncAutoFlags(trx, id, riskFlagsFor(listing, { location, identifiers, licence }));
 

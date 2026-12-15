@@ -945,6 +945,7 @@
       "availability": "توفّري",
       "supervisors": "المشرفون",
       "agents": "تسجيلات الوسطاء",
+      "organizations": "أعضاء المنظمات",
       "officialStats": "الإحصاءات الرسمية",
       "referenceDeals": "الصفقات المرجعية",
       "settings": "الإعدادات",
@@ -1416,6 +1417,8 @@
       "license_expiring": "تنتهي رخصة مكتب «{title}» في {expiresOn}",
       "official_stats_fetch_failed": "تعذّر جلب الإحصاءات الرسمية من «{title}»",
       "license_grace": "انتهت رخصة مكتب «{title}» في {expiresOn}: يمكنك إرسال الإعلانات حتى {graceUntil}",
+      "org_member_added": "أُضفت عضوًا في «{title}»",
+      "org_member_removed": "لم تعد عضوًا في «{title}»",
       "listing_edited_by_staff": "عدّل فريق ⁨Aqarest⁩ إعلانك «{title}»",
       "price_proposal": "اقتراح سعر جديد لإعلانك «{title}»",
       "price_proposal_accepted": "قبل المُعلِن السعر المقترح لـ«{title}»",
@@ -1436,6 +1439,7 @@
     "openOfficialStats": "فتح الإحصاءات الرسمية",
     "viewApplication": "عرض التسجيل",
     "renewLicense": "جدّد الرخصة",
+    "viewOrganization": "عرض المنظمة",
     "viewProposal": "عرض الاقتراح",
     "openReports": "افتح البلاغات",
     "openReferenceBatch": "فتح الدفعة"
@@ -1446,6 +1450,100 @@
     "salesTaxRegistered": "مسجّلة في الضريبة العامة على المبيعات",
     "salesTaxNotRegistered": "غير مسجّلة في الضريبة العامة على المبيعات",
     "dlsLicense": "ترخيص مكتب عقاري (دائرة الأراضي والمساحة) رقم {number}"
+  },
+  "organizations": {
+    "kinds": {
+      "company": "مكتب شركة",
+      "office": "مكتب وسيط خاص",
+      "broker": "وسيط حر"
+    },
+    "memberCount": {
+      "zero": "لا أعضاء",
+      "one": "عضو واحد",
+      "two": "عضوان",
+      "few": "{count} أعضاء",
+      "many": "{count} عضوًا",
+      "other": "{count} عضو"
+    },
+    "joined": "انضم في",
+    "verified": "مكتب موثّق",
+    "seats": {
+      "unlimited": "لا حدّ للمقاعد حاليًا.",
+      "limit": "المقاعد: {used} من {limit}."
+    },
+    "errors": {
+      "invalid_input": "تحقّق من هذا الحقل.",
+      "forbidden": "لا يمكنك القيام بذلك.",
+      "not_found": "المنظمة غير موجودة.",
+      "reason_required": "اكتب السبب.",
+      "user_not_found": "اختر مستخدمًا من نتائج البحث.",
+      "user_not_eligible": "العضوية لحسابات المالكين والوسطاء النشطة فقط (لا لحساب موظف أو حساب موقوف).",
+      "already_member": "هذا المستخدم عضو في هذه المنظمة.",
+      "member_elsewhere": "هذا المستخدم عضو في منظمة أخرى: أزله منها أولًا.",
+      "broker_single_member": "منظمة الوسيط الحر لها عضو واحد.",
+      "subscription_limit_reached": "لا يوجد مقعد متاح في المنظمة.",
+      "reassign_required": "اختر العضو الذي تنتقل إليه الإعلانات.",
+      "reassign_invalid": "اختر عضوًا آخر في هذه المنظمة.",
+      "not_member": "هذا المستخدم ليس عضوًا في هذه المنظمة."
+    },
+    "backoffice": {
+      "heading": "أعضاء المنظمات",
+      "intro": "المكاتب وأعضاؤها. لكل الأعضاء الصلاحيات نفسها، ولا يضيف الأعضاء أو يزيلهم إلا فريق ⁨Aqarest⁩.",
+      "search": "ابحث عن منظمة",
+      "searchHint": "الاسم أو رقم الرخصة أو الرقم التعريفي",
+      "searchSubmit": "بحث",
+      "empty": "لا توجد منظمات.",
+      "previous": "السابق",
+      "next": "التالي",
+      "back": "كل المنظمات",
+      "membersHeading": {
+        "zero": "الأعضاء (0)",
+        "one": "الأعضاء (1)",
+        "two": "الأعضاء (2)",
+        "few": "الأعضاء ({count})",
+        "many": "الأعضاء ({count})",
+        "other": "الأعضاء ({count})"
+      },
+      "equalRights": "كل عضو يدير إعلانات المنظمة ويرى عمولتها ويجدّد رخصتها ويدير اشتراكها.",
+      "dormant": "لا أعضاء في هذه المنظمة. تبقى إعلاناتها ورخصتها، وتنتقل الإعلانات إلى أول عضو يُضاف.",
+      "addedBy": "أضافه {name}",
+      "remove": "إزالة {name}",
+      "reason": "السبب",
+      "reasonHint": "يُسجَّل في السجل. يُبلَّغ العضو بأنه أُزيل فقط.",
+      "reassignTo": "تنتقل إعلاناته إلى",
+      "lastMember": "هذا آخر عضو: تبقى الإعلانات مع المنظمة حتى يُضاف عضو.",
+      "removeSubmit": "إزالة العضو",
+      "addHeading": "إضافة عضو",
+      "addHint": "ابحث عن حساب موجود (مالك أو وسيط ليس في منظمة أخرى). يصبح وسيطًا في هذه المنظمة ويُسجَّل خروجه مرة واحدة.",
+      "findUser": "ابحث عن مستخدم",
+      "findUserHint": "الاسم أو البريد أو الرقم التعريفي",
+      "noUsers": "لا توجد حسابات مالكين أو وسطاء مطابقة.",
+      "addSubmit": "إضافة",
+      "candidate": {
+        "member_here": "عضو فيها",
+        "member_elsewhere": "في منظمة أخرى"
+      },
+      "added": "أُضيف العضو.",
+      "removed": "أُزيل العضو.",
+      "formerHeading": "أعضاء سابقون"
+    },
+    "account": {
+      "title": "منظمتي",
+      "link": "المنظمة وأعضاؤها",
+      "membersHeading": {
+        "zero": "الأعضاء (0)",
+        "one": "الأعضاء (1)",
+        "two": "الأعضاء (2)",
+        "few": "الأعضاء ({count})",
+        "many": "الأعضاء ({count})",
+        "other": "الأعضاء ({count})"
+      },
+      "membersIntro": "لكل الأعضاء الصلاحيات نفسها على إعلانات المنظمة وعمولتها ورخصتها واشتراكها.",
+      "you": "(أنت)",
+      "licenseHeading": "رخصة المكتب",
+      "renewLink": "تجديد الرخصة",
+      "staffOnly": "لإضافة عضو أو إزالته تواصل مع ⁨Aqarest⁩: فريقنا يدير الأعضاء."
+    }
   },
   "agents": {
     "errors": {
@@ -1485,7 +1583,11 @@
       "license_taken": "يوجد مكتب بهذه الرخصة: اربط الوسيط به بدلًا من ذلك.",
       "license_mismatch": "رقم رخصة المكتب المختار مختلف.",
       "invalid_assignee": "لا يمكن إسناده لهذا المشرف (غير نشط أو في إجازة أو خارج مناطقه).",
-      "already_in_state": "لا يوجد ما يتغيّر."
+      "already_in_state": "لا يوجد ما يتغيّر.",
+      "member_elsewhere": "مقدّم الطلب عضو في منظمة أخرى: أزله منها أولًا.",
+      "broker_single_member": "منظمة الوسيط الحر لها عضو واحد.",
+      "subscription_limit_reached": "لا يوجد مقعد متاح في المنظمة.",
+      "user_not_eligible": "لا يمكن لهذا الحساب الانضمام إلى منظمة."
     },
     "fields": {
       "company_name": "اسم المكتب",
@@ -2435,6 +2537,7 @@
         "country": "دولة",
         "official_stat": "إحصاء رسمي",
         "listing_report": "بلاغ عن إعلان",
+        "organization": "منظمة",
         "contact_number": "رقم تواصل",
         "partner_office": "مكتب شريك",
         "market_transaction_batch": "دفعة صفقات مرجعية"
@@ -2774,8 +2877,8 @@
         "form_number_unknown": "لم يُطبع نموذج بهذا الرقم.",
         "form_number_used": "توجد دفعة بهذا الرقم مسبقاً.",
         "office_area_invalid": "اختر منطقة ضمن نطاقك.",
-        "company_unknown": "هذا المكتب المسجّل غير متاح.",
-        "company_taken": "لهذا المكتب المسجّل مكتب شريك مسبقاً.",
+        "organization_unknown": "هذا المكتب المسجّل غير متاح.",
+        "organization_taken": "لهذا المكتب المسجّل مكتب شريك مسبقاً.",
         "phone_invalid": "رقم هاتف غير صالح.",
         "area_invalid": "اختر منطقة صالحة.",
         "out_of_period": "تاريخ الصفقة خارج فترة النموذج.",

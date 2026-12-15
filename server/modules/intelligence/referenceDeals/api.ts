@@ -31,7 +31,7 @@ import {
 } from "./batchService";
 import { ReferenceDealsError } from "./errors";
 import { referenceDealsEnabled } from "./flag";
-import { createOffice, listLinkableCompanies, listOffices } from "./officeService";
+import { createOffice, listLinkableOrganizations, listOffices } from "./officeService";
 
 /**
  * /api/v1/backoffice/reference-deals (SPEC §28.9, milestone 12a): partner offices, batches, deals, the Excel import,
@@ -106,7 +106,7 @@ export function referenceDealsRouter(deps: ReferenceDealsApiDeps): Router {
   router.get(
     "/offices",
     handle(async (_req, res) => {
-      res.json({ offices: await listOffices(db, actor(res)), companies: await listLinkableCompanies(db, actor(res)) });
+      res.json({ offices: await listOffices(db, actor(res)), organizations: await listLinkableOrganizations(db, actor(res)) });
     }),
   );
 
