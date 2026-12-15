@@ -6,7 +6,7 @@ import { Badge, Button, Card, inputClasses, Notice, selectClasses, TextField, us
 import { BACKOFFICE_HEADERS, requireStaff } from "~/kernel/index.server";
 import { langParamsSchema } from "~/kernel/shared";
 import { BATCH_SOURCES, BATCH_STATUSES, FORM_MAX_DEALS, SHARING_TERMS_VERSION, todayInAmman } from "~/modules/intelligence/shared";
-import { listBatches, listLinkableCompanies, listOffices, referenceAreaOptions, referenceDealsEnabled } from "~/modules/intelligence/index.server";
+import { listBatches, listLinkableOrganizations, listOffices, referenceAreaOptions, referenceDealsEnabled } from "~/modules/intelligence/index.server";
 import { AreaSelect, Field, groupAreas, referenceApi } from "../components/referenceDealsUi";
 import type { Route } from "./+types/backoffice-reference-deals";
 
@@ -30,14 +30,14 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   if (!q.success) throw data(null, { status: 400, headers: BACKOFFICE_HEADERS });
   const { db } = context.services.backoffice;
   const actor = { id: staff.id, role: staff.role };
-  const [batches, offices, companies, areas] = await Promise.all([listBatches(db, actor, q.data), listOffices(db, actor), listLinkableCompanies(db, actor), referenceAreaOptions(db)]);
+  const [batches, offices, organizations, areas] = await Promise.all([listBatches(db, actor, q.data), listOffices(db, actor), listLinkableOrganizations(db, actor), referenceAreaOptions(db)]);
   return data(
     {
       status: q.data.status,
       page: q.data.page,
       batches,
       offices: offices.map((o) => ({ id: o.id, nameAr: o.nameAr, nameEn: o.nameEn, areaNameAr: o.areaNameAr, areaNameEn: o.areaNameEn, sharingTermsVersion: o.sharingTermsVersion })),
-      companies,
+      organizations,
       areas,
     },
     { headers: BACKOFFICE_HEADERS },
@@ -51,7 +51,7 @@ export default function ReferenceDeals() {
   const locale = useLocale();
   const navigate = useNavigate();
   const revalidator = useRevalidator();
-  const { status, page, batches, offices, companies, areas } = useLoaderData<typeof loader>();
+  const { status, page, batches, offices, organizations, areas } = useLoaderData<typeof loader>();
   const base = `/${locale}/backoffice/reference-deals`;
   const groups = useMemo(() => groupAreas(areas, locale), [areas, locale]);
   const officeName = (o: { nameAr: string; nameEn: string | null }) => (locale === "ar" ? o.nameAr : o.nameEn || o.nameAr);
@@ -63,7 +63,7 @@ export default function ReferenceDeals() {
 
   // New batch (and, inline, a new office).
   const [batch, setBatch] = useState({ officeId: "", formNumber: "", source: "form", periodFrom: "", periodTo: "", note: "" });
-  const [office, setOffice] = useState({ nameAr: "", nameEn: "", companyId: "", officeAdminAreaId: "", contactPhone: "", sharingConsentOn: "" });
+  const [office, setOffice] = useState({ nameAr: "", nameEn: "", organizationId: "", officeAdminAreaId: "", contactPhone: "", sharingConsentOn: "" });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -217,10 +217,10 @@ export default function ReferenceDeals() {
                 <Field label={t("referenceDeals.office.area")} htmlFor="ro-area" error={err("office.officeAdminAreaId")}>
                   <AreaSelect id="ro-area" name="officeAdminAreaId" required value={office.officeAdminAreaId} onChange={(v) => setOffice({ ...office, officeAdminAreaId: v })} groups={groups} placeholder={t("referenceDeals.deal.chooseArea")} />
                 </Field>
-                <Field label={t("referenceDeals.office.company")} htmlFor="ro-company">
-                  <select id="ro-company" value={office.companyId} onChange={(e) => setOffice({ ...office, companyId: e.target.value })} className={selectClasses("w-full")}>
+                <Field label={t("referenceDeals.office.company")} htmlFor="ro-organization">
+                  <select id="ro-organization" value={office.organizationId} onChange={(e) => setOffice({ ...office, organizationId: e.target.value })} className={selectClasses("w-full")}>
                     <option value="">{t("referenceDeals.office.noCompany")}</option>
-                    {companies.map((c) => (
+                    {organizations.map((c) => (
                       <option key={c.id} value={c.id}>
                         {officeName(c)}
                       </option>

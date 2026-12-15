@@ -26,4 +26,4 @@
 - There's no feature flag. SPEC §18 says 7h is administration and the data model; CLAUDE.md asks for a flag on every new feature, and this PR follows §18.
 - Notifications about a listing still go to its holder only, not to every member (decided 2026-12-13).
 - The subscription and seats part of the Organization page waits for 9c.
-- 12a's planned `partner_offices.company_id` must follow the rename to `organization_id`, whichever of the two lands second.
+- **Migration `20261218000200_partner_offices_organization`:** 12a's `partner_offices.company_id` becomes `organization_id`, with its foreign key and the one-office-per-organization index renamed (rollback restores them). The reference-deals office API and back-office form follow: `organizationId`, the `organizations` list of linkable offices, and the errors `organization_unknown` / `organization_taken`.

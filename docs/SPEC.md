@@ -1660,7 +1660,7 @@ The history behind trends, time on market and the accuracy back-test. Both table
 Final prices from partner real-estate offices, collected on paper or Excel and approved in two steps, so that indicators can move from asking prices to completed deals.
 
 **Data** (all staff-only)
-- `partner_offices (id, country_code, name_ar, name_en, company_id FK nullable (when the office is a registered company, §3; `organization_id` from milestone 7h, §3.1), office_admin_area_id FK, contact_phone_encrypted, sharing_consent_at, sharing_terms_version, created_by, created_at)`.
+- `partner_offices (id, country_code, name_ar, name_en, organization_id FK nullable (when the office is a registered organization, §3.1; `company_id` until milestone 7h renamed it, migration `20261218000200_partner_offices_organization`; one partner office per organization), office_admin_area_id FK, contact_phone_encrypted, sharing_consent_at, sharing_terms_version, created_by, created_at)`.
 - `market_transaction_batches (id, office_id FK, form_number (printed reference, e.g. TX-FORM-000045), source ENUM[form, excel], period_from, period_to, scan_storage_key nullable (private file), status ENUM[draft, awaiting_approval, returned, approved, partially_approved, rolled_back], note, submitted_by, submitted_at, decided_by, decided_at)`.
 - `market_transactions`, one row per deal:
   - `source ENUM[office_survey, platform_deal, dls]` (`office_survey` now; the others later), `office_id`, `batch_id`, `form_number`;

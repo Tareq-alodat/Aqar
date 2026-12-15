@@ -2,7 +2,7 @@
 export {
   getBatch,
   listBatches,
-  listLinkableCompanies,
+  listLinkableOrganizations,
   listOffices,
   listSources,
   listStats,

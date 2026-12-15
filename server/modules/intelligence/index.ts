@@ -33,6 +33,6 @@ export {
   type DealView,
   type ImportReport as ExcelImportReport,
 } from "./referenceDeals/batchService";
-export { getOffice, listLinkableCompanies, listOffices, officePhone, type OfficeView } from "./referenceDeals/officeService";
+export { getOffice, listLinkableOrganizations, listOffices, officePhone, type OfficeView } from "./referenceDeals/officeService";
 export { buildFormDocx, buildTemplateXlsx, type FormSpec, type Translate } from "./referenceDeals/documents";
 export { REFERENCE_COUNTRY, referenceAreaOptions, referenceFormDownload, referenceTemplateDownload } from "./referenceDeals/pageData";

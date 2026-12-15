@@ -199,6 +199,54 @@ describe("migrations", () => {
     }
   });
 
+  it("rename partner_offices.company_id to organization_id with its key and index (SPEC §28.9), and back", async () => {
+    const partnerOffices = await import("./migrations/20261218000200_partner_offices_organization");
+    await db.raw("TRUNCATE market_transactions, market_transaction_batches, partner_offices RESTART IDENTITY CASCADE");
+    const [area] = await db("admin_areas")
+      .insert({
+        country_code: "JO", level: "governorate", name_ar: "منطقة", name_en: "Area", slug: "mig-po-area", source: "manual",
+        boundary: db.raw("ST_GeogFromText('MULTIPOLYGON(((35 31,35.1 31,35.1 31.1,35 31.1,35 31)))')"),
+        centroid: db.raw("ST_GeogFromText('POINT(35.05 31.05)')"),
+      })
+      .returning("id");
+    const [org] = await db("organizations").insert({ name_ar: "مكتب", slug: "mig-po-org", kind: "office", license_number: "MIG-PO-1" }).returning("id");
+    const [creator] = await db("users").insert({ email: "mig-po@aqar.test", name: "x", password_hash: "x", role: "super_admin" }).returning("id");
+    const office = { country_code: "JO", name_ar: "مكتب شريك", office_admin_area_id: area.id, created_by: creator.id };
+    const constraintNames = async () =>
+      (await db.raw("SELECT conname FROM pg_constraint WHERE conrelid = 'partner_offices'::regclass AND contype = 'f'")).rows.map((r: { conname: string }) => r.conname) as string[];
+    const indexExists = async (name: string) => (await db.raw("SELECT to_regclass(?) AS r", [name])).rows[0].r !== null;
+    let down = false;
+    try {
+      // Up (the state the tests run in): the column, key and index carry the new names.
+      expect(await db.schema.hasColumn("partner_offices", "organization_id")).toBe(true);
+      expect(await db.schema.hasColumn("partner_offices", "company_id")).toBe(false);
+      expect(await constraintNames()).toContain("partner_offices_organization_id_foreign");
+      expect(await indexExists("partner_offices_organization")).toBe(true);
+      const [linked] = await db("partner_offices").insert({ ...office, organization_id: org.id }).returning("id");
+      // One partner office per organization; the key still points at organizations.
+      await expect(db("partner_offices").insert({ ...office, organization_id: org.id })).rejects.toThrow(/partner_offices_organization/);
+      await expect(db("partner_offices").insert({ ...office, organization_id: 2_000_000_000 })).rejects.toThrow(/partner_offices_organization_id_foreign/);
+
+      await partnerOffices.down(db);
+      down = true;
+      expect(await db.schema.hasColumn("partner_offices", "organization_id")).toBe(false);
+      expect(await db("partner_offices").where({ id: linked.id }).first("company_id")).toEqual({ company_id: org.id });
+      expect(await constraintNames()).toContain("partner_offices_company_id_foreign");
+      expect(await indexExists("partner_offices_company")).toBe(true);
+      expect(await indexExists("partner_offices_organization")).toBe(false);
+
+      await partnerOffices.up(db);
+      down = false;
+      expect(await db("partner_offices").where({ id: linked.id }).first("organization_id")).toEqual({ organization_id: org.id });
+    } finally {
+      if (down) await partnerOffices.up(db);
+      await db.raw("TRUNCATE market_transactions, market_transaction_batches, partner_offices RESTART IDENTITY CASCADE");
+      await db("organizations").where({ id: org.id }).delete();
+      await truncateForDev(db, ["users"]);
+      await db("admin_areas").where({ id: area.id }).delete();
+    }
+  });
+
   it("insert the reference data", async () => {
     expect(await db("countries").orderBy("code").pluck("code")).toEqual(["AE", "JO", "KW", "SA"]);
     expect(await db("countries").where({ is_active: true }).pluck("code")).toEqual(["JO"]);
