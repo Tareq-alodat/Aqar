@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { waitForMap, waitHydrated } from "./helpers";
+import { waitForMap, waitForPins, waitHydrated } from "./helpers";
 
 /**
  * Journey 11 — a fixed control fades over a pin (SPEC §5.1): after a pan leaves a pin under the legend, the legend
@@ -8,7 +8,6 @@ import { waitForMap, waitHydrated } from "./helpers";
  */
 
 type MapHandle = {
-  getSource(id: string): { getData(): Promise<{ features: Array<{ geometry: { coordinates: [number, number] } }> }> } | undefined;
   getContainer(): HTMLElement;
   project(c: [number, number]): { x: number; y: number };
   panBy(o: [number, number], opts: { duration: number }): void;
@@ -25,11 +24,7 @@ test("the legend fades while a pin is under it, and comes back on hover or once 
   await waitForMap(page);
   await waitHydrated(page);
   // A pin's position, once the first search has drawn some.
-  const at = await (
-    await page.waitForFunction(async () => (await (window as Win).__aqarMap?.getSource("aqar-points")?.getData())?.features[0]?.geometry.coordinates, null, {
-      timeout: 60_000,
-    })
-  ).jsonValue();
+  const at = (await waitForPins(page))[0]!.at;
   await expect(legend(page)).toHaveCount(1);
   await expect(legend(page)).not.toHaveAttribute("data-map-fade");
 
@@ -38,7 +33,7 @@ test("the legend fades while a pin is under it, and comes back on hover or once 
     const map = (window as Win).__aqarMap!;
     const c = map.getContainer().getBoundingClientRect();
     const b = [...document.querySelectorAll("button[aria-controls]")].find((x) => x.textContent?.trim() === "Legend")!.getBoundingClientRect();
-    const p = map.project(at!);
+    const p = map.project(at);
     map.panBy([p.x - (b.left - c.left + b.width / 2), p.y - (b.bottom - c.top + 6)], { duration: 0 });
   }, at);
   await expect(legend(page)).toHaveAttribute("data-map-fade", "");
