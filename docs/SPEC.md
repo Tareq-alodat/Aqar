@@ -41,7 +41,34 @@ Map-based real estate website for Jordan and the Gulf, Arabic-first (RTL) with E
 | Workflows | **Fixed, predefined in code** (no configurable workflow/SLA/permission engine in phase 1). Every status change is stored with actor, time and reason, so an engine can be added later (§26). |
 | Text search | **PostgreSQL only**: full-text search (`arabic` / `english` configs) + `pg_trgm` + an Arabic normalization function (§5.6). No Elasticsearch or paid search service. |
 | Email | A **free-tier** email provider (to be chosen; free products only) for verification, password reset and security notices (§20). No SMS in phase 1 (SMS is always paid). |
+| Admin control | **Admin-controlled, not hard-coded, wherever practical** (§0.1): features, settings, thresholds, limits, user-facing texts and commercial values are set by the super_admin in the back office, with a reason, audited and versioned. Code holds the safe defaults and the rules that must never be switchable: security, privacy, neutrality and legal invariants. |
 
+
+### 0.1 Admin control over hard-coding (standing rule, 2026-12-15)
+
+**Principle.** A feature, setting, threshold, limit, user-facing text or commercial value is **controlled by the super_admin in the back office rather than fixed in code, whenever that is practical**. The code ships a safe default and the checks; the business decides the value. A request for a new feature therefore includes, in its design, which parts the super_admin controls and where they are kept.
+
+**Where each kind of value lives** (one home per kind, never a second mechanism):
+
+| Kind | Home | Notes |
+|---|---|---|
+| A feature on or off (platform, environment, country, user group, user) | **Feature flags** (§32, milestone 7f-flags) | Registry of keys and code defaults in `app/shared/featureFlags.ts`; the value in `feature_flags`. On/off only. |
+| Who may use a paid feature, and its limits | **Packages and entitlements** (§38, milestone 9c) | Never a flag, never a constant. |
+| Commission and supervisor-share amounts | **Commission rules** (§19.2, milestone 10b) | Never a rate in code or in settings. |
+| Operational numbers of a country (deadlines, review hours, grace periods, workload caps, minimum offer, fees, tax rate, tolerances) | **`countries` / country settings** (§9 "Settings", §2.1) | Edited on `/:lang/backoffice/settings` and the countries screen. |
+| Parameters of formulas and engines (weights, priors, bands, data gates, minimum counts) | **`intelligence_params`** (§40, milestone OR-0e) | Per country, versioned with an effective date; each stored result records the parameter version it used. Until OR-0e a parameter may be a named constant in one module file with its future key noted. |
+| User-facing texts the business wants to change (notices, banners, help texts, message templates, e-mail and WhatsApp wording) | **Database copy over the i18n files** | Stored as `*_ar` / `*_en` (rule 6), keyed by the i18n key. The i18n files stay the source of every key and the **fallback**: a missing or empty override shows the file text. Added by the milestone that first needs an editable text; WhatsApp templates follow §33.3. |
+| Legal documents (terms, privacy) | **Versioned documents** (§19, §20) | A change is a new version with legal review; an accepted version is never edited in place. |
+
+**Every admin change** is made by the super_admin (or the role the section names), with a **required reason**, written to the **append-only `audit_log`** with before/after values, and **versioned** wherever a stored result, consent or deal depends on the value (the value used is recorded with it, never re-read later: no retroactive effect, as for commission rules). Changes apply through the normal read path (flags from memory, refreshed every minute; settings and parameters read per request or cached with the same refresh), without a deploy.
+
+**Never admin-switchable — these stay in code, with tests:**
+- **Security:** authentication, sessions, rate limiting, CSRF and origin checks, encryption, the production guards, `DEV_QUICK_LOGIN` and other environment-only switches (§13, §32.3).
+- **Privacy:** contact and phone privacy, location privacy (`display_point`, the approximate area, never exposing `point` or `anchor_point`), property identifiers staff-only, contact masking in listing text, staff-only signals (CLAUDE.md rules 1–2, §4.3, §8, §31). An admin may tune a number *inside* a safe range the code enforces (for example the 50–100 m offset is a code constant, not a setting), never turn the protection off.
+- **Neutrality:** no featured, promoted or paid ranking, pin prominence or visibility; ordering by the user's chosen sort only (§14.4, §38.5). No setting, flag, package or parameter may affect it.
+- **Legal and data invariants:** the listing status vocabulary and the fixed workflows (§4.2, §26), append-only tables, money as `numeric(14,3)` with the country's currency, roles and scope filtering, AML/CFT duties and no tipping off (§29), the approvals that need the super_admin (§19.7), and the Aqar Intelligence wording rules (§28.2).
+
+**When it is not practical** (a value read before the database is available, a structural choice, a one-off constant with no business meaning), keep it in code as a named constant and say why in the PR. Admin-controlled values are validated with Zod against the code's allowed range before saving; a value outside it is refused.
 ---
 
 ## 1. Tech stack details
@@ -1871,7 +1898,7 @@ Staff-only warnings on a **listing**. They complement the deal-level AML/CFT `co
 
 ### 32.3 Behaviour and limits
 - **When a flag is off, the feature hides gracefully:** no dead buttons, no empty sections; its endpoints answer as if it did not exist. **Each feature has a test that the platform works with it off.**
-- **Existing numeric settings stay in `countries`** (deadlines, thresholds); commission and share rates are commission rules (§19.2); flags are on/off only.
+- **Existing numeric settings stay in `countries`** (deadlines, thresholds); commission and share rates are commission rules (§19.2); engine parameters are `intelligence_params` (§40); flags are on/off only. Which kind of value goes where, and what is never switchable, is the admin-control rule (§0.1).
 - **Flags are not entitlements** (§38): a flag turns a feature on or off for the platform, an environment or a country; an entitlement decides which users or organizations may use it. A paid feature needs both.
 - **Flags never control security settings:** `DEV_QUICK_LOGIN` and similar switches stay environment-only, with their startup guards (§13).
 
