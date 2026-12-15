@@ -1,0 +1,266 @@
+[
+ {
+  "ref": "6th-of-october",
+  "lng": 30.93,
+  "lat": 29.96,
+  "radius_m": 9000
+ },
+ {
+  "ref": "ain-sokhna",
+  "lng": 32.35,
+  "lat": 29.6,
+  "radius_m": 8000
+ },
+ {
+  "ref": "alexandria",
+  "lng": 29.94805,
+  "lat": 31.20197,
+  "radius_m": 20000
+ },
+ {
+  "ref": "arish",
+  "lng": 33.80056,
+  "lat": 31.12488,
+  "radius_m": 7072
+ },
+ {
+  "ref": "aswan",
+  "lng": 32.89891,
+  "lat": 24.08751,
+  "radius_m": 8718
+ },
+ {
+  "ref": "asyut",
+  "lng": 31.17995,
+  "lat": 27.18998,
+  "radius_m": 9782
+ },
+ {
+  "ref": "banha",
+  "lng": 31.18334,
+  "lat": 30.46666,
+  "radius_m": 6904
+ },
+ {
+  "ref": "beni-mazar",
+  "lng": 30.81,
+  "lat": 28.49039,
+  "radius_m": 5385
+ },
+ {
+  "ref": "beni-suef",
+  "lng": 31.09003,
+  "lat": 29.08038,
+  "radius_m": 10395
+ },
+ {
+  "ref": "cairo",
+  "lng": 31.24802,
+  "lat": 30.05191,
+  "radius_m": 20000
+ },
+ {
+  "ref": "damanhur",
+  "lng": 30.47002,
+  "lat": 31.05044,
+  "radius_m": 10485
+ },
+ {
+  "ref": "damietta",
+  "lng": 31.82001,
+  "lat": 31.42039,
+  "radius_m": 8567
+ },
+ {
+  "ref": "el-alamein",
+  "lng": 28.94995,
+  "lat": 30.81707,
+  "radius_m": 3032
+ },
+ {
+  "ref": "el-tor",
+  "lng": 33.6148,
+  "lat": 28.23939,
+  "radius_m": 3995
+ },
+ {
+  "ref": "esna",
+  "lng": 32.54994,
+  "lat": 25.29041,
+  "radius_m": 5795
+ },
+ {
+  "ref": "faiyum",
+  "lng": 30.83997,
+  "lat": 29.31003,
+  "radius_m": 8754
+ },
+ {
+  "ref": "girga",
+  "lng": 31.88001,
+  "lat": 26.33037,
+  "radius_m": 6297
+ },
+ {
+  "ref": "giza",
+  "lng": 31.19002,
+  "lat": 30.00999,
+  "radius_m": 20000
+ },
+ {
+  "ref": "hurghada",
+  "lng": 33.83002,
+  "lat": 27.23,
+  "radius_m": 6758
+ },
+ {
+  "ref": "ismailia",
+  "lng": 32.25998,
+  "lat": 30.59034,
+  "radius_m": 11720
+ },
+ {
+  "ref": "kafr-el-sheikh",
+  "lng": 30.936,
+  "lat": 31.109,
+  "radius_m": 6553
+ },
+ {
+  "ref": "kharga",
+  "lng": 30.55001,
+  "lat": 25.44001,
+  "radius_m": 4683
+ },
+ {
+  "ref": "kom-ombo",
+  "lng": 32.95002,
+  "lat": 24.46999,
+  "radius_m": 8616
+ },
+ {
+  "ref": "luxor",
+  "lng": 32.65004,
+  "lat": 25.70002,
+  "radius_m": 11367
+ },
+ {
+  "ref": "mallawi",
+  "lng": 30.83997,
+  "lat": 27.73041,
+  "radius_m": 7595
+ },
+ {
+  "ref": "mansoura",
+  "lng": 31.38,
+  "lat": 31.04,
+  "radius_m": 7000
+ },
+ {
+  "ref": "mersa-matruh",
+  "lng": 27.23001,
+  "lat": 31.35042,
+  "radius_m": 5860
+ },
+ {
+  "ref": "minya",
+  "lng": 30.75,
+  "lat": 28.09,
+  "radius_m": 10485
+ },
+ {
+  "ref": "new-cairo",
+  "lng": 31.47,
+  "lat": 30.03,
+  "radius_m": 9000
+ },
+ {
+  "ref": "new-capital",
+  "lng": 31.75,
+  "lat": 30.02,
+  "radius_m": 8000
+ },
+ {
+  "ref": "port-said",
+  "lng": 32.29001,
+  "lat": 31.25999,
+  "radius_m": 11478
+ },
+ {
+  "ref": "qena",
+  "lng": 32.72001,
+  "lat": 26.15046,
+  "radius_m": 8595
+ },
+ {
+  "ref": "rosetta",
+  "lng": 30.39002,
+  "lat": 31.46039,
+  "radius_m": 7360
+ },
+ {
+  "ref": "safaga",
+  "lng": 33.93332,
+  "lat": 26.73373,
+  "radius_m": 4178
+ },
+ {
+  "ref": "samalut",
+  "lng": 30.71,
+  "lat": 28.30043,
+  "radius_m": 6680
+ },
+ {
+  "ref": "sharm-el-sheikh",
+  "lng": 34.33,
+  "lat": 27.915,
+  "radius_m": 8000
+ },
+ {
+  "ref": "sheikh-zayed",
+  "lng": 30.985,
+  "lat": 30.045,
+  "radius_m": 6000
+ },
+ {
+  "ref": "shibin-el-kom",
+  "lng": 31.00695,
+  "lat": 30.55448,
+  "radius_m": 7132
+ },
+ {
+  "ref": "shorouk",
+  "lng": 31.625,
+  "lat": 30.13,
+  "radius_m": 5000
+ },
+ {
+  "ref": "sidi-abdel-rahman",
+  "lng": 28.72,
+  "lat": 30.96,
+  "radius_m": 8000
+ },
+ {
+  "ref": "sohag",
+  "lng": 31.70002,
+  "lat": 26.55041,
+  "radius_m": 11295
+ },
+ {
+  "ref": "suez",
+  "lng": 32.54994,
+  "lat": 30.00498,
+  "radius_m": 10556
+ },
+ {
+  "ref": "tanta",
+  "lng": 31.00001,
+  "lat": 30.79043,
+  "radius_m": 9636
+ },
+ {
+  "ref": "zagazig",
+  "lng": 31.51666,
+  "lat": 30.58333,
+  "radius_m": 8407
+ }
+]

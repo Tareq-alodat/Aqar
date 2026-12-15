@@ -23,6 +23,7 @@ import { importBoundaries } from "../../modules/geo/boundaries/importBoundaries"
 import { truncateForDev } from "../../kernel";
 import { KIND_KEYWORDS_BY_TYPE, realisticPoint, seedFixtureListings } from "./support/fixtureListings";
 import { createPhotoSource, type PhotoMode } from "./support/photos";
+import { MARKET_CODES, seedMarketListings, type MarketCode } from "./support/marketListings";
 
 /**
  * Development data (SPEC §17). Refuses to run in production. Re-running
@@ -106,6 +107,12 @@ export interface SeedOptions {
    * 1 apartment. On for `npm run db:seed` and the e2e journeys; off for the database tests (stable counts).
    */
   buildings?: boolean;
+  /**
+   * Test markets (`SEED_MARKETS`): 1,000 synthetic listings each in Kuwait, Egypt and/or Germany, and the country is
+   * switched on in this database (dev/staging data only, without the readiness checklist). Test markets not listed
+   * are switched off again, so a reseed without them leaves Jordan alone.
+   */
+  markets?: MarketCode[];
 }
 
 /** For the database tests: the 45 scenario listings only, placeholder photos, no network. */
@@ -114,7 +121,7 @@ export const TEST_SEED: SeedOptions = { fixtureListings: false, photos: "placeho
 /** `npm run db:seed`: everything; photos from the network unless SEED_PHOTOS=placeholder (never inside tests). */
 function defaultOptions(): SeedOptions {
   const offline = Boolean(process.env.VITEST) || env.SEED_PHOTOS === "placeholder";
-  return { fixtureListings: true, photos: offline ? "placeholder" : "auto", buildings: true };
+  return { fixtureListings: true, photos: offline ? "placeholder" : "auto", buildings: true, markets: env.SEED_MARKETS ?? [] };
 }
 
 /** Gitignored download cache and credits (photos are never committed). */
@@ -442,6 +449,17 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     const fixtureIds = await seedFixtureListings(knex, { owners, agents, secrets, phone, photos });
     ids.push(...fixtureIds);
     lap(`${fixtureIds.length} fixture listings`);
+  }
+
+  // ── Test markets (SEED_MARKETS): synthetic listings in Kuwait, Egypt, Germany ─
+  const markets = options.markets ?? [];
+  const off = MARKET_CODES.filter((c) => !markets.includes(c));
+  if (off.length) await knex("countries").whereIn("code", off).update({ is_active: false });
+  for (const code of markets) {
+    const marketIds = await seedMarketListings(knex, code, { owners, agents, secrets, phone, log: (line) => console.log(`  ${line}`) });
+    await knex("countries").where({ code }).update({ is_active: true });
+    ids.push(...marketIds);
+    lap(`${marketIds.length} test listings in ${code} (country switched on in this database only)`);
   }
 
   // ── Demo buildings (SPEC §4.3): several units at one address, shown as one building pin ─

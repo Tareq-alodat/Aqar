@@ -3,7 +3,7 @@
  * Which of them are live is `countries.is_active` in the database (the map page 404s for an inactive one, the
  * API answers 400): activating a country is a settings change, not a code change.
  */
-export const SITE_COUNTRIES = ["jo", "sa", "kw", "ae"] as const;
+export const SITE_COUNTRIES = ["jo", "sa", "kw", "ae", "eg", "de"] as const;
 export type CountrySlug = (typeof SITE_COUNTRIES)[number];
 export const DEFAULT_COUNTRY: CountrySlug = "jo";
 

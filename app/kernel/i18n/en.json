@@ -7,7 +7,9 @@
     "jo": "Jordan",
     "sa": "Saudi Arabia",
     "kw": "Kuwait",
-    "ae": "United Arab Emirates"
+    "ae": "United Arab Emirates",
+    "eg": "Egypt",
+    "de": "Germany"
   },
   "header": {
     "home": "Home",
@@ -51,6 +53,8 @@
     "city": "City",
     "allGovernorates": "All governorates",
     "allCities": "All cities",
+    "allStates": "All states",
+    "allAreas": "All areas",
     "path": "Location in view",
     "mapLabel": "Map of properties",
     "controls": {
@@ -980,6 +984,7 @@
       "saved": "Areas saved. Listings reassigned: {moved}. Picked up from the unassigned queue: {picked}.",
       "levels": {
         "governorate": "Governorate",
+        "state": "State",
         "city": "City",
         "area": "Area",
         "district": "District",
@@ -2375,7 +2380,9 @@
         "dlsLicenseNumber": "Real-estate licence number (Jordan: DLS)"
       },
       "extra": {
-        "fal_license_number": "FAL licence number (REGA)"
+        "fal_license_number": "FAL licence number (REGA)",
+        "handelsregister": "Commercial register entry (Handelsregister: court and number)",
+        "gewo_34c_permit": "Broker permit (§ 34c GewO)"
       }
     },
     "users": {

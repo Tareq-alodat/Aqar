@@ -22,7 +22,7 @@ describe("mapParamsSchema (/:lang/:country/map)", () => {
   });
 
   it("the supported countries are the seeded ones; activation is a database setting", () => {
-    expect(SITE_COUNTRIES).toEqual(["jo", "sa", "kw", "ae"]);
+    expect(SITE_COUNTRIES).toEqual(["jo", "sa", "kw", "ae", "eg", "de"]);
     expect(toCountryCode("jo")).toBe("JO");
   });
 });

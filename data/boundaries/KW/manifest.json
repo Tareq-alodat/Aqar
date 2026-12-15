@@ -1,0 +1,19 @@
+{
+  "country": "KW",
+  "layers": [
+    {
+      "type": "generated",
+      "level": "governorate",
+      "file": "ne-admin1.geojson",
+      "prefix": "ne-admin1",
+      "simplify_m": 0
+    },
+    {
+      "type": "generated",
+      "level": "area",
+      "file": "generated-towns.geojson",
+      "prefix": "town",
+      "simplify_m": 0
+    }
+  ]
+}
