@@ -12,7 +12,8 @@ export type ButtonSize = "sm" | "md" | "lg";
 
 /**
  * Heights 36 / 44 / 52 px; on mobile never below 44 (so `sm` is 44 until `md`). Radius 12. One primary button per
- * view. `accent` (amber) is only for "أضف إعلانك / Add listing" (SPEC §14.3).
+ * view (the header's "List your property" is a primary button). `accent` (amber) is no longer used on pages since the warm
+ * direction (SPEC §14.3); it stays on the kit page only.
  */
 export const BUTTON_SIZE: Record<ButtonSize, string> = {
   sm: "h-11 px-4 text-sm md:h-9",

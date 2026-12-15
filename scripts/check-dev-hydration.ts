@@ -83,6 +83,9 @@ async function checkPinsFollowList(page: Page, problems: string[]): Promise<void
   };
   await agree("on load");
   await page.locator('input[name="searchAsMove"]:visible').first().uncheck();
+  // The map sits below the hero on the discovery page: centre it in the viewport so the drag stays on it.
+  await page.locator("[data-map-pins]").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.waitForTimeout(300);
   const box = await page.locator("canvas.maplibregl-canvas").boundingBox();
   if (!box) return void problems.push("map canvas has no size");
   const cx = box.x + box.width / 2;

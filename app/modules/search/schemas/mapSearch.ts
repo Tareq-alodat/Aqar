@@ -19,7 +19,7 @@ export const AMENITIES = ["pool", "parking", "garden", "elevator", "furnished"] 
 export type Amenity = (typeof AMENITIES)[number];
 
 /** `relevance` applies to text searches only (and is their default). */
-export const SORTS = ["newest", "price_asc", "price_desc", "views", "ppsqm_asc", "relevance"] as const;
+export const SORTS = ["newest", "price_asc", "price_desc", "beds_desc", "views", "ppsqm_asc", "relevance"] as const;
 export type Sort = (typeof SORTS)[number];
 export const DEFAULT_SORT: Sort = "newest";
 

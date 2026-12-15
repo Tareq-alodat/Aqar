@@ -27,7 +27,7 @@ export interface MapViewProps {
   levels: AreaLevelInfo[];
   points: MapPoints;
   polygon?: LngLatPair[];
-  /** Map padding (px) kept clear of overlays and the results sheet: fits and the centre use the rest. */
+  /** Map padding (px) kept clear of the overlays: fits and the centre use the rest. */
   padding?: { top: number; bottom: number };
   /** The selected-area filter (`area=`): its outline stays highlighted (SPEC §5.2). */
   selectedArea?: { id: number; level: string } | null;
@@ -36,6 +36,9 @@ export interface MapViewProps {
   /** Building pin to emphasise (hovered building card or the open building). */
   activeGroupId: string | null;
   drawing: boolean;
+  /** Layers menu: the area names over the outlines, and the prices in the pins (off: plain markers). Default on. */
+  showLabels?: boolean;
+  showPrices?: boolean;
   /** Fit the map to these bounds when `key` changes (jump-to, breadcrumb). */
   fit?: { bbox: BBox; key: number };
   /** MapLibre control labels in the page language. */
@@ -338,6 +341,7 @@ export default function MapView(props: MapViewProps) {
     map.on("load", () => {
       addOwnLayers(map, latest.current.levels, latest.current.locale);
       syncData(map, latest.current);
+      syncLayers(map, latest.current);
       loadOutlines();
       showSelected();
       latest.current.onViewChange(viewOf(map));
@@ -352,6 +356,7 @@ export default function MapView(props: MapViewProps) {
         applyOwnPaint(map, latest.current.levels);
       }
       syncData(map, latest.current);
+      syncLayers(map, latest.current);
       loadOutlines();
       showSelected();
     });
@@ -440,7 +445,13 @@ export default function MapView(props: MapViewProps) {
       });
     }
 
+    // The container changes size without a window resize (the map's expand button, the page layout).
+    const container = containerRef.current;
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => map.resize());
+    if (container) ro?.observe(container);
+
     return () => {
+      ro?.disconnect();
       drawRef.current?.stop();
       drawRef.current = null;
       map.remove();
@@ -456,6 +467,12 @@ export default function MapView(props: MapViewProps) {
     if (map?.getSource(SRC_POINTS)) syncData(map, props);
   }, [props.points, props.polygon, props.activeId, props.activeGroupId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Layers menu.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map?.getSource(SRC_POINTS)) syncLayers(map, props);
+  }, [props.showLabels, props.showPrices]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Selected-area outline (`area=`).
   useEffect(() => {
     const map = mapRef.current;
@@ -464,7 +481,7 @@ export default function MapView(props: MapViewProps) {
     if (map?.getSource(SRC_SELECTED)) void syncSelected(map, outlines.current, props);
   }, [props.selectedArea?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Padding for overlays (below md) and the results sheet (below lg).
+  // Padding for the overlays.
   useEffect(() => {
     const p = props.padding;
     if (p) mapRef.current?.setPadding({ top: p.top, bottom: p.bottom, left: 0, right: 0 });
@@ -519,6 +536,18 @@ export default function MapView(props: MapViewProps) {
       <div ref={containerRef} className="size-full" />
     </div>
   );
+}
+
+const PRICE_LAYERS = [`${OWN}pins`, `${OWN}pin-active`, `${OWN}buildings`, `${OWN}building-active`];
+
+/** The layers menu: area-name visibility, and the price text in the pins (an empty text leaves a small marker). */
+function syncLayers(map: MapLibreMap, p: MapViewProps) {
+  for (const lv of p.levels) {
+    const id = `${OWN}area-label-${lv.level}`;
+    if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", p.showLabels === false ? "none" : "visible");
+  }
+  const text = (p.showPrices === false ? "" : ["get", "label"]) as ExpressionSpecification;
+  for (const id of PRICE_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, "text-field", text);
 }
 
 function syncData(map: MapLibreMap, p: MapViewProps) {

@@ -1,4 +1,4 @@
-import { ArrowLeft, Layers, X } from "lucide-react";
+import { ArrowLeft, Layers, Maximize2, Minimize2, PencilRuler, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button, buttonClasses, IconButton, joinList, selectClasses, TextButton, useLocale, useT } from "~/kernel";
@@ -101,7 +101,7 @@ export function MapToolsMenu({ children }: { children: ReactNode }) {
   return (
     <div ref={ref} className="relative">
       <IconButton aria-expanded={open} aria-controls={menuId} label={t("map.tools")} onClick={() => setOpen((o) => !o)} className={`border border-border bg-surface/95 shadow-lg backdrop-blur ${open ? "text-primary-text" : ""}`}>
-        <Layers aria-hidden="true" className="size-5" />
+        <PencilRuler aria-hidden="true" className="size-5" />
       </IconButton>
       {open && (
         <div id={menuId} className="absolute start-0 top-11 z-20 flex w-max max-w-[calc(100vw-1.5rem)] flex-col gap-2">
@@ -305,6 +305,69 @@ export function Notice() {
   return (
     <div role="status" aria-live="polite" className="pointer-events-none flex justify-center">
       {text && <p className={`${panel} pointer-events-auto max-w-sm px-4 py-2 text-center text-sm`}>{text}</p>}
+    </div>
+  );
+}
+
+/**
+ * The map's own controls at the end side (the warm redesign): expand / collapse (from md: the map takes the full
+ * width and grows taller) and the layers menu (area names, prices in the pins). Each one changes the map for real.
+ */
+export function MapControls({
+  expanded,
+  onExpanded,
+  showLabels,
+  onShowLabels,
+  showPrices,
+  onShowPrices,
+}: {
+  expanded: boolean;
+  onExpanded(expanded: boolean): void;
+  showLabels: boolean;
+  onShowLabels(on: boolean): void;
+  showPrices: boolean;
+  onShowPrices(on: boolean): void;
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const labelsId = useId();
+  const pricesId = useId();
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  const tool = "border border-border bg-surface text-primary-text shadow-sm hover:bg-primary-tint hover:text-primary-text";
+  return (
+    <div ref={ref} className="relative flex flex-col items-end gap-1.5">
+      <IconButton label={t(expanded ? "mapTools.collapse" : "mapTools.expand")} aria-pressed={expanded} onClick={() => onExpanded(!expanded)} className={`${tool} max-md:hidden`}>
+        {expanded ? <Minimize2 aria-hidden="true" className="size-4.5" /> : <Maximize2 aria-hidden="true" className="size-4.5" />}
+      </IconButton>
+      <IconButton label={t("mapTools.layers")} aria-expanded={open} aria-controls={menuId} onClick={() => setOpen((o) => !o)} className={`${tool} ${open ? "bg-primary-tint" : ""}`}>
+        <Layers aria-hidden="true" className="size-4.5" />
+      </IconButton>
+      {open && (
+        <div id={menuId} role="group" aria-label={t("mapTools.layers")} className={`${panel} absolute end-12 top-0 z-20 flex w-max flex-col gap-1 p-2 text-sm`}>
+          <label htmlFor={labelsId} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-aq-sm px-2 hover:bg-surface-sunken md:min-h-9">
+            <input id={labelsId} name="layerLabels" type="checkbox" checked={showLabels} onChange={(e) => onShowLabels(e.target.checked)} className="size-4 accent-primary" />
+            {t("mapTools.labels")}
+          </label>
+          <label htmlFor={pricesId} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-aq-sm px-2 hover:bg-surface-sunken md:min-h-9">
+            <input id={pricesId} name="layerPrices" type="checkbox" checked={showPrices} onChange={(e) => onShowPrices(e.target.checked)} className="size-4 accent-primary" />
+            {t("mapTools.prices")}
+          </label>
+        </div>
+      )}
     </div>
   );
 }

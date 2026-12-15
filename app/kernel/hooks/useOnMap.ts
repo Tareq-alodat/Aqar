@@ -6,7 +6,7 @@ import { useMatches } from "react-router";
  */
 export const MAP_ROUTE_ID = "modules/search/routes/map";
 
-/** True on the map page: it fills the viewport below the header, has the bottom nav on phones and no footer. */
+/** True on the map page (the discovery page): the header marks "Explore homes" as the current page. */
 export function useOnMap(): boolean {
   return useMatches().some((m) => m.id === MAP_ROUTE_ID);
 }

@@ -2,11 +2,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { MAP_ROUTE_ID } from "~/kernel/hooks/useOnMap";
-import { HEADER_ICON_CONTROL, HEADER_TEXT_CONTROL } from "./headerStyles";
-import { navItemClasses } from "./MobileNav";
+import { HEADER_GLOBE_CONTROL, HEADER_ICON_CONTROL, HEADER_MENU_ACTION, HEADER_TEXT_CONTROL } from "./headerStyles";
 
 /**
- * The shell (SPEC §14.7, UI-1b): header, user menu, bottom nav, footer and the staging banner. Touch targets,
+ * The shell (SPEC §14.7, UI-1b; the warm direction): header, mobile menu, user menu, footer and the staging banner. Touch targets,
  * the route id the shell keys on, logical direction, tokens and neutrality.
  */
 const DIR = import.meta.dirname;
@@ -35,19 +34,17 @@ describe("touch targets: 44 px on mobile, 36 px from md (SPEC §14.3)", () => {
   it("header text controls and icon buttons", () => {
     expect(HEADER_TEXT_CONTROL).toMatch(/\bh-11\b.*\bmd:h-9\b/);
     expect(HEADER_ICON_CONTROL).toMatch(/\bsize-11\b.*\bmd:size-9\b/);
+    expect(HEADER_GLOBE_CONTROL).toMatch(/\bsize-11\b.*\bmd:size-9\b/);
   });
 
-  it("the header and bottom nav heights, and the bottom nav items fill a 56 px bar", () => {
-    expect(code("Header.tsx")).toContain("h-14");
-    expect(code("Header.tsx")).toContain("md:h-16");
-    expect(code("MobileNav.tsx")).toContain("h-14 shrink-0");
-    expect(navItemClasses(false)).toContain("flex-1");
-    expect(navItemClasses(false)).toContain("text-xs");
+  it("the header is 60 px on mobile and 74 px from md", () => {
+    expect(code("Header.tsx")).toContain("h-15");
+    expect(code("Header.tsx")).toContain("md:h-18.5");
   });
 
-  it("the current bottom-nav item is bold as well as coloured", () => {
-    expect(navItemClasses(true)).toContain("font-semibold text-primary-text");
-    expect(navItemClasses(false)).not.toContain("font-semibold");
+  it("the mobile menu's rows are at least 44 px", () => {
+    expect(HEADER_MENU_ACTION).toContain("min-h-11");
+    expect(code("MobileMenu.tsx")).toContain("min-h-14");
   });
 });
 
@@ -71,9 +68,9 @@ describe.each(FILES)("%s", (f) => {
     expect(code(f)).not.toMatch(/featured|promoted|boosted|sponsored|ribbon|gold|glow/i);
   });
 
-  it("uses amber only for Add listing (the button), the unread count and the staging banner", () => {
+  it("uses amber only for the unread count and the staging banner", () => {
     const amber = code(f).match(/bg-accent|variant:\s*"accent"/g) ?? [];
-    const allowed: Record<string, number> = { "Header.tsx": 1, "UserMenu.tsx": 1, "StagingBanner.tsx": 1 };
+    const allowed: Record<string, number> = { "UserMenu.tsx": 1, "StagingBanner.tsx": 1 };
     expect(amber.length).toBeLessThanOrEqual(allowed[f] ?? 0);
   });
 });

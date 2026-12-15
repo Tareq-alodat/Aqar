@@ -12,16 +12,21 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Theme tokens (SPEC §14): the approved redesign, Direction B "Petrol & Mist"
- * (docs/design/2026-12-redesign/tokens-direction-b.css, mapped to the
- * `--aqar-*` prefix and the `.dark` class). Light is the default; values switch
+ * Theme tokens (SPEC §14): the warm Aqarest direction approved 2026-12-15
+ * (docs/design/2026-12-redesign/README.md, "Warm direction"), mapped to the
+ * `--aqar-*` prefix and the `.dark` class. It replaces Direction B's values;
+ * the token names and roles are unchanged. Light is the default; values switch
  * with the class on <html>. Use these tokens, never ad-hoc hex values in
  * components.
  *
  * - `primary-text` / `error-text`: brand and error colours for TEXT and focus
  *   on page backgrounds (≥ 4.5:1, app/theme.contrast.test.ts).
- * - `on-*`: text and icons on that fill. `header` / `on-header`: the navy bar.
+ * - `on-*`: text and icons on that fill. `header` / `on-header`: the white top bar.
  * - `input-border` / `ring`: form-control borders and focus rings (≥ 3:1).
+ *   The ring is clay, the warm accent.
+ * - `clay`: the restrained warm accent (selected pin and row edge, drawn area,
+ *   focus). Never body text.
+ * - `surface-sunken`: the segmented control's track.
  * - `ink`: outlines on amber (exchange pins); amber is never text.
  * - `cluster` / `on-cluster`: neutral map clusters (never a type colour).
  * - `type-sale` / `type-rent` / `type-exchange`: listing types, aliases of
@@ -29,15 +34,16 @@
  */
 :root,
 .light {
-  --aqar-background: #f4f6f7;
-  --aqar-surface: #fafbfb;
+  --aqar-background: #f7f6f2;
+  --aqar-surface: #ffffff;
   --aqar-card: #ffffff;
-  --aqar-border: #dae1e5;
-  --aqar-foreground: #15202b;
-  --aqar-muted: #4e5a65;
-  --aqar-primary: #0b6a7a;
-  --aqar-primary-hover: #08525f;
-  --aqar-primary-text: #0b6a7a;
+  --aqar-surface-sunken: #f2f0eb;
+  --aqar-border: #e2ded6;
+  --aqar-foreground: #202326;
+  --aqar-muted: #62676a;
+  --aqar-primary: #174f70;
+  --aqar-primary-hover: #103c57;
+  --aqar-primary-text: #174f70;
   --aqar-on-primary: #ffffff;
   --aqar-secondary: #3556c7;
   --aqar-secondary-hover: #2644a3;
@@ -45,71 +51,74 @@
   --aqar-accent: #f2a93b;
   --aqar-accent-hover: #e39a28;
   --aqar-on-accent: #1b1300;
-  --aqar-header: #154e75;
-  --aqar-on-header: #ffffff;
-  --aqar-success: #1f7a52;
+  --aqar-header: #ffffff;
+  --aqar-on-header: #202326;
+  --aqar-success: #26735b;
   --aqar-error: #b3261e;
   --aqar-error-text: #b3261e;
   --aqar-warning: #8a5a00;
   --aqar-input-border: #66737e;
-  --aqar-ring: #0b6a7a;
-  --aqar-primary-tint: #dff0f2;
+  --aqar-clay: #b96543;
+  --aqar-ring: #b96543;
+  --aqar-primary-tint: #eef3f3;
   --aqar-secondary-tint: #e7ecfb;
   --aqar-accent-tint: #fcefd4;
-  --aqar-success-tint: #e1f2ea;
-  --aqar-ink: #15202b;
-  --aqar-cluster: #154e75;
+  --aqar-success-tint: #e5f0ea;
+  --aqar-ink: #202326;
+  --aqar-cluster: #174f70;
   --aqar-on-cluster: #ffffff;
   /* Outline around map pins, separating them from the basemap and each other (amber pins take `ink`). */
   --aqar-pin-outline: #ffffff;
   /* Basemap (UI-2 builds the custom style from these; water and green tint the current one). */
-  --aqar-map-land: #eef1ef;
+  --aqar-map-land: #f0eee8;
   --aqar-map-road: #ffffff;
-  --aqar-map-casing: #d5dcd9;
-  --aqar-map-label: #44505a;
+  --aqar-map-casing: #d9d5cb;
+  --aqar-map-label: #70766f;
   --aqar-map-water: #cce2ec;
   --aqar-map-green: #ddeadb;
   --aqar-shadow-sm: 0 1px 2px rgba(16, 32, 43, 0.07);
   --aqar-shadow-md: 0 4px 14px rgba(16, 32, 43, 0.1);
   --aqar-shadow-lg: 0 14px 34px rgba(16, 32, 43, 0.18);
   /* Skeleton shimmer stops. */
-  --aqar-sk1: #e7ecee;
-  --aqar-sk2: #f3f6f7;
+  --aqar-sk1: #eeeae4;
+  --aqar-sk2: #f8f6f2;
   color-scheme: light;
 }
 
 .dark {
-  --aqar-background: #0e1418;
-  --aqar-surface: #141c21;
-  --aqar-card: #1a242b;
-  --aqar-border: #2a3842;
-  --aqar-foreground: #eaf0f2;
-  --aqar-muted: #9ba8b2;
-  --aqar-primary: #4cc2d1;
-  --aqar-primary-hover: #6ad0dc;
-  --aqar-primary-text: #4cc2d1;
-  --aqar-on-primary: #06242a;
+  --aqar-background: #171c1f;
+  --aqar-surface: #22292c;
+  --aqar-card: #293235;
+  --aqar-surface-sunken: #293235;
+  --aqar-border: #3a4548;
+  --aqar-foreground: #f3f1ec;
+  --aqar-muted: #b6bebd;
+  --aqar-primary: #6fa7bf;
+  --aqar-primary-hover: #8bbbd0;
+  --aqar-primary-text: #6fa7bf;
+  --aqar-on-primary: #171c1f;
   --aqar-secondary: #8fa6f2;
   --aqar-secondary-hover: #aabbf6;
   --aqar-on-secondary: #0b1233;
   --aqar-accent: #f2a93b;
   --aqar-accent-hover: #f6bb5c;
   --aqar-on-accent: #1b1300;
-  --aqar-header: #0d2434;
-  --aqar-on-header: #ffffff;
-  --aqar-success: #4cc38a;
+  --aqar-header: #22292c;
+  --aqar-on-header: #f3f1ec;
+  --aqar-success: #77b79b;
   --aqar-error: #ff8a80;
   --aqar-error-text: #ff8a80;
   --aqar-warning: #f2b24a;
   --aqar-input-border: #7d8b96;
-  --aqar-ring: #4cc2d1;
-  --aqar-primary-tint: #12363c;
+  --aqar-clay: #d49573;
+  --aqar-ring: #d49573;
+  --aqar-primary-tint: #29383b;
   --aqar-secondary-tint: #1c2447;
   --aqar-accent-tint: #33260c;
   --aqar-success-tint: #12301f;
-  --aqar-ink: #0e1418;
+  --aqar-ink: #171c1f;
   --aqar-cluster: #dce8ee;
-  --aqar-on-cluster: #0e1418;
+  --aqar-on-cluster: #171c1f;
   --aqar-pin-outline: #ffffff;
   --aqar-map-land: #121b21;
   --aqar-map-road: #1d2a33;
@@ -125,16 +134,22 @@
   color-scheme: dark;
 }
 
-/* Listing types: aliases (resolved on <html>, so they follow the theme class). */
+/*
+ * Listing types: aliases (resolved on <html>, so they follow the theme class).
+ * The discovery hero's photograph is dark in both themes: white text on its scrim; `hero` fills the box until it loads.
+ */
 :root {
   --aqar-type-sale: var(--aqar-primary);
   --aqar-type-rent: var(--aqar-secondary);
   --aqar-type-exchange: var(--aqar-accent);
+  --aqar-hero: #253840;
+  --aqar-on-hero: #ffffff;
 }
 
 @theme inline {
   --color-background: var(--aqar-background);
   --color-surface: var(--aqar-surface);
+  --color-surface-sunken: var(--aqar-surface-sunken);
   --color-card: var(--aqar-card);
   --color-border: var(--aqar-border);
   --color-foreground: var(--aqar-foreground);
@@ -157,6 +172,9 @@
   --color-warning: var(--aqar-warning);
   --color-input-border: var(--aqar-input-border);
   --color-ring: var(--aqar-ring);
+  --color-clay: var(--aqar-clay);
+  --color-hero: var(--aqar-hero);
+  --color-on-hero: var(--aqar-on-hero);
   --color-primary-tint: var(--aqar-primary-tint);
   --color-secondary-tint: var(--aqar-secondary-tint);
   --color-accent-tint: var(--aqar-accent-tint);
@@ -211,6 +229,14 @@
     background-position: -100% 0;
   }
 }
+/* The hero scrim, darkest on the text side (the start: right in Arabic, left in English). */
+.aq-hero-scrim {
+  background: linear-gradient(to right, rgb(16 37 46 / 0.82), rgb(16 37 46 / 0.55) 42%, rgb(16 37 46 / 0.06) 83%);
+}
+[dir="rtl"] .aq-hero-scrim {
+  background: linear-gradient(to left, rgb(16 37 46 / 0.82), rgb(16 37 46 / 0.55) 42%, rgb(16 37 46 / 0.06) 83%);
+}
+
 .aqar-skeleton {
   background: linear-gradient(90deg, var(--aqar-sk1) 25%, var(--aqar-sk2) 50%, var(--aqar-sk1) 75%);
   background-size: 200% 100%;

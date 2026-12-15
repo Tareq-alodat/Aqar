@@ -16,7 +16,15 @@
     "switchLanguageLabel": "التبديل إلى العربية",
     "switchToLight": "Switch to light theme",
     "switchToDark": "Switch to dark theme",
-    "logoAlt": "Aqarest – شركة الذكاء العقاري"
+    "logoAlt": "Aqarest – شركة الذكاء العقاري",
+    "menu": "Menu",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "countrySelect": "Search country",
+    "explore": "Explore homes",
+    "exploreHint": "Search the map and browse homes",
+    "darkMode": "Dark mode",
+    "lightMode": "Light mode"
   },
   "map": {
     "title": "Map search",
@@ -84,7 +92,8 @@
       "price_desc": "Price: high to low",
       "views": "Most viewed",
       "ppsqm_asc": "Price per m²: low to high",
-      "relevance": "Best match"
+      "relevance": "Best match",
+      "beds_desc": "Bedrooms"
     },
     "previous": "Previous",
     "next": "Next",
@@ -186,10 +195,7 @@
     }
   },
   "nav": {
-    "label": "Main",
-    "map": "Map",
-    "account": "Account",
-    "add": "Add"
+    "label": "Main"
   },
   "auth": {
     "loginLink": "Log in",
@@ -554,7 +560,7 @@
     }
   },
   "headerAdd": {
-    "add": "Add listing",
+    "add": "List your property",
     "addShort": "Add"
   },
   "brand": {
@@ -1503,5 +1509,43 @@
     "otherApartments": "Other apartments listed in this building",
     "otherUnits": "Other units listed in this building",
     "showAllOnMap": "Show all on the map ({count})"
+  },
+  "discover": {
+    "eyebrow": "Discover homes in {country}",
+    "title": "Your next place starts here",
+    "lead": "Explore neighbourhoods in {country} and start where you feel at home.",
+    "filters": "Search filters",
+    "transaction": "Transaction",
+    "all": "All",
+    "buy": "Buy",
+    "rent": "Rent",
+    "exchange": "Exchange",
+    "budget": "Budget ({currency})",
+    "rentBudget": "Rent ({currency})",
+    "anyAmount": "Any",
+    "under": "Under {amount}",
+    "between": "{from}–{to}",
+    "over": "Over {amount}",
+    "custom": "Custom range",
+    "property": "Property",
+    "anyProperty": "Any",
+    "beds": "Beds",
+    "anyBeds": "Any",
+    "bedsMin": "{count} or more",
+    "more": "More filters",
+    "moreCount": "More filters ({count})",
+    "moreTitle": "Refine your search",
+    "active": "Active filters",
+    "resetAll": "Reset all",
+    "resultsIn": "Homes in {place}",
+    "sortedBy": "Sorted by: {sort}",
+    "close": "Close"
+  },
+  "mapTools": {
+    "expand": "Expand map",
+    "collapse": "Collapse map",
+    "layers": "Map layers",
+    "labels": "Neighbourhood names",
+    "prices": "Property prices"
   }
 }

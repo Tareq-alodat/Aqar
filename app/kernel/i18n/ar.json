@@ -16,7 +16,15 @@
     "switchLanguageLabel": "Switch to English",
     "switchToLight": "التبديل إلى المظهر الفاتح",
     "switchToDark": "التبديل إلى المظهر الداكن",
-    "logoAlt": "Aqarest – شركة الذكاء العقاري"
+    "logoAlt": "Aqarest – شركة الذكاء العقاري",
+    "menu": "القائمة",
+    "openMenu": "فتح القائمة",
+    "closeMenu": "إغلاق القائمة",
+    "countrySelect": "دولة البحث",
+    "explore": "اكتشاف العقارات",
+    "exploreHint": "ابحث على الخريطة وتصفّح المنازل",
+    "darkMode": "الوضع الداكن",
+    "lightMode": "الوضع الفاتح"
   },
   "map": {
     "title": "البحث على الخريطة",
@@ -92,7 +100,8 @@
       "price_desc": "السعر: من الأعلى",
       "views": "الأكثر مشاهدة",
       "ppsqm_asc": "سعر المتر: من الأقل",
-      "relevance": "الأكثر صلة"
+      "relevance": "الأكثر صلة",
+      "beds_desc": "عدد الغرف"
     },
     "previous": "السابق",
     "next": "التالي",
@@ -209,10 +218,7 @@
     }
   },
   "nav": {
-    "label": "التنقل الرئيسي",
-    "map": "الخريطة",
-    "account": "الحساب",
-    "add": "أضف"
+    "label": "التنقل الرئيسي"
   },
   "auth": {
     "loginLink": "تسجيل الدخول",
@@ -588,7 +594,7 @@
     }
   },
   "headerAdd": {
-    "add": "أضف إعلانك",
+    "add": "أضف عقارك",
     "addShort": "أضف"
   },
   "brand": {
@@ -1599,5 +1605,43 @@
     "otherApartments": "شقق أخرى معروضة في نفس العمارة",
     "otherUnits": "وحدات أخرى معروضة في نفس العمارة",
     "showAllOnMap": "عرض الكل على الخريطة ({count})"
+  },
+  "discover": {
+    "eyebrow": "اكتشف البيوت في {country}",
+    "title": "مكانك القادم يبدأ من هنا",
+    "lead": "اكتشف أحياء {country}، وابدأ من المكان الذي يشبهك.",
+    "filters": "فلاتر البحث",
+    "transaction": "نوع العرض",
+    "all": "الكل",
+    "buy": "شراء",
+    "rent": "إيجار",
+    "exchange": "مبادلة",
+    "budget": "الميزانية ({currency})",
+    "rentBudget": "الإيجار ({currency})",
+    "anyAmount": "أي قيمة",
+    "under": "أقل من {amount}",
+    "between": "{from}–{to}",
+    "over": "أكثر من {amount}",
+    "custom": "نطاق مخصص",
+    "property": "العقار",
+    "anyProperty": "الكل",
+    "beds": "الغرف",
+    "anyBeds": "أي عدد",
+    "bedsMin": "{count} فأكثر",
+    "more": "فلاتر إضافية",
+    "moreCount": "فلاتر إضافية ({count})",
+    "moreTitle": "خصّص بحثك",
+    "active": "الفلاتر المفعّلة",
+    "resetAll": "إعادة ضبط الكل",
+    "resultsIn": "منازل في {place}",
+    "sortedBy": "الترتيب: {sort}",
+    "close": "إغلاق"
+  },
+  "mapTools": {
+    "expand": "تكبير الخريطة",
+    "collapse": "تصغير الخريطة",
+    "layers": "طبقات الخريطة",
+    "labels": "أسماء المناطق",
+    "prices": "أسعار العقارات"
   }
 }

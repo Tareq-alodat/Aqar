@@ -210,6 +210,7 @@ export const TESTS: Record<Area, string[]> = {
     "app/modules/search/components/buildingLabel.test.ts",
     "app/modules/search/components/mapClient.test.ts",
     "app/modules/search/areaJump.test.ts",
+    "app/modules/search/discoveryFilters.test.ts",
     "app/modules/search/schemas/mapSearch.test.ts",
     "server/modules/search/api/mapBreadcrumbPins.db.test.ts",
     "server/modules/search/api/search.db.test.ts",

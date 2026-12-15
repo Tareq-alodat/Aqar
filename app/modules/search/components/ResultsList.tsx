@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
-import { useEffect, useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { ListingCard } from "~/modules/listings";
-import { Button, PropertyCardSkeleton, TextButton, useT } from "~/kernel";
+import { Button, PropertyCardSkeleton, selectClasses, TextButton, useT } from "~/kernel";
 import { SORTS, type NarrowingFilter, type Sort } from "~/modules/search/schemas/mapSearch";
 import { useMapUi } from "~/modules/search/mapUiStore";
 import type { SearchFilters } from "~/modules/search/schemas/mapSearch";
@@ -9,6 +9,8 @@ import { BuildingCard } from "./Building";
 import type { ListingsPage } from "./types";
 
 interface ResultsListProps {
+  /** Where the results are: the deepest area in view, else the country ("Homes in Khalda"). */
+  place: string;
   listings: ListingsPage;
   total: number;
   loading: boolean;
@@ -33,8 +35,12 @@ interface ResultsListProps {
   onPage(page: number): void;
 }
 
-/** Result list (desktop side panel and mobile bottom sheet). */
+/**
+ * Result list: beside the map from md (its own scroll, the map's height), below the map on phones (the page scrolls).
+ * Selecting a pin brings its card into view inside the panel, never by scrolling the page away from the map.
+ */
 export function ResultsList({
+  place,
   listings,
   total,
   loading,
@@ -62,6 +68,15 @@ export function ResultsList({
   // Pages hold cards (a building is one card); the count header counts units.
   const pages = Math.max(1, Math.ceil((listings.cards ?? listings.total) / listings.pageSize));
   const sortId = useId();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  /** Scrolls the panel (when it scrolls on its own) so the card is visible. */
+  const reveal = (selector: string) => {
+    const box = scrollRef.current;
+    const el = box?.querySelector<HTMLElement>(selector);
+    if (!box || !el || box.scrollHeight <= box.clientHeight) return;
+    const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    if (top < box.scrollTop || top + el.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTo({ top: top - 8, behavior: "smooth" });
+  };
 
   // A new list (filters, sort, page or map view changed): no building stays open. Opening is a user action only.
   useEffect(() => {
@@ -72,24 +87,26 @@ export function ResultsList({
   const expandedGroupId = useMapUi((s) => s.expandedGroupId);
   useEffect(() => {
     if (expandedGroupId === null) return;
-    document.querySelector(`[data-group-id="${expandedGroupId}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    reveal(`[data-group-id="${expandedGroupId}"]`);
   }, [expandedGroupId]);
 
   // A pin was clicked: bring its card into view.
   useEffect(() => {
     if (selectedId === null) return;
-    document.querySelector(`[data-listing-id="${selectedId}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    reveal(`[data-listing-id="${selectedId}"]`);
   }, [selectedId]);
 
   return (
     <section aria-labelledby="results-heading" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-        <div>
-          <h1 id="results-heading" className="text-base font-semibold">
-            {t("map.listHeading")}
-          </h1>
-          <p className="text-sm text-muted" aria-live="polite">
-            {error ? t("list.loadError") : t(searching ? "map.resultsCountSearch" : "map.resultsCount", { count: total })}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-4 py-3">
+        <div className="min-w-0">
+          <h2 id="results-heading" className="truncate text-base font-semibold">
+            {t("discover.resultsIn", { place })}
+          </h2>
+          <p className="mt-1" aria-live="polite">
+            <span data-results-count className="inline-flex min-h-6 items-center rounded-full bg-primary-tint px-2 text-xs font-semibold text-primary-text">
+              {error ? t("list.loadError") : t(searching ? "map.resultsCountSearch" : "map.resultsCount", { count: total })}
+            </span>
           </p>
         </div>
         <label htmlFor={sortId} className="flex items-center gap-2 text-sm">
@@ -99,7 +116,7 @@ export function ResultsList({
             name="sort"
             value={sort}
             onChange={(e) => onSort(e.target.value as Sort)}
-            className="rounded-lg border border-input-border bg-card px-2 py-1.5 text-sm"
+            className={selectClasses("max-w-44")}
           >
             {SORTS.filter((s) => hasQuery || s !== "relevance").map((s) => (
               <option key={s} value={s}>
@@ -112,7 +129,7 @@ export function ResultsList({
 
       {truncated && <p className="mx-4 mt-3 rounded-lg bg-card px-3 py-2 text-xs text-muted">{t("map.truncated")}</p>}
 
-      <div className={`flex-1 overflow-y-auto px-4 py-3 transition-opacity ${loading ? "opacity-60" : ""}`} aria-busy={loading || undefined}>
+      <div ref={scrollRef} className={`flex-1 overflow-y-auto px-4 py-3 transition-opacity ${loading ? "opacity-60" : ""}`} aria-busy={loading || undefined}>
         {loading && <p className="sr-only">{t("list.loading")}</p>}
         {loading && !error && listings.items.length === 0 ? (
           <ul className="grid grid-cols-1 gap-3">

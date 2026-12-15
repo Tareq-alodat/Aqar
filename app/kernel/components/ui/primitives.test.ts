@@ -59,13 +59,13 @@ describe("Button", () => {
     expect(html(createElement(Button, { type: "submit" }, "x"))).toContain('type="submit"');
   });
 
-  it("amber (accent) is used only for Add listing: the variant appears only in the header and the kit page", () => {
+  it("amber (accent) is not a page button: since the warm direction the variant appears only on the kit page", () => {
     const users: string[] = [];
     const walk = (dir: string) => {
       for (const e of readdirSync(dir, { withFileTypes: true })) {
         const p = path.join(dir, e.name);
         if (e.isDirectory()) walk(p);
-        else if (/\.tsx$/.test(e.name) && /variant=["']accent["']/.test(readFileSync(p, "utf8"))) users.push(path.relative(ROOT, p));
+        else if (/\.tsx$/.test(e.name) && /variant=["']accent["']/.test(readFileSync(p, "utf8"))) users.push(path.relative(ROOT, p).split(path.sep).join("/"));
       }
     };
     walk(path.join(ROOT, "app"));

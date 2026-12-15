@@ -6,7 +6,6 @@ import type { BBox } from "~/kernel/shared";
  * itself lives in the URL (useMapUrlState), not here.
  */
 
-export type SheetSnap = "peek" | "half" | "full";
 export type NoticeKind = "rate_limited" | "load_error" | "draw_invalid" | "geo_denied" | "geo_unavailable" | "near_cleared_by_area" | "area_cleared_by_near";
 
 interface MapUiState {
@@ -17,7 +16,6 @@ interface MapUiState {
   selectedGroupId: string | null;
   /** The building card whose unit rows are open in the list. Set only by a user action (SPEC §5.4); never by a load. */
   expandedGroupId: string | null;
-  sheet: SheetSnap;
   drawing: boolean;
   searchAsMove: boolean;
   filtersOpen: boolean;
@@ -33,7 +31,6 @@ interface MapUiState {
   toggleExpanded(id: string): void;
   /** A pin click opens its card's units; `null` closes (the list reloaded). */
   setExpandedGroup(id: string | null): void;
-  setSheet(s: SheetSnap): void;
   setDrawing(on: boolean): void;
   setSearchAsMove(on: boolean): void;
   setFiltersOpen(open: boolean): void;
@@ -47,7 +44,6 @@ export const useMapUi = create<MapUiState>((set) => ({
   hoveredGroupId: null,
   selectedGroupId: null,
   expandedGroupId: null,
-  sheet: "peek",
   drawing: false,
   searchAsMove: true,
   filtersOpen: false,
@@ -59,7 +55,6 @@ export const useMapUi = create<MapUiState>((set) => ({
   selectGroup: (selectedGroupId) => set(selectedGroupId === null ? { selectedGroupId } : { selectedGroupId, selectedId: null }),
   toggleExpanded: (id) => set((s) => ({ expandedGroupId: s.expandedGroupId === id ? null : id })),
   setExpandedGroup: (expandedGroupId) => set({ expandedGroupId }),
-  setSheet: (sheet) => set({ sheet }),
   setDrawing: (drawing) => set({ drawing }),
   setSearchAsMove: (searchAsMove) => set({ searchAsMove }),
   setFiltersOpen: (filtersOpen) => set({ filtersOpen }),

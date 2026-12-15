@@ -1,14 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { data, useLoaderData, useNavigate } from "react-router";
-import { Button, Chip, IconButton, MobileNav } from "~/kernel";
+import { Button, IconButton } from "~/kernel";
 import { ListingCard } from "~/modules/listings";
-import { BottomSheet, SHEET_PEEK_PX } from "~/modules/search/components/BottomSheet";
 import { BuildingPreview } from "~/modules/search/components/Building";
-import { SlidersHorizontal, X } from "lucide-react";
-import { FilterPanel } from "~/modules/search/components/FilterPanel";
-import { LISTING_TYPES } from "~/kernel/shared";
+import { X } from "lucide-react";
+import { ActiveFilters, DiscoveryBar, MoreFiltersDialog } from "~/modules/search/components/DiscoveryBar";
+import { DiscoveryHero } from "~/modules/search/components/DiscoveryHero";
 import { fetchCountryAt } from "~/modules/search/components/api";
-import { AreaChip, AreaPath, JumpTo, MapToolbar, MapToolsMenu, NearUnavailable, Notice } from "~/modules/search/components/MapChrome";
+import { AreaChip, AreaPath, JumpTo, MapControls, MapToolbar, MapToolsMenu, NearUnavailable, Notice } from "~/modules/search/components/MapChrome";
 import { ResultsList } from "~/modules/search/components/ResultsList";
 import { NearMe, SearchBox } from "~/modules/search/components/SearchBar";
 import { countUnits } from "~/modules/search/components/pointsCache";
@@ -25,7 +24,6 @@ import { dirFor } from "~/kernel/shared";
 import type { LngLatPair } from "~/kernel/shared";
 import {
   clearAllFilters,
-  countFilters,
   DEFAULT_SORT,
   narrowingFilters,
   paramsForCountrySwitch,
@@ -256,7 +254,7 @@ export default function MapPage() {
 
   const toolbarProps = { hasPolygon: Boolean(state.poly), pendingMove: search.pendingMove, onClearPolygon: clearPolygon, onSearchThisArea: searchThisArea };
 
-  // Map padding (px) so fits and the centre stay clear of the overlays (below md) and the results sheet (below lg).
+  // Map padding (px) so fits and the centre stay clear of the overlays where the tools are compact.
   const overlayRef = useRef<HTMLDivElement>(null);
   const [overlayHeight, setOverlayHeight] = useState(0);
   useEffect(() => {
@@ -266,13 +264,14 @@ export default function MapPage() {
     ro.observe(el);
     return () => ro.disconnect();
   }, [mounted]);
-  // The compact tools menu is used where the map is narrow: phones (< md) and the split view below xl.
-  const compactTools = useMediaQuery("(max-width: 767.98px), (min-width: 1024px) and (max-width: 1279.98px)");
-  const belowLg = useMediaQuery("(max-width: 1023.98px)");
-  const mapPadding = useMemo(
-    () => ({ top: compactTools ? overlayHeight + 12 : 0, bottom: belowLg ? SHEET_PEEK_PX : 0 }),
-    [compactTools, belowLg, overlayHeight],
-  );
+  // The map's own controls (UI only, not part of the search).
+  const [expanded, setExpanded] = useState(false);
+  const [showLabels, setShowLabels] = useState(true);
+  const [showPrices, setShowPrices] = useState(true);
+  // The compact tools menu is used where the map is narrow: phones and the side-by-side view below xl (not expanded).
+  const narrowMap = useMediaQuery("(max-width: 1279.98px)");
+  const compactTools = narrowMap && !expanded;
+  const mapPadding = useMemo(() => ({ top: compactTools ? overlayHeight + 12 : 0, bottom: 0 }), [compactTools, overlayHeight]);
 
   const countryBBox = useMemo(
     () => unionBBox(data.jumpAreas.filter((a) => a.level === data.levels[0]?.level).map((a) => a.bbox)),
@@ -313,8 +312,12 @@ export default function MapPage() {
     };
   }, [selectedId, search.listings.items, search.points.features, t]);
 
+  const countryName = t(`countries.${data.country}`);
+  const deepest = search.path.at(-1);
+  const place = deepest ? (locale === "ar" ? deepest.nameAr : deepest.nameEn) : countryName;
   const list = (
     <ResultsList
+      place={place}
       listings={search.listings}
       total={search.total}
       loading={search.listingsLoading}
@@ -334,63 +337,34 @@ export default function MapPage() {
       onPage={onPage}
     />
   );
-  const activeFilters = countFilters(state.filters);
-  const countKey = search.scope === "country" || search.scope === "near" ? "map.resultsCountSearch" : "map.resultsCount";
   const areaChip = selectedArea.area && <AreaChip area={selectedArea.area} onRemove={clearArea} jump={Boolean(state.jump)} />;
-  const searchRow = (
-    <>
-      <SearchBox country={data.countryCode} q={state.q} onSearch={onSearch} onLocation={onLocation} />
-      <NearMe near={state.near} radius={state.radius} onNear={onNear} onRadius={onRadius} />
-    </>
-  );
+  const mapHeight = expanded ? "md:h-[38.75rem]" : "md:h-[31rem]";
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] flex-col md:h-[calc(100dvh-4rem)]">
-      {/* Filter bar above both panes (desktop). */}
-      <div className="hidden border-b border-border bg-card px-4 py-3 lg:block">
-        <div className="mb-3 flex max-w-3xl items-center gap-2">
-          {searchRow}
+    <div className="mx-auto flex w-full max-w-[100rem] flex-col gap-4 px-4 pt-4 pb-10 md:gap-5 md:px-6 md:pt-6">
+      <DiscoveryHero
+        countryName={countryName}
+        search={<SearchBox country={data.countryCode} q={state.q} onSearch={onSearch} onLocation={onLocation} />}
+        filters={<DiscoveryBar filters={state.filters} currency={data.currency} onChange={onFilters} onMore={() => setFiltersOpen(true)} />}
+      />
+
+      {(areaChip || narrowing.length > 0) && (
+        <div className="flex flex-wrap items-center gap-2">
           {areaChip}
+          <ActiveFilters narrowing={narrowing.filter((n) => n.key !== "area").map((n) => n.key)} onRemove={onRemoveFilter} onReset={onClearAll} />
         </div>
-        <FilterPanel filters={state.filters} areas={data.jumpAreas} selectedPath={selectedArea.path} onChange={onFilters} onArea={onArea} layout="bar" />
-      </div>
+      )}
 
-      {/* Mobile: search box and "near me" above the type chips. */}
-      <div className="flex items-center gap-2 bg-card px-3 pt-1.5 lg:hidden">{searchRow}</div>
-      {areaChip && <div className="flex bg-card px-3 pt-2 lg:hidden">{areaChip}</div>}
-
-      {/* Mobile: listing-type chips (scroll sideways) and the filters button, on the same white bar (design v2). */}
-      <div className="flex items-center gap-2 border-b border-border bg-card py-1.5 ps-3 lg:hidden">
-        <div role="group" aria-label={t("filters.type")} className="flex min-w-0 flex-1 gap-2 overflow-x-auto pe-1 [scrollbar-width:none]">
-          <Chip className="shrink-0" selected={!state.filters.type} onClick={() => onFilters({ ...state.filters, type: undefined })}>
-            {t("filters.allTypes")}
-          </Chip>
-          {LISTING_TYPES.map((type) => (
-            <Chip key={type} className="shrink-0" selected={state.filters.type === type} onClick={() => onFilters({ ...state.filters, type })}>
-              {t(`listing.types.${type}`)}
-            </Chip>
-          ))}
-        </div>
-        <IconButton onClick={() => setFiltersOpen(true)} label={t("filters.button", { count: activeFilters })} className="relative me-3 border border-input-border bg-card">
-          <SlidersHorizontal aria-hidden="true" className="size-5" />
-          {activeFilters > 0 && (
-            <span aria-hidden="true" className="absolute -top-1 -end-1 flex size-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-on-primary">
-              {activeFilters}
-            </span>
-          )}
-        </IconButton>
-      </div>
-
-      <div className="relative grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[29.25rem_minmax(0,1fr)]">
-        {/* Results on the start side (right in Arabic, left in English). */}
-        <aside className="hidden min-h-0 flex-col border-e border-border bg-background lg:flex">{list}</aside>
-
+      {/* Map and results together. Phones: the map first, then the list (the page scrolls). From md: side by side,
+          the map on the left in both languages; expanded, the map takes the full width and the list follows. */}
+      <div className={`grid grid-cols-1 gap-3 md:gap-4 ${expanded ? "" : "md:grid-cols-[minmax(0,1fr)_minmax(20rem,0.95fr)] lg:grid-cols-[minmax(0,1.12fr)_minmax(24rem,0.88fr)]"}`}>
         {/* Pins drawn and the results total, for the dev hydration check (both are public counts). */}
         <div
-          className="relative min-h-0 overflow-hidden bg-card"
+          className={`relative h-[clamp(17rem,45vh,24rem)] overflow-hidden rounded-aq-lg border border-border bg-map-land ${mapHeight} ${expanded ? "" : "rtl:md:order-last"}`}
           data-map-pins={countUnits(search.points.features)}
           data-map-total={search.listingsLoading || search.listingsError ? undefined : search.total}
           data-map-truncated={search.truncated || undefined}
+          data-map-expanded={expanded || undefined}
         >
           {mounted ? (
             <Suspense fallback={<MapLoading label={t("map.loadingMap")} />}>
@@ -408,6 +382,8 @@ export default function MapPage() {
                 activeId={hoveredId ?? selectedId}
                 activeGroupId={hoveredGroupId ?? selectedGroupId}
                 drawing={drawing}
+                showLabels={showLabels}
+                showPrices={showPrices}
                 fit={fit}
                 controlLabels={controlLabels}
                 onViewChange={onViewChange}
@@ -425,31 +401,48 @@ export default function MapPage() {
             <MapLoading label={t("map.loadingMap")} />
           )}
 
-          {/* Overlays: address path, jump-to and tools at the top start corner. Below md the jump and draw
-              controls sit behind one menu button (also in the narrow split view, lg–xl), so they do not cover the
-              pins; the map is padded below them. */}
-          <div ref={overlayRef} className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-col items-start gap-2">
+          {/* Overlays at the top start corner: the address path, the jump-to dropdowns and the draw tools. Where the
+              map is narrow, the jump and draw controls sit behind one menu button so they do not cover the pins; the
+              map is padded below them. */}
+          <div ref={overlayRef} className="pointer-events-none absolute start-3 end-16 top-3 z-10 flex flex-col items-start gap-2">
             <div className="pointer-events-auto flex max-w-full items-start gap-2">
-              <div className="md:max-lg:hidden xl:hidden">
+              {compactTools && (
                 <MapToolsMenu>
                   <JumpTo areas={data.jumpAreas} selectedPath={selectedArea.path} onArea={onArea} />
                   <MapToolbar show="controls" {...toolbarProps} />
                 </MapToolsMenu>
-              </div>
+              )}
               <div className="min-w-0">
                 <AreaPath country={data.country} countryBBox={countryBBox} path={search.path} />
               </div>
             </div>
-            <div className="pointer-events-auto flex flex-wrap items-start gap-2 max-md:hidden lg:max-xl:hidden">
-              <JumpTo areas={data.jumpAreas} selectedPath={selectedArea.path} onArea={onArea} />
+            {!compactTools && (
+              <>
+                <div className="pointer-events-auto flex flex-wrap items-start gap-2">
+                  <JumpTo areas={data.jumpAreas} selectedPath={selectedArea.path} onArea={onArea} />
+                </div>
+                <div className="pointer-events-auto">
+                  <MapToolbar {...toolbarProps} />
+                </div>
+              </>
+            )}
+            {compactTools && (
+              <div className="pointer-events-auto">
+                <MapToolbar show="prompts" {...toolbarProps} />
+              </div>
+            )}
+          </div>
+
+          {/* The map's own controls at the end side, below the zoom buttons (shown where there is a mouse). */}
+          <div className="absolute end-3 top-3 z-10 md:top-24">
+            <MapControls expanded={expanded} onExpanded={setExpanded} showLabels={showLabels} onShowLabels={setShowLabels} showPrices={showPrices} onShowPrices={setShowPrices} />
+          </div>
+
+          {/* Bottom start, above the map credits: "near me", and the text-search scope (the whole country ↔ the map area). */}
+          <div className="pointer-events-none absolute start-3 bottom-12 z-10 flex max-w-[calc(100%-1.5rem)] flex-wrap items-end gap-2">
+            <div className="pointer-events-auto">
+              <NearMe near={state.near} radius={state.radius} onNear={onNear} onRadius={onRadius} />
             </div>
-            <div className="pointer-events-auto max-md:hidden lg:max-xl:hidden">
-              <MapToolbar {...toolbarProps} />
-            </div>
-            <div className="pointer-events-auto md:max-lg:hidden xl:hidden">
-              <MapToolbar show="prompts" {...toolbarProps} />
-            </div>
-            {/* Text search: over the whole country ↔ in the map area. */}
             {search.scope === "country" && (
               <Button size="sm" onClick={searchThisArea} className="pointer-events-auto shadow-lg">
                 {t("map.searchThisArea")}
@@ -457,24 +450,24 @@ export default function MapPage() {
             )}
             {state.q && state.inView && search.scope === "view" && (
               <Button variant="secondary" size="sm" onClick={searchEverywhere} className="pointer-events-auto shadow-lg">
-                {t("search.everywhere", { country: t(`countries.${data.country}`) })}
+                {t("search.everywhere", { country: countryName })}
               </Button>
             )}
           </div>
 
-          <div className="pointer-events-none absolute inset-x-3 bottom-24 z-10 lg:bottom-10">
+          <div className="pointer-events-none absolute inset-x-3 bottom-28 z-10">
             {nearUnavailable && <NearUnavailable countries={data.activeCountries} onDismiss={() => setNearUnavailable(false)} />}
             <Notice />
           </div>
 
-          {/* A building pin's preview (SPEC §4.3): above the sheet on mobile, at the map's bottom start on desktop. */}
-          <div className="pointer-events-none absolute inset-x-3 bottom-24 z-30 flex lg:inset-x-auto lg:bottom-10 lg:start-3">
+          {/* A building pin's preview (SPEC §4.3), at the map's bottom start. */}
+          <div className="pointer-events-none absolute inset-x-3 bottom-3 z-30 flex md:inset-x-auto md:start-3">
             <BuildingPreview filters={state.filters} q={state.q} currencyDecimals={data.currencyDecimals} />
           </div>
 
-          {/* Mobile: mini card for a clicked pin, above the sheet. */}
+          {/* Phones: a clicked pin's card over the map's bottom (the list is further down the page). */}
           {selected && (
-            <div className="absolute inset-x-3 bottom-24 z-30 lg:hidden">
+            <div className="absolute inset-x-3 bottom-3 z-30 md:hidden">
               <div className="relative">
                 <ListingCard item={selected} currencyDecimals={data.currencyDecimals} active />
                 <IconButton onClick={() => select(null)} label={t("map.closeCard")} className="absolute -top-2 end-2 border border-border bg-surface shadow">
@@ -483,41 +476,22 @@ export default function MapPage() {
               </div>
             </div>
           )}
-
-          <div className="lg:hidden">
-            <BottomSheet summary={<span className="text-sm font-semibold">{search.listingsError ? t("list.loadError") : t(countKey, { count: search.total })}</span>}>
-              {list}
-            </BottomSheet>
-          </div>
         </div>
+
+        <aside aria-label={t("map.listHeading")} className={`flex flex-col overflow-hidden rounded-aq-lg border border-border bg-card ${expanded ? "md:max-h-[38.75rem]" : "md:h-[31rem]"}`}>
+          {list}
+        </aside>
       </div>
 
-      <MobileNav />
-
-      {/* Mobile filters sheet. */}
-      {filtersOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-background lg:hidden" role="dialog" aria-modal="true" aria-labelledby="filters-title">
-          <div className="flex items-center justify-between border-b border-border px-4 py-3">
-            <h2 id="filters-title" className="text-lg font-semibold">
-              {t("filters.title")}
-            </h2>
-            <Button variant="ghost" size="sm" onClick={() => setFiltersOpen(false)}>
-              {t("filters.done")}
-            </Button>
-          </div>
-          <div className="flex-1 overflow-y-auto p-4">
-            <FilterPanel
-              filters={state.filters}
-              areas={data.jumpAreas}
-              selectedPath={selectedArea.path}
-              onChange={onFilters}
-              onArea={onArea}
-              layout="sheet"
-              onDone={() => setFiltersOpen(false)}
-            />
-          </div>
-        </div>
-      )}
+      <MoreFiltersDialog
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        filters={state.filters}
+        areas={data.jumpAreas}
+        selectedPath={selectedArea.path}
+        onChange={onFilters}
+        onArea={onArea}
+      />
     </div>
   );
 }
