@@ -10,6 +10,7 @@ import { getCountryAddressFields } from "../../geo";
 import { resolveContactNumber, type ContactNumber } from "./contactService";
 import { getStaffAccess, isAreaInScope } from "../../../kernel";
 import { activeOrganizationId, organizationCards } from "../../organizations";
+import { listingsWithProperty } from "./listingRead";
 import { applyFilters, filtersFromQuery, selectCards, toCard, type CardRow, type ListingCard } from "../../search";
 
 /**
@@ -378,16 +379,16 @@ export const SIMILAR_RADIUS_M = 5000;
  * newest first.
  */
 export async function similarListings(db: Knex, id: number, locale: Locale): Promise<ListingCard[]> {
-  const self = await db("properties").where({ id }).first("id", "property_type", "listing_type", "country_code", "admin_area_id");
+  const self = await listingsWithProperty(db).where("l.id", id).first("l.id", "p.property_type", "l.listing_type", "p.country_code", "p.admin_area_id");
   if (!self) return [];
   const base = () =>
-    db("properties as p")
-      .where({ "p.status": "published", "p.property_type": self.property_type, "p.listing_type": self.listing_type, "p.country_code": self.country_code })
-      .whereNot("p.id", id);
+    listingsWithProperty(db)
+      .where({ "l.status": "published", "p.property_type": self.property_type, "l.listing_type": self.listing_type, "p.country_code": self.country_code })
+      .whereNot("l.id", id);
 
   const nearby: CardRow[] = await selectCards(db, base())
     .whereRaw("ST_DWithin(p.display_point, (SELECT display_point FROM properties WHERE id = ?), ?)", [id, SIMILAR_RADIUS_M])
-    .orderByRaw("ST_Distance(p.display_point, (SELECT display_point FROM properties WHERE id = ?)), p.id", [id])
+    .orderByRaw("ST_Distance(p.display_point, (SELECT display_point FROM properties WHERE id = ?)), l.id", [id])
     .limit(SIMILAR_COUNT);
 
   let fill: CardRow[] = [];
@@ -402,7 +403,7 @@ export async function similarListings(db: Knex, id: number, locale: Locale): Pro
     const cityId = city.rows[0]?.id;
     if (cityId) {
       fill = await selectCards(db, base())
-        .whereNotIn("p.id", nearby.map((n) => n.id))
+        .whereNotIn("l.id", nearby.map((n) => n.id))
         .whereRaw(
           `p.admin_area_id IN (WITH RECURSIVE d AS (
              SELECT id FROM admin_areas WHERE id = ?
@@ -411,8 +412,8 @@ export async function similarListings(db: Knex, id: number, locale: Locale): Pro
           [cityId],
         )
         .orderBy([
-          { column: "p.published_at", order: "desc" },
-          { column: "p.id", order: "desc" },
+          { column: "l.published_at", order: "desc" },
+          { column: "l.id", order: "desc" },
         ])
         .limit(SIMILAR_COUNT - nearby.length);
     }
@@ -492,20 +493,20 @@ export async function buildingUnits(
   const { filters, text, invalid } = filtersFromQuery(query);
   if (invalid.length) throw new BuildingQueryError(invalid);
   const page = Math.max(1, Math.min(1000, Number(query.page) || 1));
-  const country = await db("properties").where({ location_group_id: groupId, status: "published" }).first("country_code");
+  const country = await listingsWithProperty(db).where({ "p.location_group_id": groupId, "l.status": "published" }).first("p.country_code");
   if (!country) return null;
 
-  const base = applyFilters(db("properties as p"), country.country_code as string, filters, text).where("p.location_group_id", groupId);
-  if (opts.excludeId !== undefined) base.whereNot("p.id", opts.excludeId);
+  const base = applyFilters(listingsWithProperty(db), country.country_code as string, filters, text).where("p.location_group_id", groupId);
+  if (opts.excludeId !== undefined) base.whereNot("l.id", opts.excludeId);
   const total = Number((await base.clone().count({ n: "*" }).first())?.n ?? 0);
   const size = opts.limit ?? BUILDING_PAGE_SIZE;
   const rows = (await selectCards(db, base.clone())
     .select("p.floor_number")
-    .orderByRaw("p.floor_number ASC NULLS LAST, p.price ASC NULLS LAST, p.id")
+    .orderByRaw("p.floor_number ASC NULLS LAST, l.price ASC NULLS LAST, l.id")
     .limit(size)
     .offset((page - 1) * size)) as Array<CardRow & { floor_number: number | null }>;
   // The area name from any published unit (all are in the same building), also when no unit matches.
-  const named = rows[0] ?? ((await selectCards(db, db("properties as p").where({ "p.location_group_id": groupId, "p.status": "published" })).first()) as CardRow);
+  const named = rows[0] ?? ((await selectCards(db, listingsWithProperty(db).where({ "p.location_group_id": groupId, "l.status": "published" })).first()) as CardRow);
   return {
     groupId,
     areaName: toCard(named, locale).areaName,

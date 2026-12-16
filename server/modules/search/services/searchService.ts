@@ -6,7 +6,7 @@ import type { Locale } from "../../../../app/kernel/shared";
 import { maskContacts } from "../../../../app/modules/listings/shared";
 import type { LngLatPair } from "../../../../app/kernel/shared";
 import { extractTypeWords } from "../../../../app/modules/listings/shared";
-import { latestPriceChangeSql } from "../../listings";
+import { latestPriceChangeSql, listingsWithProperty } from "../../listings";
 import { BEDS_OR_MORE, PAGE_SIZE, parseMapSearch, POINTS_CAP, PRICE_DROP_MIN, priceChangeDays, searchTypes, type LngLat, type SearchFilters, type Sort } from "../../../../app/modules/search/shared";
 
 /**
@@ -126,7 +126,7 @@ export class InvalidPolygonError extends Error {
 }
 
 /** A rent's monthly equivalent in SQL, from the one factor table (the factors are code constants, not input). */
-const MONTHLY_RENT_SQL = `(p.price * CASE p.rent_period ${RENT_PERIODS.map((r) => `WHEN '${r}' THEN ${RENT_MONTHLY_FACTOR[r]}`).join(" ")} ELSE 1 END)`;
+const MONTHLY_RENT_SQL = `(l.price * CASE l.rent_period ${RENT_PERIODS.map((r) => `WHEN '${r}' THEN ${RENT_MONTHLY_FACTOR[r]}`).join(" ")} ELSE 1 END)`;
 
 const polygonJson = (ring: LngLatPair[]) => JSON.stringify({ type: "Polygon", coordinates: [ring] });
 
@@ -193,7 +193,7 @@ export function splitTypeWords(f: SearchFilters, text: string | undefined): { fi
 }
 
 function applySearch(q: Knex.QueryBuilder, countryCode: string, area: SearchArea, f: SearchFilters, text?: string) {
-  q.where("p.country_code", countryCode).where("p.status", "published");
+  q.where("p.country_code", countryCode).where("l.status", "published");
 
   if (area.kind === "bbox") {
     const [minLng, minLat, maxLng, maxLat] = area.bbox;
@@ -214,11 +214,11 @@ function applySearch(q: Knex.QueryBuilder, countryCode: string, area: SearchArea
   }
   if (text) applyText(q, text);
 
-  if (f.type) q.where("p.listing_type", f.type);
+  if (f.type) q.where("l.listing_type", f.type);
   const types = searchTypes(f);
   if (types) q.whereIn("p.property_type", types);
   // Rents are compared per month (SPEC §5.3: the rent budget is "per month"); other prices as they are.
-  const priceExpr = f.type === "rent" ? MONTHLY_RENT_SQL : "p.price";
+  const priceExpr = f.type === "rent" ? MONTHLY_RENT_SQL : "l.price";
   if (f.minPrice !== undefined) q.whereRaw(`${priceExpr} >= ?`, [f.minPrice]);
   if (f.maxPrice !== undefined) q.whereRaw(`${priceExpr} <= ?`, [f.maxPrice]);
   if (f.minArea !== undefined) q.where("p.area_sqm", ">=", f.minArea);
@@ -238,8 +238,8 @@ function applySearch(q: Knex.QueryBuilder, countryCode: string, area: SearchArea
   }
   if (f.maxAge !== undefined) q.where("p.age_years", "<=", f.maxAge);
   // Price per m² (SPEC §5.7): only listings with both a price and an area, as the price-per-m² sort.
-  if (f.ppm2Min !== undefined) q.whereRaw("p.area_sqm > 0 AND p.price / p.area_sqm >= ?", [f.ppm2Min]);
-  if (f.ppm2Max !== undefined) q.whereRaw("p.area_sqm > 0 AND p.price / p.area_sqm <= ?", [f.ppm2Max]);
+  if (f.ppm2Min !== undefined) q.whereRaw("p.area_sqm > 0 AND l.price / p.area_sqm >= ?", [f.ppm2Min]);
+  if (f.ppm2Max !== undefined) q.whereRaw("p.area_sqm > 0 AND l.price / p.area_sqm <= ?", [f.ppm2Max]);
   if (f.pc === "reduced") {
     q.whereRaw(
       `EXISTS (SELECT 1 FROM ${latestPriceChange()} lc
@@ -264,7 +264,7 @@ function applySearch(q: Knex.QueryBuilder, countryCode: string, area: SearchArea
  * The listing's latest asking-price change (SPEC §5.7), from the listings module's read builder. Built on use, not at
  * load: listings imports this file too (similar listings), so its entry may still be loading when this one is.
  */
-const latestPriceChange = () => latestPriceChangeSql("p.id");
+const latestPriceChange = () => latestPriceChangeSql("l.id");
 
 /** The map's filters and text from a query string (same schema as /map/points), for the building endpoint. */
 export function filtersFromQuery(query: Record<string, unknown>): { filters: SearchFilters; text: string | undefined; invalid: string[] } {
@@ -273,7 +273,7 @@ export function filtersFromQuery(query: Record<string, unknown>): { filters: Sea
 }
 
 /**
- * The map's filters and text (no area) on the caller's query of `properties as p` in one country, published only:
+ * The map's filters and text (no area) on the caller's query of `listingsWithProperty` (`l` + `p`) in one country, published only:
  * a building's units match the same search as its pin (type words in the text become a type filter, §5.6).
  */
 export function applyFilters(q: Knex.QueryBuilder, countryCode: string, rawFilters: SearchFilters, rawText?: string): Knex.QueryBuilder {
@@ -335,7 +335,7 @@ export async function searchPoints(
   const { filters, text } = splitTypeWords(rawFilters, rawText);
   // A text search fits the map to its results, also when the query was only a type word ("شقق").
   const bboxQuery = rawText
-    ? applySearch(db("properties as p"), countryCode, area, filters, text).first(
+    ? applySearch(listingsWithProperty(db), countryCode, area, filters, text).first(
         db.raw(
           "min(ST_X(p.display_point::geometry)) AS min_lng, min(ST_Y(p.display_point::geometry)) AS min_lat, max(ST_X(p.display_point::geometry)) AS max_lng, max(ST_Y(p.display_point::geometry)) AS max_lat",
         ),
@@ -343,16 +343,16 @@ export async function searchPoints(
     : null;
   // The matching listings; units of a building with 2+ matches become one building feature at the building's
   // public point (the same point its units have). Order: newest first (a building by its newest match).
-  const matches = applySearch(db("properties as p"), countryCode, area, filters, text)
+  const matches = applySearch(listingsWithProperty(db), countryCode, area, filters, text)
     .select(
-      "p.id",
-      "p.price",
-      "p.currency",
-      "p.listing_type",
-      "p.rent_period",
+      "l.id",
+      "l.price",
+      "l.currency",
+      "l.listing_type",
+      "l.rent_period",
       "p.property_type",
       "p.location_group_id",
-      "p.published_at",
+      "l.published_at",
       db.raw("ST_X(p.display_point::geometry) AS lng"),
       db.raw("ST_Y(p.display_point::geometry) AS lat"),
     )
@@ -447,7 +447,7 @@ export async function searchListings(
   rawText?: string,
 ): Promise<ListingsResult> {
   const { filters: typed, text } = splitTypeWords(filters, rawText);
-  const base = applySearch(db("properties as p"), countryCode, area, typed, text);
+  const base = applySearch(listingsWithProperty(db), countryCode, area, typed, text);
   // The count header counts units (a building card stands for several).
   const countRow = await base.clone().count({ n: "*" }).first();
   const total = Number(countRow?.n ?? 0);
@@ -457,16 +457,16 @@ export async function searchListings(
   const matches = base
     .clone()
     .select(
-      "p.id",
+      "l.id",
       "p.location_group_id",
-      "p.published_at",
-      "p.price",
-      "p.view_count",
+      "l.published_at",
+      "l.price",
+      "l.view_count",
       "p.bedrooms",
       "p.property_type",
-      "p.listing_type",
-      "p.rent_period",
-      db.raw("CASE WHEN p.area_sqm > 0 THEN p.price / p.area_sqm END AS price_per_sqm"),
+      "l.listing_type",
+      "l.rent_period",
+      db.raw("CASE WHEN p.area_sqm > 0 THEN l.price / p.area_sqm END AS price_per_sqm"),
       ...(ranked ? [db.raw(`${RANK_SQL} AS rank`)] : []),
     )
     .toSQL();
@@ -496,7 +496,7 @@ export async function searchListings(
       .clone()
       .clearSelect()
       .clearOrder()
-      .whereIn("p.id", [...entries.map((e) => e.id), ...cheapest]),
+      .whereIn("l.id", [...entries.map((e) => e.id), ...cheapest]),
   );
   const byId = new Map(rows.map((r) => [r.id, r]));
   const items = entries.map((e) => {
@@ -559,34 +559,34 @@ async function buildingCards(
 }
 
 /**
- * Adds the result-card columns to a query on `properties as p` (also used for
+ * Adds the result-card columns to a query on `listingsWithProperty` (`l` + `p`) (also used for
  * similar listings). Explicit columns only: never phone, point, address or identifiers.
  */
 export function selectCards(db: Knex, q: Knex.QueryBuilder): Knex.QueryBuilder {
   return q
     .leftJoin("admin_areas as a", "a.id", "p.admin_area_id")
     .select(
-      "p.id",
-      "p.slug",
-      "p.title_ar",
-      "p.title_en",
-      "p.price",
-      "p.currency",
-      "p.listing_type",
-      "p.rent_period",
+      "l.id",
+      "l.slug",
+      "l.title_ar",
+      "l.title_en",
+      "l.price",
+      "l.currency",
+      "l.listing_type",
+      "l.rent_period",
       "p.property_type",
       "p.bedrooms",
       "p.bathrooms",
       "p.area_sqm",
       "a.name_ar as area_name_ar",
       "a.name_en as area_name_en",
-      db.raw("CASE WHEN p.area_sqm > 0 THEN p.price / p.area_sqm END AS price_per_sqm"),
-      "p.published_at",
-      db.raw(`(SELECT CASE WHEN lc.old_price > 0 AND lc.new_price = p.price AND lc.new_price <= lc.old_price * ?
+      db.raw("CASE WHEN p.area_sqm > 0 THEN l.price / p.area_sqm END AS price_per_sqm"),
+      "l.published_at",
+      db.raw(`(SELECT CASE WHEN lc.old_price > 0 AND lc.new_price = l.price AND lc.new_price <= lc.old_price * ?
                            THEN json_build_object('old', lc.old_price, 'at', lc.changed_at) END
                  FROM ${latestPriceChange()} lc) AS price_drop`, [1 - PRICE_DROP_MIN]),
       db.raw(
-        "(SELECT i.thumbnail_url FROM property_images i WHERE i.property_id = p.id AND i.kind = 'photo' ORDER BY i.order_index LIMIT 1) AS thumbnail_url",
+        "(SELECT i.thumbnail_url FROM property_images i WHERE i.listing_id = l.id AND i.kind = 'photo' ORDER BY i.order_index LIMIT 1) AS thumbnail_url",
       ),
     );
 }

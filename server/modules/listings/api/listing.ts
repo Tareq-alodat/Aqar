@@ -55,7 +55,7 @@ export function listingRouter({ db, views, limiters, reportsEnabled }: ListingAp
       if (!lang.success) return void res.status(400).json({ error: "invalid_input", fields: ["lang"] });
       const view = await buildingUnits(db, groupId.data, req.query as Record<string, unknown>, lang.data);
       // Unknown building, no published unit, or a country that is not active: nothing public.
-      const country = view && (await db("properties").where({ location_group_id: groupId.data, status: "published" }).first("country_code"));
+      const country = view && (await db("listings as l").join("properties as p", "p.id", "l.property_id").where({ "p.location_group_id": groupId.data, "l.status": "published" }).first("p.country_code"));
       if (!view || !country || !(await isCountryActive(db, country.country_code as string))) return void res.status(404).json({ error: "not_found" });
       res.json(view);
     } catch (error) {
