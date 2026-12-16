@@ -20,7 +20,7 @@ import { ReportProblem } from "~/modules/listings/components/listing/ReportProbl
 import { VisitedBadge, VisitedSection, type ListingVisit } from "~/modules/listings/components/listing/Visited";
 import { WatchButton } from "~/modules/listings/components/listing/WatchButton";
 import { isReady } from "~/modules/listings/notYet";
-import { Badge, useTheme } from "~/kernel";
+import { Badge, useRootData, useTheme } from "~/kernel";
 import { getT } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import { DEFAULT_COUNTRY } from "~/kernel/shared";
@@ -58,7 +58,7 @@ export function meta({ data: d, params }: Route.MetaArgs) {
 
 /**
  * Parts built in UI-3 whose data comes with later milestones (SPEC §10): the price indicator (12b), the visit badge
- * (9) and "Watch listing" (8). They stay hidden by `NOT_YET` until then; the loader sends no data for them.
+ * (9) and "Watch listing" (8). They stay hidden while their flags are off (`alerts`, `price_indicator`, `visited_badge`, not built yet); the loader sends no data for them.
  */
 const indicator = null as PriceIndicatorData | null;
 const visit = null as ListingVisit | null;
@@ -76,13 +76,15 @@ export default function ListingPage() {
     if (!navigator.sendBeacon?.(url)) void fetch(url, { method: "POST", keepalive: true }).catch(() => {});
   }, [access, listing.id]);
 
+  // Feature flags from the root loader (SPEC §32.2): the parts that wait for a later milestone.
+  const flags = useRootData()?.flags;
   const contactMessage = t("detail.contact.message", { title: listing.title, url: canonical });
   const mapHref = listing.location
     ? `/${locale}/${DEFAULT_COUNTRY}/map?lat=${listing.location.lat}&lng=${listing.location.lng}&z=15`
     : `/${locale}/${DEFAULT_COUNTRY}/map`;
   const place = [...distinctAreaPath(listing.areaPath)].reverse().map((a) => a.name);
-  const shownVisit = isReady("visitedBadge") ? visit : null;
-  const shownIndicator = isReady("priceIndicator") && listing.price !== null ? indicator : null;
+  const shownVisit = isReady("visitedBadge", flags) ? visit : null;
+  const shownIndicator = isReady("priceIndicator", flags) && listing.price !== null ? indicator : null;
   const CategoryIcon = TYPE_ICON[listing.propertyType];
 
   return (
@@ -208,7 +210,7 @@ export default function ListingPage() {
           )}
           <div className="flex flex-wrap gap-2">
             {access === "public" && <FavoriteButton listingId={listing.id} initial={saved} />}
-            {access === "public" && isReady("watchListing") && <WatchButton watching={false} onToggle={() => {}} />}
+            {access === "public" && isReady("watchListing", flags) && <WatchButton watching={false} onToggle={() => {}} />}
           </div>
           <ShareButtons url={canonical} title={listing.title} />
           <OwnerCard owner={listing.owner} />

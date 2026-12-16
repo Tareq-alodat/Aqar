@@ -24,7 +24,7 @@ export function headers() {
 const querySchema = z.object({ status: z.enum([...BATCH_STATUSES, "all"] as const).default("all"), page: z.coerce.number().int().min(1).max(100_000).default(1) });
 
 export async function loader({ params, request, context }: Route.LoaderArgs) {
-  if (!langParamsSchema.safeParse(params).success || !referenceDealsEnabled()) throw data(null, { status: 404, headers: BACKOFFICE_HEADERS });
+  if (!langParamsSchema.safeParse(params).success || !referenceDealsEnabled({ user: context.session?.user })) throw data(null, { status: 404, headers: BACKOFFICE_HEADERS });
   const staff = await requireStaff(context, request);
   const q = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!q.success) throw data(null, { status: 400, headers: BACKOFFICE_HEADERS });

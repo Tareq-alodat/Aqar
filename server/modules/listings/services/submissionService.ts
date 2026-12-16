@@ -113,7 +113,7 @@ export interface SubmissionDeps {
   phoneSecrets: () => Secrets;
   /** Listing submissions per user per rolling 24 h (env `SUBMISSIONS_PER_DAY`, default 10). */
   submissionsPerDay?: number;
-  /** Listing intake steps (SPEC §7); default from `LISTING_INTAKE` (on in development). */
+  /** Listing intake steps (SPEC §7); default: the `listing_intake` flag (on in development). */
   intakeEnabled?: boolean;
   /** The listing assistant (SPEC §37.3): config (null = off) and provider overrides; default from env. */
   assistant?: { config?: AssistantConfig | null; provider?: ExtractionProvider };
@@ -739,7 +739,7 @@ export async function saveStep(deps: SubmissionDeps, user: Lister, id: number, i
         break;
       case "intake":
         // While the flag is off the step does not exist (SPEC §32: endpoints act as if absent).
-        if (!(deps.intakeEnabled ?? listingIntakeEnabled())) throw new SubmissionError("invalid_input");
+        if (!(deps.intakeEnabled ?? listingIntakeEnabled({ user, country: row.country_code }))) throw new SubmissionError("invalid_input");
         await saveIntake(trx, row, input.data, fieldErrors);
         break;
       case "assistant":
@@ -1116,7 +1116,7 @@ export async function saveIntake(trx: Knex, row: DraftRow, data: IntakeStepInput
  */
 export async function addImage(deps: SubmissionDeps, user: Lister, id: number, file: Buffer, kind: ImageKind = "photo"): Promise<DraftView["images"][number]> {
   assertLister(user);
-  if (kind === "floor_plan" && !(deps.intakeEnabled ?? listingIntakeEnabled())) throw new SubmissionError("invalid_input");
+  if (kind === "floor_plan" && !(deps.intakeEnabled ?? listingIntakeEnabled({ user }))) throw new SubmissionError("invalid_input");
   const max = kind === "photo" ? MAX_PHOTOS : MAX_FLOOR_PLANS;
   const tooMany = () => new SubmissionError(kind === "photo" ? "too_many_photos" : "too_many_floor_plans");
   // Cheap checks first, so a refused upload costs no image processing.

@@ -40,6 +40,7 @@ import { areaRefs, createAreaMatcher, type AreaMatcher } from "../../geo";
 import { activeSuperAdminIds, userRole } from "../../identity";
 import { listApplicationAssignees } from "../../../kernel";
 import { ReferenceDealsError } from "./errors";
+import { referenceDealsEnabled } from "./flag";
 import { ExcelReadError, readDealWorkbook } from "./excel";
 import { getOffice, officePhone, type OfficeView } from "./officeService";
 
@@ -822,12 +823,15 @@ export async function runReferenceReminders(db: Knex): Promise<{ skipped: boolea
   });
 }
 
-/** Runs the reminder every `intervalMs` (default 15 minutes, like the availability job). Returns a stop function. */
+/**
+ * Runs the reminder every `intervalMs` (default 15 minutes, like the availability job); a run does nothing while the
+ * `reference_deals` flag is off. Returns a stop function.
+ */
 export function startReferenceReminderScheduler(db: Knex, opts: { intervalMs?: number; firstDelayMs?: number; log?: (m: string) => void } = {}): () => void {
   const log = opts.log ?? ((m: string) => console.log(m));
   let running = false;
   const tick = async () => {
-    if (running) return;
+    if (running || !referenceDealsEnabled()) return;
     running = true;
     try {
       const r = await runReferenceReminders(db);

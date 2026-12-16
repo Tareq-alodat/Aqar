@@ -37,7 +37,7 @@ export function headers() {
 
 export async function loader({ params, request, context }: Route.LoaderArgs) {
   const lang = langParamsSchema.safeParse(params);
-  if (!lang.success || !listingReportsEnabled()) throw data(null, { status: 404, headers: BACKOFFICE_HEADERS });
+  if (!lang.success || !listingReportsEnabled({ user: context.session?.user })) throw data(null, { status: 404, headers: BACKOFFICE_HEADERS });
   const staff = await requireStaff(context, request);
   const q = reportQueueQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!q.success) throw data(null, { status: 400, headers: BACKOFFICE_HEADERS });

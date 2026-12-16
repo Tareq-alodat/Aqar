@@ -20,7 +20,7 @@ import {
 import { useLocale, useT } from "~/kernel";
 import { bulkApproveSchema, queueQuerySchema } from "~/modules/moderation/schemas/backoffice";
 import { formatPrice } from "~/kernel";
-import { auditContext, BACKOFFICE_HEADERS, requireStaff } from "~/kernel/index.server";
+import { auditContext, BACKOFFICE_HEADERS, isFeatureEnabled, requireStaff } from "~/kernel/index.server";
 import { bulkApprove, listQueue, queueCounts } from "~/modules/moderation/backofficeServices.server";
 import type { Queue, QueueItem } from "~/modules/moderation/backofficeServices.server";
 import type { FlagIcon } from "~/kernel";
@@ -51,7 +51,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       ? (db("users as u").join("supervisor_profiles as sp", "sp.user_id", "u.id").orderBy("u.name").select("u.id", "u.name") as Promise<Array<{ id: number; name: string }>>)
       : Promise.resolve([]),
   ]);
-  return data({ role: staff.role, result, counts, supervisors, supervisorId }, { headers: BACKOFFICE_HEADERS });
+  // Bulk approve (flag `bulk_approve`, on by default): with it off there are no checkboxes and no button.
+  const bulkApprove = isFeatureEnabled("bulk_approve", { user: staff });
+  return data({ role: staff.role, result, counts, supervisors, supervisorId, bulkApprove }, { headers: BACKOFFICE_HEADERS });
 }
 
 /**
@@ -60,6 +62,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
  */
 export async function action({ request, context }: Route.ActionArgs) {
   const staff = await requireStaff(context, request);
+  if (!isFeatureEnabled("bulk_approve", { user: staff })) throw data(null, { status: 404, headers: BACKOFFICE_HEADERS });
   const form = await request.formData();
   const input = bulkApproveSchema.safeParse({ ids: form.getAll("ids").map(Number) });
   if (!input.success) return data({ ok: false as const }, { status: 400, headers: BACKOFFICE_HEADERS });
@@ -70,7 +73,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 export default function ListingsQueue() {
   const t = useT();
   const locale = useLocale();
-  const { role, result, counts, supervisors, supervisorId } = useLoaderData<typeof loader>();
+  const { role, result, counts, supervisors, supervisorId, bulkApprove } = useLoaderData<typeof loader>();
   const bulk = useActionData<typeof action>();
   const navigation = useNavigation();
   const { density } = useBackofficeDensity();
@@ -78,7 +81,7 @@ export default function ListingsQueue() {
   // My open listings: a workload view, not a queue to clear (no waiting time, review flags or bulk approve).
   const openView = result.status === "open";
   // Bulk approve where the actor decides: their own queue, or any queue for the super_admin.
-  const canBulk = !openView && result.items.length > 0 && (role === "super_admin" || result.queue === "mine");
+  const canBulk = bulkApprove && !openView && result.items.length > 0 && (role === "super_admin" || result.queue === "mine");
   const base = `/${locale}/backoffice/listings`;
   const tabs: Array<{ queue: Queue; label: string; count: number | null }> =
     role === "super_admin"

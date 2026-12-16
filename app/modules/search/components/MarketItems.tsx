@@ -2,10 +2,12 @@ import { Bookmark, Layers, ScrollText } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router";
 import { Button, buttonClasses, cx, IconButton, useT } from "~/kernel";
-import { isReady, MAP_LAYERS, type NotYetFeature } from "~/modules/search/notYet";
+import type { ClientFeatureFlags } from "~/kernel/shared";
+import { isReady, MAP_LAYERS } from "~/modules/search/notYet";
 
 /** For tests: show a not-yet feature anyway, to check how it looks once its milestone ships. */
-type Ready = Partial<Record<NotYetFeature, boolean>>;
+/** The root loader's flags (`useRootData()?.flags`); absent: hidden. */
+type Ready = ClientFeatureFlags;
 
 /**
  * Layers control (SPEC §5.7): what is drawn over the basemap: "Area outlines and names" and "Prices in the pins"
@@ -54,7 +56,7 @@ export function LayersControl({
 
 /**
  * "Save this search" (SPEC §5.7, §33.1): saves the current map state. A visitor who is not logged in goes to login
- * and comes back to the same state. Hidden until milestone 8 (`NOT_YET.saveSearch`).
+ * and comes back to the same state. Hidden while the `alerts` flag is off (its milestone 8 is not built yet).
  */
 export function SaveSearchButton({ signedIn, loginHref, onSave, ready }: { signedIn: boolean; loginHref: string; onSave?(): void; ready?: Ready }) {
   const t = useT();

@@ -17,15 +17,16 @@ export interface ReportsBackofficeDeps {
   db: Knex;
   /** Key for the IP hash stored with audit entries. */
   ipHashSecret: Buffer;
-  /** Flag `listing_reports`; default from `LISTING_REPORTS`. */
+  /** Flag `listing_reports`: a fixed value (tests), else read per request from the flags in memory. */
   enabled?: boolean;
 }
 
-export function reportsBackofficeRouter({ db, ipHashSecret, enabled = listingReportsEnabled() }: ReportsBackofficeDeps): Router {
+export function reportsBackofficeRouter({ db, ipHashSecret, enabled }: ReportsBackofficeDeps): Router {
   const router = Router();
-  if (!enabled) return router;
 
   router.use("/reports", async (_req, res, next) => {
+    // Off: this router is skipped, as if the queue did not exist (flags change without a restart).
+    if (!(enabled ?? listingReportsEnabled({ user: res.locals.session?.user }))) return void next("router");
     res.set("Cache-Control", "private, no-store");
     const user = res.locals.session?.user;
     if (!user) return void res.status(401).json({ error: "unauthenticated" });

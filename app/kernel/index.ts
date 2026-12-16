@@ -23,6 +23,7 @@ export * from "./components/ui/TextField";
 export * from "./components/ui/ThemeToggle";
 export * from "./hooks/useActiveCountries";
 export * from "./hooks/useAuth";
+export * from "./hooks/useFeatureFlag";
 export * from "./hooks/useMediaQuery";
 export * from "./hooks/useOnMap";
 export * from "./hooks/useStaging";
