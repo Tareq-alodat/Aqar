@@ -4,6 +4,7 @@
 - Foreign keys `listing_risk_flags.listing_id` → `listings` (cascade) and `listing_indicator_snapshots.listing_id` → `listings` (restrict, like its `property_id`), deferred to the commit (migration `20261222000400_risk_intelligence_listing_fks`). Every listing-level table of §40.1a now references `listings`.
 - Organizations and the deals skeleton needed no change: their listing reads go through the listings module (the organization's listings and drafts, switched in its PR), and the deals skeleton reads no listing table.
 - Seeds and the buildings test insert a published property and its listing in one transaction (the snapshot trigger's row references the listing at once).
+- Repo search: the only insert into `properties` outside the seeds is `createDraft` (one transaction with `syncListings`); seeds and the buildings test now do the same. New test `server/modules/moderation/listingWritePaths.db.test.ts` creates, submits, approves, bulk-approves, flags and re-prices listings through the HTTP API (each request committed) and checks the listing, snapshot, flag and price-history rows; it fails if `createDraft` skips the listing copy.
 - No response changed: snapshot compare 18/18 identical.
 
 ### Known gaps (for OR-0c)

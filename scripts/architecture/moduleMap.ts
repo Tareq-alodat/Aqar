@@ -249,6 +249,7 @@ export const TESTS: Record<Area, string[]> = {
     "server/modules/moderation/availability.db.test.ts",
     "server/modules/moderation/backoffice.db.test.ts",
     "server/modules/moderation/moderation.db.test.ts",
+    "server/modules/moderation/listingWritePaths.db.test.ts",
     "server/modules/moderation/listingSubmitted.db.test.ts",
     "server/modules/moderation/reviewTools.db.test.ts",
     "server/modules/moderation/staffDirectory.db.test.ts",
