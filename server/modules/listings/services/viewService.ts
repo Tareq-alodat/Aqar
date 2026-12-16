@@ -59,20 +59,20 @@ export async function recordView(
 ): Promise<boolean> {
   const now = input.now ?? new Date();
   return db.transaction(async (trx) => {
-    const p = await trx("properties").where({ id: input.propertyId }).first("owner_id", "status");
+    const p = await trx("listings").where({ id: input.propertyId }).first("owner_id", "status", "property_id");
     if (!p || !isPublicStatus(p.status)) return false;
     // The owner's and back-office staff's own views are not counted.
     if (input.viewer && (input.viewer.userId === p.owner_id || isStaffRole(input.viewer.role))) return false;
 
     const inserted = await trx.raw<{ rowCount: number }>(
-      `INSERT INTO property_views (property_id, visitor_hash, view_date, viewed_at)
-       SELECT ?, ?, (?::timestamptz)::date, ?::timestamptz
+      `INSERT INTO property_views (listing_id, property_id, visitor_hash, view_date, viewed_at)
+       SELECT ?, ?, ?, (?::timestamptz)::date, ?::timestamptz
         WHERE NOT EXISTS (
           SELECT 1 FROM property_views
-           WHERE property_id = ? AND visitor_hash = ?
+           WHERE listing_id = ? AND visitor_hash = ?
              AND viewed_at > ?::timestamptz - make_interval(hours => ?))
        ON CONFLICT DO NOTHING`,
-      [input.propertyId, input.visitorHash, now, now, input.propertyId, input.visitorHash, now, VIEW_WINDOW_HOURS],
+      [input.propertyId, p.property_id, input.visitorHash, now, now, input.propertyId, input.visitorHash, now, VIEW_WINDOW_HOURS],
     );
     if (!inserted.rowCount) return false;
     await trx("properties").where({ id: input.propertyId }).increment("view_count", 1);

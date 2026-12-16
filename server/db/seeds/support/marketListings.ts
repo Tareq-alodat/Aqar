@@ -5,7 +5,7 @@ import type { ListingType } from "../../../../app/kernel/shared";
 import { COMMISSION_TERMS_VERSION } from "../../../../app/modules/deals/shared";
 import type { Secrets } from "../../../kernel";
 import { protectPhone } from "../../../kernel";
-import { LOCATION_PRIVACY } from "../../../modules/listings";
+import { LOCATION_PRIVACY, syncListings } from "../../../modules/listings";
 import { computeDisplayPoint, findAdminAreaForPoint } from "../../../modules/geo";
 import { importBoundaries } from "../../../modules/geo/boundaries/importBoundaries";
 import { generateListing, KIND_TYPE, randomPointIn, realisticPoint, type Kind } from "./fixtureListings";
@@ -287,6 +287,7 @@ export async function seedMarketListings(knex: Knex, code: MarketCode, ctx: Mark
       })
       .returning(["id", "currency"]);
     ids.push(row.id);
+    await syncListings(knex, [row.id]); // the listing row before its child rows (OR-0b foreign keys)
     await knex("price_history").insert({ property_id: row.id, price, currency: row.currency, changed_by: owner });
 
     const sets = photoSets.get(KIND_TYPE[kind]);

@@ -9,7 +9,7 @@ import { syncListings } from "./listingCopy";
  */
 
 async function moveListings(trx: Knex.Transaction, organizationId: number, from: (q: Knex.QueryBuilder) => void, to: number, actorUserId: number, reason: "member_removed" | "member_added"): Promise<void> {
-  const q = trx("properties").where({ organization_id: organizationId });
+  const q = trx("listings").where({ organization_id: organizationId });
   from(q);
   const ids = (await q.clone().orderBy("id").pluck("id")) as number[];
   if (!ids.length) return;

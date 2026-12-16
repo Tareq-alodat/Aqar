@@ -22,6 +22,8 @@ let sup: number;
 let admin: number;
 const ROLLBACK = new Error("rollback");
 const LISTINGS_EXPAND = "20261221000100_listings_expand.ts";
+/** OR-0b's foreign keys on listing_id: stepped back before OR-0a and forward after it. */
+const LISTING_FKS = "20261222000100_listings_module_listing_fks.ts";
 
 /** Runs `fn` in a transaction, checks the copies inside it, and rolls it back. */
 async function inRollback(fn: (trx: Knex.Transaction) => Promise<void>): Promise<string[]> {
@@ -77,6 +79,7 @@ describe("the listings table (OR-0a)", () => {
       { listing_type: "exchange", rent_period: null, purpose: "exchange", kind: "exchange" },
     ];
     const before = (await db("properties").whereIn("id", ids).orderBy("id").select("id", "listing_type", "rent_period", "price")) as Array<{ id: number; listing_type: string; rent_period: string | null; price: string | null }>;
+    await db.migrate.down({ name: LISTING_FKS });
     await db.migrate.down({ name: LISTINGS_EXPAND });
     try {
       expect(await db.schema.hasTable("listings")).toBe(false);
@@ -85,6 +88,7 @@ describe("the listings table (OR-0a)", () => {
       }
     } finally {
       await db.migrate.up({ name: LISTINGS_EXPAND });
+      await db.migrate.up({ name: LISTING_FKS });
     }
     const rows = await db("listings").whereIn("id", ids).orderBy("id").select("listing_type", "rent_period", "listing_purpose", "transaction_kind");
     expect(rows).toEqual(kinds.map((k) => ({ listing_type: k.listing_type, rent_period: k.rent_period, listing_purpose: k.purpose, transaction_kind: k.kind })));
@@ -188,6 +192,39 @@ describe("listing_id on the listing-level tables (OR-0a)", () => {
       expect(run.listing_id).toBe(row.id);
       await trx("properties").where({ id: row.id }).delete();
       expect(await trx("listing_assistant_runs").where({ id: run.id }).first("property_id", "listing_id")).toEqual({ property_id: null, listing_id: null });
+    });
+    expect(problems).toEqual([]);
+  });
+});
+
+describe("foreign keys to listings (OR-0b, listings module)", () => {
+  const TABLES = ["property_images", "price_history", "property_views", "saved_properties", "listing_reports", "listing_payment_plans", "listing_finishes", "listing_assistant_runs"];
+
+  it("the listings module's tables reference listings, checked at the commit", async () => {
+    const rows = (await db.raw(
+      `SELECT conrelid::regclass::text AS t, condeferred AS deferred, confdeltype AS del FROM pg_constraint
+        WHERE contype = 'f' AND confrelid = 'listings'::regclass AND conkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = conrelid AND attname = 'listing_id')]::smallint[]`,
+    )).rows as Array<{ t: string; deferred: boolean; del: string }>;
+    for (const t of TABLES) expect(rows.find((r) => r.t === t), t).toMatchObject({ deferred: true, del: t === "listing_assistant_runs" ? "n" : "c" });
+  });
+
+  it("refuses a row whose listing never gets written", async () => {
+    const owner = (await db("users").where({ role: "owner" }).first("id")).id as number;
+    await expect(
+      db.transaction(async (trx) => {
+        const [row] = await trx("properties").insert({ owner_id: owner, country_code: "JO", property_type: "apartment", listing_type: "sale", status: "draft" }).returning("id");
+        await trx("price_history").insert({ property_id: row.id, price: 1, currency: "JOD", changed_by: owner });
+      }),
+    ).rejects.toThrow(/price_history_listing_id_foreign/);
+  });
+
+  it("accepts the listing written later in the same transaction (the double write's order)", async () => {
+    const owner = (await db("users").where({ role: "owner" }).first("id")).id as number;
+    const problems = await inRollback(async (trx) => {
+      const [row] = await trx("properties").insert({ owner_id: owner, country_code: "JO", property_type: "apartment", listing_type: "sale", status: "draft" }).returning("id");
+      await trx("price_history").insert({ property_id: row.id, price: 1, currency: "JOD", changed_by: owner });
+      await syncListing(trx, row.id);
+      await trx.raw("SET CONSTRAINTS ALL IMMEDIATE");
     });
     expect(problems).toEqual([]);
   });

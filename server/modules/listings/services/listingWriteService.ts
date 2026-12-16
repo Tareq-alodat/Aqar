@@ -102,7 +102,7 @@ export function reviewDecisionColumns(decision: ReviewDecision, trx: Pick<Knex, 
  * (who may decide, that it is pending); this does not decide whether the decision is allowed.
  */
 export async function applyReviewDecision(trx: Knex.Transaction, id: number, decision: ReviewDecision, actorUserId: number): Promise<void> {
-  const current = await trx("properties").where({ id }).forUpdate().first("status");
+  const current = await trx("listings as l").join("properties as p", "p.id", "l.property_id").where("l.id", id).forUpdate().first("l.status");
   if (!current) throw new Error(`listing ${id} not found`);
   await trx("properties").where({ id }).update(reviewDecisionColumns(decision, trx));
   await syncListing(trx, id);
@@ -137,15 +137,16 @@ export async function setListingType(trx: Knex.Transaction, id: number, previous
 
 /** Adds a price-history row at the listing's own currency (the price itself was already saved by the edit). */
 export async function recordPriceChange(trx: Knex.Transaction, id: number, price: number | string, changedBy: number): Promise<void> {
-  const listing = await trx("properties").where({ id }).first("currency");
-  await trx("price_history").insert({ property_id: id, price, currency: String(listing.currency).trim(), changed_by: changedBy });
+  const listing = await trx("listings").where({ id }).first("currency", "property_id");
+  await trx("price_history").insert({ listing_id: id, property_id: listing.property_id, price, currency: String(listing.currency).trim(), changed_by: changedBy });
 }
 
 /** The lister accepted a price proposal: the new asking price and its price-history row (in `currency`, the proposal's). */
 export async function applyAcceptedPrice(trx: Knex.Transaction, id: number, price: number | string, currency: string, changedBy: number): Promise<void> {
   await trx("properties").where({ id }).update({ price });
   await syncListing(trx, id);
-  await trx("price_history").insert({ property_id: id, price, currency: String(currency).trim(), changed_by: changedBy });
+  const { property_id } = await trx("listings").where({ id }).first("property_id");
+  await trx("price_history").insert({ listing_id: id, property_id, price, currency: String(currency).trim(), changed_by: changedBy });
 }
 
 // ── Touch ────────────────────────────────────────────────────────────────────

@@ -215,28 +215,29 @@ export async function getListingDetail(
   viewer: Viewer | null,
   locale: Locale,
 ): Promise<{ listing: ListingDetail; access: DetailAccess } | null> {
-  const row = (await db("properties as p")
+  const row = (await db("listings as l")
+    .join("properties as p", "p.id", "l.property_id")
     .join("countries as c", "c.code", "p.country_code")
-    .join("users as u", "u.id", "p.owner_id")
-    .where("p.id", id)
+    .join("users as u", "u.id", "l.owner_id")
+    .where("l.id", id)
     .first(
-      "p.id",
-      "p.owner_id",
+      "l.id",
+      "l.owner_id",
       "p.country_code",
       "c.is_active as country_active",
       "p.admin_area_id",
-      "p.assigned_supervisor_id",
-      "p.slug",
-      "p.status",
-      "p.title_ar",
-      "p.title_en",
-      "p.description_ar",
-      "p.description_en",
+      "l.assigned_supervisor_id",
+      "l.slug",
+      "l.status",
+      "l.title_ar",
+      "l.title_en",
+      "l.description_ar",
+      "l.description_en",
       "p.property_type",
-      "p.listing_type",
-      "p.rent_period",
-      "p.price",
-      "p.currency",
+      "l.listing_type",
+      "l.rent_period",
+      "l.price",
+      "l.currency",
       "c.currency_decimals",
       "p.area_sqm",
       "p.land_area_sqm",
@@ -258,15 +259,15 @@ export async function getListingDetail(
       "p.service_charge",
       "p.service_charge_period",
       "c.tenure_options",
-      "p.view_count",
-      "p.published_at",
+      "l.view_count",
+      "l.published_at",
       "p.location_precision",
       "p.location_group_id",
       "p.address",
       db.raw("ST_X(p.display_point::geometry) AS lng"),
       db.raw("ST_Y(p.display_point::geometry) AS lat"),
       "u.name as owner_name",
-      "p.organization_id",
+      "l.organization_id",
       "u.created_at as owner_since",
     )) as DetailRow | undefined;
   if (!row) return null;
@@ -281,7 +282,7 @@ export async function getListingDetail(
   const [fields, path, images, contact] = await Promise.all([
     getCountryAddressFields(db, row.country_code),
     areaPath(db, row.admin_area_id, locale),
-    db("property_images").where({ property_id: row.id }).orderBy(["kind", "order_index"]).select("kind", "url", "thumbnail_url", "width", "height"),
+    db("property_images").where({ listing_id: row.id }).orderBy(["kind", "order_index"]).select("kind", "url", "thumbnail_url", "width", "height"),
     hasContact(row.status)
       ? resolveContactNumber(db, {
           id: row.id,
@@ -421,19 +422,19 @@ export async function similarListings(db: Knex, id: number, locale: Locale): Pro
 
 /** Whether the user saved the listing (favourite). */
 export async function isSaved(db: Knex, userId: number, propertyId: number): Promise<boolean> {
-  return Boolean(await db("saved_properties").where({ user_id: userId, property_id: propertyId }).first("id"));
+  return Boolean(await db("saved_properties").where({ user_id: userId, listing_id: propertyId }).first("id"));
 }
 
 /** Save (favourite) a publicly visible listing; false when it is not public. */
 export async function saveListing(db: Knex, userId: number, propertyId: number): Promise<boolean> {
-  const p = await db("properties").where({ id: propertyId }).first("status");
+  const p = await db("listings").where({ id: propertyId }).first("status", "property_id");
   if (!p || !isPublicStatus(p.status)) return false;
-  await db("saved_properties").insert({ user_id: userId, property_id: propertyId }).onConflict(["user_id", "property_id"]).ignore();
+  await db("saved_properties").insert({ user_id: userId, listing_id: propertyId, property_id: p.property_id }).onConflict(["user_id", "property_id"]).ignore();
   return true;
 }
 
 export async function unsaveListing(db: Knex, userId: number, propertyId: number): Promise<void> {
-  await db("saved_properties").where({ user_id: userId, property_id: propertyId }).delete();
+  await db("saved_properties").where({ user_id: userId, listing_id: propertyId }).delete();
 }
 
 // ── Buildings (SPEC §4.3, §5.4): the published units listed in one building ──────────────────────────

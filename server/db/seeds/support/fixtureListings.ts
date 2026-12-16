@@ -8,7 +8,7 @@ import { hasField, typeConfig, type ApartmentStyle, type LandZoning } from "../.
 import { COMMISSION_TERMS_VERSION } from "../../../../app/modules/deals/shared";
 import type { Secrets } from "../../../kernel";
 import { protectPhone } from "../../../kernel";
-import { LOCATION_PRIVACY } from "../../../modules/listings";
+import { LOCATION_PRIVACY, syncListings } from "../../../modules/listings";
 import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../../modules/geo";
 import type { PhotoSource } from "./photos";
 
@@ -776,6 +776,7 @@ export async function seedFixtureListings(knex: Knex, ctx: FixtureSeedContext): 
       })
       .returning("id");
     ids.push(row.id);
+    await syncListings(knex, [row.id]); // the listing row before its child rows (OR-0b foreign keys)
     await knex("price_history").insert({ property_id: row.id, price: g.price, currency: "JOD", changed_by: owner });
     forPhotos.push({ propertyId: row.id, key: f.id, kind: f.kind, propertyType: g.propertyType, photoSets: f.photos, point });
   }

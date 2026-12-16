@@ -411,6 +411,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
       })
       .returning("id");
     ids.push(row.id);
+    await syncListings(knex, [row.id]); // the listing row before its child rows (OR-0b foreign keys)
 
     // Every listing has 3–6 photos: local placeholders (tests, offline), or real photos fetched below
     // with the fixture listings' photos. (The extra() draw keeps the earlier random stream unchanged.)
@@ -527,6 +528,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
         })
         .returning("id");
       ids.push(row.id);
+      await syncListings(knex, [row.id]); // the listing row before its child rows (OR-0b foreign keys)
       const list = await photos.placeholders(row.id, u.type, 3);
       await knex("property_images").insert(
         list.map((ph, k) => ({ property_id: row.id, url: ph.url, thumbnail_url: ph.thumbnailUrl, width: ph.width, height: ph.height, order_index: k })),
@@ -579,6 +581,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     });
     if (status === "returned") {
       // Fingerprints of the requested fields, so resubmitting checks they changed.
+      await syncListings(knex, [id]); // the editing view reads the listing (OR-0b)
       const view = await listingViewById(knex, id);
       const all = fieldFingerprints(view!, row.owner_phone_hash);
       await knex("properties")

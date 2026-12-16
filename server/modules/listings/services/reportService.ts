@@ -38,9 +38,10 @@ export interface NewReport {
 export async function createReport(db: Knex, input: NewReport): Promise<{ id: number }> {
   const now = input.now ?? new Date();
   return db.transaction(async (trx) => {
-    const listing = await trx("properties")
-      .where({ id: input.propertyId })
-      .first("id", "status", "country_code", "assigned_supervisor_id", "title_ar", "title_en");
+    const listing = await trx("listings as l")
+      .join("properties as p", "p.id", "l.property_id")
+      .where("l.id", input.propertyId)
+      .first("l.id", "l.property_id", "l.status", "p.country_code", "l.assigned_supervisor_id", "l.title_ar", "l.title_en");
     if (!listing || !REPORTABLE.includes(listing.status) || !(await isCountryActive(trx, String(listing.country_code).trim()))) {
       throw new ReportError("not_found");
     }
@@ -48,7 +49,7 @@ export async function createReport(db: Knex, input: NewReport): Promise<{ id: nu
     await trx.raw("SELECT pg_advisory_xact_lock(hashtext('listing_report'), ?)", [input.propertyId]);
     const since = new Date(now.getTime() - REPORT_WINDOW_MS);
     const recent = await trx("listing_reports")
-      .where({ property_id: input.propertyId })
+      .where({ listing_id: input.propertyId })
       .where("created_at", ">", since)
       .where((q) => {
         if (input.reporterUserId !== null) q.where({ reporter_user_id: input.reporterUserId });
@@ -59,7 +60,8 @@ export async function createReport(db: Knex, input: NewReport): Promise<{ id: nu
 
     const [row] = await trx("listing_reports")
       .insert({
-        property_id: input.propertyId,
+        listing_id: input.propertyId,
+        property_id: listing.property_id as number,
         reason: input.reason,
         note: input.note,
         reporter_user_id: input.reporterUserId,
@@ -82,7 +84,7 @@ export async function createReport(db: Knex, input: NewReport): Promise<{ id: nu
 
 interface QueueRow {
   id: string;
-  property_id: number;
+  listing_id: number;
   title_ar: string | null;
   title_en: string | null;
   listing_status: string;
@@ -102,7 +104,7 @@ export async function listReports(
   query: { status: ReportStatus; page: number },
   locale: "ar" | "en",
 ): Promise<{ items: ReportQueueItem[]; total: number; counts: Record<ReportStatus, number> }> {
-  const base = () => whereListingInScope(db("listing_reports as r").join("properties as p", "p.id", "r.property_id"), actor);
+  const base = () => whereListingInScope(db("listing_reports as r").join("listings as l", "l.id", "r.listing_id").join("properties as p", "p.id", "l.property_id"), actor);
   const [rows, countRows] = await allQueries(db, [
     () =>
       base()
@@ -112,10 +114,10 @@ export async function listReports(
         .offset((query.page - 1) * REPORT_PAGE_SIZE)
         .select(
           "r.id",
-          "r.property_id",
-          "p.title_ar",
-          "p.title_en",
-          "p.status as listing_status",
+          "r.listing_id",
+          "l.title_ar",
+          "l.title_en",
+          "l.status as listing_status",
           "r.reason",
           "r.note",
           "r.reporter_user_id",
@@ -134,7 +136,7 @@ export async function listReports(
     counts,
     items: (rows as QueueRow[]).map((r) => ({
       id: Number(r.id),
-      listingId: r.property_id,
+      listingId: r.listing_id,
       listingTitle: maskContacts(pick(r.title_ar, r.title_en)),
       listingStatus: r.listing_status,
       reason: r.reason,
@@ -151,7 +153,7 @@ export async function listReports(
 
 /** Open reports in `actor`'s scope (the back-office home and navigation count). */
 export async function openReportCount(db: Db, actor: Actor): Promise<number> {
-  const r = await whereListingInScope(db("listing_reports as r").join("properties as p", "p.id", "r.property_id"), actor)
+  const r = await whereListingInScope(db("listing_reports as r").join("listings as l", "l.id", "r.listing_id").join("properties as p", "p.id", "l.property_id"), actor)
     .where("r.status", "open")
     .count({ n: "*" })
     .first();
@@ -170,10 +172,10 @@ export async function resolveReport(
   ctx: { ipHash: string | null },
 ): Promise<void> {
   await db.transaction(async (trx) => {
-    const report = await whereListingInScope(trx("listing_reports as r").join("properties as p", "p.id", "r.property_id"), actor)
+    const report = await whereListingInScope(trx("listing_reports as r").join("listings as l", "l.id", "r.listing_id").join("properties as p", "p.id", "l.property_id"), actor)
       .where("r.id", id)
       .forUpdate()
-      .first("r.id", "r.status", "r.reason", "r.property_id", "p.owner_id");
+      .first("r.id", "r.status", "r.reason", "r.listing_id", "l.owner_id");
     if (!report) throw new ReportError("not_found");
     if (isOwnListing(actor, { ownerId: report.owner_id as number })) throw new ReportError("own_listing");
     if (report.status !== "open") throw new ReportError("already_resolved");
@@ -185,7 +187,7 @@ export async function resolveReport(
       entityType: "listing_report",
       entityId: id,
       before: { status: "open" },
-      after: { status: input.outcome, listing_id: report.property_id as number, report_reason: report.reason as string },
+      after: { status: input.outcome, listing_id: report.listing_id as number, report_reason: report.reason as string },
       reason: input.note,
       ipHash: ctx.ipHash,
     });

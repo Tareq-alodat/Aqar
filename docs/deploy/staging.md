@@ -109,7 +109,7 @@ The owner role may set `session_replication_role` on staging only (`GRANT SET ON
 
 Until OR-0c the offer's columns live on `properties` **and** on `listings`, and every listing-level table has `listing_id` next to `property_id` (SPEC §40.1a). `parity.sh` runs `npm run listings:parity` in the running release (read-only, runtime role) and compares them: every shared column (including `organization_id` and `owner_id`), `listing_purpose`, and `listing_id` = `property_id`.
 
-- **When:** `aqar-parity.timer` every hour, and once after every deploy. The deploy that first brings it installs and enables the timer by itself (`setup-server.sh` does too).
+- **When:** `aqar-parity.timer` every hour, and once after every deploy. `setup-server.sh` installs and enables the timer. On a server set up before it, `deploy.sh` installs the units only from the deploy **after** the one that brings them, because a running deploy uses the `deploy.sh` copied in by the previous one; install them by hand to have them sooner (staging: installed by hand on 2026-12-16).
 - **On a mismatch:** an `ERROR MISMATCH` line with the JSON report in `/var/log/aqar/deploy.log`, and the unit fails, so it shows in `systemctl --failed` and `journalctl -u aqar-parity -p err`. The deploy is not rolled back: a mismatch means a write path missed the double write, which is a code fix.
 - **By hand:**
 

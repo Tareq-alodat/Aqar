@@ -6,6 +6,7 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { OPEN_LISTING_STATUSES } from "../../../app/kernel/shared/constants";
 import { DEV_PASSWORD, seed, TEST_SEED } from "../../db/seeds/01_dev_data";
+import { syncListings } from "../../db/test/listingCopy";
 import { createTestDb } from "../../db/test/testDb";
 import { requireSecrets } from "../../kernel/env";
 import { reassignListing } from "./services/assignmentService";
@@ -213,6 +214,7 @@ describe("workload cap (SPEC §4.2 B2)", () => {
       .insert({ owner_id: ids.owner1, country_code: "JO", property_type: "apartment", listing_type: "sale", status: "draft", admin_area_id: abdoun })
       .returning("id");
     const id = draft[0].id as number;
+    await syncListings(db, [id]);
     const offered = async () => ((await request(app).get(`/api/v1/my/listings/${id}/supervisors`).set("Cookie", owner)).body.supervisors as Array<{ id: number }>).map((s) => s.id).sort();
     expect(await offered()).toEqual([ids.amman, ids.amman2].sort());
     await db("supervisor_profiles").where({ user_id: ids.amman }).update({ max_open_listings: 1 });

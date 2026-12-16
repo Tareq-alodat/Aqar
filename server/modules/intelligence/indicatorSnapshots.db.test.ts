@@ -16,6 +16,8 @@ import { syncListings } from "../../db/test/listingCopy";
 let db: Knex;
 const MIGRATION = "20261207000100_listing_indicator_snapshots.ts";
 const LISTINGS_EXPAND = "20261221000100_listings_expand.ts";
+/** OR-0b's foreign keys on listing_id: stepped back before OR-0a and forward after it. */
+const LISTING_FKS = "20261222000100_listings_module_listing_fks.ts";
 
 interface Snapshot {
   property_id: number;
@@ -44,10 +46,12 @@ describe("listing_indicator_snapshots", () => {
   it("backfills one 'published' row per published listing, at its published_at", async () => {
     // Re-run the migration on the seeded data: down drops the table, up backfills it.
     // OR-0a's listing_id sits on the table: step that migration back first and forward last.
+    await db.migrate.down({ name: LISTING_FKS });
     await db.migrate.down({ name: LISTINGS_EXPAND });
     await db.migrate.down({ name: MIGRATION });
     await db.migrate.up({ name: MIGRATION });
     await db.migrate.up({ name: LISTINGS_EXPAND });
+    await db.migrate.up({ name: LISTING_FKS });
     const published = (await db("properties").where({ status: "published" }).select("id", "price", "currency", "admin_area_id", "property_type", "published_at")) as Array<{
       id: number;
       price: string | null;

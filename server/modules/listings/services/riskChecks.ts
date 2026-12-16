@@ -110,20 +110,22 @@ export function riskFlagsFor(
 }
 
 async function listingFacts(db: Db, id: number, lock: "wait" | "skip" | null): Promise<ListingFacts | undefined> {
-  const q = db("properties")
-    .where({ id })
+  // The offer from the listing, the asset (type, place) from its property (OR-0b, SPEC §40.1a). Locks both rows.
+  const q = db("listings as l")
+    .join("properties as p", "p.id", "l.property_id")
+    .where("l.id", id)
     .first(
-      "id",
-      "status",
-      "owner_id",
-      "organization_id",
-      "country_code",
-      "property_type",
-      "listing_type",
-      "price",
-      "currency",
-      db.raw("ST_X(point::geometry) AS px"),
-      db.raw("ST_Y(point::geometry) AS py"),
+      "l.id",
+      "l.status",
+      "l.owner_id",
+      "l.organization_id",
+      "p.country_code",
+      "p.property_type",
+      "l.listing_type",
+      "l.price",
+      "l.currency",
+      db.raw("ST_X(p.point::geometry) AS px"),
+      db.raw("ST_Y(p.point::geometry) AS py"),
     );
   if (lock) q.forUpdate();
   if (lock === "skip") q.skipLocked();
@@ -159,7 +161,7 @@ export async function refreshListingRisk(trx: Knex.Transaction, id: number, opts
 
 /** The 15-minute job's step (inside its transaction): re-checks every pending listing, e.g. a licence that went into grace. */
 export async function refreshPendingListingRisk(trx: Knex.Transaction, today = todayIn()): Promise<number> {
-  const ids = (await trx("properties").where({ status: "pending" }).orderBy("id").pluck("id")) as number[];
+  const ids = (await trx("listings").where({ status: "pending" }).orderBy("id").pluck("id")) as number[];
   for (const id of ids) await refreshListingRisk(trx, id, { today, skipLocked: true });
   return ids.length;
 }
