@@ -66,19 +66,23 @@ describe("changing a flag (SPEC §32.2)", () => {
   });
 
   it("each level targets its context; the screen shows the values and what they resolve to", async () => {
-    await setFeatureFlag(db, superAdmin, { key: "alerts", level: "environment", levelValue: "development", value: "off" }, "Not in dev");
-    await setFeatureFlag(db, superAdmin, { key: "alerts", level: "user_group", levelValue: "role:supervisor", value: "on" }, "Supervisors try it");
-    await setFeatureFlag(db, superAdmin, { key: "alerts", level: "user", levelValue: String(owner.id), value: "on" }, "One owner tries it");
-    await setFeatureFlag(db, superAdmin, { key: "alerts", level: "country", levelValue: "JO", value: "off" }, "Not in Jordan yet");
-    expect(isFeatureEnabled("alerts")).toBe(false);
-    expect(isFeatureEnabled("alerts", { user: supervisor })).toBe(true);
-    expect(isFeatureEnabled("alerts", { user: owner, country: "JO" })).toBe(true);
-    expect(isFeatureEnabled("alerts", { user: { id: 123456, role: "owner" }, country: "JO" })).toBe(false);
-    const view = (await listFeatureFlags(db, superAdmin)).find((f) => f.key === "alerts")!;
+    await setFeatureFlag(db, superAdmin, { key: "listing_intake", level: "environment", levelValue: "development", value: "off" }, "Not in dev");
+    await setFeatureFlag(db, superAdmin, { key: "listing_intake", level: "user_group", levelValue: "role:supervisor", value: "on" }, "Supervisors try it");
+    await setFeatureFlag(db, superAdmin, { key: "listing_intake", level: "user", levelValue: String(owner.id), value: "on" }, "One owner tries it");
+    await setFeatureFlag(db, superAdmin, { key: "listing_intake", level: "country", levelValue: "JO", value: "off" }, "Not in Jordan yet");
+    expect(isFeatureEnabled("listing_intake")).toBe(false);
+    expect(isFeatureEnabled("listing_intake", { user: supervisor })).toBe(true);
+    expect(isFeatureEnabled("listing_intake", { user: owner, country: "JO" })).toBe(true);
+    expect(isFeatureEnabled("listing_intake", { user: { id: 123456, role: "owner" }, country: "JO" })).toBe(false);
+    const view = (await listFeatureFlags(db, superAdmin)).find((f) => f.key === "listing_intake")!;
     expect(view.values.map((v) => v.level)).toEqual(["user", "user_group", "country", "environment"]);
     expect(view.effective.development).toEqual({ enabled: false, source: "environment" });
     expect(view.effective.production).toEqual({ enabled: false, source: "default" });
-    expect(view.definition.built).toBe(false);
+    expect(view.definition.built).toBe(true);
+    // A flag whose milestone is not built stays off whatever is set, and the screen says why.
+    await setFeatureFlag(db, superAdmin, { key: "alerts", level: "global", levelValue: null, value: "on" }, "Ahead of milestone 8");
+    expect(isFeatureEnabled("alerts", { user: owner })).toBe(false);
+    expect((await listFeatureFlags(db, superAdmin)).find((f) => f.key === "alerts")!.effective.development).toEqual({ enabled: false, source: "not_built" });
   });
 
   it("the kill switch overrides every level; turning it off keeps the value the admin set", async () => {

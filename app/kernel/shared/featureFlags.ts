@@ -33,8 +33,10 @@ export type FlagUserGroup = (typeof FLAG_USER_GROUPS)[number];
 /**
  * - `engine`: an Aqar Intelligence / OR engine feature (§40, §41); `ai`: needs an LLM and obeys `ai.master_kill_switch`;
  *   `feature`: anything else.
- * - `built`: whether the code that reads the flag exists yet. A planned flag can be set ahead of time; it changes
- *   nothing until its milestone ships (the screen says so).
+ * - `built`: whether the feature's milestone is built. **A flag that is not built resolves to off everywhere**, whatever
+ *   its default or the values set: this is the one gate for parts that are designed but wait for a milestone (the
+ *   `NOT_YET` parts read their flags), so turning a flag on can never show a feature with nothing behind it. The
+ *   milestone that builds a feature sets `built: true`. Values can be set ahead of time; they apply from then.
  * - `scope`: the level(s) the spec plans to use (§32.4), shown as a hint; every level can still be set.
  * - `client`: the root loader sends this boolean to the browser (§32.2: "only the booleans it needs").
  */
@@ -63,7 +65,8 @@ export const FEATURE_FLAGS = {
   social_publishing: { kind: "feature", built: false, scope: ["country"], defaults: DEV_ONLY, spec: "§30" },
   public_price_classification: { kind: "engine", built: false, scope: ["global", "country"], defaults: DEV_ONLY, spec: "§28.2" },
   nearby_places: { kind: "feature", built: false, scope: ["country"], defaults: DEV_ONLY, spec: "§35" },
-  alerts: { kind: "feature", built: false, scope: ["global"], defaults: DEV_ONLY, spec: "§33" },
+  /** Also gates "Save this search" on the map and "Watch listing" on the listing page (the `NOT_YET` parts). */
+  alerts: { kind: "feature", built: false, scope: ["global"], defaults: DEV_ONLY, spec: "§33", client: true },
   /** Built in 7d and in use: on everywhere (§32.4). */
   bulk_approve: { kind: "feature", built: true, scope: ["global"], defaults: ALWAYS_ON, spec: "§9, §31" },
   /** Moved from the planned `countries.brokers_enabled` (never built); the broker lister type comes in 10b (§19.1). */
@@ -71,7 +74,8 @@ export const FEATURE_FLAGS = {
   remote_viewing_fee: { kind: "feature", built: false, scope: ["country"], defaults: DEV_ONLY, spec: "§19.8" },
   /** Payments are never on by default, not even in development: they need the provider contract (§34). */
   payments_live: { kind: "feature", built: false, scope: ["global", "environment"], defaults: ALWAYS_OFF, spec: "§34" },
-  closed_prices: { kind: "engine", built: false, scope: ["country"], defaults: DEV_ONLY, spec: "§5.7, §28" },
+  /** The closed-prices tab of the map list (a `NOT_YET` part). */
+  closed_prices: { kind: "engine", built: false, scope: ["country"], defaults: DEV_ONLY, spec: "§5.7, §28", client: true },
   price_trend: { kind: "engine", built: false, scope: ["country"], defaults: DEV_ONLY, spec: "§28.2" },
   listing_reports: { kind: "feature", built: true, scope: ["global"], defaults: DEV_ONLY, spec: "§9, §10" },
   travel_times: { kind: "engine", built: false, scope: ["country"], defaults: DEV_ONLY, spec: "§35.1" },
@@ -88,6 +92,31 @@ export const FEATURE_FLAGS = {
   decision_workspace: { kind: "engine", built: false, scope: ["global"], defaults: DEV_ONLY, spec: "§40.17" },
   shared_reports: { kind: "engine", built: false, scope: ["global"], defaults: DEV_ONLY, spec: "§40.17" },
   agent_chat: { kind: "ai", built: false, scope: ["country"], defaults: DEV_ONLY, spec: "§41.14" },
+
+  // ── Added in the 7f-flags review: features the spec puts behind a flag that §32.4 did not list ────────────────
+  /** The price indicator on the listing page (asking-price index, range, confidence; a `NOT_YET` part), 12b. */
+  price_indicator: { kind: "engine", built: false, scope: ["country"], defaults: DEV_ONLY, spec: "§28.2, 12b", client: true },
+  /** The "Visited by an Aqarest supervisor" badge and its section (a `NOT_YET` part), milestone 9. */
+  visited_badge: { kind: "feature", built: false, scope: ["country"], defaults: DEV_ONLY, spec: "§22.4", client: true },
+  /** Natural-language search, the rule-based parser in the search box (4c). */
+  nl_search: { kind: "feature", built: false, scope: ["global", "country"], defaults: DEV_ONLY, spec: "§36, 4c" },
+  /** Heat-map layers on the map (12d). */
+  heat_maps: { kind: "engine", built: false, scope: ["country"], defaults: DEV_ONLY, spec: "§28.10, 12d" },
+  // OR engine features (§40: "each behind its own flag").
+  best_fit_sort: { kind: "engine", built: false, scope: ["global"], defaults: DEV_ONLY, spec: "§40.3, OR-1" },
+  /** The "for you" page, the "Best fit for me" sort and the learning behind them (with consent). */
+  for_you: { kind: "engine", built: false, scope: ["global"], defaults: DEV_ONLY, spec: "§40.3–40.4, OR-1" },
+  where_to_live: { kind: "engine", built: false, scope: ["country"], defaults: DEV_ONLY, spec: "§40.10, OR-1b" },
+  investment_analysis: { kind: "engine", built: false, scope: ["country"], defaults: DEV_ONLY, spec: "§40.6–40.7, OR-2" },
+  advertiser_insights: { kind: "engine", built: false, scope: ["country"], defaults: DEV_ONLY, spec: "§40.8, OR-3" },
+  or_reports: { kind: "engine", built: false, scope: ["global"], defaults: DEV_ONLY, spec: "§40.1, OR-4" },
+  data_coverage: { kind: "engine", built: false, scope: ["global"], defaults: DEV_ONLY, spec: "§40.18, OR-5" },
+  exchange_matching: { kind: "engine", built: false, scope: ["country"], defaults: DEV_ONLY, spec: "§40.9, OR-7" },
+  viewing_tours: { kind: "engine", built: false, scope: ["country"], defaults: DEV_ONLY, spec: "§40.11, OR-8" },
+  // AI features after launch (§37.0, AI-3); off unless `LLM_API_KEY` is set, and under the master switch.
+  nl_search_ai: { kind: "ai", built: false, scope: ["global", "country"], defaults: DEV_ONLY, spec: "§37.1, AI-3" },
+  listing_translation: { kind: "ai", built: false, scope: ["global", "country"], defaults: DEV_ONLY, spec: "§37.3, AI-3" },
+  ai_explanations: { kind: "ai", built: false, scope: ["global"], defaults: DEV_ONLY, spec: "§37.0, AI-3" },
 
   // ── AI master switch (§40, §41.14): on = every `ai` flag off ───────────────────────────────────────────────────
   "ai.master_kill_switch": { kind: "feature", built: true, scope: ["global", "environment"], defaults: ALWAYS_OFF, spec: "§37, §40" },
@@ -145,7 +174,7 @@ export interface FeatureFlagContext {
   user?: { id: number; role: string } | null | undefined;
 }
 
-export type FlagSource = "kill_switch" | FlagLevel | "default" | "ai_master_kill_switch";
+export type FlagSource = "not_built" | "kill_switch" | FlagLevel | "default" | "ai_master_kill_switch";
 
 export interface FlagResolution {
   enabled: boolean;
@@ -183,11 +212,12 @@ function resolveOwn(key: FeatureFlagKey, rows: readonly FeatureFlagRow[], ctx: F
 }
 
 /**
- * Resolves a flag: kill switch → user → user group → country → environment → global → code default (§32.1); an AI
+ * Resolves a flag: not built → off; kill switch → user → user group → country → environment → global → code default (§32.1); an AI
  * flag is also off while `ai.master_kill_switch` resolves to on for the same context. Throws on an unknown key.
  */
 export function resolveFeatureFlag(key: string, rows: readonly FeatureFlagRow[], ctx: FeatureFlagContext): FlagResolution {
   const k = assertFeatureFlagKey(key);
+  if (!(FEATURE_FLAGS[k] as FeatureFlagDefinition).built) return { enabled: false, source: "not_built" };
   const own = resolveOwn(k, rows, ctx);
   if (own.enabled && FEATURE_FLAGS[k].kind === "ai" && resolveOwn(AI_MASTER_KILL_SWITCH, rows, ctx).enabled) return { enabled: false, source: "ai_master_kill_switch" };
   return own;

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { data, useLoaderData, useLocation, useNavigate } from "react-router";
-import { Button, IconButton, useAuth } from "~/kernel";
+import { Button, IconButton, useAuth, useRootData } from "~/kernel";
 import { ListingCard } from "~/modules/listings";
 import { BuildingPreview } from "~/modules/search/components/Building";
 import { X } from "lucide-react";
@@ -98,6 +98,8 @@ export default function MapPage() {
   const prices = useMapUi((s) => s.prices);
   const setPrices = useMapUi((s) => s.setPrices);
   const listTab = useMapUi((s) => s.listTab);
+  // Feature flags from the root loader (SPEC §32.2): save search (`alerts`) and the closed-prices tab.
+  const flags = useRootData()?.flags;
   const setListTab = useMapUi((s) => s.setListTab);
   const signedIn = useAuth() !== null;
   const location = useLocation();
@@ -369,8 +371,8 @@ export default function MapPage() {
       onPage={onPage}
       timeZone={COUNTRY_TIME_ZONE[data.country]}
       breadcrumb={compactTools || expanded ? undefined : <AreaPath country={data.country} countryBBox={countryBBox} path={search.path} plain />}
-      tabs={<ListTabs tab={listTab} onTab={setListTab} />}
-      replacement={listTab === "closed" && isReady("closedPrices") ? <ClosedPricesPanel summary={null} /> : undefined}
+      tabs={<ListTabs tab={listTab} onTab={setListTab} ready={flags} />}
+      replacement={listTab === "closed" && isReady("closedPrices", flags) ? <ClosedPricesPanel summary={null} /> : undefined}
     />
   );
   // No results in the view: a card over the map zooms out (four times the area around the same centre).
@@ -384,7 +386,7 @@ export default function MapPage() {
   };
   const showEmptyMap = !search.listingsLoading && !search.listingsError && search.total === 0 && search.scope === "view" && !drawing;
   const areaChip = selectedArea.area && <AreaChip area={selectedArea.area} onRemove={clearArea} jump={Boolean(state.jump)} />;
-  const saveSearch = isReady("saveSearch") && <SaveSearchButton signedIn={signedIn} loginHref={loginHref} />;
+  const saveSearch = isReady("saveSearch", flags) && <SaveSearchButton signedIn={signedIn} loginHref={loginHref} ready={flags} />;
   const tilesFailed = useCallback(() => setNotice("tiles_failed"), [setNotice]);
   const mapHeight = expanded ? "md:h-[38.75rem]" : "md:h-[31rem]";
 

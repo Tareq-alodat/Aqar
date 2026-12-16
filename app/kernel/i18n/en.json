@@ -2551,7 +2551,7 @@
       "on": "On",
       "off": "Off",
       "planned": "Not built yet",
-      "plannedHint": "Setting it changes nothing until its milestone ships.",
+      "plannedHint": "The feature's milestone is not built yet: the flag stays off everywhere until it is. Values set now apply from then.",
       "default": "Code default",
       "defaults": "Defaults: development {development} · staging {staging} · production {production}",
       "scope": "Planned level",
@@ -2582,7 +2582,8 @@
         "environment": "environment",
         "global": "global",
         "default": "code default",
-        "ai_master_kill_switch": "AI master switch"
+        "ai_master_kill_switch": "AI master switch",
+        "not_built": "feature not built yet"
       },
       "levels": {
         "global": "Global",
@@ -2716,6 +2717,70 @@
         "reference_deals": {
           "name": "Reference deals",
           "description": "Reference deals from partner offices (back office only)."
+        },
+        "price_indicator": {
+          "name": "Price indicator",
+          "description": "The asking-price index, range and confidence on the listing page. Off until milestone 12b is reviewed."
+        },
+        "visited_badge": {
+          "name": "Visited badge",
+          "description": "The \"Visited by an Aqarest supervisor\" badge and its section. Off until milestone 9 and the lawyer item."
+        },
+        "nl_search": {
+          "name": "Natural-language search",
+          "description": "The rule-based parser in the search box (prices, rooms, areas, types, dialect words) with removable chips. Off until milestone 4c is reviewed."
+        },
+        "heat_maps": {
+          "name": "Heat maps",
+          "description": "Map layers for price per m², supply and time on market by area. Off until milestone 12d is reviewed."
+        },
+        "best_fit_sort": {
+          "name": "Best-fit sort",
+          "description": "Ordering results by how well they match the stated search, with its banner (never learned preferences). Off until OR-1 is reviewed."
+        },
+        "for_you": {
+          "name": "For you",
+          "description": "The \"for you\" page, the \"Best fit for me\" sort and the learning behind them, with consent. Off until OR-1 is reviewed."
+        },
+        "where_to_live": {
+          "name": "Where to live",
+          "description": "Ranking areas by travel time to a household's places, within a budget. Off until OR-1b is reviewed."
+        },
+        "investment_analysis": {
+          "name": "Investment analysis",
+          "description": "The financial engine, rent model, scenarios, risk indicators and rent vs buy. Off until OR-2 is reviewed."
+        },
+        "advertiser_insights": {
+          "name": "Advertiser insights",
+          "description": "Statistics, demand, competitiveness and recommended price ranges for listers. Off until OR-3 is reviewed."
+        },
+        "or_reports": {
+          "name": "Reports",
+          "description": "Property, market, investment and advertiser reports built from stored results, with PDF. Off until OR-4 is reviewed."
+        },
+        "data_coverage": {
+          "name": "Data coverage dashboard",
+          "description": "Staff dashboard of data counts, freshness and distance to each data gate. Off until OR-5 is reviewed."
+        },
+        "exchange_matching": {
+          "name": "Exchange matching",
+          "description": "Multi-party exchange proposals for supervisors. Off until OR-7 and the legal review."
+        },
+        "viewing_tours": {
+          "name": "Viewing tours",
+          "description": "Planning a day of viewings in one tour. Off until OR-8 is reviewed."
+        },
+        "nl_search_ai": {
+          "name": "AI search help",
+          "description": "An LLM reads the parts of a search the rule-based parser could not, returning only validated filters. After launch; the AI master switch turns it off."
+        },
+        "listing_translation": {
+          "name": "Listing translation and cleaning",
+          "description": "Translating titles and descriptions and cleaning contact details out of them. After launch; the AI master switch turns it off."
+        },
+        "ai_explanations": {
+          "name": "AI explanations",
+          "description": "Plain-language explanations of stored results by an LLM. After launch; the AI master switch turns it off."
         }
       }
     }

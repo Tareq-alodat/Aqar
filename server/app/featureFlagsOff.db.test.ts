@@ -97,6 +97,30 @@ describe("every flag off (SPEC §32.3)", () => {
   });
 });
 
+describe("each flag off on its own (SPEC §32.3: a test per flag)", () => {
+  let admin = "";
+  let owner = "";
+  beforeAll(async () => {
+    admin = await login("admin@aqar.test");
+    owner = await login("owner1@aqar.test");
+  });
+  afterAll(async () => {
+    // Back to the table's rows (every flag killed) for the tests below.
+    await loadFeatureFlags(db);
+  });
+
+  it.each(FEATURE_FLAG_KEYS)("%s off: the map, a listing, the wizard and the back office still work", async (key) => {
+    // Only this flag off (kill switch); every other flag at its development default.
+    setFeatureFlagRowsForTests([{ key, level: "global", levelValue: null, enabled: null, killSwitch: true }]);
+    expect((await get("/en/jo/map")).status, "map").toBe(200);
+    expect((await get(`/ar/property/${listing.id}-${listing.slug}`)).status, "listing").toBe(200);
+    expect([200, 302], "wizard").toContain((await get("/en/listings/new", owner)).status);
+    expect((await get("/en/backoffice/listings", admin)).status, "queue").toBe(200);
+    expect((await get("/en/backoffice", admin)).status, "back office").toBe(200);
+    expect((await get("/en/backoffice/flags", admin)).status, "flags screen").toBe(200);
+  });
+});
+
 describe("the feature flags screen (SPEC §32.2)", () => {
   it("is for the super_admin only, needs a reason, and applies a change at once", async () => {
     const sup = await login("sup.amman@aqar.test");

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import type * as Kernel from "~/kernel";
-import { NOT_YET } from "~/modules/search/notYet";
+import { NOT_YET_FLAGS } from "~/modules/search/notYet";
 import { collapseCrumbs } from "./MapChrome";
 import { dayKey, dayLabel, groupByDay } from "./dayHeaders";
 
@@ -62,23 +62,24 @@ describe("day headers under the newest sort (SPEC §5.7)", () => {
 });
 
 describe("market items (SPEC §5.7)", () => {
-  it("save search and the closed-prices tab stay hidden while their milestone is not in (no dead buttons)", () => {
-    expect(NOT_YET).toEqual({ saveSearch: true, closedPrices: true });
+  it("save search and the closed-prices tab read their flags and stay hidden while they are off (no dead buttons)", () => {
+    expect(NOT_YET_FLAGS).toEqual({ saveSearch: "alerts", closedPrices: "closed_prices" });
+    expect(render(createElement(SaveSearchButton, { signedIn: false, loginHref: "/en/login", ready: { alerts: false } }))).toBe("");
     expect(render(createElement(SaveSearchButton, { signedIn: false, loginHref: "/en/login" }))).toBe("");
     expect(render(createElement(ListTabs, { tab: "available", onTab: () => {} }))).toBe("");
   });
 
   it("once ready, save search sends a visitor to login and back to the same state", () => {
     const href = "/en/login?next=%2Fen%2Fjo%2Fmap%3Ftype%3Dsale";
-    const out = render(createElement(SaveSearchButton, { signedIn: false, loginHref: href, ready: { saveSearch: false } }));
+    const out = render(createElement(SaveSearchButton, { signedIn: false, loginHref: href, ready: { alerts: true } }));
     expect(out).toContain(`href="${href.replace(/&/g, "&amp;")}"`);
     expect(out).toContain("Save this search");
     // Signed in without the milestone-8 action: nothing rather than a button that does nothing.
-    expect(render(createElement(SaveSearchButton, { signedIn: true, loginHref: href, ready: { saveSearch: false } }))).toBe("");
+    expect(render(createElement(SaveSearchButton, { signedIn: true, loginHref: href, ready: { alerts: true } }))).toBe("");
   });
 
   it("once ready, the tabs are a tablist; the closed-prices panel shows no number below the minimum", () => {
-    const tabs = render(createElement(ListTabs, { tab: "closed", onTab: () => {}, ready: { closedPrices: false } }));
+    const tabs = render(createElement(ListTabs, { tab: "closed", onTab: () => {}, ready: { closed_prices: true } }));
     expect(tabs).toContain('role="tablist"');
     expect(tabs).toMatch(/aria-selected="true"[^>]*>(?:<[^>]+>)*Closed prices</);
     const empty = render(createElement(ClosedPricesPanel, { summary: null }));
