@@ -33,6 +33,7 @@ import {
 import { CLUSTER_MAX_ZOOM, LABEL_MAX, LABEL_ZOOM, pickLabelled } from "./pinLabels";
 import { fitPadding, measureOverlayInsets, NO_INSETS, syncControlFade } from "./overlayInsets";
 import type { AreaLevelInfo, MapPoints, ViewChange } from "./types";
+import { rememberMapSize } from "../mapSize";
 
 export interface MapViewProps {
   locale: Locale;
@@ -420,6 +421,8 @@ export default function MapView(props: MapViewProps) {
       loadOutlines();
       showSelected();
       latest.current.onViewChange(viewOf(map));
+      // The next server render counts the view at this size (stable count, mapSize.ts).
+      rememberMapSize({ width: map.getContainer().clientWidth, height: map.getContainer().clientHeight });
     });
     // After a theme swap our layers come back through transformStyle; refill outline data if it was lost.
     map.on("style.load", () => {
@@ -667,6 +670,7 @@ export default function MapView(props: MapViewProps) {
       if (!map || !entry) return;
       const canvas = map.getCanvas();
       const { width, height } = entry.contentRect;
+      rememberMapSize({ width, height });
       if (Math.round(width) === canvas.clientWidth && Math.round(height) === canvas.clientHeight) return;
       map.resize();
     });
