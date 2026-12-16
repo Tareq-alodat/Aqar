@@ -29,6 +29,7 @@ export * from "./services/concurrency";
 export * from "./services/countryAdminService";
 export * from "./services/countryService";
 export * from "./services/cryptoService";
+export * from "./services/featureFlagService";
 export * from "./services/healthService";
 export * from "./services/imageService";
 export * from "./services/legalSettingsService";

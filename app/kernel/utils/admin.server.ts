@@ -1,5 +1,6 @@
 /**
- * Administration pages of the kernel (SPEC §2.1, §9; milestone 7g): the countries screen and the audit-log browser.
+ * Administration pages of the kernel (SPEC §2.1, §9, §32; milestones 7g, 7f-flags): the countries screen, the
+ * audit-log browser and the feature flags.
  * Loaders and actions call the same services as `/api/v1/backoffice/countries` and `/audit`.
  */
 export {
@@ -8,6 +9,11 @@ export {
   AUDIT_ENTITY_TYPES,
   AUDIT_PAGE_SIZE,
   CountryAdminError,
+  FeatureFlagError,
+  listFeatureFlags,
+  setFeatureFlag,
+  setKillSwitch,
+  type FeatureFlagView,
   countryStatusHistory,
   getLegalSettings,
   LegalSettingsError,

@@ -9,6 +9,7 @@ export * from "./shared/constants";
 export * from "./shared/contactLinks";
 export * from "./shared/countries";
 export * from "./shared/digits";
+export * from "./shared/featureFlags";
 export * from "./shared/geo";
 export * from "./shared/locales";
 export * from "./shared/nextPath";

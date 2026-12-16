@@ -4,6 +4,7 @@ import { PROPERTY_TYPES } from "../../../../app/modules/listings/shared";
 import { readXlsx } from "../official/xlsx";
 import { answerText, buildFormDocx, buildTemplateXlsx } from "./documents";
 import { readDate, readDealWorkbook } from "./excel";
+import { setFeatureFlagRowsForTests } from "../../../kernel";
 import { referenceDealsEnabled } from "./flag";
 import { writeXlsx } from "./xlsxWriter";
 import { inflateRawSync } from "node:zlib";
@@ -140,11 +141,13 @@ describe("Word form", () => {
 });
 
 describe("flag reference_deals", () => {
-  it("defaults to on in development only and follows REFERENCE_DEALS when set", () => {
-    expect(referenceDealsEnabled(undefined, "development")).toBe(true);
-    expect(referenceDealsEnabled(undefined, "staging")).toBe(false);
-    expect(referenceDealsEnabled(undefined, "production")).toBe(false);
-    expect(referenceDealsEnabled("true", "production")).toBe(true);
-    expect(referenceDealsEnabled("false", "development")).toBe(false);
+  it("follows the reference_deals flag: on by its development default, off with a kill switch", () => {
+    expect(referenceDealsEnabled()).toBe(true);
+    setFeatureFlagRowsForTests([{ key: "reference_deals", level: "global", levelValue: null, enabled: null, killSwitch: true }]);
+    try {
+      expect(referenceDealsEnabled()).toBe(false);
+    } finally {
+      setFeatureFlagRowsForTests();
+    }
   });
 });

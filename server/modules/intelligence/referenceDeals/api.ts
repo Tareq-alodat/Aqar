@@ -58,10 +58,9 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX
 export function referenceDealsRouter(deps: ReferenceDealsApiDeps): Router {
   const router = Router();
   const { db } = deps;
-  const enabled = deps.enabled ?? referenceDealsEnabled();
-
+  // Read per request (flags change without a restart); `deps.enabled` fixes it (tests).
   router.use(async (_req, res, next) => {
-    if (!enabled) return void res.status(404).json({ error: "not_found" });
+    if (!(deps.enabled ?? referenceDealsEnabled({ user: res.locals.session?.user }))) return void res.status(404).json({ error: "not_found" });
     res.set("Cache-Control", "private, no-store");
     const user = res.locals.session?.user;
     if (!user) return void res.status(401).json({ error: "unauthenticated" });

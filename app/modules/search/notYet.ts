@@ -1,8 +1,8 @@
 /**
  * Map features that are designed and built in UI-2c (SPEC §5.7) but wait for a later milestone: each one renders
- * nothing while its entry here is `true` (no dead buttons, §32). Milestone 7f-flags replaces this switch with the
- * real feature flags (`alerts` for save search, `closed_prices` for the closed-prices tab); until then it is a plain
- * constant, the same in every environment.
+ * nothing while its entry here is `true` (no dead buttons, §32). Their flags exist since 7f-flags (`alerts` for save
+ * search, `closed_prices` for the closed-prices tab), but turning a flag on must not show a feature whose milestone
+ * is not built: the milestone that builds it removes its entry here and reads the flag instead.
  */
 export const NOT_YET = {
   /** "Save this search": needs saved searches (milestone 8, flag `alerts`, §33.1). */

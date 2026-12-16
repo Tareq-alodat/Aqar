@@ -11,7 +11,7 @@ import type { Route } from "./+types/backoffice-reference-form";
  * printed form number (audited). The office, when given, must be in the actor's scope. Never cached.
  */
 export async function loader({ params, request, context }: Route.LoaderArgs) {
-  if (!langParamsSchema.safeParse(params).success || !referenceDealsEnabled()) throw data(null, { status: 404, headers: BACKOFFICE_HEADERS });
+  if (!langParamsSchema.safeParse(params).success || !referenceDealsEnabled({ user: context.session?.user })) throw data(null, { status: 404, headers: BACKOFFICE_HEADERS });
   const staff = await requireStaff(context, request);
   const q = formDownloadQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!q.success) throw data(null, { status: 400, headers: BACKOFFICE_HEADERS });

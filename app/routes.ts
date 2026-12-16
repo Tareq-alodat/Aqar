@@ -50,6 +50,7 @@ export default [
       route("audit", "kernel/routes/backoffice-audit.tsx"),
       route("countries", "kernel/routes/backoffice-countries.tsx"),
       route("countries/:code", "kernel/routes/backoffice-country.tsx"),
+      route("flags", "kernel/routes/backoffice-flags.tsx"),
       route("address-fields/:code?", "modules/geo/routes/backoffice-address-fields.tsx"),
       route("boundaries/:code?", "modules/geo/routes/backoffice-boundaries.tsx"),
       route("contact-numbers/:code?", "modules/listings/routes/backoffice-contact-numbers.tsx"),

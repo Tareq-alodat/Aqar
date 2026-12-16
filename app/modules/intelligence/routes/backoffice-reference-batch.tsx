@@ -21,7 +21,7 @@ export function headers() {
 }
 
 export async function loader({ params, request, context }: Route.LoaderArgs) {
-  if (!langParamsSchema.safeParse(params).success || !referenceDealsEnabled()) throw data(null, { status: 404, headers: BACKOFFICE_HEADERS });
+  if (!langParamsSchema.safeParse(params).success || !referenceDealsEnabled({ user: context.session?.user })) throw data(null, { status: 404, headers: BACKOFFICE_HEADERS });
   const staff = await requireStaff(context, request);
   const id = idParam(params.id);
   const { db, phoneSecrets } = context.services.backoffice;

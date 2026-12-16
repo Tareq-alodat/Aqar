@@ -21,6 +21,7 @@ import { skipSearchOnlyRevalidation } from "./kernel";
 import { loadCompanyLegal } from "./kernel/index.server";
 import { getTheme } from "./kernel/index.server";
 import { unreadCount } from "./kernel/index.server";
+import { clientFeatureFlags } from "./kernel/index.server";
 import { StagingBanner } from "./kernel";
 import { setDemoPhonesOnly } from "./kernel/shared";
 import "./notificationKinds"; // every module's notification kinds (app/kernel/notifications/registry.ts)
@@ -49,7 +50,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   // Public by nature (shown in the footer and on invoices).
   // Staging (APP_ENV=staging): the demo banner, noindex, demo phones only and no calls (docs/deploy/staging.md).
   const staging = context.services.appEnv === "staging";
-  return { locale, theme, user, unreadNotifications, company: await loadCompanyLegal(context), staging } satisfies RootData;
+  // Feature flags (SPEC §32.2): only the booleans the browser needs (registry entries marked `client`).
+  const flags = clientFeatureFlags({ user });
+  return { locale, theme, user, unreadNotifications, company: await loadCompanyLegal(context), staging, flags } satisfies RootData;
 }
 
 /** Theme being submitted by the toggle, so the page switches before the round-trip ends. */

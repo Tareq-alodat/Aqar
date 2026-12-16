@@ -1,4 +1,4 @@
-import { BadgeCheck, BarChart3, Building2, CalendarClock, ClipboardCheck, FileSpreadsheet, Flag, Globe, LayoutDashboard, ListChecks, Map as MapIcon, MapPinned, PhoneCall, ScrollText, Settings, UserCog, Users } from "lucide-react";
+import { BadgeCheck, BarChart3, Building2, CalendarClock, ClipboardCheck, FileSpreadsheet, Flag, Globe, ToggleRight, LayoutDashboard, ListChecks, Map as MapIcon, MapPinned, PhoneCall, ScrollText, Settings, UserCog, Users } from "lucide-react";
 import { data, NavLink, Outlet, useLoaderData } from "react-router";
 import { BackofficeDensityProvider, getT } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
@@ -29,9 +29,9 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   if (!langParamsSchema.safeParse(params).success) throw data(null, { status: 404 });
   const staff = await requireStaff(context, request);
   // Listing reports (flag `listing_reports`): the queue's entry with its open count; absent while the flag is off.
-  const openReports = listingReportsEnabled() ? await openReportCount(context.services.backoffice.db, { id: staff.id, role: staff.role }) : null;
+  const openReports = listingReportsEnabled({ user: staff }) ? await openReportCount(context.services.backoffice.db, { id: staff.id, role: staff.role }) : null;
   // Row density of the queues (SPEC §14.10, UI-4): a browser preference, read here so the first paint matches it.
-  return data({ role: staff.role, openReports, referenceDeals: referenceDealsEnabled(), density: getBackofficeDensity(request) }, { headers: BACKOFFICE_HEADERS });
+  return data({ role: staff.role, openReports, referenceDeals: referenceDealsEnabled({ user: staff }), density: getBackofficeDensity(request) }, { headers: BACKOFFICE_HEADERS });
 }
 
 export default function BackofficeLayout() {
@@ -58,6 +58,7 @@ export default function BackofficeLayout() {
       ? [
           { to: `${base}/users`, label: t("backoffice.nav.users"), icon: UserCog, end: false },
           { to: `${base}/countries`, label: t("backoffice.nav.countries"), icon: Globe, end: false },
+          { to: `${base}/flags`, label: t("backoffice.nav.flags"), icon: ToggleRight, end: false },
           { to: `${base}/address-fields`, label: t("backoffice.nav.addressFields"), icon: MapPinned, end: false },
           { to: `${base}/contact-numbers`, label: t("backoffice.nav.contactNumbers"), icon: PhoneCall, end: false },
           { to: `${base}/boundaries`, label: t("backoffice.nav.boundaries"), icon: MapIcon, end: false },

@@ -98,6 +98,8 @@ export const AUDIT_ACTIONS = [
   "user_reactivated",
   "contact_number_created",
   "contact_number_changed",
+  // Feature flags (milestone 7f-flags, SPEC §32.2): entity `feature_flag`, the row id; key, level and value in before/after.
+  "feature_flag_changed",
   // Development only (DEV_QUICK_LOGIN, SPEC §20): never written in production.
   "dev_quick_login",
 ] as const;
@@ -115,7 +117,8 @@ export type AuditEntityType =
   | "listing_report"
   | "contact_number"
   | "partner_office"
-  | "market_transaction_batch";
+  | "market_transaction_batch"
+  | "feature_flag";
 export const AUDIT_ENTITY_TYPES = [
   "user",
   "listing",
@@ -128,6 +131,7 @@ export const AUDIT_ENTITY_TYPES = [
   "contact_number",
   "partner_office",
   "market_transaction_batch",
+  "feature_flag",
 ] as const satisfies readonly AuditEntityType[];
 /** `country` and `user` from milestone 7g (activation, suspension); a country's `entity_id` is its ISO 3166 numeric code. */
 export type StatusEntityType =

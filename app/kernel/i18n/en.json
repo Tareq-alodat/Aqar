@@ -913,7 +913,8 @@
       "openCount": {
         "one": "1 open report",
         "other": "{count} open reports"
-      }
+      },
+      "flags": "Feature flags"
     },
     "home": {
       "heading": "Overview",
@@ -1065,7 +1066,8 @@
       "danger_note_required": "Write a note on the danger flag.",
       "flag_open": "This listing already has an open staff flag: decide it first.",
       "flag_not_open": "This flag is no longer open.",
-      "needs_dls_numbers": "Enter the DLS numbers first."
+      "needs_dls_numbers": "Enter the DLS numbers first.",
+      "unknown_flag": "This flag is not in the registry."
     }
   },
   "availability": {
@@ -2450,7 +2452,8 @@
         "organization": "Organization",
         "contact_number": "Contact number",
         "partner_office": "Partner office",
-        "market_transaction_batch": "Reference deal batch"
+        "market_transaction_batch": "Reference deal batch",
+        "feature_flag": "Feature flag"
       }
     },
     "addressFields": {
@@ -2540,6 +2543,181 @@
         "other": "{count} views"
       },
       "noPrices": "No price figures here: they will come only from verified final prices, once deals are built (milestone 11)."
+    },
+    "flags": {
+      "heading": "Feature flags",
+      "intro": "Turn features on or off for the whole platform, an environment, a country, a user group or one user. The most specific value wins; a kill switch turns a flag off everywhere. Every change needs a reason and is audited. Other servers pick a change up within a minute.",
+      "now": "Now on this server",
+      "on": "On",
+      "off": "Off",
+      "planned": "Not built yet",
+      "plannedHint": "Setting it changes nothing until its milestone ships.",
+      "default": "Code default",
+      "defaults": "Defaults: development {development} · staging {staging} · production {production}",
+      "scope": "Planned level",
+      "spec": "Spec",
+      "values": "Values set",
+      "noValues": "No values set: the code default applies.",
+      "killed": "Kill switch on",
+      "kill": "Turn kill switch on",
+      "unkill": "Turn kill switch off",
+      "killHint": "The kill switch turns the flag off everywhere, over every level.",
+      "set": "Set a value",
+      "level": "Level",
+      "levelValue": "Value",
+      "levelValueHint": "Environment name, country code (JO), group (role:supervisor) or user id. Empty for global.",
+      "value": "Turn",
+      "clear": "Remove the value",
+      "apply": "Apply",
+      "reason": "Reason",
+      "by": "by user {id}",
+      "ai": "AI",
+      "engine": "Engine",
+      "feature": "Feature",
+      "source": {
+        "kill_switch": "kill switch",
+        "user": "user",
+        "user_group": "user group",
+        "country": "country",
+        "environment": "environment",
+        "global": "global",
+        "default": "code default",
+        "ai_master_kill_switch": "AI master switch"
+      },
+      "levels": {
+        "global": "Global",
+        "environment": "Environment",
+        "country": "Country",
+        "user_group": "User group",
+        "user": "User"
+      },
+      "envs": {
+        "development": "development",
+        "staging": "staging",
+        "production": "production"
+      },
+      "keys": {
+        "whatsapp": {
+          "name": "WhatsApp messages",
+          "description": "WhatsApp Business messages to users. Off until Meta approves the message templates (after launch)."
+        },
+        "social_publishing": {
+          "name": "Social publishing",
+          "description": "Posting approved listings to the country's Facebook and Instagram pages. Off until Meta app review."
+        },
+        "public_price_classification": {
+          "name": "Public price classification",
+          "description": "\"Within the range / below / above\" next to the asking price. Off until milestone 12b is reviewed."
+        },
+        "nearby_places": {
+          "name": "Nearby places",
+          "description": "Rounded distances and counts of nearby places on the listing page. Off until coverage is checked."
+        },
+        "alerts": {
+          "name": "Saved searches and alerts",
+          "description": "Save search, watch listing and the alert e-mails. Off until milestone 8 ships."
+        },
+        "bulk_approve": {
+          "name": "Bulk approve",
+          "description": "Approving several pending listings at once in the review queue (listings with open warning or danger flags are skipped)."
+        },
+        "brokers": {
+          "name": "Brokers",
+          "description": "The broker lister type (an unlicensed person listing others' properties). Off: the option is hidden and new broker registrations are refused."
+        },
+        "remote_viewing_fee": {
+          "name": "Remote viewing fee",
+          "description": "The service fee for a remote viewing. Off until online payment is live."
+        },
+        "payments_live": {
+          "name": "Online payments live",
+          "description": "Real payments through the payment provider. Off until the eFAWATEERcom contract is signed."
+        },
+        "closed_prices": {
+          "name": "Closed prices",
+          "description": "The closed-prices tab of the map list. Off until the data meets the thresholds."
+        },
+        "price_trend": {
+          "name": "Price trend",
+          "description": "The asking-price history and trend. Off until milestone 12b is reviewed."
+        },
+        "listing_reports": {
+          "name": "Listing reports",
+          "description": "\"Report a problem with this listing\" and the supervisors' report queue."
+        },
+        "travel_times": {
+          "name": "Travel times",
+          "description": "Travel times from saved places. Off until the routing service and its coverage are checked."
+        },
+        "cost_calculator": {
+          "name": "Cost calculator",
+          "description": "The buyer's one-off costs on the listing page. Off until the country's cost rates are set and reviewed."
+        },
+        "coming_soon": {
+          "name": "Coming soon",
+          "description": "\"Available from\" on approved listings with a future date. Off until milestone 12e is reviewed."
+        },
+        "similar_listings_v2": {
+          "name": "Similar listings v2",
+          "description": "The new similar-listings engine. Off until milestone 12e is reviewed."
+        },
+        "behavior_events": {
+          "name": "Behaviour events",
+          "description": "Collecting behaviour events with consent (collection, not use). Off until OR-0d is reviewed and the lawyer items are answered."
+        },
+        "behavior_nudges": {
+          "name": "Behaviour nudges",
+          "description": "Rule-based prompts from behaviour. Off until OR-6 is reviewed."
+        },
+        "behavior_staff_signals": {
+          "name": "Supervisor behaviour signals",
+          "description": "Behaviour signals shown to the supervisor in scope. Off until after milestone 9 and the lawyer item."
+        },
+        "investor_interest": {
+          "name": "Investor interest",
+          "description": "Investor interest across countries. Off until the country passes the data threshold."
+        },
+        "suggested_for_you": {
+          "name": "Suggested for you",
+          "description": "The labelled \"Suggested for you\" rail below the list (never changes the list order). Off until OR-1 is reviewed."
+        },
+        "mmr_variety": {
+          "name": "More variety",
+          "description": "The opt-in \"More variety\" switch on the list. Off until OR-1 is reviewed."
+        },
+        "listing_quality": {
+          "name": "Listing quality score",
+          "description": "The listing quality score for listers and staff (never in ranking). Off until OR-3 is reviewed."
+        },
+        "decision_workspace": {
+          "name": "Decision workspace",
+          "description": "The decision workspace. Off until OR-4 is reviewed."
+        },
+        "shared_reports": {
+          "name": "Shareable reports",
+          "description": "Shareable report links. Off until OR-4 is reviewed."
+        },
+        "agent_chat": {
+          "name": "Conversational AI",
+          "description": "The agent chat. Off until AI-2 is reviewed and the lawyer item is answered. The AI master switch also turns it off."
+        },
+        "ai_master_kill_switch": {
+          "name": "AI master kill switch",
+          "description": "On: every AI feature is off at once, whatever its own flag says. Off: each AI feature follows its own flag."
+        },
+        "listing_intake": {
+          "name": "Listing intake steps",
+          "description": "The ownership & price, payment-plan and finishes steps of the submit wizard, and floor plans."
+        },
+        "listing_assistant": {
+          "name": "Listing assistant",
+          "description": "Reading a pasted ad into suggestions the lister confirms. Also needs the intake steps and an LLM key; the AI master switch turns it off."
+        },
+        "reference_deals": {
+          "name": "Reference deals",
+          "description": "Reference deals from partner offices (back office only)."
+        }
+      }
     }
   },
   "referenceDeals": {

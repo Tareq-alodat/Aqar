@@ -1,5 +1,5 @@
 import { parseCookie } from "cookie";
-import { Router, type Response } from "express";
+import { Router, type RequestHandler, type Response } from "express";
 import type { Knex } from "knex";
 import { z } from "zod";
 import { DEFAULT_LOCALE } from "../../../../app/kernel/shared";
@@ -18,7 +18,7 @@ export interface ListingApiDeps {
   db: Knex;
   views: ViewConfig;
   limiters?: Limiters;
-  /** "Report a problem with this listing" (flag `listing_reports`); default from `LISTING_REPORTS`. */
+  /** "Report a problem with this listing" (flag `listing_reports`): a fixed value (tests), else read per request. */
   reportsEnabled?: boolean;
 }
 
@@ -42,7 +42,7 @@ function markPreview(res: Response) {
  * GET /listings/:id, GET /listings/:id/similar, POST /listings/:id/view,
  * PUT|DELETE /listings/:id/save, POST /listings/:id/reports (flag `listing_reports`); and the units of a building (SPEC §4.3, §5.4): GET /map/groups/:groupId.
  */
-export function listingRouter({ db, views, limiters, reportsEnabled = listingReportsEnabled() }: ListingApiDeps): Router {
+export function listingRouter({ db, views, limiters, reportsEnabled }: ListingApiDeps): Router {
   const router = Router();
 
   // The matching published units of one building, with the map's filters (same rate-limit bucket as /map/points).
@@ -134,10 +134,12 @@ export function listingRouter({ db, views, limiters, reportsEnabled = listingRep
     }
   });
 
-  // "Report a problem with this listing" (SPEC §10): with the flag off the route does not exist (404).
-  if (reportsEnabled) {
+  // "Report a problem with this listing" (SPEC §10): with the flag off the route does not exist (404), checked per
+  // request before the rate limit (flags change without a restart).
+  const reportsOn: RequestHandler = (_req, res, next) => ((reportsEnabled ?? listingReportsEnabled({ user: res.locals.session?.user })) ? next() : next("route"));
+  {
     const reportLimit = limiters ? [rateLimit(limiters.reports)] : [];
-    router.post("/listings/:id/reports", ...reportLimit, async (req, res, next) => {
+    router.post("/listings/:id/reports", reportsOn, ...reportLimit, async (req, res, next) => {
       try {
         const id = idParam.safeParse(req.params.id);
         if (!id.success) return void res.status(404).json({ error: "not_found" });

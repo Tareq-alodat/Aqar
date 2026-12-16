@@ -162,6 +162,8 @@ export const TESTS: Record<Area, string[]> = {
     "app/kernel/shared/nextPath.test.ts",
     "app/kernel/shared/phone.test.ts",
     "app/kernel/shared/routing.test.ts",
+    "app/kernel/shared/featureFlags.test.ts",
+    "server/kernel/featureFlags.db.test.ts",
     "app/kernel/shared/schemas/admin.test.ts",
     "app/theme.contrast.test.ts",
     "server/kernel/api/health.test.ts",
@@ -187,7 +189,7 @@ export const TESTS: Record<Area, string[]> = {
     "server/kernel/staging.db.test.ts",
     "server/kernel/administration.db.test.ts",
   ],
-  composition: ["server/app/createServer.db.test.ts"],
+  composition: ["server/app/createServer.db.test.ts", "server/app/featureFlagsOff.db.test.ts"],
   identity: ["app/modules/identity/schemas/auth.test.ts", "server/modules/identity/api/auth.db.test.ts", "server/modules/identity/api/devQuickLogin.db.test.ts", "server/modules/identity/usersAdmin.db.test.ts"],
   geo: ["server/modules/geo/areaMatchService.db.test.ts", "server/modules/geo/boundaries/importBoundaries.db.test.ts", "server/modules/geo/addressSettings.db.test.ts", "server/modules/geo/boundaries/transliterate.test.ts", "server/modules/geo/services/locationService.test.ts"],
   listings: [

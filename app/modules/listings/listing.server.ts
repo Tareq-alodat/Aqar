@@ -57,7 +57,7 @@ export async function loadListingPage(context: AppLoadContext, request: Request,
       canonical: `${context.services.publicOrigin}${listingPath(locale, listing.id, listing.slug)}`,
       styles: { dark: env.MAP_STYLE_URL_DARK, light: env.MAP_STYLE_URL_LIGHT },
       // "Report a problem with this listing" (flag `listing_reports`): public listings that take enquiries only.
-      reportsEnabled: listingReportsEnabled() && access === "public" && (listing.status === "published" || listing.status === "reserved"),
+      reportsEnabled: listingReportsEnabled({ user: context.session?.user, country: listing.countryCode }) && access === "public" && (listing.status === "published" || listing.status === "reserved"),
     },
     { headers },
   );
