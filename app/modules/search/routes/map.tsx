@@ -186,6 +186,11 @@ function MapPage() {
     onNearOutside,
   });
 
+  /** The first pins answer is drawn on the map (MapView says so once): until then the loading overlay stays. */
+  const [pinsDrawn, setPinsDrawn] = useState(false);
+  const onPointsDrawn = useCallback(() => setPinsDrawn(true), []);
+  const pinsShown = search.pointsReady && pinsDrawn;
+
   // False during SSR and hydration, true afterwards: the map renders only in the browser.
   const mounted = useSyncExternalStore(
     noSubscribe,
@@ -429,7 +434,10 @@ function MapPage() {
   const tilesFailed = useCallback(() => setNotice("tiles_failed"), [setNotice]);
   // From md the map and the list share one height: their design height, less on short screens so both end on the
   // first screen (the hero above them is compact there, DiscoveryHero), never below 22 rem.
-  const mapHeight = expanded ? "md:h-[clamp(22rem,calc(100dvh-22rem),38.75rem)]" : "md:h-[clamp(22rem,calc(100dvh-22rem),31rem)]";
+  // Minus the staging strip (StagingBanner.tsx; 0 elsewhere), so the map still ends on the first screen there.
+  const mapHeight = expanded
+    ? "md:h-[clamp(22rem,calc(100dvh-22rem-var(--aqar-banner-h,0rem)),38.75rem)]"
+    : "md:h-[clamp(22rem,calc(100dvh-22rem-var(--aqar-banner-h,0rem)),31rem)]";
 
   return (
     <div className="mx-auto flex w-full max-w-[100rem] flex-col gap-4 px-4 pt-4 pb-10 md:gap-5 md:px-6 md:pt-6">
@@ -463,10 +471,11 @@ function MapPage() {
             data-map-truncated={search.truncated || undefined}
             data-map-expanded={expanded || undefined}
           >
-            {/* First load (SPEC §5.2): a skeleton over the map until the first pins and clusters are drawn. */}
-            {mounted && !search.pointsReady && <MapLoading label={t("map.loadingProperties")} overlay />}
+            {/* First load (SPEC §5.2): the overlay stays until the first pins answer is drawn on the map, not only fetched
+                (the basemap can still be loading on a phone network). */}
+            {mounted && !pinsShown && <MapLoading label={t("map.loadingProperties")} overlay />}
             {mounted ? (
-              <Suspense fallback={search.pointsReady ? <MapLoading label={t("map.loadingMap")} /> : null}>
+              <Suspense fallback={pinsShown ? <MapLoading label={t("map.loadingMap")} /> : null}>
                 <MapView
                   locale={locale}
                   dir={dir}
@@ -486,6 +495,7 @@ function MapPage() {
                   fit={fit && fit.key !== staleFitKey ? fit : undefined}
                   controlLabels={controlLabels}
                   onViewChange={onViewChange}
+                  onInitialView={search.onViewChange}
                   onPinClick={select}
                   onPinHover={setHovered}
                   onBuildingClick={(id) => {
@@ -497,6 +507,8 @@ function MapPage() {
                   onTileError={tilesFailed}
                   outlines={outlines}
                   showPrices={prices}
+                  pointsReady={search.pointsReady}
+                  onPointsDrawn={onPointsDrawn}
                 />
               </Suspense>
             ) : (
