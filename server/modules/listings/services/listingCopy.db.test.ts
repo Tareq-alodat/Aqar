@@ -1,7 +1,7 @@
 import type { Knex } from "knex";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seed, TEST_SEED } from "../../../db/seeds/01_dev_data";
-import { LISTING_LEVEL_TABLES, listingCopyDisagreements, listingIdDisagreements } from "../../../db/test/listingCopy";
+import { LISTING_LEVEL_TABLES, listingCopyDisagreements, listingIdDisagreements, stepDownListingSplit, stepUpListingSplit } from "../../../db/test/listingCopy";
 import { createTestDb } from "../../../db/test/testDb";
 import { syncLocationGroup } from "./buildingService";
 import { LISTING_COPY_COLUMNS, syncListing } from "./listingCopy";
@@ -21,9 +21,6 @@ let db: Knex;
 let sup: number;
 let admin: number;
 const ROLLBACK = new Error("rollback");
-const LISTINGS_EXPAND = "20261221000100_listings_expand.ts";
-/** OR-0b's foreign keys on listing_id: stepped back before OR-0a and forward after it. */
-const LISTING_FKS = "20261222000100_listings_module_listing_fks.ts";
 
 /** Runs `fn` in a transaction, checks the copies inside it, and rolls it back. */
 async function inRollback(fn: (trx: Knex.Transaction) => Promise<void>): Promise<string[]> {
@@ -79,16 +76,14 @@ describe("the listings table (OR-0a)", () => {
       { listing_type: "exchange", rent_period: null, purpose: "exchange", kind: "exchange" },
     ];
     const before = (await db("properties").whereIn("id", ids).orderBy("id").select("id", "listing_type", "rent_period", "price")) as Array<{ id: number; listing_type: string; rent_period: string | null; price: string | null }>;
-    await db.migrate.down({ name: LISTING_FKS });
-    await db.migrate.down({ name: LISTINGS_EXPAND });
+    await stepDownListingSplit(db);
     try {
       expect(await db.schema.hasTable("listings")).toBe(false);
       for (const [i, k] of kinds.entries()) {
         await db("properties").where({ id: ids[i] }).update({ listing_type: k.listing_type, rent_period: k.rent_period, price: before[i]!.price ?? 1000 });
       }
     } finally {
-      await db.migrate.up({ name: LISTINGS_EXPAND });
-      await db.migrate.up({ name: LISTING_FKS });
+      await stepUpListingSplit(db);
     }
     const rows = await db("listings").whereIn("id", ids).orderBy("id").select("listing_type", "rent_period", "listing_purpose", "transaction_kind");
     expect(rows).toEqual(kinds.map((k) => ({ listing_type: k.listing_type, rent_period: k.rent_period, listing_purpose: k.purpose, transaction_kind: k.kind })));
