@@ -30,12 +30,15 @@ test("draw to search: re-center fits the map back to the drawn area; clear remov
   const c = await canvasBox(page);
   const cx = c.x + c.width / 2;
   const cy = c.y + c.height / 2;
+  // Clear of the overlays at the map's top (the area dropdowns and the draw pill), whatever the map's height (it is
+  // shorter on short screens).
+  const dy = Math.min(110, Math.round(c.height * 0.18));
   const corners: Array<[number, number]> = [
-    [cx - 150, cy - 110],
-    [cx + 150, cy - 110],
-    [cx + 150, cy + 110],
-    [cx - 150, cy + 110],
-    [cx - 150, cy - 110],
+    [cx - 150, cy - dy],
+    [cx + 150, cy - dy],
+    [cx + 150, cy + dy],
+    [cx - 150, cy + dy],
+    [cx - 150, cy - dy],
   ];
   for (const [x, y] of corners) {
     await page.mouse.click(x, y);

@@ -49,7 +49,9 @@ for (const lang of ["ar", "en"] as const) {
     const map = (await page.locator("[data-map-pins]").boundingBox())!;
     const list = (await page.locator("#results-heading").boundingBox())!;
     expect(map.x).toBeLessThan(list.x);
-    expect(Math.round(map.height)).toBe(496);
+    // 31 rem, less on short screens so the map and the list end on the first screen (100dvh − 22 rem, at least 22 rem).
+    const vh = page.viewportSize()!.height;
+    expect(Math.round(map.height)).toBe(Math.max(352, Math.min(496, vh - 352)));
     await expect(page.locator("footer")).toBeVisible();
     expect(await overflow(page)).toBe(0);
   });

@@ -12,7 +12,8 @@ import { e2eDb, expectPinsMatchList, waitForMap } from "./helpers";
  */
 
 type Slug = "jo" | "kw" | "eg" | "de";
-const CURRENCY: Record<Slug, string> = { jo: "JOD", kw: "KWD", eg: "EGP", de: "EUR" };
+/** The currency as the English price format writes it (the euro as its sign). */
+const CURRENCY: Record<Slug, string> = { jo: "JOD", kw: "KWD", eg: "EGP", de: "€" };
 
 /** Every ordered pair of the four countries exactly once (an Eulerian circuit of the complete graph). */
 const CIRCUIT: Slug[] = ["jo", "kw", "jo", "eg", "jo", "de", "kw", "eg", "kw", "de", "eg", "de", "jo"];
