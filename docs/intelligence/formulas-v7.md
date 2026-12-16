@@ -45,7 +45,7 @@ P > Bt            v = max(0, 1 − ((P − Bt)/(δ·Bt))^1.5)
 | residential_rent | .33 | .27 | .16 | .13 | .11 |
 | commercial | .29 | .33 | .18 | .08 | .12 |
 
-**Best-fit order.** Order by MatchScore descending (compared at 4 decimals); ties broken by `sha256(property_id || UTC date)` ascending. Only the allow-listed rank input can reach the score.
+**Best-fit order.** Order by MatchScore descending (compared at 4 decimals); ties broken by `sha256(listing_id || UTC date)` ascending (the reference code names it `propertyId`; it is renamed in OR-1, SPEC §40.1a). Only the allow-listed rank input can reach the score.
 
 ## 2. Behavioural learning (`learning.ts`)
 
