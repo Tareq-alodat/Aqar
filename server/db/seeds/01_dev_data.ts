@@ -7,7 +7,7 @@ import { COMMISSION_TERMS_VERSION } from "../../../app/modules/deals/shared";
 import { env, requireSecrets } from "../../kernel";
 import { protectPhone } from "../../kernel";
 import { getIdentifierScheme, normalizeIdentifier, type IdentifierInput } from "../../modules/listings";
-import { LOCATION_PRIVACY, refreshPendingListingRisk, syncLocationGroup } from "../../modules/listings";
+import { LOCATION_PRIVACY, refreshPendingListingRisk, syncListings, syncLocationGroup } from "../../modules/listings";
 import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../modules/geo";
 import { hashPassword } from "../../kernel";
 import { registerEventHandler, registerStaffDirectory, staffDirectory } from "../../kernel";
@@ -185,6 +185,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     "property_images",
     "property_identifiers",
     "contact_numbers",
+    "listings",
     "properties",
     // Buildings are never deleted by the app (SPEC §4.3); a dev/test reseed starts from none.
     "location_groups",
@@ -718,6 +719,10 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
 
   // ── Risk flags (SPEC §31): the pending listings' auto checks, as a submit would have raised them ─
   await knex.transaction((trx) => refreshPendingListingRisk(trx));
+
+  // ── The OR-0a double write (SPEC §40.1a): the seed writes `properties` directly, so its listings are copied once
+  // at the end, as the listings module's write functions do after each write ─
+  await syncListings(knex);
 
   const userCount = Number((await knex("users").count<{ count: string }[]>("id as count"))[0]!.count);
   await photos.writeCredits();

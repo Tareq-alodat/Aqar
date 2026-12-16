@@ -1,5 +1,6 @@
 import type { Knex } from "knex";
 import { recordAudit, type EventHandler } from "../../../kernel";
+import { syncListings } from "./listingCopy";
 
 /**
  * The organization's listings when its members change (SPEC §3.1, milestone 7h). Organizations publishes the
@@ -13,6 +14,7 @@ async function moveListings(trx: Knex.Transaction, organizationId: number, from:
   const ids = (await q.clone().orderBy("id").pluck("id")) as number[];
   if (!ids.length) return;
   await trx("properties").whereIn("id", ids).update({ owner_id: to, updated_at: trx.fn.now() });
+  await syncListings(trx, ids); // the holder belongs to the listing (OR-0a double write, §40.1a)
   await recordAudit(trx, {
     actorUserId,
     action: "org_listings_reassigned",

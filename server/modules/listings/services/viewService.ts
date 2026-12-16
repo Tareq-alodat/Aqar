@@ -2,6 +2,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { stringifySetCookie } from "cookie";
 import type { Knex } from "knex";
 import { isStaffRole } from "../../../../app/kernel/shared";
+import { syncListing } from "./listingCopy";
 import { isPublicStatus, type Viewer } from "./listingService";
 
 /**
@@ -75,6 +76,7 @@ export async function recordView(
     );
     if (!inserted.rowCount) return false;
     await trx("properties").where({ id: input.propertyId }).increment("view_count", 1);
+    await syncListing(trx, input.propertyId);
     return true;
   });
 }

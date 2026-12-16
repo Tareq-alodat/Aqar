@@ -5,6 +5,7 @@ import { CLEAN_TEXTS, CONTACT_FIXTURES } from "../../../app/modules/listings/con
 import { normalizeSearchText } from "../../../app/kernel/shared/normalizeText";
 import { seed, TEST_SEED } from "../../db/seeds/01_dev_data";
 import { createTestDb } from "../../db/test/testDb";
+import { syncListings } from "../../db/test/listingCopy";
 
 /** The SQL side of text search (SPEC §5.6) and contact stripping (§8.1), checked against the TypeScript twins. */
 
@@ -61,6 +62,7 @@ describe("listing search columns", () => {
     await db("properties")
       .where({ id })
       .update({ title_ar: "شَقّة مميزة للتواصل 0791234567", description_ar: "راسلنا واتساب أو ahmad@mail.com", title_en: "Nice flat www.example.com" });
+    await syncListings(db, [id]); // a direct write: copy it as the listings module would (OR-0a)
     const c = await columns(id);
     expect(c.search_norm).toContain("شقه مميزه");
     expect(c.search_norm).toContain("nice flat");

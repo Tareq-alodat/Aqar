@@ -20,6 +20,7 @@ import { findAssignee, isAreaInScope } from "../../kernel/services/scopeService"
 import { isOwnListing, whereListingInScope } from "../listings";
 import { LocalDiskStorage } from "../../kernel/services/storageService";
 import { createApiRouter } from "../../app/api";
+import { syncListings } from "../../db/test/listingCopy";
 
 /**
  * Milestone 7a: supervisor model. Roles and scope isolation, automatic
@@ -95,6 +96,7 @@ async function makeSupervisor(email: string, scopeAreaIds: number[], phone = "+9
 
 async function dropSupervisor(id: number) {
   await db("properties").where({ assigned_supervisor_id: id }).update({ assigned_supervisor_id: null, assigned_at: null });
+  await syncListings(db);
   await db("supervisor_profiles").where({ user_id: id }).delete();
   await db("refresh_tokens").where({ user_id: id }).delete();
   // Audit rows reference users with RESTRICT; tests that audit a temporary supervisor keep the user (renamed).
@@ -230,8 +232,10 @@ describe("assignment (SPEC §4.2)", () => {
       // deepA gets more open work → deepB wins the tie.
       const someListing = await db("properties").whereIn("status", [...OPEN_LISTING_STATUSES]).first("id", "assigned_supervisor_id", "assigned_at");
       await db("properties").where({ id: someListing.id }).update({ assigned_supervisor_id: Math.min(deepA, deepB), assigned_at: db.fn.now() });
+      await syncListings(db, [someListing.id]);
       expect(await findAssignee(db, { adminAreaId: area, ownerId: owner })).toBe(Math.max(deepA, deepB));
       await db("properties").where({ id: someListing.id }).update({ assigned_supervisor_id: someListing.assigned_supervisor_id, assigned_at: someListing.assigned_at });
+      await syncListings(db, [someListing.id]);
 
       // Self-review guard: never the listing's owner.
       expect(await findAssignee(db, { adminAreaId: area, ownerId: Math.min(deepA, deepB) })).toBe(Math.max(deepA, deepB));
@@ -259,6 +263,7 @@ describe("assignment (SPEC §4.2)", () => {
   it("assignOnSubmit sets the assignee and audits it (actor: system)", async () => {
     const listing = await db("properties").where({ status: "pending", assigned_supervisor_id: supAmman }).first("id");
     await db("properties").where({ id: listing.id }).update({ assigned_supervisor_id: null, assigned_at: null });
+    await syncListings(db, [listing.id]);
     const to = await db.transaction((trx) => assignOnSubmit(trx, listing.id));
     expect(to).toBe(supAmman);
     const last = await db("audit_log").where({ entity_type: "listing", entity_id: listing.id }).orderBy("id", "desc").first();
@@ -292,6 +297,7 @@ describe("reassignment API (super_admin, reason required)", () => {
       "private, no-store",
     );
     await db("properties").where({ id: listing.id }).update({ assigned_supervisor_id: supAmman, assigned_at: db.fn.now() });
+    await syncListings(db, [listing.id]);
   });
 
   it("moves the listing and stores the reason in the audit log", async () => {
@@ -313,15 +319,18 @@ describe("reassignment API (super_admin, reason required)", () => {
     const listing = await db("properties").where({ status: "published" }).first("id", "owner_id", "assigned_supervisor_id");
     try {
       await db("properties").where({ id: listing.id }).update({ owner_id: superAdmin.id });
+      await syncListings(db, [listing.id]);
       await expect(reassignListing(db, superAdmin, listing.id, { supervisorId: null, reason: "x" })).resolves.toMatchObject({ assignedSupervisorId: null });
       await expect(reassignListing(db, superAdmin, listing.id, { supervisorId: supAmman, reason: "Needs another reviewer" })).resolves.toMatchObject({
         assignedSupervisorId: supAmman,
       });
       // A supervisor never gets their own listing.
       await db("properties").where({ id: listing.id }).update({ owner_id: supAmman });
+      await syncListings(db, [listing.id]);
       await expect(reassignListing(db, superAdmin, listing.id, { supervisorId: supAmman, reason: "x" })).rejects.toThrow("invalid_assignee");
     } finally {
       await db("properties").where({ id: listing.id }).update({ owner_id: listing.owner_id, assigned_supervisor_id: listing.assigned_supervisor_id });
+      await syncListings(db, [listing.id]);
     }
   });
 });
@@ -516,6 +525,7 @@ describe("supervisor management API (super_admin)", () => {
     const govListing = await db("properties").whereIn("status", ["published"]).whereNotNull("admin_area_id").first("id", "admin_area_id");
     const original = govListing.admin_area_id;
     await db("properties").where({ id: govListing.id }).update({ admin_area_id: ammanGov, assigned_supervisor_id: null, assigned_at: null });
+    await syncListings(db, [govListing.id]);
     try {
       expect((await request(app).put(`${base}/${id}/scopes`).set("Cookie", admin).send({ areaIds: [999999] })).status).toBe(400);
       const set = await request(app).put(`${base}/${id}/scopes`).set("Cookie", admin).send({ areaIds: [ammanGov] });
@@ -536,8 +546,10 @@ describe("supervisor management API (super_admin)", () => {
       expect(moved.reason).toBe("scope_changed");
     } finally {
       await db("properties").where({ id: govListing.id }).update({ admin_area_id: original });
+      await syncListings(db, [govListing.id]);
       const to = await findAssignee(db, { adminAreaId: original, ownerId: 0 });
       await db("properties").where({ id: govListing.id }).update({ assigned_supervisor_id: to, assigned_at: to ? db.fn.now() : null });
+      await syncListings(db, [govListing.id]);
     }
   });
 
@@ -547,6 +559,7 @@ describe("supervisor management API (super_admin)", () => {
     await request(app).put(`${base}/${id}/scopes`).set("Cookie", admin).send({ areaIds: [abdoun] });
     const abdounListings = await db("properties").where({ admin_area_id: abdoun }).whereIn("status", [...OPEN_LISTING_STATUSES]).pluck("id");
     await db("properties").whereIn("id", abdounListings).update({ assigned_supervisor_id: id, assigned_at: db.fn.now() });
+    await syncListings(db, abdounListings);
     const cookie = await login(body.email, oneTimePassword);
 
     const noReason = await request(app).post(`${base}/${id}/active`).set("Cookie", admin).send({ active: false });

@@ -33,6 +33,8 @@ export {
   type DueReview,
   type ReviewDecision,
 } from "./services/listingWriteService";
+// OR-0a (SPEC §40.1a): the double write into `listings`, for the seeds and the tests that write `properties` directly.
+export { LISTING_COPY_COLUMNS, syncListing, syncListings } from "./services/listingCopy";
 // Administration (milestone 7g): contact numbers, basic counts, the address-value probe and the audit scopes.
 export * from "./services/listingAdminService";
 // Organization members (milestone 7h): the listings follow membership changes (domain event handlers).

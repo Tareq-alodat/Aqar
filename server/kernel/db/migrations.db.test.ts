@@ -57,6 +57,9 @@ describe("migrations", () => {
     const taxonomy = await import("./migrations/20261205000100_property_taxonomy");
     // The review flag columns moved to listing_risk_flags in 7e-risk: bring them back around this test.
     const riskFlags = await import("./migrations/20261216000100_listing_risk_flags");
+    // OR-0a's listing_id sits on listing_risk_flags: step it back first and forward last.
+    const listingsExpand = await import("./migrations/20261221000100_listings_expand");
+    await listingsExpand.down(db);
     await riskFlags.down(db);
     await taxonomy.down(db);
     const [u] = await db("users").insert({ email: "taxonomy@aqar.test", name: "T", password_hash: "x", role: "owner" }).returning("id");
@@ -80,11 +83,14 @@ describe("migrations", () => {
     await expect(db("properties").where({ id: ids.villa }).update({ apartment_style: "roof" })).rejects.toThrow(/apartment_style_apartment/);
     await db("properties").whereIn("id", Object.values(ids)).delete();
     await riskFlags.up(db);
+    await listingsExpand.up(db);
     await truncateForDev(db, ["users"]);
   });
 
   it("move the location and type review columns into open risk flags, with their history, and back (SPEC §31)", async () => {
     const riskFlags = await import("./migrations/20261216000100_listing_risk_flags");
+    const listingsExpand = await import("./migrations/20261221000100_listings_expand");
+    await listingsExpand.down(db);
     await riskFlags.down(db);
     const [u] = await db("users").insert({ email: "risk-migration@aqar.test", name: "R", password_hash: "x", role: "owner" }).returning("id");
     const base = { owner_id: u.id, country_code: "JO", listing_type: "sale", property_type: "house" };
@@ -125,6 +131,7 @@ describe("migrations", () => {
     ]);
     await db("properties").whereIn("id", Object.values(ids)).delete();
     await riskFlags.up(db);
+    await listingsExpand.up(db);
     await truncateForDev(db, ["users"]);
   });
 

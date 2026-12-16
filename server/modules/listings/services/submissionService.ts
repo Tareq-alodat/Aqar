@@ -48,6 +48,7 @@ import { decrypt, protectPhone } from "../../../kernel";
 import { getIdentifierScheme, IdentifierError, normalizeIdentifier, type IdentifierInput, type IdentifierScheme } from "./identifierService";
 import { processImage } from "../../../kernel";
 import { activeOrganizationId, listingSubmitBlock } from "../../organizations";
+import { syncListing } from "./listingCopy";
 import { refreshListingRisk } from "./riskChecks";
 import { offsetPointSql, syncLocationGroup } from "./buildingService";
 import { findAdminAreaForPoint, getAreaPath, getCountryAddressFields } from "../../geo";
@@ -196,6 +197,7 @@ export async function createDraft(deps: SubmissionDeps, user: Lister, countryCod
         status: "draft",
       })
       .returning("id");
+    await syncListing(trx, row.id as number); // OR-0a double write (§40.1a)
     return row.id as number;
   });
 }
@@ -358,6 +360,7 @@ export async function applyStep(trx: Knex, row: DraftRow, input: Exclude<SaveSte
   if (input.step === "type") await saveType(trx, row, input.data);
   else if (input.step === "location") await saveLocation(trx, row, input.data, errors);
   else await saveDetails(trx, row, input.data, errors);
+  await syncListing(trx, row.id);
 }
 
 /** Removes one photo or floor plan of a listing (inside the caller's transaction); returns its files to delete after commit. */
@@ -753,6 +756,7 @@ export async function saveStep(deps: SubmissionDeps, user: Lister, id: number, i
     }
     // A returned listing's edit re-checks its risk flags (SPEC §31.1; drafts are checked on submit).
     if (row.status !== "draft") await refreshListingRisk(trx, id, { neighbours: true });
+    await syncListing(trx, id); // OR-0a double write (§40.1a): every step writes `properties`
   });
   return { draft: await getDraft(deps.db, user, id), fieldErrors };
 }
@@ -1139,6 +1143,7 @@ export async function addImage(deps: SubmissionDeps, user: Lister, id: number, f
         .insert({ property_id: id, kind, url, thumbnail_url: thumbUrl, width: image.full.width, height: image.full.height, order_index: order })
         .returning(["id"]);
       await trx("properties").where({ id }).update({ updated_at: trx.fn.now() });
+      await syncListing(trx, id);
       return { id: row.id as number, url, thumbnailUrl: thumbUrl!, width: image.full.width, height: image.full.height };
     });
   } catch (error) {
@@ -1353,6 +1358,7 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
         ...(newTerms ? { commission_terms_version: input.termsVersion, commission_terms_accepted_at: now, commission_rate: listingCommissionRate(info) } : {}),
         slug: slugFor(row.property_type, row.listing_type, areaSlug),
       });
+    await syncListing(trx, id); // OR-0a double write (§40.1a), before the handlers read the listing
     // Every status change is recorded (SPEC §26), and the listing goes to a supervisor (§4.2).
     await recordStatusChange(trx, { entityType: "listing", entityId: id, from: row.status, to: "pending", actorUserId: user.id });
     if (resubmit) await recordAudit(trx, { actorUserId: user.id, action: "listing_resubmitted", entityType: "listing", entityId: id });
