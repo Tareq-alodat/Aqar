@@ -1,0 +1,350 @@
+[
+ {
+  "ref": "augsburg",
+  "lng": 10.9,
+  "lat": 48.35001,
+  "radius_m": 9190
+ },
+ {
+  "ref": "berlin",
+  "lng": 13.3996,
+  "lat": 52.52376,
+  "radius_m": 20000
+ },
+ {
+  "ref": "bielefeld",
+  "lng": 8.53001,
+  "lat": 52.02999,
+  "radius_m": 8913
+ },
+ {
+  "ref": "bonn",
+  "lng": 7.08002,
+  "lat": 50.72046,
+  "radius_m": 11899
+ },
+ {
+  "ref": "braunschweig",
+  "lng": 10.50002,
+  "lat": 52.24997,
+  "radius_m": 7936
+ },
+ {
+  "ref": "bremen",
+  "lng": 8.80002,
+  "lat": 53.08,
+  "radius_m": 12217
+ },
+ {
+  "ref": "bremerhaven",
+  "lng": 8.57998,
+  "lat": 53.55044,
+  "radius_m": 6454
+ },
+ {
+  "ref": "chemnitz",
+  "lng": 12.91998,
+  "lat": 50.82998,
+  "radius_m": 8602
+ },
+ {
+  "ref": "coburg",
+  "lng": 10.96661,
+  "lat": 50.26661,
+  "radius_m": 4965
+ },
+ {
+  "ref": "cologne",
+  "lng": 6.94806,
+  "lat": 50.93195,
+  "radius_m": 14024
+ },
+ {
+  "ref": "cottbus",
+  "lng": 14.32997,
+  "lat": 51.77042,
+  "radius_m": 5890
+ },
+ {
+  "ref": "dortmund",
+  "lng": 7.45003,
+  "lat": 51.52997,
+  "radius_m": 11205
+ },
+ {
+  "ref": "dresden",
+  "lng": 13.75,
+  "lat": 51.04997,
+  "radius_m": 11430
+ },
+ {
+  "ref": "duisburg",
+  "lng": 6.75002,
+  "lat": 51.42997,
+  "radius_m": 15559
+ },
+ {
+  "ref": "dusseldorf",
+  "lng": 6.77999,
+  "lat": 51.22037,
+  "radius_m": 15254
+ },
+ {
+  "ref": "emden",
+  "lng": 7.21666,
+  "lat": 53.36668,
+  "radius_m": 4724
+ },
+ {
+  "ref": "erfurt",
+  "lng": 11.02996,
+  "lat": 50.97005,
+  "radius_m": 7410
+ },
+ {
+  "ref": "essen",
+  "lng": 7.01661,
+  "lat": 51.45,
+  "radius_m": 17839
+ },
+ {
+  "ref": "flensburg",
+  "lng": 9.43332,
+  "lat": 54.78375,
+  "radius_m": 5755
+ },
+ {
+  "ref": "frankfurt",
+  "lng": 8.67502,
+  "lat": 50.09998,
+  "radius_m": 20000
+ },
+ {
+  "ref": "freiburg-im-breisgau",
+  "lng": 7.86995,
+  "lat": 48.00041,
+  "radius_m": 8058
+ },
+ {
+  "ref": "furth",
+  "lng": 10.99999,
+  "lat": 49.47001,
+  "radius_m": 7852
+ },
+ {
+  "ref": "gera",
+  "lng": 12.07,
+  "lat": 50.87037,
+  "radius_m": 5882
+ },
+ {
+  "ref": "gie-en",
+  "lng": 8.65,
+  "lat": 50.58372,
+  "radius_m": 5444
+ },
+ {
+  "ref": "gottingen",
+  "lng": 9.92,
+  "lat": 51.52043,
+  "radius_m": 6481
+ },
+ {
+  "ref": "hamburg",
+  "lng": 9.99805,
+  "lat": 53.55197,
+  "radius_m": 17906
+ },
+ {
+  "ref": "hannover",
+  "lng": 9.71666,
+  "lat": 52.36697,
+  "radius_m": 12200
+ },
+ {
+  "ref": "heidelberg",
+  "lng": 8.69998,
+  "lat": 49.41999,
+  "radius_m": 9838
+ },
+ {
+  "ref": "hof",
+  "lng": 11.91668,
+  "lat": 50.31704,
+  "radius_m": 4844
+ },
+ {
+  "ref": "ingolstadt",
+  "lng": 11.44999,
+  "lat": 48.77042,
+  "radius_m": 6850
+ },
+ {
+  "ref": "jena",
+  "lng": 11.58001,
+  "lat": 50.93044,
+  "radius_m": 5883
+ },
+ {
+  "ref": "karlsruhe",
+  "lng": 8.39999,
+  "lat": 48.99999,
+  "radius_m": 9373
+ },
+ {
+  "ref": "kassel",
+  "lng": 9.50003,
+  "lat": 51.30001,
+  "radius_m": 8461
+ },
+ {
+  "ref": "kiel",
+  "lng": 10.13002,
+  "lat": 54.33039,
+  "radius_m": 8229
+ },
+ {
+  "ref": "koblenz",
+  "lng": 7.59999,
+  "lat": 50.35048,
+  "radius_m": 8710
+ },
+ {
+  "ref": "leipzig",
+  "lng": 12.40998,
+  "lat": 51.33541,
+  "radius_m": 10839
+ },
+ {
+  "ref": "lubeck",
+  "lng": 10.66998,
+  "lat": 53.87039,
+  "radius_m": 7822
+ },
+ {
+  "ref": "magdeburg",
+  "lng": 11.62,
+  "lat": 52.13042,
+  "radius_m": 7753
+ },
+ {
+  "ref": "mainz",
+  "lng": 8.27322,
+  "lat": 49.98247,
+  "radius_m": 7161
+ },
+ {
+  "ref": "mannheim",
+  "lng": 8.47002,
+  "lat": 49.50037,
+  "radius_m": 20000
+ },
+ {
+  "ref": "munich",
+  "lng": 11.57305,
+  "lat": 48.13189,
+  "radius_m": 15550
+ },
+ {
+  "ref": "munster",
+  "lng": 7.62004,
+  "lat": 51.9704,
+  "radius_m": 8238
+ },
+ {
+  "ref": "nuremberg",
+  "lng": 11.07999,
+  "lat": 49.44999,
+  "radius_m": 12304
+ },
+ {
+  "ref": "oldenburg",
+  "lng": 8.22,
+  "lat": 53.13,
+  "radius_m": 6911
+ },
+ {
+  "ref": "osnabruck",
+  "lng": 8.04999,
+  "lat": 52.28044,
+  "radius_m": 7771
+ },
+ {
+  "ref": "passau",
+  "lng": 13.44118,
+  "lat": 48.57546,
+  "radius_m": 4698
+ },
+ {
+  "ref": "potsdam",
+  "lng": 13.06999,
+  "lat": 52.4004,
+  "radius_m": 7604
+ },
+ {
+  "ref": "regensburg",
+  "lng": 12.12003,
+  "lat": 49.0204,
+  "radius_m": 6865
+ },
+ {
+  "ref": "rosenheim",
+  "lng": 12.13331,
+  "lat": 47.85035,
+  "radius_m": 5656
+ },
+ {
+  "ref": "rostock",
+  "lng": 12.15,
+  "lat": 54.07038,
+  "radius_m": 7408
+ },
+ {
+  "ref": "saarbrucken",
+  "lng": 6.97,
+  "lat": 49.25039,
+  "radius_m": 12530
+ },
+ {
+  "ref": "schwerin",
+  "lng": 11.4167,
+  "lat": 53.6333,
+  "radius_m": 5730
+ },
+ {
+  "ref": "stralsund",
+  "lng": 13.10002,
+  "lat": 54.30042,
+  "radius_m": 4973
+ },
+ {
+  "ref": "stuttgart",
+  "lng": 9.2,
+  "lat": 48.77998,
+  "radius_m": 20000
+ },
+ {
+  "ref": "ulm",
+  "lng": 10,
+  "lat": 48.40039,
+  "radius_m": 6991
+ },
+ {
+  "ref": "wiesbaden",
+  "lng": 8.25003,
+  "lat": 50.08039,
+  "radius_m": 11427
+ },
+ {
+  "ref": "wuppertal",
+  "lng": 7.16999,
+  "lat": 51.25001,
+  "radius_m": 12574
+ },
+ {
+  "ref": "wurzburg",
+  "lng": 9.95003,
+  "lat": 49.80043,
+  "radius_m": 6927
+ }
+]

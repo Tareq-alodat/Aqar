@@ -323,8 +323,11 @@ function pickWeighted<T extends string>(random: () => number, weights: Partial<R
   return entries.at(-1)![0];
 }
 
-/** Plausible fields for one listing (kind, tier, place names), from `random` (deterministic). */
-export function generateListing(kind: Kind, tier: Tier, place: { ar: string; en: string }, random: () => number): Generated {
+/**
+ * Plausible fields for one listing (kind, tier, place names), from `random` (deterministic). `sizeScale` scales the
+ * built area and the plot (the test markets: German homes are smaller than Jordanian ones); 1 keeps Jordan's data.
+ */
+export function generateListing(kind: Kind, tier: Tier, place: { ar: string; en: string }, random: () => number, sizeScale = 1): Generated {
   const between = (r: Range) => r[0] + random() * (r[1] - r[0]);
   const pick = <T>(xs: readonly T[]) => xs[Math.floor(random() * xs.length)]!;
   const propertyType = KIND_TYPE[kind];
@@ -333,9 +336,9 @@ export function generateListing(kind: Kind, tier: Tier, place: { ar: string; en:
   const outdoor = kind === "land" || kind === "farm";
   const isBuilding = kind === "residential_building" || kind === "commercial_building" || kind === "mixed_use_building" || kind === "hotel" || kind === "warehouse" || kind === "factory";
   const sizeRange: Range = kind === "land" && tier === "rural" ? [800, 10000] : SIZE[kind];
-  const areaSqm = Math.round(between(sizeRange) / 5) * 5;
+  const areaSqm = Math.max(15, Math.round((between(sizeRange) * sizeScale) / 5) * 5);
   const plot = PLOT[kind];
-  const landAreaSqm = plot ? Math.round(Math.max(between(plot), kind === "warehouse" || kind === "factory" ? areaSqm * 1.3 : 0) / 10) * 10 : null;
+  const landAreaSqm = plot ? Math.round(Math.max(between(plot) * sizeScale, kind === "warehouse" || kind === "factory" ? areaSqm * 1.3 : 0) / 10) * 10 : null;
 
   const rooms =
     kind === "studio"

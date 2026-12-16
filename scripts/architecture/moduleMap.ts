@@ -297,6 +297,7 @@ export const TESTS: Record<Area, string[]> = {
     "server/db/seedFixture.db.test.ts",
     "server/db/seedPlaceholders.test.ts",
     "server/db/seeds.db.test.ts",
+    "server/db/seedMarkets.db.test.ts",
     "server/db/seeds/support/seedSupport.test.ts",
   ],
 };

@@ -101,6 +101,16 @@ export const envSchema = z.object({
   // and SEED_PHOTOS=placeholder to skip the network entirely.
   PIXABAY_API_KEY: optional(z.string().trim().min(10).max(100)),
   SEED_PHOTOS: optional(z.enum(["auto", "placeholder"])),
+  // Test markets for the development seed (comma-separated, e.g. "KW,EG,DE"): 1,000 synthetic listings each, and the
+  // country is switched on in the seeded database (dev and staging seeds only; never production).
+  SEED_MARKETS: optional(
+    z
+      .string()
+      .trim()
+      .toUpperCase()
+      .transform((v) => v.split(",").map((c) => c.trim()).filter(Boolean))
+      .pipe(z.array(z.enum(["KW", "EG", "DE"]))),
+  ),
   // Basemap styles (SPEC §1): OpenFreeMap, no API key. Empty means the default below.
   MAP_STYLE_URL_DARK: optional(z.url()).transform((v) => v ?? "https://tiles.openfreemap.org/styles/dark"),
   MAP_STYLE_URL_LIGHT: optional(z.url()).transform((v) => v ?? "https://tiles.openfreemap.org/styles/positron"),

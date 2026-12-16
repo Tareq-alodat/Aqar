@@ -48,6 +48,15 @@ const manifestSchema = z.object({
         ),
       }),
       z.object({
+        // Ready-made polygons from a non-OSM source (e.g. Natural Earth) or prepared offline: stored as `generated`,
+        // so the boundary screen marks them for replacement; `source_ref` is `<prefix>:<ref>`.
+        type: z.literal("generated"),
+        level,
+        file,
+        prefix: z.string().regex(/^[a-z][a-z0-9-]*$/),
+        simplify_m: z.number().nonnegative(),
+      }),
+      z.object({
         type: z.literal("cells"),
         level,
         points: z.array(file).min(1),
@@ -70,6 +79,18 @@ const featureProps = z.object({
   name_en_reviewed: z.boolean().optional(),
 });
 type FeatureProps = z.infer<typeof featureProps>;
+
+/** Features of a `generated` layer: curated names (both reviewed), a stable id. */
+const generatedCollection = z.object({
+  type: z.literal("FeatureCollection"),
+  features: z.array(
+    z.object({
+      type: z.literal("Feature"),
+      properties: z.object({ ref: z.string().regex(/^[a-z0-9-]+$/), name_ar: z.string().min(1), name_en: z.string().min(1) }),
+      geometry: z.object({ type: z.enum(["Polygon", "MultiPolygon"]), coordinates: z.array(z.unknown()) }),
+    }),
+  ),
+});
 
 const featureCollection = <G extends z.ZodType>(geometry: G) =>
   z.object({
@@ -198,6 +219,18 @@ export async function importBoundaries(
             },
           };
         });
+      } else if (layer.type === "generated") {
+        const fc = generatedCollection.parse(await loadJson(dir, layer.file));
+        candidates = fc.features.map((f) => ({
+          level: layer.level,
+          name_ar: f.properties.name_ar,
+          name_en: f.properties.name_en,
+          name_en_reviewed: true,
+          name_en_curated: true,
+          source: "generated",
+          source_ref: `${layer.prefix}:${f.properties.ref}`,
+          geom: { sql: clean("ST_SetSRID(ST_GeomFromGeoJSON(?), 4326)", layer.simplify_m), bindings: [JSON.stringify(f.geometry)] },
+        }));
       } else {
         candidates = await cellCandidates(trx, country, dir, layer, report);
       }

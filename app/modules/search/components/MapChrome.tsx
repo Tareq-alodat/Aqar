@@ -143,7 +143,7 @@ export function JumpTo({ areas, selectedPath, onArea }: { areas: AreaSummary[]; 
   return (
     <div className={`${panel} flex items-center gap-2 px-2 py-1.5`} role="group" aria-label={t("map.jumpTo")}>
       <select id={govId} name="jumpGovernorate" aria-label={t("map.governorate")} value={governorate?.id ?? ""} onChange={(e) => chooseGovernorate(e.target.value)} className={select}>
-        <option value="">{t("map.allGovernorates")}</option>
+        <option value="">{top === "state" ? t("map.allStates") : t("map.allGovernorates")}</option>
         {[...governorates].sort(byName).map((a) => (
           <option key={a.id} value={a.id}>
             {name(a)}
@@ -152,7 +152,7 @@ export function JumpTo({ areas, selectedPath, onArea }: { areas: AreaSummary[]; 
       </select>
       {cities.length > 0 && (
         <select id={cityId} name="jumpCity" aria-label={t("map.city")} value={city?.id ?? ""} onChange={(e) => chooseCity(e.target.value)} className={select}>
-          <option value="">{t("map.allCities")}</option>
+          <option value="">{cities[0]?.level === "area" ? t("map.allAreas") : t("map.allCities")}</option>
           {[...cities].sort(byName).map((a) => (
             <option key={a.id} value={a.id}>
               {name(a)}

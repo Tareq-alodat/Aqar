@@ -36,6 +36,9 @@ export const LEGAL_EXTRA_KEYS: Record<string, readonly string[]> = {
   SA: ["fal_license_number"],
   KW: [],
   AE: [],
+  EG: [],
+  // Germany: the commercial register entry (court and number) and the broker permit (§ 34c GewO); also the Impressum.
+  DE: ["handelsregister", "gewo_34c_permit"],
 };
 
 export const LEGAL_FIELDS = ["nameAr", "nameEn", "commercialRegistrationNumber", "taxNumber", "salesTaxRegistered", "dlsLicenseNumber"] as const;

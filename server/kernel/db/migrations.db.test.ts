@@ -248,7 +248,7 @@ describe("migrations", () => {
   });
 
   it("insert the reference data", async () => {
-    expect(await db("countries").orderBy("code").pluck("code")).toEqual(["AE", "JO", "KW", "SA"]);
+    expect(await db("countries").orderBy("code").pluck("code")).toEqual(["AE", "DE", "EG", "JO", "KW", "SA"]);
     expect(await db("countries").where({ is_active: true }).pluck("code")).toEqual(["JO"]);
     const jordan = await db("country_address_fields").where({ country_code: "JO" }).orderBy("position").pluck("field_key");
     expect(jordan).toEqual(["governorate", "city", "area", "street", "building_number", "apartment_number", "jo_land_parcel"]);

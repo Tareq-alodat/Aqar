@@ -1,0 +1,284 @@
+[
+ {
+  "ref": "abdullah-al-mubarak",
+  "lng": 47.89,
+  "lat": 29.23,
+  "radius_m": 2500
+ },
+ {
+  "ref": "abu-fatira",
+  "lng": 48.1,
+  "lat": 29.2,
+  "radius_m": 1800
+ },
+ {
+  "ref": "abu-halifa",
+  "lng": 48.12,
+  "lat": 29.128,
+  "radius_m": 1500
+ },
+ {
+  "ref": "adailiya",
+  "lng": 47.987,
+  "lat": 29.327,
+  "radius_m": 1500
+ },
+ {
+  "ref": "adan",
+  "lng": 48.083,
+  "lat": 29.226,
+  "radius_m": 1800
+ },
+ {
+  "ref": "ahmadi",
+  "lng": 48.083,
+  "lat": 29.077,
+  "radius_m": 2500
+ },
+ {
+  "ref": "andalus",
+  "lng": 47.877,
+  "lat": 29.3,
+  "radius_m": 1800
+ },
+ {
+  "ref": "ardiya",
+  "lng": 47.906,
+  "lat": 29.293,
+  "radius_m": 2000
+ },
+ {
+  "ref": "bayan",
+  "lng": 48.043,
+  "lat": 29.293,
+  "radius_m": 1800
+ },
+ {
+  "ref": "dasman",
+  "lng": 47.993,
+  "lat": 29.389,
+  "radius_m": 1500
+ },
+ {
+  "ref": "egaila",
+  "lng": 48.1,
+  "lat": 29.165,
+  "radius_m": 1500
+ },
+ {
+  "ref": "fahaheel",
+  "lng": 48.127,
+  "lat": 29.082,
+  "radius_m": 1800
+ },
+ {
+  "ref": "farwaniya",
+  "lng": 47.958,
+  "lat": 29.277,
+  "radius_m": 2000
+ },
+ {
+  "ref": "fintas",
+  "lng": 48.118,
+  "lat": 29.173,
+  "radius_m": 1500
+ },
+ {
+  "ref": "hawalli",
+  "lng": 48.028,
+  "lat": 29.338,
+  "radius_m": 1800
+ },
+ {
+  "ref": "jabriya",
+  "lng": 48.023,
+  "lat": 29.318,
+  "radius_m": 1800
+ },
+ {
+  "ref": "jahra",
+  "lng": 47.658,
+  "lat": 29.338,
+  "radius_m": 2500
+ },
+ {
+  "ref": "jleeb-al-shuyoukh",
+  "lng": 47.937,
+  "lat": 29.262,
+  "radius_m": 2000
+ },
+ {
+  "ref": "kaifan",
+  "lng": 47.957,
+  "lat": 29.338,
+  "radius_m": 1500
+ },
+ {
+  "ref": "khaitan",
+  "lng": 47.976,
+  "lat": 29.287,
+  "radius_m": 1500
+ },
+ {
+  "ref": "khaldiya",
+  "lng": 47.966,
+  "lat": 29.325,
+  "radius_m": 1500
+ },
+ {
+  "ref": "kuwait-city",
+  "lng": 47.978,
+  "lat": 29.373,
+  "radius_m": 2500
+ },
+ {
+  "ref": "mahboula",
+  "lng": 48.128,
+  "lat": 29.145,
+  "radius_m": 1500
+ },
+ {
+  "ref": "mangaf",
+  "lng": 48.125,
+  "lat": 29.097,
+  "radius_m": 1500
+ },
+ {
+  "ref": "messila",
+  "lng": 48.097,
+  "lat": 29.263,
+  "radius_m": 1500
+ },
+ {
+  "ref": "mishref",
+  "lng": 48.065,
+  "lat": 29.279,
+  "radius_m": 1800
+ },
+ {
+  "ref": "mubarak-al-kabeer",
+  "lng": 48.067,
+  "lat": 29.188,
+  "radius_m": 1800
+ },
+ {
+  "ref": "omariya",
+  "lng": 47.957,
+  "lat": 29.295,
+  "radius_m": 1200
+ },
+ {
+  "ref": "oyoun",
+  "lng": 47.705,
+  "lat": 29.34,
+  "radius_m": 1500
+ },
+ {
+  "ref": "qadsiya",
+  "lng": 48,
+  "lat": 29.345,
+  "radius_m": 1500
+ },
+ {
+  "ref": "qasr",
+  "lng": 47.68,
+  "lat": 29.352,
+  "radius_m": 1500
+ },
+ {
+  "ref": "qurain",
+  "lng": 48.064,
+  "lat": 29.205,
+  "radius_m": 1800
+ },
+ {
+  "ref": "rabia",
+  "lng": 47.935,
+  "lat": 29.299,
+  "radius_m": 1500
+ },
+ {
+  "ref": "rumaithiya",
+  "lng": 48.076,
+  "lat": 29.312,
+  "radius_m": 1800
+ },
+ {
+  "ref": "saad-al-abdullah",
+  "lng": 47.69,
+  "lat": 29.318,
+  "radius_m": 2000
+ },
+ {
+  "ref": "sabah-al-ahmad-sea-city",
+  "lng": 48.32,
+  "lat": 28.665,
+  "radius_m": 3000
+ },
+ {
+  "ref": "sabah-al-salem",
+  "lng": 48.075,
+  "lat": 29.25,
+  "radius_m": 2200
+ },
+ {
+  "ref": "salmiya",
+  "lng": 48.083,
+  "lat": 29.333,
+  "radius_m": 2500
+ },
+ {
+  "ref": "salwa",
+  "lng": 48.083,
+  "lat": 29.293,
+  "radius_m": 2000
+ },
+ {
+  "ref": "shaab",
+  "lng": 48.026,
+  "lat": 29.355,
+  "radius_m": 1200
+ },
+ {
+  "ref": "shamiya",
+  "lng": 47.966,
+  "lat": 29.349,
+  "radius_m": 1500
+ },
+ {
+  "ref": "shuwaikh",
+  "lng": 47.935,
+  "lat": 29.345,
+  "radius_m": 2500
+ },
+ {
+  "ref": "siddiq",
+  "lng": 47.998,
+  "lat": 29.293,
+  "radius_m": 1500
+ },
+ {
+  "ref": "sulaibikhat",
+  "lng": 47.833,
+  "lat": 29.322,
+  "radius_m": 2500
+ },
+ {
+  "ref": "surra",
+  "lng": 47.997,
+  "lat": 29.31,
+  "radius_m": 1500
+ },
+ {
+  "ref": "wafra",
+  "lng": 47.93,
+  "lat": 28.57,
+  "radius_m": 4000
+ },
+ {
+  "ref": "yarmouk",
+  "lng": 47.96,
+  "lat": 29.312,
+  "radius_m": 1500
+ }
+]
