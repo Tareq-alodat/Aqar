@@ -13,7 +13,7 @@
       "listings": 19,
       "moderation": 60,
       "organizations": 26,
-      "search": 7
+      "search": 4
     },
     "module-cycle": {
       "all": 1
@@ -78,7 +78,6 @@
       "server/modules/organizations/services/licenseService.ts countries [kernel]": 2,
       "server/modules/organizations/services/licenseService.ts users [identity]": 1,
       "server/modules/search/services/searchService.ts admin_areas [geo]": 3,
-      "server/modules/search/services/searchService.ts properties [listings]": 3,
       "server/modules/search/services/searchService.ts property_images [listings]": 1
     },
     "module-cycle": {

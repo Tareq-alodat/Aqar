@@ -17,6 +17,7 @@ export * from "./services/identifierService";
 export * from "./services/listingScope";
 export * from "./services/listingService";
 export * from "./services/priceHistoryRead";
+export { listingsWithProperty } from "./services/listingRead";
 export * from "./services/riskChecks";
 export * from "./services/submissionService";
 export * from "./services/viewService";
