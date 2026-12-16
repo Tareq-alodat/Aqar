@@ -12,6 +12,7 @@ import { clearActiveCountriesCache } from "../../../kernel/services/countryServi
 import { loadMapPage } from "../../../../app/modules/search/mapSearch.server";
 import { createLimiters } from "../../../kernel/services/rateLimitService";
 import { createApiRouter } from "../../../app/api";
+import { syncListings } from "../../../db/test/listingCopy";
 
 const JORDAN = "34.9,29.1,39.4,33.4";
 
@@ -281,6 +282,7 @@ describe("price per m² and price change (SPEC §5.7)", () => {
       const raised = Math.round(Number(listing.price) * 1.1);
       const [rise] = await db("price_history").insert({ property_id: id, price: raised, currency: listing.currency.trim() }).returning("id");
       await db("properties").where({ id }).update({ price: raised });
+      await syncListings(db, [id]);
       expect((await all("")).find((i) => i.id === id)!.priceDrop).toBeNull();
       expect((await all("pc=reduced&pcDays=90")).some((i) => i.id === id)).toBe(false);
 
@@ -288,11 +290,13 @@ describe("price per m² and price change (SPEC §5.7)", () => {
       const small = Math.round(raised * 0.99);
       const [drop] = await db("price_history").insert({ property_id: id, price: small, currency: listing.currency.trim() }).returning("id");
       await db("properties").where({ id }).update({ price: small });
+      await syncListings(db, [id]);
       expect((await all("")).find((i) => i.id === id)!.priceDrop).toBeNull();
       expect((await all("pc=reduced")).some((i) => i.id === id)).toBe(false);
       await db("price_history").whereIn("id", [rise.id ?? rise, drop.id ?? drop]).delete();
     } finally {
       await db("properties").where({ id }).update({ price: listing.price });
+      await syncListings(db, [id]);
       for (const h of history as Array<{ id: number; changed_at: Date }>) await db("price_history").where({ id: h.id }).update({ changed_at: h.changed_at });
     }
   });
@@ -402,6 +406,7 @@ describe("selected-area filter (area=, SPEC §5.2)", () => {
     const listing = await db("properties").where({ status: "published" }).orderBy("id").first("id", "admin_area_id", "point", "display_point");
     const pt = db.raw("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", [outside.lng, outside.lat]);
     await db("properties").where({ id: listing.id }).update({ admin_area_id: ammanGov, point: pt, display_point: pt });
+    await syncListings(db, [listing.id]);
     try {
       const ids = async (extra: string) =>
         ((await request(app).get(`/api/v1/map/points?country=JO&bbox=${bbox}${extra}`)).body.features as Array<{ id: number }>).map((f) => f.id);
@@ -422,6 +427,7 @@ describe("selected-area filter (area=, SPEC §5.2)", () => {
       expect(list.body.items.map((i: { id: number }) => i.id)).not.toContain(listing.id);
     } finally {
       await db("properties").where({ id: listing.id }).update({ admin_area_id: listing.admin_area_id, point: listing.point, display_point: listing.display_point });
+      await syncListings(db, [listing.id]);
     }
   });
 
@@ -506,6 +512,7 @@ describe("map view = a flat lng/lat rectangle (dev hydration fix)", () => {
     expect(geodesic.rows[0].hit).toBe(true); // the case that used to disagree
     const listing = await db("properties").where({ status: "published" }).orderBy("id").first("id", db.raw("ST_AsText(display_point::geometry) AS wkt"));
     await db("properties").where({ id: listing.id }).update({ display_point: db.raw("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", [edge.lng, edge.lat]) });
+    await syncListings(db, [listing.id]);
     try {
       const padded = padBBox(view);
       const points = await request(app).get(`/api/v1/map/points?country=JO&bbox=${padded.join(",")}`);
@@ -515,6 +522,7 @@ describe("map view = a flat lng/lat rectangle (dev hydration fix)", () => {
       expect(list.body.total).toBe(countInView(points.body.features, view));
     } finally {
       await db("properties").where({ id: listing.id }).update({ display_point: db.raw("ST_GeomFromText(?, 4326)::geography", [listing.wkt]) });
+      await syncListings(db, [listing.id]);
     }
   });
 });

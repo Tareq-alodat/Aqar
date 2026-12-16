@@ -19,6 +19,7 @@ import { protectPhone } from "../../kernel/services/cryptoService";
 import { createLimiters } from "../../kernel/services/rateLimitService";
 import { LocalDiskStorage } from "../../kernel/services/storageService";
 import { createApiRouter } from "../../app/api";
+import { syncListings } from "../../db/test/listingCopy";
 
 /**
  * Milestone 7b: moderation (SPEC §4.2, §8.1, §9, §26). Queues per role and scope, the review
@@ -298,14 +299,17 @@ describe("decisions", () => {
     const original = await db("properties").where({ id }).first("owner_id");
     try {
       await db("properties").where({ id }).update({ owner_id: ids.admin });
+      await syncListings(db, [id]);
       expect((await bo(cookies.admin).approve(id)).body.error).toBe("own_listing");
       expect((await bo(cookies.admin).review(id)).body.review.blocked).toBe("own_listing");
       // …but may route it to a supervisor whose scope covers it (needs another reviewer).
       expect((await bo(cookies.admin).reassign(id, { supervisorId: ids.amman2, reason: "Needs another reviewer" })).status).toBe(200);
       await db("properties").where({ id }).update({ owner_id: ids.amman, assigned_supervisor_id: ids.amman });
+      await syncListings(db, [id]);
       expect((await bo(cookies.amman).reject(id, { reason: "x" })).body.error).toBe("own_listing");
     } finally {
       await db("properties").where({ id }).update({ owner_id: original.owner_id, assigned_supervisor_id: ids.amman });
+      await syncListings(db, [id]);
     }
   });
 });
@@ -468,6 +472,7 @@ describe("property type correction (SPEC §4.1 taxonomy)", () => {
   it("the assignee or the super_admin corrects a flagged type; fields the new type lacks are cleared; audited", async () => {
     const id = await submitted();
     await db("properties").where({ id }).update({ bedrooms: 3 });
+    await syncListings(db, [id]);
     await db("listing_risk_flags").insert({ property_id: id, type: "type_review", level: "warning", source: "auto" });
     const review = await bo(cookies.amman).review(id);
     expect(review.body.review).toMatchObject({ needsTypeReview: true, canCorrectType: true });

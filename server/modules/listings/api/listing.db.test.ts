@@ -15,6 +15,7 @@ import { createLimiters } from "../../../kernel/services/rateLimitService";
 import { decrypt } from "../../../kernel/services/cryptoService";
 import { newVisitorId, recordView, visitorHash } from "../services/viewService";
 import { createApiRouter } from "../../../app/api";
+import { syncListings } from "../../../db/test/listingCopy";
 
 /**
  * Listing detail API (milestone 5): the public serializer never leaks the
@@ -249,13 +250,16 @@ describe("visibility", () => {
     const pub = await one({ "p.status": "published" });
     try {
       await db("properties").where({ id: pub.id }).update({ status: "reserved" });
+      await syncListings(db, [pub.id]);
       const reserved = await request(app).get(`/api/v1/listings/${pub.id}`);
       expect(reserved.body.access).toBe("public");
       expect(reserved.body.listing.contact).not.toBeNull();
       await db("properties").where({ id: pub.id }).update({ status: "rented" });
+      await syncListings(db, [pub.id]);
       expect((await request(app).get(`/api/v1/listings/${pub.id}`)).body.listing.contact).toBeNull();
     } finally {
       await db("properties").where({ id: pub.id }).update({ status: "published" });
+      await syncListings(db, [pub.id]);
     }
   });
 });
@@ -305,10 +309,12 @@ describe("resolveContactNumber fallback chain (SPEC §8 order, no supervisor)", 
     expect(res.body.listing.contact).toEqual({ phone: sup.work_phone_e164, whatsapp: sup.work_phone_whatsapp });
     try {
       await db("properties").where({ id: propertyNumber.property_id }).update({ assigned_supervisor_id: null, assigned_at: null });
+      await syncListings(db, [propertyNumber.property_id]);
       const queued = await request(app).get(`/api/v1/listings/${propertyNumber.property_id}`);
       expect(queued.body.listing.contact).toEqual({ phone: "+962790009005", whatsapp: true });
     } finally {
       await db("properties").where({ id: propertyNumber.property_id }).update({ assigned_supervisor_id: listing.assigned_supervisor_id, assigned_at: db.fn.now() });
+      await syncListings(db, [propertyNumber.property_id]);
     }
   });
 });

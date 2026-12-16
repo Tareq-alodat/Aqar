@@ -1,6 +1,7 @@
 import type { Knex } from "knex";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seed, TEST_SEED } from "../../db/seeds/01_dev_data";
+import { syncListings } from "../../db/test/listingCopy";
 import { createTestDb } from "../../db/test/testDb";
 import { boundaryOverview, getAddressSettings, updateAddressSettings, type AddressFieldInput, type AddressSettingsView } from "./services/geoAdminService";
 import { getTenureOptions, updateTenureOptions } from "../../kernel";
@@ -71,6 +72,7 @@ describe("address-field settings (SPEC §2.3)", () => {
     const input = toInput(view).map((i) => (i.key === field.key ? { ...i, visibility: "public" as const } : i));
     await expect(updateAddressSettings(db, superAdmin, "JO", input, "widen")).rejects.toMatchObject({ code: "visibility_widen_has_values", fields: [field.key] });
     await db("properties").where({ id: listing.id }).update({ address: JSON.stringify(listing.address) });
+    await syncListings(db, [listing.id]); // a direct write: copy it as the listings module would (OR-0a)
   });
 });
 

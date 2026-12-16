@@ -20,6 +20,7 @@ import { distanceMeters } from "../../geo";
 import { createLimiters } from "../../../kernel/services/rateLimitService";
 import { LocalDiskStorage } from "../../../kernel/services/storageService";
 import { createApiRouter } from "../../../app/api";
+import { syncListings } from "../../../db/test/listingCopy";
 
 /**
  * Submit wizard API (milestone 6): owner-only drafts, location (always
@@ -180,6 +181,7 @@ describe("limits", () => {
     expect((await db("properties").where({ id: third }).first("status")).status).toBe("draft");
     // Once the window has passed, it is allowed again.
     await db("properties").where({ owner_id: uid }).whereNotNull("commission_terms_accepted_at").update({ commission_terms_accepted_at: db.raw("now() - interval '25 hours'") });
+    await syncListings(db);
     expect((await submit(third)).status).toBe(200);
   });
 });
@@ -421,6 +423,7 @@ describe("submit", () => {
     // A draft whose market is not active (Kuwait is seeded inactive): the submit is refused.
     const id = await completeDraft(owner);
     await db("properties").where({ id }).update({ country_code: "KW" });
+    await syncListings(db, [id]);
     const res = await api(owner).submit(id);
     expect(res.status).toBe(409);
     expect(res.body).toEqual({ error: "country_inactive" });

@@ -4,6 +4,7 @@ import { seed, TEST_SEED } from "../../db/seeds/01_dev_data";
 import { createTestDb } from "../../db/test/testDb";
 import { approveListing } from "../moderation/services/moderationService";
 import { decideProposal, proposePrice } from "../moderation/services/staffEditService";
+import { syncListings } from "../../db/test/listingCopy";
 
 /**
  * Asking-price snapshots (SPEC §28.7, migration …_listing_indicator_snapshots): one row on publish,
@@ -14,6 +15,7 @@ import { decideProposal, proposePrice } from "../moderation/services/staffEditSe
 
 let db: Knex;
 const MIGRATION = "20261207000100_listing_indicator_snapshots.ts";
+const LISTINGS_EXPAND = "20261221000100_listings_expand.ts";
 
 interface Snapshot {
   property_id: number;
@@ -41,8 +43,11 @@ afterAll(async () => {
 describe("listing_indicator_snapshots", () => {
   it("backfills one 'published' row per published listing, at its published_at", async () => {
     // Re-run the migration on the seeded data: down drops the table, up backfills it.
+    // OR-0a's listing_id sits on the table: step that migration back first and forward last.
+    await db.migrate.down({ name: LISTINGS_EXPAND });
     await db.migrate.down({ name: MIGRATION });
     await db.migrate.up({ name: MIGRATION });
+    await db.migrate.up({ name: LISTINGS_EXPAND });
     const published = (await db("properties").where({ status: "published" }).select("id", "price", "currency", "admin_area_id", "property_type", "published_at")) as Array<{
       id: number;
       price: string | null;
@@ -101,15 +106,22 @@ describe("listing_indicator_snapshots", () => {
   });
 
   it("writes 'closed' on archive, sold and rented; a re-publish (cancelled reservation) is 'published' again", async () => {
-    const [a, b, c, d] = (await db("properties").where({ status: "published" }).orderBy("id", "desc").limit(4).pluck("id")) as number[];
+    const [a, b, c, d] = (await db("properties").where({ status: "published" }).orderBy("id", "desc").limit(4).pluck("id")) as [number, number, number, number];
     // (The archive reason and date come with milestone 8; the status is what the snapshot follows.)
     await db("properties").where({ id: a }).update({ status: "archived" });
+    await syncListings(db, [a]);
     await db("properties").where({ id: b }).update({ status: "reserved" });
+    await syncListings(db, [b]);
     await db("properties").where({ id: b }).update({ status: "sold" });
+    await syncListings(db, [b]);
     await db("properties").where({ id: c }).update({ status: "reserved" });
+    await syncListings(db, [c]);
     await db("properties").where({ id: c }).update({ status: "published" });
+    await syncListings(db, [c]);
     await db("properties").where({ id: d }).update({ status: "reserved" });
+    await syncListings(db, [d]);
     await db("properties").where({ id: d }).update({ status: "rented" });
+    await syncListings(db, [d]);
     expect((await snapshots(a!)).map((r) => [r.event, r.status]).slice(-1)).toEqual([["closed", "archived"]]);
     expect((await snapshots(b!)).map((r) => [r.event, r.status]).slice(-1)).toEqual([["closed", "sold"]]);
     expect((await snapshots(c!)).map((r) => [r.event, r.status]).slice(-1)).toEqual([["published", "published"]]);
@@ -122,17 +134,21 @@ describe("listing_indicator_snapshots", () => {
     const owner = await userId("owner1@aqar.test");
     const draft = await db("properties").where({ owner_id: owner, status: "returned" }).first("id", "price");
     await db("properties").where({ id: draft.id }).update({ price: Number(draft.price ?? 100) + 10 });
+    await syncListings(db, [draft.id]);
     await db("properties").where({ id: draft.id }).update({ status: "archived" });
+    await syncListings(db, [draft.id]);
     expect(await snapshots(draft.id)).toEqual([]);
     const published = await db("properties").where({ status: "published" }).first("id");
     const before = (await snapshots(published.id)).length;
     await db("properties").where({ id: published.id }).update({ title_en: "Renamed", view_count: 1 });
+    await syncListings(db, [published.id]);
     expect(await snapshots(published.id)).toHaveLength(before);
   });
 
   it("publishing with a new price in one statement writes one 'published' row, not two", async () => {
     const pending = await db("properties").where({ status: "pending" }).first("id");
     await db("properties").where({ id: pending.id }).update({ status: "published", published_at: db.fn.now(), price: 123456 });
+    await syncListings(db, [pending.id]);
     expect((await snapshots(pending.id)).map((r) => [r.event, r.asking_price])).toEqual([["published", "123456.000"]]);
   });
 

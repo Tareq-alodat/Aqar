@@ -8,6 +8,7 @@ import { seed, TEST_SEED } from "../../../db/seeds/01_dev_data";
 import { createTestDb } from "../../../db/test/testDb";
 import { createLimiters } from "../../../kernel/services/rateLimitService";
 import { createApiRouter } from "../../../app/api";
+import { syncListings } from "../../../db/test/listingCopy";
 
 /** Text search, near me and location autocomplete (SPEC §5.6); contact masking in search output (§8.1). */
 
@@ -146,6 +147,7 @@ describe("text search (q)", () => {
     const target = (await db("properties").where({ status: "published" }).orderBy("id").first("id", "title_ar")) as { id: number; title_ar: string };
     try {
       await db("properties").where({ id: target.id }).update({ title_ar: `${target.title_ar} 0791234567` });
+      await syncListings(db, [target.id]);
       const res = await search(q(target.title_ar));
       const card = res.items.find((i) => i.id === target.id);
       expect(card?.title).toBe(`${target.title_ar} ${CONTACT_MASK}`);
@@ -154,6 +156,7 @@ describe("text search (q)", () => {
       expect(JSON.stringify(detail.body)).not.toContain("0791234567");
     } finally {
       await db("properties").where({ id: target.id }).update({ title_ar: target.title_ar });
+      await syncListings(db, [target.id]);
     }
   });
 

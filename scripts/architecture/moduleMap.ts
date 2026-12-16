@@ -102,7 +102,7 @@ export const AREAS: Array<[Area, ModuleDef]> = [
     {
       paths: [re("^(server|app)/modules/listings/")],
       entries: ["server/modules/listings/index.ts", "app/modules/listings/index.ts", "app/modules/listings/shared.ts", "app/modules/listings/index.server.ts"],
-      tables: ["properties", "property_images", "property_identifiers", "property_identifier_dls_checks", "price_history", "property_views", "saved_properties", "contact_numbers", "location_groups", "listing_payment_plans", "listing_finishes", "listing_reports", "listing_assistant_runs"],
+      tables: ["properties", "listings", "property_images", "property_identifiers", "property_identifier_dls_checks", "price_history", "property_views", "saved_properties", "contact_numbers", "location_groups", "listing_payment_plans", "listing_finishes", "listing_reports", "listing_assistant_runs"],
     },
   ],
   ["intelligence", { paths: [re("^(server|app)/modules/intelligence/")], entries: ["server/modules/intelligence/index.ts", "app/modules/intelligence/index.ts", "app/modules/intelligence/shared.ts", "app/modules/intelligence/index.server.ts"], tables: ["listing_indicator_snapshots", "official_sources", "official_market_stats", "official_source_files", "partner_offices", "market_transaction_batches", "market_transactions", "market_transactions_approved"] }],
@@ -217,6 +217,7 @@ export const TESTS: Record<Area, string[]> = {
     "server/modules/listings/intakeFlag.test.ts",
     "server/modules/listings/services/identifierService.test.ts",
     "server/modules/listings/services/listingService.test.ts",
+    "server/modules/listings/services/listingCopy.db.test.ts",
     "server/modules/listings/services/listingWriteService.db.test.ts",
     "server/modules/listings/services/listingWriteService.test.ts",
     "server/modules/listings/services/viewService.test.ts",
