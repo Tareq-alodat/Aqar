@@ -6,6 +6,16 @@ import { type PropertyType } from "~/modules/listings/propertyTypes";
 import { groupOf, possibleRentPeriods, PROPERTY_GROUPS, typeConfig, typesInGroup, type PropertyGroup } from "~/modules/listings/propertyTypes";
 import type { TypeStep } from "~/modules/listings/schemas/listingForm";
 
+/** Static class names (Tailwind scans them): a group's types show while that group's radio is checked. */
+const GROUP_CHOSEN_SHOWS: Record<PropertyGroup, string> = {
+  residential: "[.aq-type-step:has([name=propertyGroup][value=residential]:checked)_&]:block",
+  leisure: "[.aq-type-step:has([name=propertyGroup][value=leisure]:checked)_&]:block",
+  commercial: "[.aq-type-step:has([name=propertyGroup][value=commercial]:checked)_&]:block",
+  industrial: "[.aq-type-step:has([name=propertyGroup][value=industrial]:checked)_&]:block",
+  land: "[.aq-type-step:has([name=propertyGroup][value=land]:checked)_&]:block",
+};
+const ANY_GROUP_CHOSEN_HIDES = "[.aq-type-step:has([name=propertyGroup]:checked)_&]:hidden";
+
 /**
  * Step 1 (SPEC §7, §4.1): property group → type, listing type and rent period. The listing types
  * and rent periods offered follow the type (rooms are rent only; daily/weekly rent for chalets,
@@ -46,7 +56,7 @@ export function TypeChoices({ value, onChange }: { value?: Partial<TypeStep>; on
   const option = (checked: boolean) => optionCardClasses(checked);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="aq-type-step flex flex-col gap-6">
       <fieldset>
         <legend className="mb-2 font-semibold">{t("wizard.type.group")}</legend>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -79,10 +89,13 @@ export function TypeChoices({ value, onChange }: { value?: Partial<TypeStep>; on
 
       <fieldset>
         <legend className="mb-2 font-semibold">{t("wizard.type.propertyType")}</legend>
-        {/* No group chosen (or no JavaScript): every type under its group's heading. */}
-        {(group ? [group] : PROPERTY_GROUPS).map((g) => (
-          <div key={g} className="mb-3 last:mb-0">
-            {!group && <p className="mb-1.5 text-xs font-medium text-muted">{t(`propertyGroups.${g}`)}</p>}
+        {/* Only the chosen group's types (UX review 2026-12). Pure CSS on the checked group radio, so it also works as a
+            plain form without JavaScript; before a group is chosen, a hint. */}
+        <p className={`text-sm text-muted ${ANY_GROUP_CHOSEN_HIDES}`} data-type-hint>
+          {t("wizard.type.chooseGroupFirst")}
+        </p>
+        {PROPERTY_GROUPS.map((g) => (
+          <div key={g} data-type-group={g} className={`hidden ${GROUP_CHOSEN_SHOWS[g]}`}>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {typesInGroup(g).map((c) => (
                 <label key={c} className={option(propertyType === c)}>

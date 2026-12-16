@@ -35,6 +35,7 @@
       "one": "1 property in this area",
       "other": "{count} properties in this area"
     },
+    "loadingProperties": "Loading properties…",
     "loadingMap": "Loading map…",
     "searchAsMove": "Search as I move the map",
     "searchThisArea": "Search this area",
@@ -181,6 +182,7 @@
     "any": "Any",
     "type": "Listing type",
     "price": "Price",
+    "rentPerMonth": "Rent per month",
     "minPrice": "Min price",
     "maxPrice": "Max price",
     "area": "Size (m²)",
@@ -554,6 +556,7 @@
       },
       "start": "Continue",
       "group": "Property group",
+      "chooseGroupFirst": "Choose a property group first.",
       "propertyType": "Property type",
       "shortTermFurnished": "Daily and weekly rent is for furnished apartments only."
     },
@@ -2035,6 +2038,7 @@
     "callsDisabled": "Calls and WhatsApp are off in the test version."
   },
   "building": {
+    "fromWord": "From",
     "count": {
       "apartments": {
         "one": "1 apartment",
@@ -2089,7 +2093,7 @@
     "rent": "Rent",
     "exchange": "Exchange",
     "budget": "Budget ({currency})",
-    "rentBudget": "Rent ({currency})",
+    "rentBudget": "Rent ({currency} / month)",
     "anyAmount": "Any",
     "under": "Under {amount}",
     "between": "{from}–{to}",
@@ -2105,7 +2109,7 @@
     "moreTitle": "Refine your search",
     "active": "Active filters",
     "resetAll": "Reset all",
-    "resultsIn": "Homes in {place}",
+    "resultsIn": "Properties in {place}",
     "sortedBy": "Sorted by: {sort}",
     "close": "Close"
   },
@@ -2551,6 +2555,16 @@
       "on": "On",
       "off": "Off",
       "planned": "Not built yet",
+      "search": "Search flags",
+      "filter": "Show",
+      "filterAll": "All flags",
+      "filterBuilt": "Built",
+      "filterNotBuilt": "Not built yet",
+      "shown": {
+        "one": "{count} of {total} flags",
+        "other": "{count} of {total} flags"
+      },
+      "noMatch": "No flag matches the search.",
       "plannedHint": "The feature's milestone is not built yet: the flag stays off everywhere until it is. Values set now apply from then.",
       "default": "Code default",
       "defaults": "Defaults: development {development} · staging {staging} · production {production}",
@@ -2713,6 +2727,10 @@
         "listing_assistant": {
           "name": "Listing assistant",
           "description": "Reading a pasted ad into suggestions the lister confirms. Also needs the intake steps and an LLM key; the AI master switch turns it off."
+        },
+        "default_country_by_region": {
+          "name": "Default country by region",
+          "description": "The site's entry pages (/, /ar, /en) open the country the visitor chose before, else their region's country (Cloudflare's country header or the browser language) when it is active, else Jordan. Turn on in production once a second country is active."
         },
         "reference_deals": {
           "name": "Reference deals",

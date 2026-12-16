@@ -41,6 +41,8 @@ describe("the registry (SPEC §32.4)", () => {
     for (const k of FEATURE_FLAG_KEYS) {
       const d = FEATURE_FLAGS[k].defaults;
       if (k === "bulk_approve") expect(d).toEqual({ development: true, staging: true, production: true });
+      // Staging tests the other markets: the default country is on there, still off in production (SPEC §2.1).
+      else if (k === "default_country_by_region") expect(d).toEqual({ development: true, staging: true, production: false });
       else expect([k, d.production, d.staging]).toEqual([k, false, false]);
     }
   });

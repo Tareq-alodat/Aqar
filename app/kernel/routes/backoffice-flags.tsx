@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { data, Form, useActionData, useLoaderData, useNavigation } from "react-router";
 import { backofficeErrorText, DateTime, inputClasses, Notice, PrimaryButton, SelectField, StatusPill, TextAreaField, useT } from "~/kernel";
 import { featureFlagChangeSchema, flagI18nKey, FLAG_ENVIRONMENTS, FLAG_LEVELS, issueCodes, killSwitchChangeSchema, type FeatureFlagKey } from "~/kernel/shared";
@@ -49,9 +50,22 @@ export async function action({ request, context }: Route.ActionArgs) {
 
 const KIND_ORDER = ["feature", "engine", "ai"] as const;
 
+type BuiltFilter = "all" | "built" | "not_built";
+
 export default function FlagsPage() {
   const t = useT();
   const { flags, environment } = useLoaderData<typeof loader>();
+  // Search (key, name, description) and the built / not built filter: in the browser, over the loaded list.
+  const [query, setQuery] = useState("");
+  const [built, setBuilt] = useState<BuiltFilter>("all");
+  const q = query.trim().toLowerCase();
+  const shown = flags.filter((f) => {
+    if (built === "built" && !f.definition.built) return false;
+    if (built === "not_built" && f.definition.built) return false;
+    if (!q) return true;
+    const name = `admin.flags.keys.${flagI18nKey(f.key as FeatureFlagKey)}`;
+    return [f.key, t(`${name}.name`), t(`${name}.description`)].some((s) => s.toLowerCase().includes(q));
+  });
   return (
     <section className="flex flex-col gap-5">
       <div>
@@ -61,8 +75,23 @@ export default function FlagsPage() {
           {t("admin.flags.now")}: <bdi dir="ltr">{environment}</bdi>
         </p>
       </div>
+      <div role="search" className="flex flex-wrap items-end gap-3">
+        <label className="flex min-w-60 flex-1 flex-col gap-1.5 text-sm font-medium sm:max-w-sm">
+          {t("admin.flags.search")}
+          <input type="search" name="q" value={query} onChange={(e) => setQuery(e.target.value)} className={inputClasses(false, "w-full", "sm")} data-flags-search />
+        </label>
+        <SelectField label={t("admin.flags.filter")} name="built" value={built} onChange={(e) => setBuilt(e.target.value as BuiltFilter)} data-flags-filter>
+          <option value="all">{t("admin.flags.filterAll")}</option>
+          <option value="built">{t("admin.flags.filterBuilt")}</option>
+          <option value="not_built">{t("admin.flags.filterNotBuilt")}</option>
+        </SelectField>
+        <p className="pb-2 text-sm text-muted" aria-live="polite">
+          {t("admin.flags.shown", { count: shown.length, total: flags.length })}
+        </p>
+      </div>
+      {shown.length === 0 && <p className="text-sm text-muted">{t("admin.flags.noMatch")}</p>}
       {KIND_ORDER.map((kind) => {
-        const list = flags.filter((f) => f.definition.kind === kind);
+        const list = shown.filter((f) => f.definition.kind === kind);
         if (!list.length) return null;
         return (
           <div key={kind} className="flex flex-col gap-3">
@@ -96,11 +125,16 @@ function FlagRow({ flag }: { flag: FeatureFlagView }) {
         <code dir="ltr" className="rounded bg-background px-1.5 py-0.5 text-xs text-muted">
           {flag.key}
         </code>
+        {/* Not built: the "Not built yet" badge says why it is off, once (the pill does not repeat it). */}
         <StatusPill on={flag.current.enabled}>
-          {onOff(flag.current.enabled)} · {t(`admin.flags.source.${flag.current.source}`)}
+          {flag.current.source === "not_built" ? onOff(flag.current.enabled) : `${onOff(flag.current.enabled)} · ${t(`admin.flags.source.${flag.current.source}`)}`}
         </StatusPill>
         {flag.killSwitch && <span className="rounded-full bg-error/10 px-2 py-0.5 text-xs font-semibold text-error-text">{t("admin.flags.killed")}</span>}
-        {!flag.definition.built && <span className="rounded-full bg-muted/20 px-2 py-0.5 text-xs font-semibold text-muted">{t("admin.flags.planned")}</span>}
+        {!flag.definition.built && (
+          <span title={t("admin.flags.plannedHint")} data-not-built className="rounded-full bg-muted/20 px-2 py-0.5 text-xs font-semibold text-muted">
+            {t("admin.flags.planned")}
+          </span>
+        )}
       </div>
       <p className="mt-1 text-sm">{t(`${name}.description`)}</p>
       <p className="mt-1 text-xs text-muted">
@@ -110,7 +144,6 @@ function FlagRow({ flag }: { flag: FeatureFlagView }) {
         {" · "}
         {t("admin.flags.spec")} <bdi dir="ltr">{flag.definition.spec}</bdi>
       </p>
-      {!flag.definition.built && <p className="mt-1 text-xs text-muted">{t("admin.flags.plannedHint")}</p>}
 
       <div className="mt-3">
         <h4 className="text-sm font-semibold">{t("admin.flags.values")}</h4>

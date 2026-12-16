@@ -324,6 +324,33 @@ function pickWeighted<T extends string>(random: () => number, weights: Partial<R
 }
 
 /**
+ * Arabic counted nouns for the generated texts (UX review 2026-12: "غرفة نوم واحدة", not "1 غرفة نوم"): one → the
+ * noun and «واحد/واحدة» after it, two → the dual, 3–10 → the number and the plural, 11 and more → the number and the
+ * singular (accusative "ً" when the singular takes it).
+ */
+interface ArabicNoun {
+  one: string;
+  /** "واحدة" for a feminine noun, else "واحد". */
+  feminine: boolean;
+  two: string;
+  plural: string;
+  /** The singular after 11–99 (with tanween al-fath where it takes one, e.g. «حماماً»). */
+  many: string;
+  /** Words after the noun that stay as they are ("نوم" in «غرفة نوم»). */
+  tail?: string;
+}
+const withTail = (word: string, tail?: string) => (tail ? `${word} ${tail}` : word);
+export function arabicCount(n: number, noun: ArabicNoun): string {
+  if (n === 1) return `${withTail(noun.one, noun.tail)} ${noun.feminine ? "واحدة" : "واحد"}`;
+  if (n === 2) return withTail(noun.two, noun.tail);
+  if (n >= 3 && n <= 10) return `${n} ${withTail(noun.plural, noun.tail)}`;
+  return `${n} ${withTail(noun.many, noun.tail)}`;
+}
+export const AR_BEDROOM: ArabicNoun = { one: "غرفة", feminine: true, two: "غرفتا", plural: "غرف", many: "غرفة", tail: "نوم" };
+export const AR_ROOM: ArabicNoun = { one: "غرفة", feminine: true, two: "غرفتان", plural: "غرف", many: "غرفة" };
+export const AR_BATHROOM: ArabicNoun = { one: "حمام", feminine: false, two: "حمامان", plural: "حمامات", many: "حماماً" };
+
+/**
  * Plausible fields for one listing (kind, tier, place names), from `random` (deterministic). `sizeScale` scales the
  * built area and the plot (the test markets: German homes are smaller than Jordanian ones); 1 keeps Jordan's data.
  */
@@ -432,7 +459,7 @@ export function generateListing(kind: Kind, tier: Tier, place: { ar: string; en:
   const [typeAr, typeEn] = TYPE[listingType];
   const furnishedAr = furnished === "yes" && listingType === "rent" ? " مفروشة" : "";
   const furnishedEn = furnished === "yes" && listingType === "rent" ? "Furnished " : "";
-  const roomsAr = rooms && (kind === "apartment" || kind === "penthouse") ? ` ${rooms} غرف نوم` : "";
+  const roomsAr = rooms && (kind === "apartment" || kind === "penthouse") ? ` ${rooms === 2 ? "بغرفتي نوم" : `من ${arabicCount(rooms, AR_BEDROOM)}`}` : "";
   const roomsEn = rooms && (kind === "apartment" || kind === "penthouse") ? `${rooms}-bedroom ` : "";
   const plainTitle = kind === "chalet" || kind === "studio" || kind === "hotel_apartment" || kind === "room" || isBuilding || cfg.group === "commercial";
   const titleAr = `${kindAr}${roomsAr}${plainTitle ? "" : furnishedAr} ${typeAr} في ${place.ar}`.replace(/\s+/g, " ");
@@ -455,7 +482,7 @@ export function generateListing(kind: Kind, tier: Tier, place: { ar: string; en:
     ar.push(n[0]);
     en.push(n[1]);
   } else if (kind === "farm") {
-    ar.push(`مزرعة مساحتها ${landAreaSqm} م² في ${place.ar} مع بيت ريفي من ${rooms} غرف.`);
+    ar.push(`مزرعة مساحتها ${landAreaSqm} م² في ${place.ar} مع بيت ريفي ${rooms === 2 ? "بغرفتين" : `من ${arabicCount(rooms ?? 0, AR_ROOM)}`}.`);
     en.push(`A ${landAreaSqm} m² farm in ${place.en} with a ${rooms}-room farmhouse.`);
     ar.push(pick(["فيها أشجار زيتون ومثمرة وبئر ماء.", "مسوّرة بالكامل ومزروعة بأشجار مثمرة.", "مناسبة للاستجمام أو الاستثمار الزراعي."]));
     en.push(pick(["Olive and fruit trees and a water well.", "Fully fenced and planted with fruit trees.", "Suits weekends away or farming."]));
@@ -507,9 +534,9 @@ export function generateListing(kind: Kind, tier: Tier, place: { ar: string; en:
     ar.push(n[0]);
     en.push(n[1]);
   } else {
-    const floorAr = floorNumber !== null ? ` في الطابق ${FLOOR_AR[floorNumber]}` : floors ? ` من ${floors === 1 ? "طابق واحد" : `${floors} طوابق`}` : "";
+    const floorAr = floorNumber !== null ? ` في الطابق ${FLOOR_AR[floorNumber]}` : floors ? ` من ${floors === 1 ? "طابق واحد" : floors === 2 ? "طابقين" : `${floors} طوابق`}` : "";
     const floorEn = floorNumber !== null ? ` on the ${FLOOR_EN[floorNumber]} floor` : floors ? ` on ${floors === 1 ? "one floor" : `${floors} floors`}` : "";
-    ar.push(`${kindAr} بمساحة ${areaSqm} م²${floorAr} في ${place.ar}، فيها ${rooms} ${rooms === 1 ? "غرفة" : "غرف"} نوم و${baths} ${baths === 1 ? "حمام" : "حمامات"}.`);
+    ar.push(`${kindAr} بمساحة ${areaSqm} م²${floorAr} في ${place.ar}، فيها ${arabicCount(rooms ?? 0, AR_BEDROOM)} و${arabicCount(baths ?? 0, AR_BATHROOM)}.`);
     en.push(`A ${areaSqm} m² ${kindEn.toLowerCase()}${floorEn} in ${place.en} with ${rooms} bedroom${rooms === 1 ? "" : "s"} and ${baths} bathroom${baths === 1 ? "" : "s"}.`);
     const extras: Array<[string, string]> = [];
     if (landAreaSqm) extras.push([`على أرض مساحتها ${landAreaSqm} م².`, `On a ${landAreaSqm} m² plot.`]);

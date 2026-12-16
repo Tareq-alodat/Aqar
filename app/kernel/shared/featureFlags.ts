@@ -54,6 +54,8 @@ export interface FeatureFlagDefinition {
 const DEV_ONLY = { development: true, staging: false, production: false } as const;
 const ALWAYS_ON = { development: true, staging: true, production: true } as const;
 const ALWAYS_OFF = { development: false, staging: false, production: false } as const;
+/** On in development and staging, off in production until the super_admin turns it on (a reviewed exception). */
+const DEV_AND_STAGING = { development: true, staging: true, production: false } as const;
 
 /**
  * The registry. Keys are lower snake case, namespaced with a dot where the spec does (`ai.master_kill_switch`).
@@ -128,6 +130,14 @@ export const FEATURE_FLAGS = {
   listing_assistant: { kind: "ai", built: true, scope: ["global", "country"], defaults: DEV_ONLY, spec: "§37.3" },
   /** Was `REFERENCE_DEALS`: reference deals from partner offices, back office only (§28.9). */
   reference_deals: { kind: "engine", built: true, scope: ["global"], defaults: DEV_ONLY, spec: "§28.9" },
+
+  // ── Country switching and the default country (SPEC §2.1, §5.2) ─────────────────────────────────────────────────
+  /**
+   * The entry points without a country (`/`, `/ar`, `/en`) open the visitor's remembered or regional country instead
+   * of Jordan. On in staging too (Tareq, 2026-12-16: staging tests the other markets); in production the super_admin
+   * turns it on once a second country is active — until then every answer is Jordan anyway.
+   */
+  default_country_by_region: { kind: "feature", built: true, scope: ["global", "environment"], defaults: DEV_AND_STAGING, spec: "§2.1" },
 } as const satisfies Record<string, FeatureFlagDefinition>;
 
 export type FeatureFlagKey = keyof typeof FEATURE_FLAGS;
