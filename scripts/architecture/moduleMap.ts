@@ -221,6 +221,7 @@ export const TESTS: Record<Area, string[]> = {
   ],
   search: [
     "app/modules/search/components/MapChrome.test.ts",
+    "app/modules/search/components/DiscoveryHero.test.ts",
     "app/modules/search/components/areaPathLoader.test.ts",
     "app/modules/search/components/FilterPanel.test.ts",
     "app/modules/search/components/buildingCard.test.ts",

@@ -391,6 +391,7 @@ export default function MapPage() {
   return (
     <div className="mx-auto flex w-full max-w-[100rem] flex-col gap-4 px-4 pt-4 pb-10 md:gap-5 md:px-6 md:pt-6">
       <DiscoveryHero
+        countryCode={data.countryCode}
         countryName={countryName}
         search={<SearchBox country={data.countryCode} q={state.q} onSearch={onSearch} onLocation={onLocation} />}
         filters={<DiscoveryBar filters={state.filters} currency={data.currency} onChange={onFilters} onMore={() => setFiltersOpen(true)} />}
