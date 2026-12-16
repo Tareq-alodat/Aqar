@@ -6,7 +6,8 @@ import { e2eDb, expectPinsMatchList, pinsAndTotal, waitForMap } from "./helpers"
  * filter, after a pan and a zoom-out with search-as-I-move off (the stale prompt shows), and after "Search this
  * area"; the breadcrumb names the area at the map centre. "Near me" (SPEC §5.6): outside every active country it is
  * refused with the list of countries; near on → choose Irbid → Irbid's results (choosing an area turns near off,
- * and near clears the area); an old link with both keeps the area; an empty result names the narrowing filters.
+ * and near clears the area); an old link with both keeps the area; an empty result names the narrowing filters. The
+ * result count never changes after load for the same URL.
  */
 
 test("map search: pins and list agree; breadcrumb follows the centre", async ({ page, request }) => {
@@ -151,4 +152,47 @@ test("building card: the size of a normal card, collapsed, opens only on its tog
   await expect(page.locator("[data-building-units]:visible")).toHaveCount(1);
   await building.getByRole("button", { expanded: true }).click();
   await expect(page.locator("[data-building-units]:visible")).toHaveCount(0);
+});
+
+/**
+ * Stable count (SPEC §5.2): the same URL never shows one count and then another. The URL holds the centre and zoom,
+ * so the server has to guess the map's size until the browser has told it (cookie `map_size`): on a first visit the
+ * count waits for the browser's own view; from then on the server-rendered count is already the browser's.
+ */
+test("the result count does not change after load", async ({ browser }) => {
+  // A screen whose map is not the server's default guess (860×760).
+  const context = await browser.newContext({ viewport: { width: 1024, height: 768 }, locale: "en-US" });
+  const page = await context.newPage();
+  // Every count the page ever shows, from the first paint on.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __counts: string[] };
+    w.__counts = [];
+    const read = () => {
+      const text = document.querySelector("[data-results-count]")?.textContent ?? "";
+      if (/\d/.test(text) && w.__counts.at(-1) !== text) w.__counts.push(text);
+    };
+    new MutationObserver(read).observe(document, { subtree: true, childList: true, characterData: true });
+    document.addEventListener("DOMContentLoaded", read);
+  });
+  const counts = () => page.evaluate(() => (window as unknown as { __counts: string[] }).__counts);
+
+  await page.goto("/en/jo/map");
+  await waitForMap(page);
+  const first = await pinsAndTotal(page);
+  expect(first.total).toBeGreaterThan(0);
+  expect(await counts(), "first visit: one count only").toHaveLength(1);
+  expect((await context.cookies()).find((c) => c.name === "map_size")?.value).toMatch(/^\d+x\d+$/);
+
+  // The same URL again: the server renders the browser's own count, and it stays.
+  await page.waitForURL(/lat=/);
+  const url = page.url();
+  const html = await (await page.request.get(url)).text();
+  const served = /data-results-count[^>]*>([^<]*\d[^<]*)</.exec(html)?.[1];
+  await page.goto(url);
+  await waitForMap(page);
+  const again = await pinsAndTotal(page);
+  expect(again.total).toBe(first.total);
+  expect(served).toContain(String(again.total));
+  expect(await counts(), "second visit: one count only").toHaveLength(1);
+  await context.close();
 });

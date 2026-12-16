@@ -14,7 +14,8 @@ interface ResultsListProps {
   /** Where the results are: the deepest area holding the whole view, else the country ("Properties in Khalda"). */
   place: string;
   listings: ListingsPage;
-  total: number;
+  /** Null while the first count for the real map view is on its way (shown as a placeholder, never a guess). */
+  total: number | null;
   loading: boolean;
   truncated: boolean;
   sort: Sort;
@@ -142,7 +143,16 @@ export function ResultsList({
             </h2>
             <p className="mt-1" aria-live="polite">
               <span data-results-count className="inline-flex min-h-6 items-center rounded-full bg-primary-tint px-2 text-xs font-semibold tabular-nums text-primary-text">
-                {error ? t("list.loadError") : t(searching ? "map.resultsCountSearch" : "map.resultsCount", { count: total })}
+                {error ? (
+                  t("list.loadError")
+                ) : total === null ? (
+                  <>
+                    <span aria-hidden="true" className="inline-block h-2 w-14 animate-pulse rounded-full bg-primary-text/20" />
+                    <span className="sr-only">{t("list.loading")}</span>
+                  </>
+                ) : (
+                  t(searching ? "map.resultsCountSearch" : "map.resultsCount", { count: total })
+                )}
               </span>
             </p>
           </div>
