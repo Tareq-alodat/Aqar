@@ -10,7 +10,7 @@ import { canonicalSearch, switchLocalePath } from "~/kernel/shared/locales";
 
 /**
  * The phone header's one menu (SPEC §14.7): below `md` the bar holds the logo, the country, the notifications bell
- * and this button at the far end; everything else is in the panel: who is signed in, Explore homes, List your
+ * and this button at the far end; everything else is in the panel: who is signed in, Explore properties, List your
  * property, the back office (staff), the office/agent link, the globe language switch, the theme and log in / out.
  */
 export function HeaderMenu() {

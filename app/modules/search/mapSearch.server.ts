@@ -7,6 +7,7 @@ import { paramsForCountrySwitch, parseMapSearch, searchScope } from "~/modules/s
 import { env } from "../../../server/kernel";
 import { findCountryAt, getAreaTree, getAreaWithPath, getPathAt } from "../../../server/modules/geo";
 import { getCountry, listActiveCountries } from "../../../server/kernel";
+import { DEFAULT_MAP_SIZE, mapSizeFromCookie } from "~/modules/search/mapSize";
 import { assertValidPolygon, InvalidPolygonError, searchListings, type SearchArea } from "../../../server/modules/search/services/searchService";
 
 /**
@@ -15,16 +16,16 @@ import { assertValidPolygon, InvalidPolygonError, searchListings, type SearchAre
  * The browser takes over through /api/v1 afterwards.
  */
 
-/** Map area assumed before the browser reports its real size (desktop split view). */
-const SSR_MAP_WIDTH = 860;
-const SSR_MAP_HEIGHT = 760;
-
 export async function loadMapPage(context: AppLoadContext, request: Request, country: CountrySlug, locale: Locale) {
   const db = context.services.db;
   const code = toCountryCode(country);
   const info = await getCountry(db, code);
   if (!info) throw data(null, { status: 404 });
 
+  // The map's real size in this browser when it has told us (mapSize.ts), so the first paint counts the same view
+  // the browser will search; else a desktop guess, and the page waits for the browser's own count.
+  const knownSize = mapSizeFromCookie(request.headers.get("Cookie"));
+  const size = knownSize ?? DEFAULT_MAP_SIZE;
   const parsedState = parseMapSearch(new URL(request.url).searchParams).state;
   const activeCountries = await listActiveCountries(db);
 
@@ -49,7 +50,7 @@ export async function loadMapPage(context: AppLoadContext, request: Request, cou
   const selected = selectedAreaPath?.at(-1);
   const view =
     state.view ??
-    (selected ? viewForBBox(selected.bbox, SSR_MAP_WIDTH, SSR_MAP_HEIGHT) : { lat: info.center.lat, lng: info.center.lng, z: info.zoom });
+    (selected ? viewForBBox(selected.bbox, size.width, size.height) : { lat: info.center.lat, lng: info.center.lng, z: info.zoom });
 
   let poly = state.poly;
   if (poly) {
@@ -69,7 +70,7 @@ export async function loadMapPage(context: AppLoadContext, request: Request, cou
         ? { kind: "near", center: state.near!, radiusM: state.radius * 1000 }
         : scope === "country"
           ? { kind: "country" }
-          : { kind: "bbox", bbox: bboxAround(view.lng, view.lat, view.z, SSR_MAP_WIDTH, SSR_MAP_HEIGHT) };
+          : { kind: "bbox", bbox: bboxAround(view.lng, view.lat, view.z, size.width, size.height) };
 
   const [tree, listings, path] = await Promise.all([
     getAreaTree(db, code),
@@ -85,6 +86,8 @@ export async function loadMapPage(context: AppLoadContext, request: Request, cou
     levels: tree.levels.map((l) => ({ level: l.level, minZoom: l.minZoom })),
     jumpAreas: tree.areas,
     listings,
+    /** The list was counted for this browser's real map size (else for a guessed one, and may change on load). */
+    mapSizeKnown: knownSize !== null,
     path,
     selectedAreaPath,
     activeCountries,

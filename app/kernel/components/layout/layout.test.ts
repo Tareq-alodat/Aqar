@@ -64,7 +64,7 @@ describe("the phone header (SPEC §14.7, UI-1d, the warm direction)", () => {
     for (const part of ["data-menu-language", 'ThemeToggle variant="menu"', "data-menu-backoffice", "data-menu-login", "data-menu-logout", "account/agent-application", "auth.signedInAs"]) {
       expect(menu, part).toContain(part);
     }
-    // Explore homes and List your property are plain menu rows, never the amber button, on every page.
+    // Explore properties and List your property are plain menu rows, never the amber button, on every page.
     expect(menu).toContain("data-menu-explore");
     expect(menu).toMatch(/canAdd && \([\s\S]*data-menu-add/);
   });

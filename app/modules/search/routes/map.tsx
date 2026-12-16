@@ -181,6 +181,7 @@ function MapPage() {
     t,
     state,
     initialListings: data.listings,
+    initialCountKnown: data.mapSizeKnown,
     initialPath: data.path,
     onInvalidPolygon: clearPolygon,
     onNearOutside,
@@ -459,7 +460,7 @@ function MapPage() {
             ref={mapAreaRef}
             className={`relative h-[clamp(17rem,45vh,24rem)] overflow-hidden rounded-aq-lg border border-border bg-map-land ${mapHeight} ${expanded ? "" : "rtl:md:order-last"}`}
             data-map-pins={countUnits(search.points.features)}
-            data-map-total={search.listingsLoading || search.listingsError ? undefined : search.total}
+            data-map-total={search.listingsLoading || search.listingsError ? undefined : (search.total ?? undefined)}
             data-map-truncated={search.truncated || undefined}
             data-map-expanded={expanded || undefined}
           >

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { data, Form, useActionData, useLoaderData, useNavigation } from "react-router";
 import { backofficeErrorText, DateTime, inputClasses, Notice, PrimaryButton, SelectField, StatusPill, TextAreaField, useT } from "~/kernel";
 import { featureFlagChangeSchema, flagI18nKey, FLAG_ENVIRONMENTS, FLAG_LEVELS, issueCodes, killSwitchChangeSchema, type FeatureFlagKey } from "~/kernel/shared";
@@ -72,7 +72,7 @@ export default function FlagsPage() {
         <h1 className="text-2xl font-bold">{t("admin.flags.heading")}</h1>
         <p className="mt-1 max-w-3xl text-sm text-muted">{t("admin.flags.intro")}</p>
         <p className="mt-1 text-xs text-muted">
-          {t("admin.flags.now")}: <bdi dir="ltr">{environment}</bdi>
+          {t("admin.flags.now")}: <span className="font-semibold">{t(`admin.flags.envs.${environment}`)}</span>
         </p>
       </div>
       <div role="search" className="flex flex-wrap items-end gap-3">
@@ -216,12 +216,19 @@ function FlagRow({ flag }: { flag: FeatureFlagView }) {
 
 function LevelValueInput({ error }: { error?: string | undefined }) {
   const t = useT();
+  const listId = useId();
   return (
     <div className="flex flex-col gap-1.5">
       <label className="flex flex-col gap-1.5 text-sm font-medium">
         {t("admin.flags.levelValue")}
-        <input name="levelValue" dir="ltr" aria-invalid={error ? true : undefined} className={inputClasses(Boolean(error), "w-full text-start", "sm")} />
+        <input name="levelValue" dir="ltr" list={listId} aria-invalid={error ? true : undefined} className={inputClasses(Boolean(error), "w-full text-start", "sm")} />
       </label>
+      {/* The environment level takes the code; the list shows it with the same name the rest of the screen uses. */}
+      <datalist id={listId}>
+        {FLAG_ENVIRONMENTS.map((e) => (
+          <option key={e} value={e} label={t(`admin.flags.envs.${e}`)} />
+        ))}
+      </datalist>
       <p className="text-xs text-muted">{t("admin.flags.levelValueHint")}</p>
       {error && <p className="text-xs text-error-text">{error}</p>}
     </div>
