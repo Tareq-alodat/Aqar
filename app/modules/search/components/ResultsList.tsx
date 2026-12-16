@@ -11,7 +11,7 @@ import { dayLabel, groupByDay } from "./dayHeaders";
 import type { ListingsPage } from "./types";
 
 interface ResultsListProps {
-  /** Where the results are: the deepest area in view, else the country ("Homes in Khalda"). */
+  /** Where the results are: the deepest area holding the whole view, else the country ("Properties in Khalda"). */
   place: string;
   listings: ListingsPage;
   total: number;
@@ -127,7 +127,7 @@ export function ResultsList({
 
   return (
     <section aria-labelledby="results-heading" className="flex min-h-0 flex-1 flex-col">
-      {/* The head: "Homes in <place>" with the live count, and the sort; then the calm "no paid ranking" line. */}
+      {/* The head: "Properties in <place>" with the live count, and the sort; then the calm "no paid ranking" line. */}
       <div className="flex flex-col gap-2 border-b border-border px-4 py-3">
         {(breadcrumb || headEnd) && (
           <div className="flex items-center justify-between gap-3">

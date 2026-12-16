@@ -92,6 +92,8 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
   /** The pins request in flight (its key), for the progress line; null when none. */
   const [pointsLoading, setPointsLoading] = useState<string | null>(null);
   const [listTick, setListTick] = useState(0);
+  /** The first pins request has answered (or failed): until then the map shows its loading overlay. */
+  const [pointsSettled, setPointsSettled] = useState(false);
   const reconciled = useRef(new Set<string>());
   const cacheRef = useRef(cache);
   useEffect(() => {
@@ -205,7 +207,10 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
     setPointsLoading(loadingTag);
     request
       // Settled or aborted: done, unless a newer request has taken over.
-      .finally(() => setPointsLoading((cur) => (cur === loadingTag ? null : cur)))
+      .finally(() => {
+        setPointsLoading((cur) => (cur === loadingTag ? null : cur));
+        if (!controller.signal.aborted) setPointsSettled(true);
+      })
       .catch(() => undefined);
     request
       .then((res) => {
@@ -308,6 +313,8 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
     path,
     /** The view moved while "search as I move" is off (view scope only). */
     pendingMove: pendingMove && scope === "view",
+    /** The first pins have arrived (or the request failed): the map's loading overlay goes. */
+    pointsReady: pointsSettled || cache !== null,
     /** Pins or the list are loading (the 2 px progress line). */
     loading: pointsLoading !== null || listingsLoading,
     searchThisArea,

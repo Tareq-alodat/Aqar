@@ -1,6 +1,6 @@
 import { SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useId, useRef, type ReactNode } from "react";
-import { Button, formatNumber, IconButton, Segmented, TextButton, useLocale, useT } from "~/kernel";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Button, currencyLabel, formatNumber, IconButton, Segmented, TextButton, useLocale, useT } from "~/kernel";
 import type { Locale } from "~/kernel/shared";
 import { PROPERTY_GROUPS } from "~/modules/listings/shared";
 import { bedsAtLeast, bedsChoice, BEDS_MIN_OPTIONS, budgetChoice, budgetKind, budgetSteps, withBudget, withTransaction, type BudgetChoice } from "~/modules/search/discoveryFilters";
@@ -65,9 +65,17 @@ export function DiscoveryBar({ filters, currency, onChange, onMore }: DiscoveryB
   const budget = budgetChoice(filters, currency);
   const beds = bedsChoice(filters);
   const more = countFilters(filters);
+  const { ref: rowRef, more: hidden, onScroll } = useScrollCue();
 
   return (
-    <div role="group" aria-label={t("discover.filters")} className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
+    <div
+      ref={rowRef}
+      role="group"
+      aria-label={t("discover.filters")}
+      onScroll={onScroll}
+      data-more={hidden ?? undefined}
+      className="aq-scroll-cue flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none]"
+    >
       <Segmented<Transaction>
         label={t("discover.transaction")}
         value={filters.type ?? "all"}
@@ -82,7 +90,7 @@ export function DiscoveryBar({ filters, currency, onChange, onMore }: DiscoveryB
       />
       <BarSelect
         name="budget"
-        label={t(kind === "rent" ? "discover.rentBudget" : "discover.budget", { currency })}
+        label={t(kind === "rent" ? "discover.rentBudget" : "discover.budget", { currency: currencyLabel(currency, locale) })}
         value={budget}
         onChange={(v) => v !== "custom" && onChange(withBudget(filters, v as Exclude<BudgetChoice, "custom">, currency))}
       >
@@ -128,6 +136,33 @@ export function DiscoveryBar({ filters, currency, onChange, onMore }: DiscoveryB
       </Button>
     </div>
   );
+}
+
+/**
+ * Which ends of a horizontally scrolling row hide more of it (the phone's discovery bar, UX review 2026-12): its far
+ * edge fades out until the row is scrolled to the end. Works in both directions (`scrollLeft` is negative in RTL).
+ */
+function useScrollCue() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState<"start" | "end" | "both" | null>(null);
+  const onScroll = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    const pos = Math.abs(el.scrollLeft);
+    const start = pos > 2;
+    const end = max - pos > 2;
+    setMore(start && end ? "both" : start ? "start" : end ? "end" : null);
+  }, []);
+  useEffect(() => {
+    const el = ref.current;
+    onScroll();
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(onScroll);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [onScroll]);
+  return { ref, more, onScroll };
 }
 
 /** The narrowing filters as removable chips, with "Reset all" (hidden when nothing narrows the results). */

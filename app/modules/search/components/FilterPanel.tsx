@@ -189,7 +189,7 @@ export function FilterPanel({ filters, areas, selectedPath, onChange, onArea, la
   );
   const price = (
     <>
-      <Group label={t("filters.price")}>
+      <Group label={t(filters.type === "rent" ? "filters.rentPerMonth" : "filters.price")}>
         <NumberBox name="minPrice" label={t("filters.minPrice")} value={filters.minPrice} onCommit={(minPrice) => set({ minPrice })} />
         <span className="text-muted">–</span>
         <NumberBox name="maxPrice" label={t("filters.maxPrice")} value={filters.maxPrice} onCommit={(maxPrice) => set({ maxPrice })} />

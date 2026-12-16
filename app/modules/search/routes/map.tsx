@@ -3,7 +3,7 @@ import { data, useLoaderData, useLocation, useNavigate } from "react-router";
 import { Button, IconButton, useAuth, useRootData } from "~/kernel";
 import { ListingCard } from "~/modules/listings";
 import { BuildingPreview } from "~/modules/search/components/Building";
-import { X } from "lucide-react";
+import { LoaderCircle, X } from "lucide-react";
 import { ActiveFilters, DiscoveryBar, MoreFiltersDialog } from "~/modules/search/components/DiscoveryBar";
 import { DiscoveryHero } from "~/modules/search/components/DiscoveryHero";
 import { fetchCountryAt } from "~/modules/search/components/api";
@@ -23,7 +23,7 @@ import { useMediaQuery } from "~/kernel";
 import { useTheme } from "~/kernel";
 import { getT } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
-import { circleRing, type BBox } from "~/kernel/shared";
+import { bboxAround, circleRing, type BBox } from "~/kernel/shared";
 import { dirFor } from "~/kernel/shared";
 import type { LngLatPair } from "~/kernel/shared";
 import {
@@ -31,14 +31,17 @@ import {
   DEFAULT_SORT,
   narrowingFilters,
   paramsForCountrySwitch,
+  parseMapSearch,
   type LngLat,
   type NarrowingFilter,
   type RadiusKm,
   type SearchFilters,
   type Sort,
 } from "~/modules/search/schemas/mapSearch";
-import { mapParamsSchema } from "~/kernel/shared";
+import { mapParamsSchema, rememberCountry, type CountrySlug, type CountrySwitchHandle } from "~/kernel/shared";
 import { viewInArea, viewLeftArea } from "~/modules/search/areaJump";
+import { nearMeTarget } from "~/modules/search/countrySwitch";
+import { listPlace } from "~/modules/search/listPlace";
 import { useMapUi } from "~/modules/search/mapUiStore";
 import { loadMapPage } from "~/modules/search/mapSearch.server";
 import { skipSearchOnlyRevalidation } from "~/kernel";
@@ -55,6 +58,15 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
 
 export const shouldRevalidate = skipSearchOnlyRevalidation;
 
+/**
+ * The header's country selector (SPEC §5.2): the other country's map at its default view (no position, area, drawn
+ * area or "near me"), keeping only the filters that do not depend on the country (budget and price per m² go:
+ * another currency).
+ */
+export const handle: CountrySwitchHandle = {
+  countrySwitchSearch: (search) => paramsForCountrySwitch({ ...parseMapSearch(search).state, near: undefined }),
+};
+
 export function meta({ params }: Route.MetaArgs) {
   const parsed = mapParamsSchema.safeParse(params);
   if (!parsed.success) return [];
@@ -66,6 +78,8 @@ export function meta({ params }: Route.MetaArgs) {
 }
 
 const noSubscribe = () => () => {};
+/** The map size the server assumes before the browser reports its own (as in `mapSearch.server.ts`). */
+const SSR_VIEW = { width: 860, height: 760 };
 
 /** Bounds of all top-level areas (the country), for the first breadcrumb. */
 function unionBBox(boxes: BBox[]): BBox | null {
@@ -73,7 +87,17 @@ function unionBBox(boxes: BBox[]): BBox | null {
   return boxes.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
 }
 
-export default function MapPage() {
+/**
+ * One page per country: switching country (the header's selector, "near me" in another active country) mounts a new
+ * page, so the map opens at the new country's view from its settings, and the list, count, pins, outlines, area levels
+ * and the search's caches all start over for that country (SPEC §5.2).
+ */
+export default function MapRoute() {
+  const { country } = useLoaderData<typeof loader>();
+  return <MapPage key={country} />;
+}
+
+function MapPage() {
   const data = useLoaderData<typeof loader>();
   const t = useT();
   const locale = useLocale();
@@ -109,20 +133,34 @@ export default function MapPage() {
   const filtersOpen = useMapUi((s) => s.filtersOpen);
   const { setHovered, select, setHoveredGroup, selectGroup, setDrawing, setFiltersOpen, fitTo, setNotice } = useMapUi.getState();
   const navigate = useNavigate();
+  // A fit asked for on the previous country's page must not move this country's new map (see MapRoute).
+  const [staleFitKey] = useState(() => useMapUi.getState().fit?.key);
+  // The previous country's selection, preview and drawing end with its page.
+  useEffect(() => {
+    const ui = useMapUi.getState();
+    ui.select(null);
+    ui.selectGroup(null);
+    ui.setExpandedGroup(null);
+    ui.setHovered(null);
+    ui.setHoveredGroup(null);
+    ui.setDrawing(false);
+  }, []);
 
   // "Near me" outside every active country (SPEC §5.6): a message with the countries where AQAR is available.
   // null: as the server found it (a shared link); true/false once the user acts.
   const [nearMessage, setNearUnavailable] = useState<boolean | null>(null);
   const nearUnavailable = nearMessage ?? data.nearUnavailable;
   /** "Near me" found the user in another active country: search there (same language, country-neutral filters). */
-  const switchCountry = (slug: string, near: LngLat) => {
+  const switchCountry = (slug: CountrySlug, near: LngLat) => {
     const params = paramsForCountrySwitch({ ...state, near }).toString();
+    rememberCountry(slug);
     setNearUnavailable(null);
     setDropNear(false);
     void navigate(`/${locale}/${slug}/map${params ? `?${params}` : ""}`);
   };
   const onNearOutside = (country: string | null) => {
-    if (country && country !== data.country && state.near) return switchCountry(country, state.near);
+    const target = nearMeTarget(country, data.country);
+    if (target.kind === "switch" && state.near) return switchCountry(target.country, state.near);
     setNearUnavailable(true);
     update({ near: undefined, page: 1 });
   };
@@ -256,9 +294,9 @@ export default function MapPage() {
     setDrawing(false);
     if (!near) return update({ near: undefined, page: 1 }, { push: true });
     // Near me follows the user's real location across the active countries (SPEC §5.6).
-    const at = await fetchCountryAt(near);
-    if (at === null) return setNearUnavailable(true);
-    if (at !== data.country) return switchCountry(at, near);
+    const target = nearMeTarget(await fetchCountryAt(near), data.country);
+    if (target.kind === "unavailable") return setNearUnavailable(true);
+    if (target.kind === "switch") return switchCountry(target.country, near);
     setNearUnavailable(false);
     setDropNear(false);
     // Exclusive with a drawn area and with the area filter.
@@ -347,8 +385,9 @@ export default function MapPage() {
   }, [selectedId, search.listings.items, search.points.features, t]);
 
   const countryName = t(`countries.${data.country}`);
-  const deepest = search.path.at(-1);
-  const place = deepest ? (locale === "ar" ? deepest.nameAr : deepest.nameEn) : countryName;
+  // The list is named after the deepest area holding the whole view; at a wide zoom, after the country (SPEC §5.2).
+  const placeArea = listPlace(search.path, search.view?.bbox ?? bboxAround(data.view.lng, data.view.lat, data.view.z, SSR_VIEW.width, SSR_VIEW.height));
+  const place = placeArea ? (locale === "ar" ? placeArea.nameAr : placeArea.nameEn) : countryName;
   const list = (
     <ResultsList
       place={place}
@@ -388,7 +427,9 @@ export default function MapPage() {
   const areaChip = selectedArea.area && <AreaChip area={selectedArea.area} onRemove={clearArea} jump={Boolean(state.jump)} />;
   const saveSearch = isReady("saveSearch", flags) && <SaveSearchButton signedIn={signedIn} loginHref={loginHref} ready={flags} />;
   const tilesFailed = useCallback(() => setNotice("tiles_failed"), [setNotice]);
-  const mapHeight = expanded ? "md:h-[38.75rem]" : "md:h-[31rem]";
+  // From md the map and the list share one height: their design height, less on short screens so both end on the
+  // first screen (the hero above them is compact there, DiscoveryHero), never below 22 rem.
+  const mapHeight = expanded ? "md:h-[clamp(22rem,calc(100dvh-22rem),38.75rem)]" : "md:h-[clamp(22rem,calc(100dvh-22rem),31rem)]";
 
   return (
     <div className="mx-auto flex w-full max-w-[100rem] flex-col gap-4 px-4 pt-4 pb-10 md:gap-5 md:px-6 md:pt-6">
@@ -422,8 +463,10 @@ export default function MapPage() {
             data-map-truncated={search.truncated || undefined}
             data-map-expanded={expanded || undefined}
           >
+            {/* First load (SPEC §5.2): a skeleton over the map until the first pins and clusters are drawn. */}
+            {mounted && !search.pointsReady && <MapLoading label={t("map.loadingProperties")} overlay />}
             {mounted ? (
-              <Suspense fallback={<MapLoading label={t("map.loadingMap")} />}>
+              <Suspense fallback={search.pointsReady ? <MapLoading label={t("map.loadingMap")} /> : null}>
                 <MapView
                   locale={locale}
                   dir={dir}
@@ -440,7 +483,7 @@ export default function MapPage() {
                   seenIds={seenIds}
                   activeGroupId={hoveredGroupId ?? selectedGroupId}
                   drawing={drawing}
-                  fit={fit}
+                  fit={fit && fit.key !== staleFitKey ? fit : undefined}
                   controlLabels={controlLabels}
                   onViewChange={onViewChange}
                   onPinClick={select}
@@ -556,7 +599,7 @@ export default function MapPage() {
             )}
           </div>
 
-          <aside aria-label={t("map.listHeading")} className={`flex flex-col overflow-hidden rounded-aq-lg border border-border bg-card ${expanded ? "md:max-h-[38.75rem]" : "md:h-[31rem]"}`}>
+          <aside aria-label={t("map.listHeading")} className={`flex flex-col overflow-hidden rounded-aq-lg border border-border bg-card ${expanded ? "md:max-h-[38.75rem]" : "md:h-[clamp(22rem,calc(100dvh-22rem),31rem)]"}`}>
             {list}
           </aside>
         </div>
@@ -575,10 +618,19 @@ export default function MapPage() {
   );
 }
 
-function MapLoading({ label }: { label: string }) {
+/** The map's loading state: a soft pulsing skeleton with a spinner and a label (over the map once it is drawn). */
+function MapLoading({ label, overlay = false }: { label: string; overlay?: boolean }) {
   return (
-    <div className="absolute inset-0 flex items-center justify-center text-sm text-muted" aria-busy="true">
-      {label}
+    <div
+      role="status"
+      aria-busy="true"
+      data-map-loading
+      className={`pointer-events-none absolute inset-0 flex items-center justify-center ${overlay ? "z-20 bg-map-land/40" : "animate-pulse bg-map-land"}`}
+    >
+      <span className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm text-muted shadow-lg">
+        <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+        {label}
+      </span>
     </div>
   );
 }

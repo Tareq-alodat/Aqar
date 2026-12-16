@@ -10,6 +10,8 @@
 
 /* `dark:` variant follows the theme class on <html> (set server-side from a cookie). */
 @custom-variant dark (&:where(.dark, .dark *));
+/* Short screens (a 1024×768 laptop, 1440×900): the map page's hero shrinks so the map and the list fill the first screen. */
+@custom-variant short (@media (max-height: 60rem));
 
 /*
  * Theme tokens (SPEC §14): the warm Aqarest direction approved 2026-12-15
@@ -238,6 +240,24 @@
 }
 [dir="rtl"] .aq-hero-scrim {
   background: linear-gradient(to left, rgb(16 37 46 / 0.82), rgb(16 37 46 / 0.55) 42%, rgb(16 37 46 / 0.06) 83%);
+}
+
+/* A horizontally scrolling row with more to see: its far edge fades out (the scroll cue of the discovery bar on phones).
+   `data-more` says which ends have more: "end", "start" or "both". Logical: the end is on the left in Arabic. */
+.aq-scroll-cue[data-more="end"] {
+  mask-image: linear-gradient(to right, black calc(100% - 3rem), transparent);
+}
+.aq-scroll-cue[data-more="start"] {
+  mask-image: linear-gradient(to left, black calc(100% - 3rem), transparent);
+}
+.aq-scroll-cue[data-more="both"] {
+  mask-image: linear-gradient(to right, transparent, black 3rem, black calc(100% - 3rem), transparent);
+}
+[dir="rtl"] .aq-scroll-cue[data-more="end"] {
+  mask-image: linear-gradient(to left, black calc(100% - 3rem), transparent);
+}
+[dir="rtl"] .aq-scroll-cue[data-more="start"] {
+  mask-image: linear-gradient(to right, black calc(100% - 3rem), transparent);
 }
 
 .aqar-skeleton {

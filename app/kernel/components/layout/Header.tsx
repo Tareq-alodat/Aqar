@@ -1,5 +1,5 @@
 import { Globe, LayoutDashboard, MapPin, Plus } from "lucide-react";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useMatches, useNavigate, useParams } from "react-router";
 import { buttonClasses, iconButtonClasses } from "~/kernel/components/ui/classes";
 import { ThemeToggle } from "~/kernel/components/ui/ThemeToggle";
 import { useActiveCountries } from "~/kernel/hooks/useActiveCountries";
@@ -7,7 +7,8 @@ import { useAuth } from "~/kernel/hooks/useAuth";
 import { useOnMap } from "~/kernel/hooks/useOnMap";
 import { useLocale, useT } from "~/kernel/i18n/useT";
 import { isStaffRole, LISTER_ROLES } from "~/kernel/shared/constants";
-import { DEFAULT_COUNTRY } from "~/kernel/shared/countries";
+import { DEFAULT_COUNTRY, type CountrySlug } from "~/kernel/shared/countries";
+import { isCountrySwitchHandle, rememberCountry } from "~/kernel/shared/countryChoice";
 import { canonicalSearch, switchLocalePath } from "~/kernel/shared/locales";
 import { countrySlugSchema } from "~/kernel/shared/schemas/routeParams";
 import { HeaderLockup } from "./Brand";
@@ -103,8 +104,10 @@ export function LanguageSwitch() {
 }
 
 /**
- * The selected country (SPEC §2.1): a switch between the live markets on the pages that load them (the map), else the
- * current country as a label. Switching opens that country's map.
+ * The selected country (SPEC §2.1): a switch between the live markets (`countries.is_active` only) on the pages that
+ * load them (the map), else the current country as a label. Switching opens that country's map at its default view;
+ * a page whose route `handle` says how (the map) keeps the filters that do not depend on the country. The choice is
+ * remembered in the functional `country` cookie for the entry points (SPEC §2.1 "Default country").
  */
 function CountryControl() {
   const t = useT();
@@ -112,6 +115,8 @@ function CountryControl() {
   const params = useParams();
   const navigate = useNavigate();
   const countries = useActiveCountries();
+  const matches = useMatches();
+  const location = useLocation();
   const country = countrySlugSchema.safeParse(params.country);
   if (!country.success) return null;
   const name = (c: { nameAr: string; nameEn: string }) => (locale === "ar" ? c.nameAr : c.nameEn);
@@ -132,7 +137,13 @@ function CountryControl() {
       <select
         name="country"
         value={country.data}
-        onChange={(e) => void navigate(`/${locale}/${e.target.value}/map`)}
+        onChange={(e) => {
+          const next = e.target.value as CountrySlug;
+          rememberCountry(next);
+          const handle = matches.map((m) => m.handle).findLast(isCountrySwitchHandle);
+          const search = handle ? handle.countrySwitchSearch(new URLSearchParams(location.search)).toString() : "";
+          void navigate(`/${locale}/${next}/map${search ? `?${search}` : ""}`);
+        }}
         className="min-w-0 max-w-32 cursor-pointer truncate bg-transparent font-medium text-foreground outline-none"
       >
         {countries.map((c) => (

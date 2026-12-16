@@ -6,12 +6,17 @@ import { BED_OPTIONS, BEDS_OR_MORE, type SearchFilters } from "~/modules/search/
  * cannot show (set in "More filters" or by a link) reads as "custom".
  */
 
-/** Two steps per currency: under the first, between them, over the second. Sale prices and rents (any period). */
+/**
+ * Two steps per currency: under the first, between them, over the second. Sale prices, and rents per month (the rent
+ * budget compares every rent's monthly equivalent, SPEC §5.3). A named constant until the country settings carry them.
+ */
 const BUDGET_STEPS: Record<string, { sale: [number, number]; rent: [number, number] }> = {
   JOD: { sale: [100_000, 200_000], rent: [500, 1_000] },
   KWD: { sale: [100_000, 250_000], rent: [300, 600] },
   SAR: { sale: [500_000, 1_000_000], rent: [2_000, 5_000] },
   AED: { sale: [1_000_000, 2_000_000], rent: [5_000, 10_000] },
+  EGP: { sale: [2_000_000, 5_000_000], rent: [10_000, 25_000] },
+  EUR: { sale: [250_000, 500_000], rent: [800, 1_500] },
 };
 const FALLBACK_STEPS = BUDGET_STEPS.JOD!;
 

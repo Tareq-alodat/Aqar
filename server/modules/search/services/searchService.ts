@@ -1,5 +1,5 @@
 import type { Knex } from "knex";
-import type { ListingType, RentPeriod } from "../../../../app/kernel/shared";
+import { RENT_MONTHLY_FACTOR, RENT_PERIODS, type ListingType, type RentPeriod } from "../../../../app/kernel/shared";
 import type { PropertyType } from "../../../../app/modules/listings/shared";
 import type { BBox } from "../../../../app/kernel/shared";
 import type { Locale } from "../../../../app/kernel/shared";
@@ -125,6 +125,9 @@ export class InvalidPolygonError extends Error {
   }
 }
 
+/** A rent's monthly equivalent in SQL, from the one factor table (the factors are code constants, not input). */
+const MONTHLY_RENT_SQL = `(p.price * CASE p.rent_period ${RENT_PERIODS.map((r) => `WHEN '${r}' THEN ${RENT_MONTHLY_FACTOR[r]}`).join(" ")} ELSE 1 END)`;
+
 const polygonJson = (ring: LngLatPair[]) => JSON.stringify({ type: "Polygon", coordinates: [ring] });
 
 /** Self-intersecting or degenerate polygons are refused (400) rather than guessed at. */
@@ -214,8 +217,10 @@ function applySearch(q: Knex.QueryBuilder, countryCode: string, area: SearchArea
   if (f.type) q.where("p.listing_type", f.type);
   const types = searchTypes(f);
   if (types) q.whereIn("p.property_type", types);
-  if (f.minPrice !== undefined) q.where("p.price", ">=", f.minPrice);
-  if (f.maxPrice !== undefined) q.where("p.price", "<=", f.maxPrice);
+  // Rents are compared per month (SPEC §5.3: the rent budget is "per month"); other prices as they are.
+  const priceExpr = f.type === "rent" ? MONTHLY_RENT_SQL : "p.price";
+  if (f.minPrice !== undefined) q.whereRaw(`${priceExpr} >= ?`, [f.minPrice]);
+  if (f.maxPrice !== undefined) q.whereRaw(`${priceExpr} <= ?`, [f.maxPrice]);
   if (f.minArea !== undefined) q.where("p.area_sqm", ">=", f.minArea);
   if (f.maxArea !== undefined) q.where("p.area_sqm", "<=", f.maxArea);
   if (f.beds?.length) {

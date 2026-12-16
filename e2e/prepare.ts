@@ -1,6 +1,6 @@
 /**
  * Before the journeys' server starts: recreate aqar_e2e_test, migrate it and seed it with the test seed
- * (scenario listings, placeholder photos, no network). Run by playwright.config.ts's webServer command.
+ * (scenario listings, placeholder photos, no network) plus the synthetic test markets. Run by playwright.config.ts's webServer command.
  */
 import knexFactory from "knex";
 import config from "../knexfile";
@@ -22,8 +22,9 @@ try {
 const db = knexFactory({ ...config, connection: url.toString(), pool: { min: 0, max: 4 } });
 try {
   await db.migrate.latest();
-  // The journeys also see the demo buildings (one building pin for several units, SPEC §4.3).
-  await seed(db, { ...TEST_SEED, buildings: true });
+  // The journeys also see the demo buildings (one building pin for several units, SPEC §4.3), and the test markets
+  // Kuwait, Egypt and Germany (switched on in this database only) for the country switch (SPEC §2.1, §5.2).
+  await seed(db, { ...TEST_SEED, buildings: true, markets: ["KW", "EG", "DE"] });
 } finally {
   await db.destroy();
 }
