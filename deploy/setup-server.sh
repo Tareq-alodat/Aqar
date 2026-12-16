@@ -183,6 +183,7 @@ set_env CF_ACCESS_AUD "${CF_ACCESS_AUD:-}"
 set_env DEV_QUICK_LOGIN "$DEV_QUICK_LOGIN"
 set_env UPLOAD_QUOTA_MB "$UPLOAD_QUOTA_MB"
 set_env SEED_PHOTOS "$SEED_PHOTOS"
+set_env SEED_MARKETS "${SEED_MARKETS:-}"
 set_env npm_config_cache "${DATA_DIR}/npm-cache"
 # Root only: systemd reads it for the service (EnvironmentFile), and the deploy scripts pass it down.
 chown root:root "$ENV_FILE"
