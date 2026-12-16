@@ -223,7 +223,7 @@ for unit in "$HERE"/systemd/*; do
 done
 systemctl daemon-reload
 systemctl enable aqar.service >/dev/null
-systemctl enable --now aqar-deploy.timer aqar-backup.timer >/dev/null
+systemctl enable --now aqar-deploy.timer aqar-backup.timer aqar-parity.timer >/dev/null
 if [[ "$NIGHTLY_RESEED" == "true" ]]; then systemctl enable --now aqar-reseed.timer >/dev/null; else systemctl disable --now aqar-reseed.timer >/dev/null 2>&1 || true; fi
 
 # ── 8. cloudflared: installed separately; only checked ──────────────────────────
