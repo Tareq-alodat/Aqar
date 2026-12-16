@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { syncListings } from "../../db/test/listingCopy";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import express from "express";
@@ -365,6 +366,7 @@ describe("office licence: grace period, block, renewal, reminders (SPEC §3, §2
     // One of agent1's published listings back in review (as after a price edit).
     const pending = await db("properties").where({ owner_id: ids.agent1, status: "published" }).orderBy("id").first("id", "assigned_supervisor_id");
     await db("properties").where({ id: pending.id }).update({ status: "pending", review_started_at: db.fn.now() });
+    await syncListings(db); // OR-0b: the services read the listing
     // A submit re-checks the risk flags (SPEC §31); here the status was set directly, so re-check it the same way.
     await db.transaction((trx) => refreshListingRisk(trx, pending.id));
     const reviewer = pending.assigned_supervisor_id === ids.amman ? await login("sup.amman@aqar.test") : admin;

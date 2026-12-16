@@ -1,7 +1,7 @@
 import type { Knex } from "knex";
 import { OPEN_LISTING_STATUSES, type ListingStatus } from "../../../../app/kernel/shared";
 import { DomainEventRejected, recordAudit, type DomainEvents } from "../../../kernel";
-import { setListingAssignee } from "../../listings";
+import { listingsWithProperty, setListingAssignee } from "../../listings";
 import { canBeAssigned, findAssignee, isAreaInScope, type Actor } from "../../../kernel";
 
 /**
@@ -69,7 +69,8 @@ export async function setAssignee(
   return true;
 }
 
-export const LISTING_COLUMNS = ["id", "owner_id", "admin_area_id", "status", "assigned_supervisor_id"];
+/** A listing's assignment facts, on `listingsWithProperty` (the area from the property, the rest from the listing, SPEC §40.1a). */
+export const LISTING_COLUMNS = ["l.id", "l.owner_id", "p.admin_area_id", "l.status", "l.assigned_supervisor_id"];
 
 /**
  * Called by `submitDraft` inside its transaction, after the listing became `pending` (SPEC §4.2).
@@ -84,7 +85,7 @@ export async function assignOnSubmit(
   listingId: number,
   opts: { listerId?: number; chosen?: number | null; resubmit?: boolean } = {},
 ): Promise<number | null> {
-  const row = (await trx("properties").where({ id: listingId }).forUpdate().first(...LISTING_COLUMNS, "supervisor_changed_by_lister")) as ListingRow & {
+  const row = (await listingsWithProperty(trx).where("l.id", listingId).forUpdate().first(...LISTING_COLUMNS, "l.supervisor_changed_by_lister")) as ListingRow & {
     supervisor_changed_by_lister: boolean;
   };
   const listing = { adminAreaId: row.admin_area_id, ownerId: row.owner_id, id: row.id };
@@ -144,7 +145,7 @@ export async function reassignListing(
   const reason = input.reason.trim();
   if (!reason) throw new AssignmentError("reason_required");
   return db.transaction(async (trx) => {
-    const row = (await trx("properties").where({ id: listingId }).forUpdate().first(...LISTING_COLUMNS)) as ListingRow | undefined;
+    const row = (await listingsWithProperty(trx).where("l.id", listingId).forUpdate().first(...LISTING_COLUMNS)) as ListingRow | undefined;
     if (!row) throw new AssignmentError("not_found");
     // Assigning is not reviewing: the super_admin may route their own listing to a supervisor
     // (nobody else could), while `canBeAssigned` never lets the owner review it.
@@ -171,10 +172,10 @@ export async function reassignOpenListingsOf(
   supervisorId: number,
   audit: { actorUserId: number; reason: string; ipHash?: string | null; onlyOutOfScope?: boolean },
 ): Promise<number> {
-  const rows = (await trx("properties")
-    .where({ assigned_supervisor_id: supervisorId })
-    .whereIn("status", [...OPEN_LISTING_STATUSES])
-    .orderBy("id")
+  const rows = (await listingsWithProperty(trx)
+    .where("l.assigned_supervisor_id", supervisorId)
+    .whereIn("l.status", [...OPEN_LISTING_STATUSES])
+    .orderBy("l.id")
     .forUpdate()
     .select(...LISTING_COLUMNS)) as ListingRow[];
   let moved = 0;
@@ -192,11 +193,11 @@ export async function assignQueuedInScopeOf(
   supervisorId: number,
   audit: { actorUserId: number; reason: string; ipHash?: string | null },
 ): Promise<number> {
-  const rows = (await trx("properties")
-    .whereNull("assigned_supervisor_id")
-    .whereNotNull("admin_area_id")
-    .whereIn("status", [...OPEN_LISTING_STATUSES])
-    .orderBy("id")
+  const rows = (await listingsWithProperty(trx)
+    .whereNull("l.assigned_supervisor_id")
+    .whereNotNull("p.admin_area_id")
+    .whereIn("l.status", [...OPEN_LISTING_STATUSES])
+    .orderBy("l.id")
     .forUpdate()
     .select(...LISTING_COLUMNS)) as ListingRow[];
   let moved = 0;
@@ -210,6 +211,6 @@ export async function assignQueuedInScopeOf(
 
 /** Open listings assigned to a supervisor (workload; shown before deactivating). */
 export async function openListingCount(db: Db, supervisorId: number): Promise<number> {
-  const r = await db("properties").where({ assigned_supervisor_id: supervisorId }).whereIn("status", [...OPEN_LISTING_STATUSES]).count({ n: "*" }).first();
+  const r = await listingsWithProperty(db).where("l.assigned_supervisor_id", supervisorId).whereIn("l.status", [...OPEN_LISTING_STATUSES]).count({ n: "*" }).first();
   return Number(r?.n ?? 0);
 }

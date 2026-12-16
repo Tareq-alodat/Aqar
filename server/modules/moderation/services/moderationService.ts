@@ -12,7 +12,7 @@ import { decrypt } from "../../../kernel";
 import { organizationCards, organizationLicense, type OrganizationLicense } from "../../organizations";
 import { notify } from "../../../kernel";
 import { listAssignable, type Actor, type AssignableSupervisor } from "../../../kernel";
-import { isOwnListing, whereListingInScope } from "../../listings";
+import { isOwnListing, listingsWithProperty, whereListingInScope } from "../../listings";
 import { applyReviewDecision, CONTACT_TEXT_FIELDS, fieldFingerprints, listingViewById, setListingType, type ContactTextField } from "../../listings";
 import { allowedRentPeriods, typeConfig, type LandZoning } from "../../../../app/modules/listings/shared";
 import { STAFF_EDIT_STATUSES, staffBlock } from "./staffAccess";
@@ -123,8 +123,8 @@ export interface QueueResult {
 const PAGE_SIZE = 20;
 
 /** Submitted = when the review clock started (submission or resubmission, SPEC §4.2 B3). */
-const SUBMITTED_AT = `COALESCE(p.review_started_at, (SELECT max(h.created_at) FROM status_history h
-  WHERE h.entity_type = 'listing' AND h.entity_id = p.id AND h.to_status = 'pending'), p.updated_at) AS submitted_at`;
+const SUBMITTED_AT = `COALESCE(l.review_started_at, (SELECT max(h.created_at) FROM status_history h
+  WHERE h.entity_type = 'listing' AND h.entity_id = l.id AND h.to_status = 'pending'), l.updated_at) AS submitted_at`;
 
 /**
  * Pending listings for review, oldest first (SPEC §9):
@@ -150,34 +150,34 @@ export async function listQueue(
   const now = opts.now ?? new Date();
 
   const base = () => {
-    const q = whereListingInScope(db("properties as p"), actor);
-    if (status === "open") q.whereIn("p.status", [...OPEN_LISTING_STATUSES]);
-    else q.where("p.status", "pending");
-    if (queue === "mine") q.where("p.assigned_supervisor_id", actor.id);
-    if (queue === "unassigned") q.whereNull("p.assigned_supervisor_id");
-    if (opts.supervisorId) q.where("p.assigned_supervisor_id", opts.supervisorId);
+    const q = whereListingInScope(listingsWithProperty(db), actor);
+    if (status === "open") q.whereIn("l.status", [...OPEN_LISTING_STATUSES]);
+    else q.where("l.status", "pending");
+    if (queue === "mine") q.where("l.assigned_supervisor_id", actor.id);
+    if (queue === "unassigned") q.whereNull("l.assigned_supervisor_id");
+    if (opts.supervisorId) q.where("l.assigned_supervisor_id", opts.supervisorId);
     return q;
   };
   const [rows, total] = await Promise.all([
     base()
-      .join("users as o", "o.id", "p.owner_id")
+      .join("users as o", "o.id", "l.owner_id")
       .join("countries as c", "c.code", "p.country_code")
       .leftJoin("admin_areas as a", "a.id", "p.admin_area_id")
-      .leftJoin("users as s", "s.id", "p.assigned_supervisor_id")
+      .leftJoin("users as s", "s.id", "l.assigned_supervisor_id")
       .select(
-        "p.id",
-        "p.title_ar",
-        "p.title_en",
-        "p.description_ar",
-        "p.description_en",
+        "l.id",
+        "l.title_ar",
+        "l.title_en",
+        "l.description_ar",
+        "l.description_en",
         "p.property_type",
-        "p.status",
-        "p.updated_at",
+        "l.status",
+        "l.updated_at",
         db.raw(`${NEEDS_DLS_NUMBERS_SQL} AS needs_dls_numbers`),
-        "p.listing_type",
-        "p.rent_period",
-        "p.price",
-        "p.currency",
+        "l.listing_type",
+        "l.rent_period",
+        "l.price",
+        "l.currency",
         "c.currency_decimals",
         "c.review_deadline_hours",
         "o.name as owner_name",
@@ -188,12 +188,12 @@ export async function listQueue(
         "s.name as assignee_name",
         // Submitted = the latest move to `pending` (submission or resubmission).
         db.raw(SUBMITTED_AT),
-        db.raw(`EXISTS (SELECT 1 FROM status_history h WHERE h.entity_type = 'listing' AND h.entity_id = p.id AND h.from_status = 'returned') AS resubmitted`),
-        db.raw("(SELECT i.thumbnail_url FROM property_images i WHERE i.property_id = p.id AND i.kind = 'photo' ORDER BY i.order_index LIMIT 1) AS thumbnail_url"),
+        db.raw(`EXISTS (SELECT 1 FROM status_history h WHERE h.entity_type = 'listing' AND h.entity_id = l.id AND h.from_status = 'returned') AS resubmitted`),
+        db.raw("(SELECT i.thumbnail_url FROM property_images i WHERE i.listing_id = l.id AND i.kind = 'photo' ORDER BY i.order_index LIMIT 1) AS thumbnail_url"),
       )
       .modify((q) => {
-        if (status === "open") q.orderBy("p.updated_at", "desc").orderBy("p.id", "desc");
-        else q.orderBy("submitted_at", "asc").orderBy("p.id", "asc");
+        if (status === "open") q.orderBy("l.updated_at", "desc").orderBy("l.id", "desc");
+        else q.orderBy("submitted_at", "asc").orderBy("l.id", "asc");
       })
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE),
@@ -246,11 +246,11 @@ export async function listQueue(
 /** Pending counts for the back-office navigation and home. */
 export async function queueCounts(db: Db, actor: Actor): Promise<{ mine: number; all: number; unassigned: number | null }> {
   const count = async (q: Knex.QueryBuilder) => Number((await q.count({ n: "*" }).first())?.n ?? 0);
-  const pending = () => whereListingInScope(db("properties as p").where("p.status", "pending"), actor);
+  const pending = () => whereListingInScope(listingsWithProperty(db).where("l.status", "pending"), actor);
   return {
-    mine: await count(pending().where("p.assigned_supervisor_id", actor.id)),
+    mine: await count(pending().where("l.assigned_supervisor_id", actor.id)),
     all: await count(pending()),
-    unassigned: actor.role === "super_admin" ? await count(pending().whereNull("p.assigned_supervisor_id")) : null,
+    unassigned: actor.role === "super_admin" ? await count(pending().whereNull("l.assigned_supervisor_id")) : null,
   };
 }
 
@@ -324,26 +324,26 @@ interface ListingRow {
 }
 
 const ROW_COLUMNS = [
-  "p.id",
-  "p.owner_id",
-  "p.organization_id",
-  "p.status",
-  "p.status_reason",
-  "p.returned_fields",
-  "p.assigned_supervisor_id",
+  "l.id",
+  "l.owner_id",
+  "l.organization_id",
+  "l.status",
+  "l.status_reason",
+  "l.returned_fields",
+  "l.assigned_supervisor_id",
   "p.admin_area_id",
-  "p.owner_phone_hash",
-  "p.title_ar",
-  "p.title_en",
-  "p.description_ar",
-  "p.description_en",
+  "l.owner_phone_hash",
+  "l.title_ar",
+  "l.title_en",
+  "l.description_ar",
+  "l.description_en",
   "p.country_code",
 ];
 
 /** The listing if the actor may see it in the back office; otherwise not found (scope, CLAUDE.md rule 10). */
 async function scopedRow(db: Db, actor: Actor, id: number, lock = false): Promise<ListingRow> {
   if (!isStaff(actor.role)) throw new ModerationError("not_found");
-  const q = whereListingInScope(db("properties as p").where("p.id", id), actor).first(...ROW_COLUMNS);
+  const q = whereListingInScope(listingsWithProperty(db).where("l.id", id), actor).first(...ROW_COLUMNS);
   if (lock) q.forUpdate();
   const row = (await q) as ListingRow | undefined;
   if (!row) throw new ModerationError("not_found");
@@ -613,7 +613,7 @@ export async function correctListingType(
     const row = await scopedRow(trx, actor, id, true);
     if (isOwnListing(actor, { ownerId: row.owner_id })) throw new ModerationError("own_listing");
     if (!typeCorrectable(actor, row)) throw new ModerationError("not_assignee");
-    const current = (await trx("properties").where({ id }).first("property_type", "land_zoning", "listing_type", "rent_period", "furnished")) as {
+    const current = (await listingsWithProperty(trx).where("l.id", id).first("p.property_type", "p.land_zoning", "l.listing_type", "l.rent_period", "p.furnished")) as {
       property_type: PropertyType;
       land_zoning: LandZoning | null;
       listing_type: ListingType;
@@ -705,7 +705,7 @@ export async function returnListing(
 export async function viewListerPhone(db: Knex, actor: Actor, id: number, secrets: () => Secrets, ctx: DecisionContext = {}): Promise<string | null> {
   return db.transaction(async (trx) => {
     await scopedRow(trx, actor, id);
-    const row = await trx("properties").where({ id }).first("owner_phone_encrypted");
+    const row = await listingsWithProperty(trx).where("l.id", id).first("l.owner_phone_encrypted");
     if (!row?.owner_phone_encrypted) return null;
     await recordAudit(trx, { actorUserId: actor.id, action: "listing_contact_viewed", entityType: "listing", entityId: id, ipHash: ctx.ipHash ?? null });
     return decrypt(row.owner_phone_encrypted, secrets().encryptionKey);
@@ -734,7 +734,7 @@ export async function bulkApprove(
   const approved: number[] = [];
   const skipped: Array<{ id: number; reason: BulkSkipReason }> = [];
   for (const id of [...new Set(ids)].slice(0, BULK_APPROVE_MAX)) {
-    const row = (await whereListingInScope(db("properties as p").where("p.id", id), actor).first(...ROW_COLUMNS, db.raw(`${NEEDS_DLS_NUMBERS_SQL} AS needs_dls_numbers`))) as
+    const row = (await whereListingInScope(listingsWithProperty(db).where("l.id", id), actor).first(...ROW_COLUMNS, db.raw(`${NEEDS_DLS_NUMBERS_SQL} AS needs_dls_numbers`))) as
       | (ListingRow & { needs_dls_numbers: boolean })
       | undefined;
     if (!row) {

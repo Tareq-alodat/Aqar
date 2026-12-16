@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { syncListings } from "../../db/test/listingCopy";
 import type { Knex } from "knex";
 import { RateLimiterMemory } from "rate-limiter-flexible";
 import request from "supertest";
@@ -150,6 +151,7 @@ describe("back-office pages", () => {
     await db("organizations").where({ id: agent.organization_id }).update({ license_expires_on: addDays(todayIn(), -2) });
     const listing = await db("properties").where({ owner_id: agent.id, status: "published" }).orderBy("id").first("id");
     await db("properties").where({ id: listing.id }).update({ status: "pending", review_started_at: db.fn.now() });
+    await syncListings(db); // OR-0b: the services read the listing
     await db.transaction((trx) => refreshListingRisk(trx, listing.id));
     const admin = await login("admin@aqar.test");
 
