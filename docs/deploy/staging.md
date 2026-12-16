@@ -99,7 +99,7 @@ sudo /opt/aqar/bin/deploy.sh          # first deploy: build, migrate, seed, star
 sudo /opt/aqar/bin/reseed.sh --yes
 ```
 
-It stops the app, drops and recreates the database (extensions, migrations), empties the two upload folders, runs the seed (photos from Openverse or placeholders; no Pixabay key on staging) and starts the app. It takes ~5–10 minutes, and testers' data is gone.
+It stops the app, drops and recreates the database (extensions, migrations), empties the two upload folders, runs the seed (with the test markets of `SEED_MARKETS` in `deploy/config/staging.env`: Kuwait, Egypt and Germany, 1,000 synthetic listings each, switched on in the staging database only) (photos from Openverse or placeholders; no Pixabay key on staging) and starts the app. It takes ~5–10 minutes, and testers' data is gone.
 
 **Nightly reseed:** set `NIGHTLY_RESEED=true` in `deploy/config/staging.env` (or `/opt/aqar/bin/config.env`) and run `setup-server.sh` again, which enables `aqar-reseed.timer` at 04:00 UTC. Set it to `false` to turn it off.
 
