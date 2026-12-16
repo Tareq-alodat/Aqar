@@ -207,11 +207,12 @@ export async function findIdentifierMatches(
 ): Promise<IdentifierMatches> {
   const base = () =>
     db("property_identifiers as i")
-      .join("properties as p", "p.id", "i.property_id")
-      .select("i.property_id", "i.value", "i.verified_at", "p.status")
+      // The property's listing (one per property until OR-0c): its status says whether it is on the market.
+      .join("listings as l", "l.property_id", "i.property_id")
+      .select("i.property_id", "i.value", "i.verified_at", "l.status")
       .where({ "i.country_code": args.countryCode, "i.scheme": args.scheme.key, "i.needs_dls_numbers": false })
       // Other listers' drafts are not listings yet.
-      .whereNot("p.status", "draft")
+      .whereNot("l.status", "draft")
       .modify((q) => {
         if (args.excludePropertyId !== undefined) q.whereNot("i.property_id", args.excludePropertyId);
       })
