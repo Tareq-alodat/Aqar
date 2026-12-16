@@ -1,4 +1,5 @@
 import type { Knex } from "knex";
+import { syncListings } from "../../db/test/listingCopy";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seed, TEST_SEED } from "../../db/seeds/01_dev_data";
 import { createTestDb } from "../../db/test/testDb";
@@ -45,6 +46,7 @@ describe("listing.submitted", () => {
   it("assigns the listing automatically and audits it, as assignOnSubmit does", async () => {
     const r = await inRollback(async (trx) => {
       await trx("properties").where({ id: pending.id }).update({ assigned_supervisor_id: null, assigned_at: null });
+      await syncListings(trx); // OR-0b: the services read the listing
       await emit(trx, "listing.submitted", { listingId: pending.id, listerId: pending.owner_id, resubmit: false, chosenSupervisorId: null });
       return {
         row: await trx("properties").where({ id: pending.id }).first("assigned_supervisor_id"),
@@ -58,6 +60,7 @@ describe("listing.submitted", () => {
   it("a chosen available supervisor is assigned and audited with the lister as actor", async () => {
     const r = await inRollback(async (trx) => {
       await trx("properties").where({ id: pending.id }).update({ assigned_supervisor_id: null, assigned_at: null });
+      await syncListings(trx); // OR-0b: the services read the listing
       await emit(trx, "listing.submitted", { listingId: pending.id, listerId: pending.owner_id, resubmit: false, chosenSupervisorId: sup });
       return {
         row: await trx("properties").where({ id: pending.id }).first("assigned_supervisor_id"),
@@ -75,6 +78,7 @@ describe("listing.submitted", () => {
       .transaction(async (trx) => {
         await trx("properties").where({ id: pending.id }).update({ status: "draft" }); // the publisher's own earlier write
         await emit(trx, "listing.submitted", { listingId: pending.id, listerId: pending.owner_id, resubmit: false, chosenSupervisorId: supOther });
+        await syncListings(trx); // OR-0b: the services read the listing
       })
       .catch((e) => e);
     expect(error).toBeInstanceOf(DomainEventRejected);

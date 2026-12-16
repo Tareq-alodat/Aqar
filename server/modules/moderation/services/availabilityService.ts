@@ -2,7 +2,7 @@ import type { Knex } from "knex";
 import { OPEN_LISTING_STATUSES } from "../../../../app/kernel/shared";
 import { AUTO_REASONS, LISTING_COLUMNS, setAssignee, type ListingRow } from "./assignmentService";
 import { recordAudit } from "../../../kernel";
-import { markOverdueReassigned, markReviewReminded, refreshPendingListingRisk } from "../../listings";
+import { listingsWithProperty, markOverdueReassigned, markReviewReminded, refreshPendingListingRisk } from "../../listings";
 import { runLicenseReminders } from "../../organizations";
 import { notify } from "../../../kernel";
 import { canBeAssigned, findAssignee, isAreaInScope, LEAVE_TIME_ZONE, supervisorAvailability, type Actor, type Availability } from "../../../kernel";
@@ -189,10 +189,10 @@ export async function cancelLeave(db: Knex, actor: Actor, leaveId: number, ctx: 
 async function startLeave(trx: Knex.Transaction, leaveId: number, actorUserId: number | null): Promise<number> {
   const leave = await trx("supervisor_leaves").where({ id: leaveId }).forUpdate().first("supervisor_id", "backup_supervisor_id", "listings_moved_at", "cancelled_at");
   if (!leave || leave.listings_moved_at || leave.cancelled_at) return 0;
-  const rows = (await trx("properties")
-    .where({ assigned_supervisor_id: leave.supervisor_id })
-    .whereIn("status", [...OPEN_LISTING_STATUSES])
-    .orderBy("id")
+  const rows = (await listingsWithProperty(trx)
+    .where("l.assigned_supervisor_id", leave.supervisor_id)
+    .whereIn("l.status", [...OPEN_LISTING_STATUSES])
+    .orderBy("l.id")
     .forUpdate()
     .select(...LISTING_COLUMNS)) as ListingRow[];
   let moved = 0;
@@ -247,13 +247,13 @@ export async function supervisorStatus(db: Db, supervisorId: number): Promise<Su
 
 /** Pending listings assigned to `supervisorId` past the country's review deadline. */
 export async function overdueCount(db: Db, supervisorId: number): Promise<number> {
-  const r = await db.raw<{ rows: Array<{ n: number }> }>(
-    `SELECT count(*)::int AS n FROM properties p JOIN countries c ON c.code = p.country_code
-      WHERE p.assigned_supervisor_id = ? AND p.status = 'pending'
-        AND p.review_started_at <= now() - make_interval(hours => c.review_deadline_hours)`,
-    [supervisorId],
-  );
-  return r.rows[0]?.n ?? 0;
+  const r = await listingsWithProperty(db)
+    .join("countries as c", "c.code", "p.country_code")
+    .where({ "l.assigned_supervisor_id": supervisorId, "l.status": "pending" })
+    .whereRaw("l.review_started_at <= now() - make_interval(hours => c.review_deadline_hours)")
+    .count({ n: "*" })
+    .first();
+  return Number(r?.n ?? 0);
 }
 
 // ── The job (SPEC §26) ──────────────────────────────────────────────────────
@@ -304,13 +304,13 @@ export async function runAvailabilityJob(db: Knex): Promise<JobResult> {
     }
 
     // 2. Reminders at 1× the deadline.
-    const dueIds = (await trx("properties as p")
+    const dueIds = (await listingsWithProperty(trx)
       .join("countries as c", "c.code", "p.country_code")
-      .where("p.status", "pending")
-      .whereNull("p.review_reminded_at")
-      .whereRaw("p.review_started_at <= now() - make_interval(hours => c.review_deadline_hours)")
-      .orderBy("p.id")
-      .pluck("p.id")) as number[];
+      .where("l.status", "pending")
+      .whereNull("l.review_reminded_at")
+      .whereRaw("l.review_started_at <= now() - make_interval(hours => c.review_deadline_hours)")
+      .orderBy("l.id")
+      .pluck("l.id")) as number[];
     const due = await markReviewReminded(trx, dueIds);
     if (due.length) {
       const admins = (await trx("users").where({ role: "super_admin", status: "active" }).pluck("id")) as number[];
@@ -324,15 +324,15 @@ export async function runAvailabilityJob(db: Knex): Promise<JobResult> {
     }
 
     // 3. Reassignment at 2× the deadline (once per submission).
-    const late = (await trx("properties as p")
+    const late = (await listingsWithProperty(trx)
       .join("countries as c", "c.code", "p.country_code")
-      .where("p.status", "pending")
-      .whereNull("p.overdue_reassigned_at")
-      .whereRaw("p.review_started_at <= now() - make_interval(hours => 2 * c.review_deadline_hours)")
-      .orderBy("p.id")
+      .where("l.status", "pending")
+      .whereNull("l.overdue_reassigned_at")
+      .whereRaw("l.review_started_at <= now() - make_interval(hours => 2 * c.review_deadline_hours)")
+      .orderBy("l.id")
       .forUpdate("p")
       .skipLocked()
-      .select("p.id", "p.owner_id", "p.admin_area_id", "p.status", "p.assigned_supervisor_id", "p.title_ar", "p.title_en")) as Array<
+      .select("l.id", "l.owner_id", "p.admin_area_id", "l.status", "l.assigned_supervisor_id", "l.title_ar", "l.title_en")) as Array<
       ListingRow & { title_ar: string | null; title_en: string | null }
     >;
     for (const row of late) {

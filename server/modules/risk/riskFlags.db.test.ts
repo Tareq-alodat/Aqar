@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync } from "node:fs";
+import { syncListings } from "../../db/test/listingCopy";
 import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -174,6 +175,7 @@ describe("price below the DLS administrative value (SPEC §31.2)", () => {
 describe("approval and bulk approve (SPEC §31.3)", () => {
   it("an open danger flag needs an explicit confirmation with a note; the flag is then resolved with the note, audited", async () => {
     await db("properties").where({ id: land.id }).update({ status: "pending", assigned_supervisor_id: null, review_started_at: db.fn.now() });
+    await syncListings(db); // OR-0b: the services read the listing
     const flag = (await open(land.id)).find((f) => f.type === "price_below_admin_value")!;
     const approve = (body: object) => bo(cookies.admin).approve(land.id, { confirmContactDetails: true, ...body });
     expect((await approve({})).body.error).toBe("confirm_danger");
@@ -203,6 +205,7 @@ describe("approval and bulk approve (SPEC §31.3)", () => {
         .first("p.id")
     ).id as number;
     await db("properties").where({ id: infoOnly }).update({ description_ar: "وصف", description_en: null });
+    await syncListings(db); // OR-0b: the services read the listing
     const res = await bo(cookies.admin).bulk([duplicate, location, infoOnly]);
     expect(res.status).toBe(200);
     expect(res.body.approved).toEqual([infoOnly]);

@@ -203,6 +203,11 @@ describe("foreign keys to listings (OR-0b, listings module)", () => {
     for (const t of TABLES) expect(rows.find((r) => r.t === t), t).toMatchObject({ deferred: true, del: t === "listing_assistant_runs" ? "n" : "c" });
   });
 
+  it("moderation's price proposals reference listings too (OR-0b, moderation)", async () => {
+    const r = await db.raw(`SELECT condeferred AS deferred, confdeltype AS del FROM pg_constraint WHERE conname = 'listing_price_proposals_listing_id_foreign'`);
+    expect(r.rows[0]).toEqual({ deferred: true, del: "c" });
+  });
+
   it("refuses a row whose listing never gets written", async () => {
     const owner = (await db("users").where({ role: "owner" }).first("id")).id as number;
     await expect(
