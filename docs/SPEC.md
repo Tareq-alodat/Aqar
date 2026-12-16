@@ -1153,7 +1153,7 @@ Done: 1–6, 4b, 7a (supervisor model), 7b (moderation), 7b-2 (supervisor availa
 
 **After launch** (§25, §27, §28, §37): [P2] financing providers, disputes, paid market intelligence, the Partner API, the public "Aqar Index" and the valuation tool, the other §12 items; the LLM features (natural-language search layer 2, the AI advisor, the listing assistant, §37), WhatsApp going live after Meta's approval (§33.3); [P3] the regulatory reference dashboard, property catalog, configurable workflow/SLA/permission engines, native mobile apps.
 
-Each milestone ends with: typecheck and lint clean, tests passing, and a changelog fragment in `docs/changelog/unreleased/<branch-name>.md` (never `docs/CHANGELOG.md`, which changes only through `npm run changelog:collect`).
+Each milestone ends with: typecheck and lint clean, tests passing, and a changelog fragment in `docs/changelog/unreleased/<branch-name>.md` (never `docs/CHANGELOG.md`, which changes only through `npm run changelog:collect`). **Each milestone also registers its feature flags in the same PR:** every new flag goes into `app/kernel/shared/featureFlags.ts` with a row in §32.4 (level, production default) and a test that the platform works with that flag off; a flag registered earlier as not built gets `built: true` in the PR that builds it. **Features whose access is decided by packages use entitlements (§38), not flags.**
 
 ---
 
@@ -2003,6 +2003,11 @@ Staff-only warnings on a **listing** (an offer, `listing_id`, §40.1a), because 
 | `ai_explanations` | global | off until AI-3 (§37.0); an AI flag |
 
 **Not built = off.** A flag whose milestone is not built yet (`built: false` in the registry) resolves to off everywhere, whatever its default or the values set; the milestone that builds the feature sets `built: true`. This is the one gate for parts that are designed but wait for a milestone: save search and Watch listing read `alerts`, the closed-prices tab `closed_prices`, the price indicator `price_indicator` and the visited badge `visited_badge` (the `NOT_YET` maps in `app/modules/search/notYet.ts` and `app/modules/listings/notYet.ts` only name the flag). Values can be set ahead of time; the screen shows "not built yet".
+
+**Flags still to come (registered by the milestone that builds the feature, §18):**
+- **milestone 10 (offers)** registers a country-level `offers` flag;
+- **milestone 9** registers flags for viewings and remote viewings as needed (`visited_badge` and `remote_viewing_fee` are already registered);
+- **milestone 9c** registers none beyond `payments_live`: who may use a package feature is decided by entitlements (§38), not flags.
 
 The purely visual changes of UI-1 … UI-4 and the static "How we order" page (§5.7) have no flag, like the redesign itself. A feature that shows data or accepts input has one, off in production.
 
