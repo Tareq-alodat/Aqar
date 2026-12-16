@@ -8,6 +8,7 @@ import { createTestDb } from "../../../db/test/testDb";
 import { createApiRouter } from "../../../app/api";
 import { createLimiters } from "../../../kernel/services/rateLimitService";
 import { clearActiveCountriesCache } from "../../../kernel/services/countryService";
+import { syncListings } from "../../../db/test/listingCopy";
 import { LOCATION_PRIVACY, syncLocationGroup } from "./buildingService";
 import { destination, distanceMeters, type LngLat } from "../../geo";
 
@@ -62,7 +63,9 @@ const POINT = "ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography";
 /** A listing at `point`, then put in its building (as the wizard does). */
 async function listing(point: LngLat, u: Unit = {}): Promise<number> {
   const listingType = u.listing ?? "sale";
-  const [row] = await db("properties")
+  // With its listing in one transaction: the snapshot trigger's row references the listing (OR-0b).
+  const [row] = await db.transaction(async (db) => {
+    const rows = await db("properties")
     .insert({
       owner_id: owner,
       country_code: u.country ?? "JO",
@@ -84,6 +87,9 @@ async function listing(point: LngLat, u: Unit = {}): Promise<number> {
       published_at: (u.status ?? "published") === "published" ? db.fn.now() : null,
     })
     .returning("id");
+    await syncListings(db, [rows[0].id]);
+    return rows;
+  });
   if (u.parcel) {
     await db("property_identifiers").insert({
       property_id: row.id,

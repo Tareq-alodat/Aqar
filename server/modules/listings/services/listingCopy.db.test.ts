@@ -208,6 +208,16 @@ describe("foreign keys to listings (OR-0b, listings module)", () => {
     expect(r.rows[0]).toEqual({ deferred: true, del: "c" });
   });
 
+  it("every listing-level table references listings once risk and intelligence have theirs (OR-0b)", async () => {
+    const r = await db.raw(
+      `SELECT conrelid::regclass::text AS t, confdeltype AS del FROM pg_constraint
+        WHERE contype = 'f' AND confrelid = 'listings'::regclass AND condeferred AND conname LIKE '%listing_id_foreign'`,
+    );
+    const byTable = Object.fromEntries((r.rows as Array<{ t: string; del: string }>).map((x) => [x.t, x.del]));
+    expect(Object.keys(byTable).sort()).toEqual([...LISTING_LEVEL_TABLES].sort());
+    expect(byTable).toMatchObject({ listing_risk_flags: "c", listing_indicator_snapshots: "r" });
+  });
+
   it("refuses a row whose listing never gets written", async () => {
     const owner = (await db("users").where({ role: "owner" }).first("id")).id as number;
     await expect(

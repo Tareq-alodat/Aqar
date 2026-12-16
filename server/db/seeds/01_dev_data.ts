@@ -348,7 +348,9 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     const ownerPhone = protectPhone(phone(), "JO", secrets);
     const publishedAt = p.status === "published" || p.status === "sold" ? knex.raw(`now() - interval '${45 - i} days'`) : null;
 
-    const [row] = await knex("properties")
+    // The property and its listing in one transaction: the snapshot trigger's row references the listing (OR-0b).
+    const [row] = await knex.transaction(async (knex) => {
+      const rows = await knex("properties")
       .insert({
         owner_id: p.owner,
         country_code: "JO",
@@ -410,8 +412,10 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
         commission_terms_accepted_at: publishedAt ?? knex.raw("now() - interval '2 days'"),
       })
       .returning("id");
+      await syncListings(knex, [rows[0].id]);
+      return rows;
+    });
     ids.push(row.id);
-    await syncListings(knex, [row.id]); // the listing row before its child rows (OR-0b foreign keys)
 
     // Every listing has 3–6 photos: local placeholders (tests, offline), or real photos fetched below
     // with the fixture listings' photos. (The extra() draw keeps the earlier random stream unchanged.)
@@ -488,7 +492,9 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
       const [typeAr, typeEn] = TYPE_NAMES[u.listing];
       const ownerPhone = protectPhone(phone(), "JO", secrets);
       const publishedAt = knex.raw(`now() - interval '${10 + n} hours'`);
-      const [row] = await knex("properties")
+      // The property and its listing in one transaction: the snapshot trigger's row references the listing (OR-0b).
+      const [row] = await knex.transaction(async (knex) => {
+        const rows = await knex("properties")
         .insert({
           owner_id: ownerId,
           country_code: "JO",
@@ -527,8 +533,10 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
           commission_terms_accepted_at: publishedAt,
         })
         .returning("id");
+        await syncListings(knex, [rows[0].id]);
+        return rows;
+      });
       ids.push(row.id);
-      await syncListings(knex, [row.id]); // the listing row before its child rows (OR-0b foreign keys)
       const list = await photos.placeholders(row.id, u.type, 3);
       await knex("property_images").insert(
         list.map((ph, k) => ({ property_id: row.id, url: ph.url, thumbnail_url: ph.thumbnailUrl, width: ph.width, height: ph.height, order_index: k })),

@@ -727,7 +727,9 @@ export async function seedFixtureListings(knex: Knex, ctx: FixtureSeedContext): 
     const days = 1 + Math.floor(random() * 120);
     const publishedAt = knex.raw(`now() - make_interval(days => ?)`, [days]);
     const phone = protectPhone(ctx.phone(), "JO", ctx.secrets);
-    const [row] = await knex("properties")
+    // The property and its listing in one transaction: the snapshot trigger's row references the listing (OR-0b).
+    const [row] = await knex.transaction(async (knex) => {
+      const rows = await knex("properties")
       .insert({
         owner_id: owner,
         country_code: "JO",
@@ -775,8 +777,10 @@ export async function seedFixtureListings(knex: Knex, ctx: FixtureSeedContext): 
         commission_terms_accepted_at: publishedAt,
       })
       .returning("id");
+      await syncListings(knex, [rows[0].id]);
+      return rows;
+    });
     ids.push(row.id);
-    await syncListings(knex, [row.id]); // the listing row before its child rows (OR-0b foreign keys)
     await knex("price_history").insert({ property_id: row.id, price: g.price, currency: "JOD", changed_by: owner });
     forPhotos.push({ propertyId: row.id, key: f.id, kind: f.kind, propertyType: g.propertyType, photoSets: f.photos, point });
   }
