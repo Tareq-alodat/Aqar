@@ -106,3 +106,16 @@ for d in "${old[@]}"; do
   [[ "$d" == "$APP_DIR"/releases/* && "$d" != "$(readlink -f "$CURRENT")" ]] && rm -rf -- "$d"
 done
 install -m 755 "$RELEASE"/deploy/*.sh "$APP_DIR/bin/"
+
+# 8. The OR-0a parity check (SPEC §40.1a): its timer is installed here once, so an existing server gets it with the
+# deploy that brings it (setup-server.sh installs it too); then one run on the new release. A mismatch is logged
+# as an ERROR and fails the hourly unit; the deploy itself stays done.
+if [[ -f "$RELEASE/deploy/systemd/aqar-parity.timer" && ! -f /etc/systemd/system/aqar-parity.timer ]]; then
+  for unit in "$RELEASE"/deploy/systemd/aqar-parity.*; do
+    sed -e "s|@APP_DIR@|$APP_DIR|g" "$unit" >"/etc/systemd/system/$(basename "$unit")"
+  done
+  systemctl daemon-reload
+  systemctl enable --now aqar-parity.timer >/dev/null
+  log "deploy: installed aqar-parity.timer (hourly)"
+fi
+if [[ -x "$APP_DIR/bin/parity.sh" ]]; then "$APP_DIR/bin/parity.sh" || true; fi

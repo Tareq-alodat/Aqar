@@ -15,7 +15,7 @@ The scripts in `deploy/` are written for reuse: milestone 16 runs them for produ
 | Settings | `/etc/aqar/aqar.env` (secrets, **root 600**, generated on the server) and `/etc/aqar/site.conf` (host, Access team and AUD, admin emails; root 600) | Never in the repo; the committed `deploy/config/staging.env` has no secrets and no personal data |
 | Data | `/var/lib/aqar/uploads`, `/var/lib/aqar/private-uploads` (700), `/var/lib/aqar/seed-cache` | Outside the app folder |
 | Database | PostgreSQL 16 + PostGIS + `pg_trgm` on localhost | Roles: `aqar_owner` (owns the schema, runs migrations and the seed) and `aqar_app` (the app: no `UPDATE`/`DELETE`/`TRUNCATE` on the append-only tables, nothing on knex's tables) |
-| Timers | `aqar-deploy.timer` (2 min), `aqar-backup.timer` (03:30 UTC), `aqar-reseed.timer` (04:00 UTC, **off** unless `NIGHTLY_RESEED=true`) | |
+| Timers | `aqar-deploy.timer` (2 min), `aqar-backup.timer` (03:30 UTC), `aqar-parity.timer` (hourly, the listings parity check below), `aqar-reseed.timer` (04:00 UTC, **off** unless `NIGHTLY_RESEED=true`) | |
 | Logs | `/var/log/aqar/deploy.log` (deploys, reseeds, backups), `journalctl -u aqar` (the app), `journalctl -u cloudflared` | |
 | Backups | `/var/backups/aqar` (root 700): `db-<time>.dump`, `files-<time>.tar.gz`, 7 days | Off-server copies: milestone 16 |
 
@@ -104,6 +104,20 @@ It stops the app, drops and recreates the database (extensions, migrations), emp
 **Nightly reseed:** set `NIGHTLY_RESEED=true` in `deploy/config/staging.env` (or `/opt/aqar/bin/config.env`) and run `setup-server.sh` again, which enables `aqar-reseed.timer` at 04:00 UTC. Set it to `false` to turn it off.
 
 The owner role may set `session_replication_role` on staging only (`GRANT SET ON PARAMETER`): the seed empties the append-only tables with it. Production never gets this grant.
+
+## Listings parity check (OR-0a)
+
+Until OR-0c the offer's columns live on `properties` **and** on `listings`, and every listing-level table has `listing_id` next to `property_id` (SPEC §40.1a). `parity.sh` runs `npm run listings:parity` in the running release (read-only, runtime role) and compares them: every shared column (including `organization_id` and `owner_id`), `listing_purpose`, and `listing_id` = `property_id`.
+
+- **When:** `aqar-parity.timer` every hour, and once after every deploy. The deploy that first brings it installs and enables the timer by itself (`setup-server.sh` does too).
+- **On a mismatch:** an `ERROR MISMATCH` line with the JSON report in `/var/log/aqar/deploy.log`, and the unit fails, so it shows in `systemctl --failed` and `journalctl -u aqar-parity -p err`. The deploy is not rolled back: a mismatch means a write path missed the double write, which is a code fix.
+- **By hand:**
+
+```bash
+sudo /opt/aqar/bin/parity.sh                                   # logs the result; exit 1 on a mismatch
+grep 'parity:' /var/log/aqar/deploy.log | tail -n 5
+systemctl list-timers aqar-parity.timer
+```
 
 ## Logs and status
 

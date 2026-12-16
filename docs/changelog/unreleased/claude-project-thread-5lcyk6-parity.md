@@ -1,0 +1,5 @@
+## OR-0a parity check outside the tests (2026-12-16)
+
+- `npm run listings:parity` compares `properties` with `listings` (every shared column, including `organization_id` and `owner_id`, and `listing_purpose`) and `listing_id` with `property_id` on every table that has both. It prints OK or one line per mismatch (`--json` for logs, `--limit <n>`), exits 1 on a mismatch, and is read-only. The check lives in the listings module (`checkListingParity`, `services/listingParity.ts`); the DB tests' agreement check after every file now uses it too.
+- Staging: `deploy/parity.sh` runs it in the running release after every deploy and hourly (`aqar-parity.timer`). A mismatch writes an `ERROR MISMATCH` line with the JSON report to `deploy.log` and fails the unit (`systemctl --failed`). The deploy that brings it installs the timer by itself.
+- Repository search for writes to `properties` outside the double write: none besides the seeds (copied once at the end) and the area-rename search trigger (copies `updated_at` itself since OR-0a).
