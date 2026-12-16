@@ -235,6 +235,7 @@ export const TESTS: Record<Area, string[]> = {
     "app/modules/search/areaJump.test.ts",
     "app/modules/search/countrySwitch.test.ts",
     "app/modules/search/listPlace.test.ts",
+    "app/modules/search/mapSize.test.ts",
     "app/modules/search/discoveryFilters.test.ts",
     "app/modules/search/polygonBounds.test.ts",
     "app/modules/search/schemas/mapSearch.test.ts",

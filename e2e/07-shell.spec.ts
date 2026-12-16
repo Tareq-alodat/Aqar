@@ -5,7 +5,7 @@ import { openMenu, waitForMap, waitHydrated } from "./helpers";
  * Journey 7 — the shell and the discovery page (SPEC §14.7, §14.12, the warm direction): the white header in /ar and
  * /en (dir, logo link, country, language globe, theme, "List your property"); the discovery page's hero, map and
  * results with the footer below; at phone width a 60 px header with the logo and country at the start and the menu
- * and the bell and menu at the end (Explore homes, the globe, "List your property" and sign in inside it), the map before the list, no photo in the hero,
+ * and the bell and menu at the end (Explore properties, the globe, "List your property" and sign in inside it), the map before the list, no photo in the hero,
  * and no horizontal overflow at 390 px.
  */
 
@@ -101,7 +101,7 @@ for (const lang of ["ar", "en"] as const) {
       expect(map.y + map.height).toBeLessThanOrEqual(list.y);
       expect(await overflow(page)).toBe(0);
 
-      // The menu: Explore homes, the globe, "List your property" and sign in; Escape closes it.
+      // The menu: Explore properties, the globe, "List your property" and sign in; Escape closes it.
       const panel = await openMenu(page);
       await expect(panel.locator("[data-menu-explore]")).toBeVisible();
       await expect(panel.locator("[data-menu-language]")).toHaveAttribute("href", new RegExp(`^/${other}/jo/map`));

@@ -23,8 +23,8 @@
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "countrySelect": "Search country",
-    "explore": "Explore homes",
-    "exploreHint": "Search the map and browse homes",
+    "explore": "Explore properties",
+    "exploreHint": "Search the map and browse properties",
     "darkMode": "Dark mode",
     "lightMode": "Light mode"
   },
@@ -2083,7 +2083,7 @@
     "showAllOnMap": "Show all on the map ({count})"
   },
   "discover": {
-    "eyebrow": "Discover homes in {country}",
+    "eyebrow": "Discover properties in {country}",
     "title": "Your next place starts here",
     "lead": "Explore neighbourhoods in {country} and start where you feel at home.",
     "filters": "Search filters",
