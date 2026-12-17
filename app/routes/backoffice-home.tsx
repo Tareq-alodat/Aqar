@@ -1,7 +1,7 @@
 import { data, Link, useLoaderData } from "react-router";
 import { useLocale, useT } from "~/kernel";
-import { OPEN_LISTING_STATUSES } from "~/kernel/shared";
 import { agentQueueCounts } from "~/modules/organizations/index.server";
+import { listingQueueCounts } from "~/modules/listings/index.server";
 import { BACKOFFICE_HEADERS, requireStaff } from "~/kernel/index.server";
 import type { Route } from "./+types/backoffice-home";
 
@@ -14,18 +14,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const staff = await requireStaff(context, request);
   const { db } = context.services.backoffice;
   const count = async (q: ReturnType<typeof db>) => Number((await q.count({ n: "*" }).first())?.n ?? 0);
-  const mine = {
-    assignedPending: await count(db("properties").where({ assigned_supervisor_id: staff.id, status: "pending" })),
-    assignedOpen: await count(db("properties").where({ assigned_supervisor_id: staff.id }).whereIn("status", [...OPEN_LISTING_STATUSES])),
-  };
-  const totals =
-    staff.role === "super_admin"
-      ? {
-          allPending: await count(db("properties").where({ status: "pending" })),
-          queuePending: await count(db("properties").where({ status: "pending" }).whereNull("assigned_supervisor_id")),
-          supervisors: await count(db("supervisor_profiles").where({ is_active: true })),
-        }
-      : null;
+  const listings = await listingQueueCounts(db, staff);
+  const mine = listings.mine;
+  const totals = listings.totals ? { ...listings.totals, supervisors: await count(db("supervisor_profiles").where({ is_active: true })) } : null;
   // Agent registrations and licence renewals waiting for a decision (SPEC §3).
   const agents = await agentQueueCounts(db, staff);
   return data({ name: staff.name, role: staff.role, mine, totals, agents }, { headers: BACKOFFICE_HEADERS });
