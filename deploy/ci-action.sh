@@ -5,7 +5,8 @@
 #   ci-action.sh status         # read-only: running commit, services, health, parity result, recent deploy log lines
 #   ci-action.sh deploy         # deploy.sh: deploy origin/<branch> if it changed
 #   ci-action.sh deploy-force   # deploy.sh --force: rebuild and redeploy the current commit
-#   ci-action.sh parity         # parity.sh: the OR-0a listings parity check
+#   ci-action.sh parity         # parity.sh: the listings parity check (the contract check from OR-0c PR 4)
+#   ci-action.sh backup         # backup.sh: a pg_dump + files tarball now, like the nightly timer (kept in BACKUP_DIR)
 #
 # The repository is public, so the workflow's log is too: this prints only the deploy scripts' own log lines
 # (cut to 300 characters), never npm/build output, environment files or site values.
@@ -53,6 +54,7 @@ case "$ACTION" in
   deploy) run_unit deploy "$APP_DIR/bin/deploy.sh" ;;
   deploy-force) run_unit deploy "$APP_DIR/bin/deploy.sh" --force ;;
   parity) run_unit parity "$APP_DIR/bin/parity.sh" ;;
+  backup) run_unit backup "$APP_DIR/bin/backup.sh" ;;
   *)
     echo "unknown action: ${ACTION:-none}" >&2
     exit 2 ;;

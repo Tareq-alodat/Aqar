@@ -4,9 +4,9 @@
 # each through its own exact sudo rule. No arguments, no shell, no other command.
 set -eu
 case "${SSH_ORIGINAL_COMMAND:-}" in
-  status | deploy | deploy-force | parity)
+  status | deploy | deploy-force | parity | backup)
     exec sudo -n "$(dirname "$0")/ci-action.sh" "$SSH_ORIGINAL_COMMAND" ;;
   *)
-    echo "not allowed: the actions are status, deploy, deploy-force, parity" >&2
+    echo "not allowed: the actions are status, deploy, deploy-force, parity, backup" >&2
     exit 2 ;;
 esac
