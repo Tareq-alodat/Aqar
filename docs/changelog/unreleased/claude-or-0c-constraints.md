@@ -1,0 +1,5 @@
+## OR-0c PR 3: one active lister per property, enforced in the database (2026-12-17)
+
+- Migration `20261224000100_listings_one_lister` (SPEC §40.1a): `btree_gist`; `listings.lister_key` (generated: `o<organization>` else `u<member>`); the partial unique index `listings_one_active_per_kind` on `(property_id, transaction_kind)` and the exclusion constraint `listings_one_active_lister` (`property_id =`, `lister_key <>`, deferrable), both over `pending` / `returned` / `published` / `reserved`. The migration refuses to run, with counts only, if existing data would break them (none does: one listing per property today).
+- Submitting checks first; any listings write that still hits either rule is refused with `409 listing_duplicate_offer` and one fixed neutral text in the wizard ("This offer can't be submitted for this property…"), never anything about the other listing or its lister.
+- `setup-server.sh` creates `btree_gist` for new servers; on existing ones the migration creates it (trusted extension, the database owner may).

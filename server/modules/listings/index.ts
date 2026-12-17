@@ -36,6 +36,8 @@ export {
 } from "./services/listingWriteService";
 // OR-0a (SPEC §40.1a): the double write into `listings`, for the seeds and the tests that write `properties` directly.
 export { LISTING_COPY_COLUMNS, syncListing, syncListings } from "./services/listingCopy";
+// One active lister per property (SPEC §40.1a, OR-0c PR 3): the 409 for every write path.
+export { ACTIVE_LISTING_STATUSES, DuplicateOfferError, hasConflictingOffer, isDuplicateOfferViolation, listerKeyOf } from "./services/offerRules";
 export { checkListingParity, parityProblems, type ListingParityReport } from "./services/listingParity";
 // Administration (milestone 7g): contact numbers, basic counts, the address-value probe and the audit scopes.
 export * from "./services/listingAdminService";

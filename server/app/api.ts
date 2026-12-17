@@ -15,7 +15,7 @@ import { StorageQuotaError } from "../kernel";
 import { healthRouter, type HealthDeps } from "../kernel";
 import { listingRouter, reportsBackofficeRouter } from "../modules/listings";
 import { officialStatsRouter, referenceDealsRouter } from "../modules/intelligence";
-import { myListingsRouter } from "../modules/listings";
+import { DuplicateOfferError, myListingsRouter } from "../modules/listings";
 import { searchRouter } from "../modules/search";
 
 export interface ApiDeps extends HealthDeps {
@@ -99,6 +99,11 @@ export function createApiRouter(deps: ApiDeps): Router {
     // Staging upload quota (UPLOAD_QUOTA_MB): the upload is refused, nothing was written.
     if (err instanceof StorageQuotaError) {
       res.status(507).json({ error: "storage_quota_exceeded" });
+      return;
+    }
+    // One active lister per property (SPEC §40.1a): whichever write path hit it, one fixed neutral answer.
+    if (err instanceof DuplicateOfferError) {
+      res.status(409).json({ error: "listing_duplicate_offer" });
       return;
     }
     // Never echo error details (they could contain request data) to clients.

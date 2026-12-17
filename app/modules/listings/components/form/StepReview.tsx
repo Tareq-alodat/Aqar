@@ -106,6 +106,7 @@ export function StepReview({
         "agent_approval_pending",
         "license_expired",
         "country_inactive",
+        "listing_duplicate_offer",
       ];
       setError(t(`wizard.review.errors.${known.includes(code) ? code : "generic"}`, { max: data.limits.submissionsPerDay }));
     } finally {

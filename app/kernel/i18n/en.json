@@ -716,7 +716,8 @@
         "generic": "Couldn't submit. Try again.",
         "agent_approval_pending": "You can submit listings once your agent registration is approved.",
         "license_expired": "Your office licence is past its grace period: renew it first.",
-        "country_inactive": "Listings can't be submitted in this country at the moment."
+        "country_inactive": "Listings can't be submitted in this country at the moment.",
+        "listing_duplicate_offer": "This offer can't be submitted for this property. Contact us if you think this is a mistake."
       },
       "supervisor": "Supervisor for this listing",
       "supervisorHint": "Aqarest's supervisor for the area reviews your listing and handles every enquiry for it. You can choose one, or leave it to us.",
