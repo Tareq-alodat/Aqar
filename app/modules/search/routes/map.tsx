@@ -433,12 +433,10 @@ function MapPage() {
   const areaChip = selectedArea.area && <AreaChip area={selectedArea.area} onRemove={clearArea} jump={Boolean(state.jump)} />;
   const saveSearch = isReady("saveSearch", flags) && <SaveSearchButton signedIn={signedIn} loginHref={loginHref} ready={flags} />;
   const tilesFailed = useCallback(() => setNotice("tiles_failed"), [setNotice]);
-  // From md the map and the list share one height: their design height, less on short screens so both end on the
-  // first screen (the hero above them is compact there, DiscoveryHero), never below 22 rem.
-  // Minus the staging strip (StagingBanner.tsx; 0 elsewhere), so the map still ends on the first screen there.
-  const mapHeight = expanded
-    ? "md:h-[clamp(22rem,calc(100dvh-22rem-var(--aqar-banner-h,0rem)),38.75rem)]"
-    : "md:h-[clamp(22rem,calc(100dvh-22rem-var(--aqar-banner-h,0rem)),31rem)]";
+  // From md the map and the results panel share one height (SPEC §14.10): the viewport less the header (4.625 rem
+  // from md, Header.tsx), 2 rem and the staging strip (StagingBanner.tsx; 0 elsewhere), at least 40 rem. They extend
+  // below the hero; the list scrolls inside its panel, so the page never grows with it.
+  const panelHeight = "md:h-[max(40rem,calc(100dvh-4.625rem-2rem-var(--aqar-banner-h,0rem)))]";
 
   return (
     <div className="mx-auto flex w-full max-w-[100rem] flex-col gap-4 px-4 pt-4 pb-10 md:gap-5 md:px-6 md:pt-6">
@@ -462,11 +460,14 @@ function MapPage() {
       <div className="flex flex-col gap-2">
         {/* While the pins or the list load: a 2 px line above the map and the list (never loops). */}
         <ProgressLine active={search.loading} />
-        <div className={`grid grid-cols-1 gap-3 md:gap-4 ${expanded ? "" : "md:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)] rtl:md:grid-cols-[minmax(20rem,1fr)_minmax(0,2fr)]"}`}>
+        {/* The grid is laid out left to right in both languages (the map on the left, 2fr : 1fr); each panel keeps the
+            page's direction inside. */}
+        <div dir="ltr" className={`grid grid-cols-1 gap-3 md:gap-4 ${expanded ? "" : "md:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]"}`}>
           {/* Pins drawn and the results total, for the dev hydration check (both are public counts). */}
           <div
             ref={mapAreaRef}
-            className={`relative h-[clamp(17rem,45vh,24rem)] overflow-hidden rounded-aq-lg border border-border bg-map-land ${mapHeight} ${expanded ? "" : "rtl:md:order-last"}`}
+            dir={dir}
+            className={`relative h-[clamp(17rem,45vh,24rem)] overflow-hidden rounded-aq-lg border border-border bg-map-land ${panelHeight}`}
             data-map-pins={countUnits(search.points.features)}
             data-map-total={search.listingsLoading || search.listingsError ? undefined : (search.total ?? undefined)}
             data-map-truncated={search.truncated || undefined}
@@ -616,7 +617,7 @@ function MapPage() {
             )}
           </div>
 
-          <aside aria-label={t("map.listHeading")} className={`flex flex-col overflow-hidden rounded-aq-lg border border-border bg-card ${expanded ? "md:max-h-[38.75rem]" : "md:h-[clamp(22rem,calc(100dvh-22rem),31rem)]"}`}>
+          <aside dir={dir} aria-label={t("map.listHeading")} className={`flex flex-col overflow-hidden rounded-aq-lg border border-border bg-card ${panelHeight}`}>
             {list}
           </aside>
         </div>
