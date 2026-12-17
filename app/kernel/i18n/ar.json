@@ -42,6 +42,7 @@
     "loadingProperties": "جارٍ تحميل العقارات…",
     "loadingMap": "جارٍ تحميل الخريطة…",
     "searchAsMove": "ابحث أثناء تحريك الخريطة",
+    "searchAsMoveShort": "بحث تلقائي",
     "searchThisArea": "ابحث في هذه المنطقة",
     "drawArea": "ارسم منطقة",
     "drawHint": "انقر لإضافة الزوايا، ثم انقر على الزاوية الأولى للإنهاء.",
@@ -82,7 +83,6 @@
     "areaJumpChip": "في {area}",
     "removeAreaJump": "إزالة المنطقة: {area}",
     "removeArea": "إزالة فلتر المنطقة: {area}",
-    "tools": "أدوات الخريطة",
     "pathBack": "العودة إلى {area}",
     "per": {
       "daily": "/يوم",

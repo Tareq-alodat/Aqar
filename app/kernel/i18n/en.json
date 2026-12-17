@@ -38,6 +38,7 @@
     "loadingProperties": "Loading properties…",
     "loadingMap": "Loading map…",
     "searchAsMove": "Search as I move the map",
+    "searchAsMoveShort": "Auto search",
     "searchThisArea": "Search this area",
     "drawArea": "Draw an area",
     "drawHint": "Click to add corners; click the first corner to finish.",
@@ -74,7 +75,6 @@
     "areaJumpChip": "In {area}",
     "removeAreaJump": "Remove the area: {area}",
     "removeArea": "Remove the area filter: {area}",
-    "tools": "Map tools",
     "pathBack": "Back to {area}",
     "per": {
       "daily": "/day",
