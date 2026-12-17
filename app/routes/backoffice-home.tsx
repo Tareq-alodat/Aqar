@@ -22,9 +22,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const totals = listings.totals ? { ...listings.totals, supervisors: await count(db("supervisor_profiles").where({ is_active: true })) } : null;
   // Agent registrations and licence renewals waiting for a decision (SPEC §3).
   const agents = await agentQueueCounts(db, staff);
-  // Super_admin only: never computed (nor sent) for a supervisor.
-  const status = staff.role === "super_admin" ? await readSystemStatus(db, context.services.systemStatus) : null;
-  return data({ name: staff.name, role: staff.role, mine, totals, agents, status }, { headers: BACKOFFICE_HEADERS });
+  // Super_admin only: never computed for a supervisor, whose loader data has no `status` key at all.
+  const status: SystemStatus | undefined = staff.role === "super_admin" ? await readSystemStatus(db, context.services.systemStatus) : undefined;
+  return data({ name: staff.name, role: staff.role, mine, totals, agents, ...(status ? { status } : {}) }, { headers: BACKOFFICE_HEADERS });
 }
 
 const STAT_CARD = "rounded-2xl border border-border bg-card p-4";
