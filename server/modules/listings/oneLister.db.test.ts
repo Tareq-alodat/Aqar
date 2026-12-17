@@ -19,7 +19,7 @@ import { createAuthService } from "../../kernel/services/authService";
 import { createLimiters } from "../../kernel/services/rateLimitService";
 import { LocalDiskStorage } from "../../kernel/services/storageService";
 import { DuplicateOfferError, hasConflictingOffer, isDuplicateOfferViolation, listerKeyOf, withOfferRules } from "./services/offerRules";
-import { LISTING_COPY_COLUMNS, syncListing } from "./services/listingCopy";
+import { OFFER_COLUMNS, updateListing } from "./services/listingColumns";
 
 /**
  * One active lister per property (SPEC §40.1a, OR-0c PR 3): the unique index `listings_one_active_per_kind`, the
@@ -27,8 +27,8 @@ import { LISTING_COPY_COLUMNS, syncListing } from "./services/listingCopy";
  * submit and the `409 listing_duplicate_offer` mapping, and the rollback test of the migration (up → down → up,
  * data checked).
  *
- * Today a property has one listing (the OR-0a double write), so a second listing on a property is inserted here by
- * hand, inside a transaction that is rolled back (or deleted at the end), so the parity check after the file holds.
+ * Until the exact-match link (PR 6) a property has one listing, so a second listing on a property is inserted here by
+ * hand, inside a transaction that is rolled back (or deleted at the end), so the contract check after the file holds.
  */
 
 const MIGRATION = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../kernel/db/migrations/20261224000100_listings_one_lister.ts");
@@ -58,7 +58,7 @@ async function addListing(
   propertyId: number,
   changes: { id?: number; status?: string; owner_id?: number; organization_id?: number | null; listing_type?: "sale" | "rent"; rent_period?: string | null },
 ) {
-  const cols = LISTING_COPY_COLUMNS.filter((c) => !(c in changes));
+  const cols = OFFER_COLUMNS.filter((c) => !(c in changes));
   const set = Object.keys(changes).filter((c) => c !== "id");
   const shortTerm = changes.rent_period === "daily" || changes.rent_period === "weekly";
   const purpose =
@@ -226,11 +226,8 @@ describe("the service side: check first, then map the constraint to listing_dupl
       expect(err).toBeInstanceOf(DuplicateOfferError);
       expect(JSON.stringify(err)).not.toContain(String(published.id));
       expect((err as Error).message).toBe("listing_duplicate_offer");
-      // The double write (syncListings) maps it too: the sale moved to another lister while the rent stays.
-      const viaCopy = await errorOf(trx, async (t) => {
-        await t("properties").where({ id: published.id }).update({ owner_id: privateOwnerId, organization_id: null });
-        await syncListing(t, published.id);
-      });
+      // The listings write helper maps it too: the sale moved to another lister while the rent stays.
+      const viaCopy = await errorOf(trx, (t) => updateListing(t, published, { owner_id: privateOwnerId, organization_id: null }));
       expect(viaCopy).toBeInstanceOf(DuplicateOfferError);
       // Other errors pass through unchanged.
       const other = await errorOf(trx, (t) => withOfferRules(() => t("listings").where({ id: EXTRA }).update({ status: "bogus" })));
@@ -255,9 +252,9 @@ describe("the service side: check first, then map the constraint to listing_dupl
     expect((await request(app).post(`/api/v1/my/listings/${id}/images`).set("Cookie", owner).attach("image", photo, "p.jpg")).status).toBe(201);
 
     // Another lister's pending rent on the same property (by hand: PR 6 brings the exact-match link that does this).
-    const mine = await db("listings").where({ id }).first("lister_key");
+    const mine = await db("listings").where({ id }).first("lister_key", "property_id");
     const other = await db("listings").where({ status: "pending" }).whereNot({ lister_key: mine.lister_key }).first("id");
-    await addListing(db, other.id, id, { id: EXTRA + 10, status: "pending", listing_type: "rent", rent_period: "yearly" });
+    await addListing(db, other.id, mine.property_id, { id: EXTRA + 10, status: "pending", listing_type: "rent", rent_period: "yearly" });
     try {
       const sub = await request(app).post(`/api/v1/my/listings/${id}/submit`).set("Cookie", owner).send(TERMS);
       expect(sub.status).toBe(409);
@@ -290,6 +287,7 @@ describe("migration rollback (up → down → up, data checked)", () => {
     // …and the up refuses to run over such data, naming counts only.
     await inRolledBack(async (trx) => {
       await addListing(trx, published.id, published.property_id, { status: "pending" });
+      await trx.raw("SET CONSTRAINTS ALL IMMEDIATE"); // run the deferred checks the insert queued, so the up may alter the table
       const refused = await errorOf(trx, (t) => m.up(t));
       expect(String((refused as Error).message)).toMatch(/^listings_one_lister: 1 properties have two active listings of one kind and 0 have active listings of two listers/);
     });

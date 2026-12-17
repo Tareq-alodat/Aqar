@@ -10,7 +10,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { COMMISSION_TERMS_VERSION } from "../../../app/modules/deals/shared";
 import { DEV_PASSWORD, seed, TEST_SEED } from "../../db/seeds/01_dev_data";
-import { listingCopyDisagreements, listingIdDisagreements } from "../../db/test/listingCopy";
+import { listingContractProblems } from "../../db/test/listingSplit";
 import { createTestDb } from "../../db/test/testDb";
 import { requireSecrets } from "../../kernel/env";
 import { createAuthCookies } from "../../kernel/services/authCookies";
@@ -86,8 +86,11 @@ async function submittedListing(price: number): Promise<number> {
   const created = await request(app).post("/api/v1/my/listings").set("Cookie", owner).send({ propertyType: "apartment", listingType: "sale", rentPeriod: null });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
   const id = created.body.id as number;
-  // The draft insert committed with its listing (the listing_id foreign keys would refuse a missing one).
-  expect(await db("listings").where({ id }).first("status", "property_id")).toEqual({ status: "draft", property_id: id });
+  // The draft insert committed with its listing and its own property (ids apart since OR-0c PR 4).
+  const draft = await db("listings").where({ id }).first("status", "property_id");
+  expect(draft.status).toBe("draft");
+  expect(draft.property_id).not.toBe(id);
+  expect(await db("properties").where({ id: draft.property_id }).first("id")).toBeTruthy();
   for (const [step, data] of [
     ["location", { point: ABDOUN }],
     ["details", { price, titleAr: "شقة للبيع في عبدون", descriptionAr: "شقة واسعة" }],
@@ -136,9 +139,8 @@ describe("every write path that creates or publishes a listing commits with the 
     }
   });
 
-  it("leaves properties and listings agreeing, and every listing_id with its listing", async () => {
-    expect(await listingCopyDisagreements(db)).toEqual([]);
-    expect(await listingIdDisagreements(db)).toEqual([]);
+  it("leaves the listings contract clean (every listing has its property, listing_id set, no offer written to properties)", async () => {
+    expect(await listingContractProblems(db)).toEqual([]);
     const orphans = await db.raw(
       `SELECT count(*)::int AS n FROM listing_indicator_snapshots s LEFT JOIN listings l ON l.id = s.listing_id WHERE l.id IS NULL
        UNION ALL SELECT count(*)::int FROM listing_risk_flags f LEFT JOIN listings l ON l.id = f.listing_id WHERE f.listing_id IS NOT NULL AND l.id IS NULL`,

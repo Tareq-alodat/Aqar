@@ -29,7 +29,7 @@ test("listing page from a card: content shown, no exact point or lister phone", 
   // The public contact is the assigned supervisor's work mobile (demo range in the seed).
   await expect(page.locator("section[aria-labelledby='contact-title']")).toContainText("+962 79 000");
 
-  const row = (await e2eDb().raw("SELECT ST_X(point::geometry) AS lng, ST_Y(point::geometry) AS lat, owner_phone_encrypted FROM properties WHERE id = ?", [id])).rows[0] as {
+  const row = (await e2eDb().raw("SELECT ST_X(p.point::geometry) AS lng, ST_Y(p.point::geometry) AS lat, l.owner_phone_encrypted FROM listings l JOIN properties p ON p.id = l.property_id WHERE l.id = ?", [id])).rows[0] as {
     lng: number;
     lat: number;
     owner_phone_encrypted: string;

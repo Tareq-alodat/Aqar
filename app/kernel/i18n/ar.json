@@ -994,7 +994,7 @@
         "deployedAt": "نُشرت {time}",
         "migration": "آخر ترحيل لقاعدة البيانات",
         "appliedAt": "طُبّق {time}",
-        "parity": "آخر فحص تطابق / عقد",
+        "parity": "آخر فحص لعقد الإعلانات",
         "checkedAt": "فُحص {time}",
         "unknown": "غير معروف",
         "notReported": "لم يُبلَّغ عنه بعد",
@@ -1002,7 +1002,7 @@
         "mismatch": "وُجدت مشكلات",
         "error": "لم يعمل الفحص",
         "counts": "{properties} عقار، {listings} إعلان، listing_id في {tables} جداول",
-        "problems": "{listingMismatches} صف إعلان مختلف، {listingIdMismatches} صف listing_id مختلف",
+        "problems": "{listingMismatches} مشكلة في الإعلانات أو العقارات، {listingIdMismatches} صف بـ listing_id ناقص أو خاطئ",
         "utc": "{time} UTC"
       }
     },

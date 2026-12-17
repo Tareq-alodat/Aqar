@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { syncListings } from "../../db/test/listingCopy";
+import { listingsTable, updateTestListing } from "../../db/test/listingSplit";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import express from "express";
@@ -320,7 +320,7 @@ describe("review (SPEC §3, §9)", () => {
     expect(await db("audit_log").where({ entity_type: "organization", entity_id: company.id, action: "organization_created" }).count({ n: "*" }).first()).toEqual({ n: "1" });
 
     // A listing owner2 published as an owner stays an owner listing (first name, no company).
-    const ownerListing = await db("properties").where({ owner_id: ids.owner2, status: "published" }).first("id", "commission_payer_type");
+    const ownerListing = await listingsTable(db).where({ owner_id: ids.owner2, status: "published" }).first("id", "commission_payer_type");
     if (ownerListing) {
       expect(ownerListing.commission_payer_type).toBe("owner");
       const detail = await request(app).get(`/api/v1/listings/${ownerListing.id}`);
@@ -364,9 +364,8 @@ describe("office licence: grace period, block, renewal, reminders (SPEC §3, §2
     await setExpiry(-3);
     expect(await listingSubmitBlock(db, ids.agent1)).toMatchObject({ block: null, license: { status: { state: "grace" } } });
     // One of agent1's published listings back in review (as after a price edit).
-    const pending = await db("properties").where({ owner_id: ids.agent1, status: "published" }).orderBy("id").first("id", "assigned_supervisor_id");
-    await db("properties").where({ id: pending.id }).update({ status: "pending", review_started_at: db.fn.now() });
-    await syncListings(db); // OR-0b: the services read the listing
+    const pending = await listingsTable(db).where({ owner_id: ids.agent1, status: "published" }).orderBy("id").first("id", "assigned_supervisor_id");
+    await updateTestListing(db, pending.id, { status: "pending", review_started_at: db.fn.now() });
     // A submit re-checks the risk flags (SPEC §31); here the status was set directly, so re-check it the same way.
     await db.transaction((trx) => refreshListingRisk(trx, pending.id));
     const reviewer = pending.assigned_supervisor_id === ids.amman ? await login("sup.amman@aqar.test") : admin;
@@ -378,23 +377,23 @@ describe("office licence: grace period, block, renewal, reminders (SPEC §3, §2
     expect((await approve({})).body.error).toBe("confirm_license");
     expect((await approve({ confirmLicenseRenewal: true })).status).toBe(200);
     expect((await db("audit_log").where({ entity_type: "listing", entity_id: pending.id, action: "listing_approved" }).first("after")).after).toMatchObject({ license_renewal_confirmed: true, license_state: "grace" });
-    expect(await db("listing_risk_flags").where({ property_id: pending.id, type: "licence_grace" }).first("status", "reason")).toEqual({ status: "resolved", reason: "renewal checked" });
+    expect(await db("listing_risk_flags").where({ listing_id: pending.id, type: "licence_grace" }).first("status", "reason")).toEqual({ status: "resolved", reason: "renewal checked" });
 
     // After the grace period: blocked, also for resubmitting; existing listings stay.
     await setExpiry(-16);
     expect((await listingSubmitBlock(db, ids.agent1)).block).toBe("license_expired");
-    const draft = await db("properties").where({ owner_id: ids.agent1 }).whereIn("status", ["draft", "returned"]).first("id");
+    const draft = await listingsTable(db).where({ owner_id: ids.agent1 }).whereIn("status", ["draft", "returned"]).first("id");
     const cookie = await login("agent1@aqar.test");
     if (draft) {
       const res = await request(app).post(`/api/v1/my/listings/${draft.id}/submit`).set("Cookie", cookie).send({ acceptTerms: true, termsVersion: COMMISSION_TERMS_VERSION });
       expect(res.body.error).toBe("license_expired");
     }
-    expect(await db("properties").where({ owner_id: ids.agent1, status: "published" }).count({ n: "*" }).first()).not.toEqual({ n: "0" });
+    expect(await listingsTable(db).where({ owner_id: ids.agent1, status: "published" }).count({ n: "*" }).first()).not.toEqual({ n: "0" });
   });
 
   it("a pending agent registration blocks the owner's resubmit too", async () => {
     await db("users").where({ id: ids.owner1 }).update({ agent_signup_at: db.fn.now() });
-    const returned = await db("properties").where({ owner_id: ids.owner1, status: "returned" }).first("id");
+    const returned = await listingsTable(db).where({ owner_id: ids.owner1, status: "returned" }).first("id");
     expect(returned, "seed has a returned listing for owner1").toBeTruthy();
     const res = await request(app).post(`/api/v1/my/listings/${returned.id}/submit`).set("Cookie", await login("owner1@aqar.test")).send({ acceptTerms: true, termsVersion: COMMISSION_TERMS_VERSION });
     expect(res.status).toBe(403);
@@ -466,7 +465,7 @@ describe("offices' licences list (back office)", () => {
 
 describe("privacy of public output", () => {
   it("licence and registration numbers, document keys and office phones never appear in public listing responses", async () => {
-    const listing = await db("properties").where({ owner_id: ids.agent1, status: "published" }).first("id");
+    const listing = await listingsTable(db).where({ owner_id: ids.agent1, status: "published" }).first("id");
     const res = await request(app).get(`/api/v1/listings/${listing.id}`);
     expect(res.status).toBe(200);
     expect(res.body.listing.owner.company).toMatchObject({ verified: true });

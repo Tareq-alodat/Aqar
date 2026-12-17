@@ -143,11 +143,12 @@ describe("System status card", () => {
   });
 
   it("a mismatch shows the counts; a broken or foreign status file shows 'not reported yet'", async () => {
-    writeStatus({ check: "listings_parity", result: "mismatch", checkedAt: "2026-12-17T09:00:00Z", properties: 10, listings: 9, tables: 11, listingMismatches: 1, listingIdMismatches: 2 });
+    writeStatus({ check: "listings_contract", result: "mismatch", checkedAt: "2026-12-17T09:00:00Z", properties: 10, listings: 9, tables: 11, listingMismatches: 1, listingIdMismatches: 2 });
     const admin = await login("admin@aqar.test");
     const res = await get("/en/backoffice", admin);
     expect(res.text).toContain("Problems found");
-    expect(res.text).toContain("1 listing rows differ, 2 listing_id rows differ");
+    expect(res.text).toContain("1 listing or property problems, 2 rows with a missing or wrong listing_id");
+    expect(res.text).toContain("Last listings contract check");
 
     writeStatus({ result: "error", checkedAt: "2026-12-17T09:00:00Z" });
     expect((await get("/en/backoffice", admin)).text).toContain("The check did not run");

@@ -15,7 +15,7 @@ import { createLimiters } from "../../../kernel/services/rateLimitService";
 import { decrypt } from "../../../kernel/services/cryptoService";
 import { newVisitorId, recordView, visitorHash } from "../services/viewService";
 import { createApiRouter } from "../../../app/api";
-import { syncListings } from "../../../db/test/listingCopy";
+import { listingsTable, updateTestListing } from "../../../db/test/listingSplit";
 
 /**
  * Listing detail API (milestone 5): the public serializer never leaks the
@@ -100,7 +100,7 @@ const rows = (q: Knex.QueryBuilder): Promise<Row[]> =>
     db.raw("ST_X(p.display_point::geometry) AS dx"),
     db.raw("ST_Y(p.display_point::geometry) AS dy"),
   );
-const one = async (where: Record<string, unknown>) => (await rows(db("properties as p").where(where).orderBy("p.id").limit(1)))[0]!;
+const one = async (where: Record<string, unknown>) => (await rows(listingsTable(db, "p").where(where).orderBy("p.id").limit(1)))[0]!;
 
 /** Every way the owner's phone could be written: E.164, digits only, local 07…, national 7…. */
 function phoneForms(encrypted: string): string[] {
@@ -130,8 +130,8 @@ afterAll(async () => {
 
 describe("GET /api/v1/listings/:id — privacy", () => {
   it("returns an explicit field list and never the phone, true point or identifiers", async () => {
-    const published = await rows(db("properties as p").where("p.status", "published"));
-    const identified = new Set((await db("property_identifiers").pluck("property_id")) as number[]);
+    const published = await rows(listingsTable(db, "p").where("p.status", "published"));
+    const identified = new Set((await db("property_identifiers as i").join("listings as l", "l.property_id", "i.property_id").pluck("l.id")) as number[]);
     expect(published.some((r) => identified.has(r.id))).toBe(true);
     const values = (await db("property_identifiers").select("value", "value_normalized")) as Array<{ value: string; value_normalized: string }>;
 
@@ -156,7 +156,7 @@ describe("GET /api/v1/listings/:id — privacy", () => {
   });
 
   it("never shows exact_only or admin_only address fields (every listing is approximate)", async () => {
-    const apartments = await rows(db("properties as p").where({ "p.status": "published", "p.property_type": "apartment" }));
+    const apartments = await rows(listingsTable(db, "p").where({ "p.status": "published", "p.property_type": "apartment" }));
     expect(apartments.length).toBeGreaterThan(0);
     for (const r of apartments) {
       expect(r.address.street && r.address.apartment_number).toBeTruthy();
@@ -176,7 +176,7 @@ describe("GET /api/v1/listings/:id — privacy", () => {
 
 describe("owner name (individuals: first name only)", () => {
   it("never returns an individual owner's full name; agents keep full name and company", async () => {
-    const listings = (await db("properties as p")
+    const listings = (await listingsTable(db, "p")
       .join("users as u", "u.id", "p.owner_id")
       .whereIn("p.status", ["published", "reserved", "sold", "rented"])
       .select("p.id", "u.name", "u.role")) as Array<{ id: number; name: string; role: string }>;
@@ -204,7 +204,7 @@ describe("owner name (individuals: first name only)", () => {
   });
 
   it("previews follow the same rule", async () => {
-    const pending = await db("properties as p")
+    const pending = await listingsTable(db, "p")
       .join("users as u", "u.id", "p.owner_id")
       .where({ "p.status": "pending", "u.role": "owner" })
       .first("p.id", "u.name", "u.email");
@@ -249,17 +249,14 @@ describe("visibility", () => {
 
     const pub = await one({ "p.status": "published" });
     try {
-      await db("properties").where({ id: pub.id }).update({ status: "reserved" });
-      await syncListings(db, [pub.id]);
+      await updateTestListing(db, pub.id, { status: "reserved" });
       const reserved = await request(app).get(`/api/v1/listings/${pub.id}`);
       expect(reserved.body.access).toBe("public");
       expect(reserved.body.listing.contact).not.toBeNull();
-      await db("properties").where({ id: pub.id }).update({ status: "rented" });
-      await syncListings(db, [pub.id]);
+      await updateTestListing(db, pub.id, { status: "rented" });
       expect((await request(app).get(`/api/v1/listings/${pub.id}`)).body.listing.contact).toBeNull();
     } finally {
-      await db("properties").where({ id: pub.id }).update({ status: "published" });
-      await syncListings(db, [pub.id]);
+      await updateTestListing(db, pub.id, { status: "published" });
     }
   });
 });
@@ -271,8 +268,9 @@ describe("resolveContactNumber fallback chain (SPEC §8 order, no supervisor)", 
   it("property → area → ancestors → country → global, active numbers only", async () => {
     const abdoun = await areaId("area", "عبدون");
     const propertyNumber = await db("contact_numbers").where({ scope: "property" }).first("property_id");
-    const listing = await db("properties").where({ id: propertyNumber.property_id }).first("id", "admin_area_id", "country_code");
-    const resolve = (id: number, adminAreaId: number | null) => resolveContactNumber(db, { id, adminAreaId, countryCode: "JO", assignedSupervisorId: null });
+    const listing = await listingsTable(db).where({ property_id: propertyNumber.property_id }).first("id", "property_id", "admin_area_id", "country_code");
+    const resolve = (id: number, adminAreaId: number | null) =>
+      resolveContactNumber(db, { id, propertyId: id === listing.id ? listing.property_id : -1, adminAreaId, countryCode: "JO", assignedSupervisorId: null });
 
     expect((await resolve(listing.id, listing.admin_area_id))?.phone).toBe("+962790009005");
     expect((await resolve(-1, abdoun))?.phone).toBe("+962790009004");
@@ -295,7 +293,7 @@ describe("resolveContactNumber fallback chain (SPEC §8 order, no supervisor)", 
       expect((await resolve(listing.id, abdoun))?.phone).toBe("+962790009004");
       expect((await resolve(-1, null))?.phone).toBe("+962790009001");
       // A number on another country never applies.
-      expect((await resolveContactNumber(db, { id: -1, adminAreaId: null, countryCode: "KW", assignedSupervisorId: null }))?.phone).toBe("+962790009001");
+      expect((await resolveContactNumber(db, { id: -1, propertyId: -1, adminAreaId: null, countryCode: "KW", assignedSupervisorId: null }))?.phone).toBe("+962790009001");
     } finally {
       await db("contact_numbers").update({ is_active: true });
     }
@@ -303,25 +301,23 @@ describe("resolveContactNumber fallback chain (SPEC §8 order, no supervisor)", 
 
   it("is what the API returns: the assigned supervisor's work mobile, else the fallback", async () => {
     const propertyNumber = await db("contact_numbers").where({ scope: "property" }).first("property_id");
-    const listing = await db("properties").where({ id: propertyNumber.property_id }).first("assigned_supervisor_id");
+    const listing = await listingsTable(db).where({ property_id: propertyNumber.property_id }).first("id", "assigned_supervisor_id");
     const sup = await db("supervisor_profiles").where({ user_id: listing.assigned_supervisor_id }).first("work_phone_e164", "work_phone_whatsapp");
-    const res = await request(app).get(`/api/v1/listings/${propertyNumber.property_id}`);
+    const res = await request(app).get(`/api/v1/listings/${listing.id}`);
     expect(res.body.listing.contact).toEqual({ phone: sup.work_phone_e164, whatsapp: sup.work_phone_whatsapp });
     try {
-      await db("properties").where({ id: propertyNumber.property_id }).update({ assigned_supervisor_id: null, assigned_at: null });
-      await syncListings(db, [propertyNumber.property_id]);
-      const queued = await request(app).get(`/api/v1/listings/${propertyNumber.property_id}`);
+      await updateTestListing(db, listing.id, { assigned_supervisor_id: null, assigned_at: null });
+      const queued = await request(app).get(`/api/v1/listings/${listing.id}`);
       expect(queued.body.listing.contact).toEqual({ phone: "+962790009005", whatsapp: true });
     } finally {
-      await db("properties").where({ id: propertyNumber.property_id }).update({ assigned_supervisor_id: listing.assigned_supervisor_id, assigned_at: db.fn.now() });
-      await syncListings(db, [propertyNumber.property_id]);
+      await updateTestListing(db, listing.id, { assigned_supervisor_id: listing.assigned_supervisor_id, assigned_at: db.fn.now() });
     }
   });
 });
 
 describe("similar listings", () => {
   it("published only, same property type and listing type, nearest within 5 km first, at most 4", async () => {
-    const published = await db("properties").where({ status: "published" }).select("id", "property_type", "listing_type");
+    const published = await listingsTable(db).where({ status: "published" }).select("id", "property_type", "listing_type");
     let checked = 0;
     for (const p of published) {
       const res = await request(app).get(`/api/v1/listings/${p.id}/similar`);
@@ -334,11 +330,13 @@ describe("similar listings", () => {
       expect(ids).not.toContain(p.id);
       expect(new Set(ids).size).toBe(ids.length);
       for (const i of items) expect(i).toMatchObject({ propertyType: p.property_type, listingType: p.listing_type });
-      const statuses = await db("properties").whereIn("id", ids).pluck("status");
+      const statuses = await listingsTable(db).whereIn("id", ids).pluck("status");
       expect(new Set(statuses)).toEqual(new Set(["published"]));
 
       const dist = await db.raw<{ rows: Array<{ id: number; d: number }> }>(
-        "SELECT o.id, ST_Distance(o.display_point, s.display_point) AS d FROM properties o, properties s WHERE s.id = ? AND o.id = ANY(?)",
+        `SELECT ol.id, ST_Distance(o.display_point, s.display_point) AS d
+           FROM listings ol JOIN properties o ON o.id = ol.property_id, listings sl JOIN properties s ON s.id = sl.property_id
+          WHERE sl.id = ? AND ol.id = ANY(?)`,
         [p.id, ids],
       );
       const d = ids.map((id) => Number(dist.rows.find((r) => r.id === id)!.d));
@@ -351,8 +349,8 @@ describe("similar listings", () => {
 
   it("never includes sold or pending listings", async () => {
     const sold = await one({ "p.status": "sold" });
-    const hidden = (await db("properties").whereNot({ status: "published" }).pluck("id")) as number[];
-    const published = (await db("properties").where({ status: "published" }).pluck("id")) as number[];
+    const hidden = (await listingsTable(db).whereNot({ status: "published" }).pluck("id")) as number[];
+    const published = (await listingsTable(db).where({ status: "published" }).pluck("id")) as number[];
     for (const id of [sold.id, ...published]) {
       const items = (await request(app).get(`/api/v1/listings/${id}/similar`)).body.items as Array<{ id: number }>;
       for (const i of items) expect(hidden).not.toContain(i.id);
@@ -361,7 +359,7 @@ describe("similar listings", () => {
 });
 
 describe("POST /api/v1/listings/:id/view", () => {
-  const count = async (id: number) => (await db("properties").where({ id }).first("view_count")).view_count as number;
+  const count = async (id: number) => (await listingsTable(db).where({ id }).first("view_count")).view_count as number;
   const view = (id: number, cookie?: string) => {
     const r = request(app).post(`/api/v1/listings/${id}/view`);
     return cookie ? r.set("Cookie", cookie) : r;
@@ -402,7 +400,7 @@ describe("POST /api/v1/listings/:id/view", () => {
     const hash = visitorHash({ cookieId: newVisitorId(), ip: "203.0.113.9" }, viewSecret);
     const t0 = new Date("2026-12-01T22:00:00Z");
     const at = (h: number) => new Date(t0.getTime() + h * 3_600_000);
-    const rec = (now: Date) => recordView(db, { propertyId: r.id, visitorHash: hash, viewer: null, now });
+    const rec = (now: Date) => recordView(db, { listingId: r.id, visitorHash: hash, viewer: null, now });
     expect(await rec(t0)).toBe(true);
     expect(await rec(at(3))).toBe(false); // next calendar day, same 24 h
     expect(await rec(at(23.9))).toBe(false);
@@ -433,7 +431,7 @@ describe("PUT/DELETE /api/v1/listings/:id/save", () => {
     const cookie = await login(email);
     const uid = await userId(email);
     const r = await one({ "p.status": "published" });
-    const saved = () => db("saved_properties").where({ user_id: uid, property_id: r.id }).first();
+    const saved = () => db("saved_properties").where({ user_id: uid, listing_id: r.id }).first();
 
     const put = await request(app).put(`/api/v1/listings/${r.id}/save`).set("Cookie", cookie);
     expect(put.body).toEqual({ saved: true });
@@ -444,7 +442,7 @@ describe("PUT/DELETE /api/v1/listings/:id/save", () => {
     expect((await request(app).delete(`/api/v1/listings/${r.id}/save`).set("Cookie", cookie)).body).toEqual({ saved: false });
     expect(await saved()).toBeUndefined();
 
-    const pending = await db("properties").where({ status: "pending" }).whereNot({ owner_id: uid }).first("id");
+    const pending = await listingsTable(db).where({ status: "pending" }).whereNot({ owner_id: uid }).first("id");
     expect((await request(app).put(`/api/v1/listings/${pending.id}/save`).set("Cookie", cookie)).status).toBe(404);
     expect((await request(app).put("/api/v1/listings/x/save").set("Cookie", cookie)).status).toBe(400);
   });

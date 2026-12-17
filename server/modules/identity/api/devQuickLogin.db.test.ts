@@ -14,6 +14,7 @@ import { createAuthService } from "../../../kernel/services/authService";
 import { listQuickLoginUsers } from "../services/devQuickLoginService";
 import { createLimiters } from "../../../kernel/services/rateLimitService";
 import { createApiRouter } from "../../../app/api";
+import { listingsTable } from "../../../db/test/listingSplit";
 
 /**
  * Dev quick login (development only, SPEC §20): the endpoint exists only when enabled (404
@@ -156,7 +157,7 @@ describe("seeded accounts in the panel", () => {
 
   it("seeds the supervisor on leave without giving them listings (backup takes them)", async () => {
     const leave = await userId("sup.leave@aqar.test");
-    expect(await db("properties").where({ assigned_supervisor_id: leave }).count("id as n").first()).toEqual({ n: "0" });
+    expect(await listingsTable(db).where({ assigned_supervisor_id: leave }).count("id as n").first()).toEqual({ n: "0" });
   });
 });
 

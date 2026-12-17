@@ -44,7 +44,7 @@ export interface DesiredFlag {
 
 interface FlagRow {
   id: number;
-  property_id: number;
+  listing_id: number;
   type: RiskFlagType;
   level: RiskFlagLevel;
   source: RiskFlagSource;
@@ -75,16 +75,22 @@ const auditDetails = (details: RiskFlagDetails): AuditValues => {
   return out;
 };
 
+/** A listing and its property (SPEC §40.1a): flags are the listing's; `property_id` is still written until OR-0c PR 5b. */
+export interface FlagTarget {
+  listingId: number;
+  propertyId: number;
+}
+
 async function insertFlag(
   trx: Knex.Transaction,
-  propertyId: number,
+  target: FlagTarget,
   flag: { type: RiskFlagType; level: RiskFlagLevel; source: RiskFlagSource; details: RiskFlagDetails; raisedBy: number | null; reason: string | null },
   ctx: { ipHash?: string | null } = {},
 ): Promise<number> {
   const [row] = (await trx("listing_risk_flags")
     .insert({
-      listing_id: propertyId,
-      property_id: propertyId,
+      listing_id: target.listingId,
+      property_id: target.propertyId,
       type: flag.type,
       level: flag.level,
       source: flag.source,
@@ -99,7 +105,7 @@ async function insertFlag(
     actorUserId: flag.raisedBy,
     action: "risk_flag_raised",
     entityType: "listing",
-    entityId: propertyId,
+    entityId: target.listingId,
     after: { flag_id: id, type: flag.type, level: flag.level, source: flag.source, ...auditDetails(flag.details) },
     reason: flag.reason,
     ipHash: ctx.ipHash ?? null,
@@ -109,7 +115,7 @@ async function insertFlag(
 
 async function closeFlag(
   trx: Knex.Transaction,
-  flag: Pick<FlagRow, "id" | "property_id" | "type" | "level">,
+  flag: Pick<FlagRow, "id" | "listing_id" | "type" | "level">,
   decision: Exclude<RiskFlagStatus, "open">,
   actorId: number | null,
   reason: string,
@@ -124,7 +130,7 @@ async function closeFlag(
     actorUserId: actorId,
     action: decision === "resolved" ? "risk_flag_resolved" : "risk_flag_dismissed",
     entityType: "listing",
-    entityId: flag.property_id,
+    entityId: flag.listing_id,
     before: { flag_id: flag.id, status: "open" },
     after: { flag_id: flag.id, type: flag.type, level: flag.level, status: decision },
     reason,
@@ -141,12 +147,13 @@ async function closeFlag(
  * - an open auto flag whose condition no longer holds is resolved by the system, "condition cleared".
  * `type_review` and staff flags are never touched here.
  */
-export async function syncAutoFlags(trx: Knex.Transaction, propertyId: number, desired: DesiredFlag[]): Promise<void> {
+export async function syncAutoFlags(trx: Knex.Transaction, target: FlagTarget, desired: DesiredFlag[]): Promise<void> {
+  const { listingId } = target;
   const open = (await trx("listing_risk_flags")
-    .where({ listing_id: propertyId, status: "open", source: "auto" })
+    .where({ listing_id: listingId, status: "open", source: "auto" })
     .whereIn("type", CHECKED_FLAG_TYPES)
     .forUpdate()
-    .select("id", "property_id", "type", "level", "details")) as Array<Pick<FlagRow, "id" | "property_id" | "type" | "level" | "details">>;
+    .select("id", "listing_id", "type", "level", "details")) as Array<Pick<FlagRow, "id" | "listing_id" | "type" | "level" | "details">>;
   const openByType = new Map(open.map((f) => [f.type, f]));
   const want = new Map(desired.map((d) => [d.type, d]));
 
@@ -160,13 +167,13 @@ export async function syncAutoFlags(trx: Knex.Transaction, propertyId: number, d
         actorUserId: null,
         action: "risk_flag_updated",
         entityType: "listing",
-        entityId: propertyId,
+        entityId: listingId,
         before: { flag_id: current.id, ...auditDetails(current.details) },
         after: { flag_id: current.id, ...auditDetails(d.details) },
       });
     } else if (d) {
       const last = (await trx("listing_risk_flags")
-        .where({ listing_id: propertyId, type })
+        .where({ listing_id: listingId, type })
         .whereNot("status", "open")
         .orderBy([
           { column: "decided_at", order: "desc" },
@@ -174,7 +181,7 @@ export async function syncAutoFlags(trx: Knex.Transaction, propertyId: number, d
         ])
         .first("decided_by", "details")) as Pick<FlagRow, "decided_by" | "details"> | undefined;
       if (last && last.decided_by !== null && sameDetails(last.details, d.details)) continue;
-      await insertFlag(trx, propertyId, { type, level: AUTO_FLAG_LEVELS[type], source: "auto", details: d.details, raisedBy: null, reason: null });
+      await insertFlag(trx, target, { type, level: AUTO_FLAG_LEVELS[type], source: "auto", details: d.details, raisedBy: null, reason: null });
     } else if (current) {
       await closeFlag(trx, current, "resolved", null, CONDITION_CLEARED);
     }
@@ -184,22 +191,22 @@ export async function syncAutoFlags(trx: Knex.Transaction, propertyId: number, d
 /** Raises a staff flag (SPEC §31.1). The caller has checked the actor's scope; one open staff flag per listing. */
 export async function raiseStaffFlag(
   trx: Knex.Transaction,
-  input: { propertyId: number; actorId: number; level: RiskFlagLevel; reason: string },
+  input: FlagTarget & { actorId: number; level: RiskFlagLevel; reason: string },
   ctx: { ipHash?: string | null } = {},
 ): Promise<number> {
-  const existing = await trx("listing_risk_flags").where({ listing_id: input.propertyId, type: STAFF_FLAG_TYPE, status: "open" }).first("id");
+  const existing = await trx("listing_risk_flags").where({ listing_id: input.listingId, type: STAFF_FLAG_TYPE, status: "open" }).first("id");
   if (existing) throw new RiskFlagError("already_open");
-  return insertFlag(trx, input.propertyId, { type: STAFF_FLAG_TYPE, level: input.level, source: "staff", details: {}, raisedBy: input.actorId, reason: input.reason }, ctx);
+  return insertFlag(trx, input, { type: STAFF_FLAG_TYPE, level: input.level, source: "staff", details: {}, raisedBy: input.actorId, reason: input.reason }, ctx);
 }
 
 /** Resolves or dismisses one open flag of the listing, with a reason (SPEC §31.1). The caller has checked the actor's scope. */
 export async function decideFlag(
   trx: Knex.Transaction,
-  input: { propertyId: number; flagId: number; actorId: number; decision: Exclude<RiskFlagStatus, "open">; reason: string },
+  input: { listingId: number; flagId: number; actorId: number; decision: Exclude<RiskFlagStatus, "open">; reason: string },
   ctx: { ipHash?: string | null } = {},
 ): Promise<void> {
-  const flag = (await trx("listing_risk_flags").where({ id: input.flagId, listing_id: input.propertyId }).forUpdate().first("id", "property_id", "type", "level", "status")) as
-    | Pick<FlagRow, "id" | "property_id" | "type" | "level" | "status">
+  const flag = (await trx("listing_risk_flags").where({ id: input.flagId, listing_id: input.listingId }).forUpdate().first("id", "listing_id", "type", "level", "status")) as
+    | Pick<FlagRow, "id" | "listing_id" | "type" | "level" | "status">
     | undefined;
   if (!flag) throw new RiskFlagError("not_found");
   if (flag.status !== "open") throw new RiskFlagError("not_open");
@@ -212,44 +219,44 @@ export async function decideFlag(
  */
 export async function resolveOpenFlags(
   trx: Knex.Transaction,
-  propertyId: number,
+  listingId: number,
   resolutions: Array<{ type: RiskFlagType; reason: string }>,
   actorId: number,
   ctx: { ipHash?: string | null } = {},
 ): Promise<RiskFlagType[]> {
   if (!resolutions.length) return [];
   const open = (await trx("listing_risk_flags")
-    .where({ listing_id: propertyId, status: "open" })
+    .where({ listing_id: listingId, status: "open" })
     .whereIn(
       "type",
       resolutions.map((r) => r.type),
     )
     .forUpdate()
     .orderBy("id")
-    .select("id", "property_id", "type", "level")) as Array<Pick<FlagRow, "id" | "property_id" | "type" | "level">>;
+    .select("id", "listing_id", "type", "level")) as Array<Pick<FlagRow, "id" | "listing_id" | "type" | "level">>;
   for (const flag of open) await closeFlag(trx, flag, "resolved", actorId, resolutions.find((r) => r.type === flag.type)!.reason, ctx);
   return open.map((f) => f.type);
 }
 
 /** The open flags of one listing (type, level, id), most serious first. */
-export async function openFlagsOf(db: Db, propertyId: number): Promise<Array<{ id: number; type: RiskFlagType; level: RiskFlagLevel }>> {
-  const rows = (await db("listing_risk_flags").where({ listing_id: propertyId, status: "open" }).select("id", "type", "level")) as Array<{ id: number | string; type: RiskFlagType; level: RiskFlagLevel }>;
+export async function openFlagsOf(db: Db, listingId: number): Promise<Array<{ id: number; type: RiskFlagType; level: RiskFlagLevel }>> {
+  const rows = (await db("listing_risk_flags").where({ listing_id: listingId, status: "open" }).select("id", "type", "level")) as Array<{ id: number | string; type: RiskFlagType; level: RiskFlagLevel }>;
   return rows.map((r) => ({ id: Number(r.id), type: r.type, level: r.level })).sort(compareFlags);
 }
 
 /** Open flags of several listings at once (queues): id → flags, most serious first. */
-export async function openFlagsByListing(db: Db, propertyIds: number[]): Promise<Map<number, Array<{ type: RiskFlagType; level: RiskFlagLevel }>>> {
+export async function openFlagsByListing(db: Db, listingIds: number[]): Promise<Map<number, Array<{ type: RiskFlagType; level: RiskFlagLevel }>>> {
   const out = new Map<number, Array<{ type: RiskFlagType; level: RiskFlagLevel }>>();
-  if (!propertyIds.length) return out;
-  const rows = (await db("listing_risk_flags").whereIn("listing_id", [...new Set(propertyIds)]).where({ status: "open" }).select("listing_id as property_id", "type", "level")) as Array<{
-    property_id: number;
+  if (!listingIds.length) return out;
+  const rows = (await db("listing_risk_flags").whereIn("listing_id", [...new Set(listingIds)]).where({ status: "open" }).select("listing_id", "type", "level")) as Array<{
+    listing_id: number;
     type: RiskFlagType;
     level: RiskFlagLevel;
   }>;
   for (const r of rows) {
-    const list = out.get(r.property_id) ?? [];
+    const list = out.get(r.listing_id) ?? [];
     list.push({ type: r.type, level: r.level });
-    out.set(r.property_id, list);
+    out.set(r.listing_id, list);
   }
   for (const list of out.values()) list.sort(compareFlags);
   return out;
@@ -258,10 +265,10 @@ export async function openFlagsByListing(db: Db, propertyIds: number[]): Promise
 const DECIDED_SHOWN = 20;
 
 /** The review screen's flags: every open flag (most serious first), then the latest decided ones, with names. */
-export async function listingFlags(db: Db, propertyId: number): Promise<{ open: RiskFlagView[]; decided: RiskFlagView[] }> {
-  const open = (await db("listing_risk_flags").where({ listing_id: propertyId, status: "open" }).select("*")) as FlagRow[];
+export async function listingFlags(db: Db, listingId: number): Promise<{ open: RiskFlagView[]; decided: RiskFlagView[] }> {
+  const open = (await db("listing_risk_flags").where({ listing_id: listingId, status: "open" }).select("*")) as FlagRow[];
   const decided = (await db("listing_risk_flags")
-    .where({ listing_id: propertyId })
+    .where({ listing_id: listingId })
     .whereNot("status", "open")
     .orderBy([
       { column: "decided_at", order: "desc" },

@@ -1,6 +1,5 @@
 import type { Knex } from "knex";
 import { recordAudit, type EventHandler } from "../../../kernel";
-import { syncListings } from "./listingCopy";
 import { withOfferRules } from "./offerRules";
 
 /**
@@ -12,8 +11,8 @@ import { withOfferRules } from "./offerRules";
  * §40.1a, one lister per property). The one-lister exclusion constraint is deferred while they move and checked at
  * the end of the move (`SET CONSTRAINTS … IMMEDIATE`), so the rule holds and is never checked half-way. The
  * organization stays the lister, so `lister_key` does not change and the move cannot break the rule; the deferral
- * keeps it that way if a move ever changes the key. The move writes `listings` itself (every listing of the member,
- * also one that has no `properties` row of its own id), then the OR-0a copy on `properties` (until PR 4).
+ * keeps it that way if a move ever changes the key. The holder is a listing column, so only `listings` changes
+ * (SPEC §40.1a; the property row of a listing has its own id and no holder since OR-0c PR 4).
  */
 
 async function moveListings(trx: Knex.Transaction, organizationId: number, from: (q: Knex.QueryBuilder) => void, to: number, actorUserId: number, reason: "member_removed" | "member_added"): Promise<void> {
@@ -24,8 +23,6 @@ async function moveListings(trx: Knex.Transaction, organizationId: number, from:
   await trx.raw("SET CONSTRAINTS listings_one_active_lister DEFERRED");
   await withOfferRules(async () => {
     await trx("listings").whereIn("id", ids).update({ owner_id: to, updated_at: trx.fn.now() });
-    await trx("properties").whereIn("id", ids).update({ owner_id: to, updated_at: trx.fn.now() });
-    await syncListings(trx, ids); // the holder belongs to the listing (OR-0a double write, §40.1a)
     await trx.raw("SET CONSTRAINTS listings_one_active_lister IMMEDIATE"); // checked here, at the end of the move
   });
   await recordAudit(trx, {

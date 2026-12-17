@@ -75,7 +75,7 @@ export default function ContactNumbersPage() {
       </div>
       {numbers.length === 0 && <p className="rounded-2xl border border-border bg-card p-5 text-sm text-muted">{t("admin.contactNumbers.empty")}</p>}
       {numbers.map((n) => (
-        <Card key={n.id} title={`${t(`admin.contactNumbers.scopes.${n.scope}`)}${n.areaName ? ` · ${n.areaName}` : ""}${n.propertyId ? ` · #${n.propertyId}` : ""}`}>
+        <Card key={n.id} title={`${t(`admin.contactNumbers.scopes.${n.scope}`)}${n.areaName ? ` · ${n.areaName}` : ""}${n.listingId ? ` · #${n.listingId}` : ""}`}>
           <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
             <bdi dir="ltr" className="font-semibold">{n.phone}</bdi>
             {n.whatsapp && <span className="text-xs text-muted">{t("admin.contactNumbers.whatsapp")}</span>}
@@ -135,7 +135,7 @@ function NumberForm({ areas, number, result }: { areas: Array<{ id: number; pare
       </label>
       <label className={label}>
         {t("admin.contactNumbers.listing")}
-        <input name="propertyId" inputMode="numeric" dir="ltr" defaultValue={number?.propertyId ?? ""} className={inputClasses(false, "w-full text-start", "sm")} />
+        <input name="listingId" inputMode="numeric" dir="ltr" defaultValue={number?.listingId ?? ""} className={inputClasses(false, "w-full text-start", "sm")} />
       </label>
       <div className="flex items-end gap-4 text-sm">
         <label className="inline-flex items-center gap-2">

@@ -83,7 +83,7 @@ describe("rules", () => {
 });
 
 describe("baseline", () => {
-  const zero = (): Counts => ({ "deep-import": {}, "kernel-imports-module": {}, "server-imports-app": {}, "table-ownership": {}, "module-cycle": {}, "properties-offer-read": {} });
+  const zero = (): Counts => ({ "deep-import": {}, "kernel-imports-module": {}, "server-imports-app": {}, "table-ownership": {}, "module-cycle": {}, "properties-offer-column": {} });
   it("allows the same or lower counts, refuses any increase", () => {
     const base = { ...zero(), "deep-import": { listings: 10 } };
     expect(regressions({ ...zero(), "deep-import": { listings: 9 } }, base)).toEqual([]);
@@ -92,9 +92,9 @@ describe("baseline", () => {
 
   it("counts a read of an offer column of properties (OR-0c) against an empty baseline", () => {
     const a = analyze([], [], [{ file: "server/modules/search/services/searchService.ts", column: "price", line: 7 }]);
-    expect(a.details["properties-offer-read"]).toEqual(["server/modules/search/services/searchService.ts:7 properties.price"]);
-    expect(regressions(a.counts, zero())).toEqual(["properties-offer-read / search: 1 (baseline 0)"]);
-    expect(newViolations(a.keys, undefined)).toEqual(["new properties-offer-read: server/modules/search/services/searchService.ts properties.price"]);
+    expect(a.details["properties-offer-column"]).toEqual(["server/modules/search/services/searchService.ts:7 properties.price"]);
+    expect(regressions(a.counts, zero())).toEqual(["properties-offer-column / search: 1 (baseline 0)"]);
+    expect(newViolations(a.keys, undefined)).toEqual(["new properties-offer-column: server/modules/search/services/searchService.ts properties.price"]);
   });
 
   it("requires every test file in exactly one module's list", () => {

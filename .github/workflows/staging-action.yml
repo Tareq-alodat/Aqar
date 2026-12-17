@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "status: read-only summary · deploy: deploy main if it changed · deploy-force: rebuild and redeploy the current commit · parity: listings parity check · backup: database and files backup now"
+        description: "status: read-only summary · deploy: deploy main if it changed · deploy-force: rebuild and redeploy the current commit · parity: listings contract check · backup: database and files backup now"
         type: choice
         required: true
         default: status

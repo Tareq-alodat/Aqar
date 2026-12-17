@@ -4,7 +4,7 @@ import { seed, TEST_SEED } from "../../db/seeds/01_dev_data";
 import { createTestDb } from "../../db/test/testDb";
 import { approveListing } from "../moderation/services/moderationService";
 import { decideProposal, proposePrice } from "../moderation/services/staffEditService";
-import { stepDownListingSplit, stepUpListingSplit, syncListings } from "../../db/test/listingCopy";
+import { listingsTable, stepDownListingSplit, stepUpListingSplit, updateTestListing } from "../../db/test/listingSplit";
 
 /**
  * Asking-price snapshots (SPEC §28.7, migration …_listing_indicator_snapshots): one row on publish,
@@ -27,8 +27,8 @@ interface Snapshot {
   event_at: Date;
 }
 
-const snapshots = (propertyId: number) =>
-  db("listing_indicator_snapshots").where({ property_id: propertyId }).orderBy("id").select<Snapshot[]>("property_id", "event", "asking_price", "currency", "status", "admin_area_id", "property_type", "event_at");
+const snapshots = (listingId: number) =>
+  db("listing_indicator_snapshots").where({ listing_id: listingId }).orderBy("id").select<Snapshot[]>("property_id", "event", "asking_price", "currency", "status", "admin_area_id", "property_type", "event_at");
 const userId = async (email: string) => (await db("users").where({ email }).first("id")).id as number;
 
 beforeAll(async () => {
@@ -47,7 +47,7 @@ describe("listing_indicator_snapshots", () => {
     await db.migrate.down({ name: MIGRATION });
     await db.migrate.up({ name: MIGRATION });
     await stepUpListingSplit(db);
-    const published = (await db("properties").where({ status: "published" }).select("id", "price", "currency", "admin_area_id", "property_type", "published_at")) as Array<{
+    const published = (await listingsTable(db).where({ status: "published" }).select("id", "price", "currency", "admin_area_id", "property_type", "published_at")) as Array<{
       id: number;
       price: string | null;
       currency: string;
@@ -72,17 +72,17 @@ describe("listing_indicator_snapshots", () => {
       });
     }
     // Pending, returned, rejected and sold listings are not backfilled.
-    const others = await db("properties").whereNot({ status: "published" }).pluck("id");
+    const others = await listingsTable(db).whereNot({ status: "published" }).pluck("id");
     expect(rows.some((r) => others.includes(r.property_id))).toBe(false);
   });
 
   it("writes 'published' when a listing is approved (the real moderation path)", async () => {
-    const pending = await db("properties as p")
+    const pending = await listingsTable(db, "p")
       .where({ "p.status": "pending" })
       .whereNotNull("p.assigned_supervisor_id")
-      .whereNotExists(db("listing_risk_flags as f").whereRaw("f.property_id = p.id").where({ "f.type": "location_review", "f.status": "open" }))
-      .first("p.id", "p.assigned_supervisor_id", "p.price", "p.property_type", "p.admin_area_id");
-    await db("property_identifiers").where({ property_id: pending.id }).delete(); // no duplicate-identifier confirmation needed
+      .whereNotExists(db("listing_risk_flags as f").whereRaw("f.listing_id = p.id").where({ "f.type": "location_review", "f.status": "open" }))
+      .first("p.id", "p.property_id", "p.assigned_supervisor_id", "p.price", "p.property_type", "p.admin_area_id");
+    await db("property_identifiers").where({ property_id: pending.property_id }).delete(); // no duplicate-identifier confirmation needed
     await approveListing(db, { id: pending.assigned_supervisor_id, role: "supervisor" }, pending.id, { confirmContactDetails: true });
     expect(await snapshots(pending.id)).toEqual([
       expect.objectContaining({ event: "published", asking_price: pending.price, status: "published", property_type: pending.property_type, admin_area_id: pending.admin_area_id, currency: "JOD" }),
@@ -90,7 +90,7 @@ describe("listing_indicator_snapshots", () => {
   });
 
   it("writes 'price_changed' for an accepted price proposal, and nothing for a declined one", async () => {
-    const listing = await db("properties").where({ status: "published" }).whereNotNull("price").whereNotNull("assigned_supervisor_id").first("id", "owner_id", "assigned_supervisor_id", "price");
+    const listing = await listingsTable(db).where({ status: "published" }).whereNotNull("price").whereNotNull("assigned_supervisor_id").first("id", "owner_id", "assigned_supervisor_id", "price");
     const before = (await snapshots(listing.id)).length;
     const actor = { id: listing.assigned_supervisor_id, role: "supervisor" as const };
     const declined = await proposePrice(db, actor, listing.id, { price: Number(listing.price) + 1000, reason: "مراجعة السعر" });
@@ -105,22 +105,15 @@ describe("listing_indicator_snapshots", () => {
   });
 
   it("writes 'closed' on archive, sold and rented; a re-publish (cancelled reservation) is 'published' again", async () => {
-    const [a, b, c, d] = (await db("properties").where({ status: "published" }).orderBy("id", "desc").limit(4).pluck("id")) as [number, number, number, number];
+    const [a, b, c, d] = (await listingsTable(db).where({ status: "published" }).orderBy("id", "desc").limit(4).pluck("id")) as [number, number, number, number];
     // (The archive reason and date come with milestone 8; the status is what the snapshot follows.)
-    await db("properties").where({ id: a }).update({ status: "archived" });
-    await syncListings(db, [a]);
-    await db("properties").where({ id: b }).update({ status: "reserved" });
-    await syncListings(db, [b]);
-    await db("properties").where({ id: b }).update({ status: "sold" });
-    await syncListings(db, [b]);
-    await db("properties").where({ id: c }).update({ status: "reserved" });
-    await syncListings(db, [c]);
-    await db("properties").where({ id: c }).update({ status: "published" });
-    await syncListings(db, [c]);
-    await db("properties").where({ id: d }).update({ status: "reserved" });
-    await syncListings(db, [d]);
-    await db("properties").where({ id: d }).update({ status: "rented" });
-    await syncListings(db, [d]);
+    await updateTestListing(db, a, { status: "archived" });
+    await updateTestListing(db, b, { status: "reserved" });
+    await updateTestListing(db, b, { status: "sold" });
+    await updateTestListing(db, c, { status: "reserved" });
+    await updateTestListing(db, c, { status: "published" });
+    await updateTestListing(db, d, { status: "reserved" });
+    await updateTestListing(db, d, { status: "rented" });
     expect((await snapshots(a!)).map((r) => [r.event, r.status]).slice(-1)).toEqual([["closed", "archived"]]);
     expect((await snapshots(b!)).map((r) => [r.event, r.status]).slice(-1)).toEqual([["closed", "sold"]]);
     expect((await snapshots(c!)).map((r) => [r.event, r.status]).slice(-1)).toEqual([["published", "published"]]);
@@ -131,23 +124,19 @@ describe("listing_indicator_snapshots", () => {
 
   it("ignores listings that were never on the market and changes that are not price or status", async () => {
     const owner = await userId("owner1@aqar.test");
-    const draft = await db("properties").where({ owner_id: owner, status: "returned" }).first("id", "price");
-    await db("properties").where({ id: draft.id }).update({ price: Number(draft.price ?? 100) + 10 });
-    await syncListings(db, [draft.id]);
-    await db("properties").where({ id: draft.id }).update({ status: "archived" });
-    await syncListings(db, [draft.id]);
+    const draft = await listingsTable(db).where({ owner_id: owner, status: "returned" }).first("id", "price");
+    await updateTestListing(db, draft.id, { price: Number(draft.price ?? 100) + 10 });
+    await updateTestListing(db, draft.id, { status: "archived" });
     expect(await snapshots(draft.id)).toEqual([]);
-    const published = await db("properties").where({ status: "published" }).first("id");
+    const published = await listingsTable(db).where({ status: "published" }).first("id");
     const before = (await snapshots(published.id)).length;
-    await db("properties").where({ id: published.id }).update({ title_en: "Renamed", view_count: 1 });
-    await syncListings(db, [published.id]);
+    await updateTestListing(db, published.id, { title_en: "Renamed", view_count: 1 });
     expect(await snapshots(published.id)).toHaveLength(before);
   });
 
   it("publishing with a new price in one statement writes one 'published' row, not two", async () => {
-    const pending = await db("properties").where({ status: "pending" }).first("id");
-    await db("properties").where({ id: pending.id }).update({ status: "published", published_at: db.fn.now(), price: 123456 });
-    await syncListings(db, [pending.id]);
+    const pending = await listingsTable(db).where({ status: "pending" }).first("id");
+    await updateTestListing(db, pending.id, { status: "published", published_at: db.fn.now(), price: 123456 });
     expect((await snapshots(pending.id)).map((r) => [r.event, r.asking_price])).toEqual([["published", "123456.000"]]);
   });
 

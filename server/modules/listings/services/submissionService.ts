@@ -48,7 +48,7 @@ import { decrypt, protectPhone } from "../../../kernel";
 import { getIdentifierScheme, IdentifierError, normalizeIdentifier, type IdentifierInput, type IdentifierScheme } from "./identifierService";
 import { processImage } from "../../../kernel";
 import { activeOrganizationId, listingSubmitBlock } from "../../organizations";
-import { LISTING_COPY_COLUMNS, syncListing } from "./listingCopy";
+import { OFFER_COLUMNS, insertListing, updateListing } from "./listingColumns";
 import { assertNoConflictingOffer, listerKeyOf } from "./offerRules";
 import { refreshListingRisk } from "./riskChecks";
 import { offsetPointSql, syncLocationGroup } from "./buildingService";
@@ -187,24 +187,25 @@ export async function createDraft(deps: SubmissionDeps, user: Lister, countryCod
     if ((await draftCount(trx, user.id)) >= DRAFT_LIMIT) throw new SubmissionError("draft_limit");
     // A member's draft belongs to their organization from the start, so every member can work on it (SPEC §3.1).
     const organizationId = user.role === "agent" ? await activeOrganizationId(trx, user.id) : null;
-    const [row] = await trx("properties")
-      .insert({
-        owner_id: user.id,
-        organization_id: organizationId,
-        country_code: countryCode,
-        property_type: type.propertyType,
-        listing_type: type.listingType,
-        rent_period: type.rentPeriod,
-        status: "draft",
-      })
-      .returning("id");
-    await syncListing(trx, row.id as number); // OR-0a double write (§40.1a)
-    return row.id as number;
+    // A new property and its listing (SPEC §40.1a): the listing id is the draft's id everywhere from here.
+    const ref = await insertListing(trx, {
+      owner_id: user.id,
+      organization_id: organizationId,
+      country_code: countryCode,
+      property_type: type.propertyType,
+      listing_type: type.listingType,
+      rent_period: type.rentPeriod,
+      status: "draft",
+    });
+    return ref.id;
   });
 }
 
 export interface DraftRow {
+  /** The listing id (the draft's id in every URL and API). */
   id: number;
+  /** The listing's property (SPEC §40.1a): the asset's columns, identifiers and building are the property's. */
+  property_id: number;
   owner_id: number;
   /** The lister organization (SPEC §3.1); null for a private owner's listing. */
   organization_id: number | null;
@@ -262,6 +263,7 @@ export interface DraftRow {
 
 const DRAFT_COLUMNS = [
   "id",
+  "property_id",
   "owner_id",
   "organization_id",
   "status",
@@ -313,7 +315,7 @@ const DRAFT_COLUMNS = [
 ];
 
 /** The editing columns; the delivery date is read as `YYYY-MM-DD` text (no time zone shift). */
-const LISTING_SIDE = new Set<string>(["id", ...LISTING_COPY_COLUMNS]);
+const LISTING_SIDE = new Set<string>(["id", "property_id", ...OFFER_COLUMNS]);
 const DRAFT_COLUMNS_SQL = (db: Knex) => [
   ...DRAFT_COLUMNS.filter((c) => c !== "expected_delivery_date").map((c) => `${LISTING_SIDE.has(c) ? "l" : "p"}.${c}`),
   db.raw("to_char(p.expected_delivery_date, 'YYYY-MM-DD') AS expected_delivery_date"),
@@ -365,7 +367,6 @@ export async function applyStep(trx: Knex, row: DraftRow, input: Exclude<SaveSte
   if (input.step === "type") await saveType(trx, row, input.data);
   else if (input.step === "location") await saveLocation(trx, row, input.data, errors);
   else await saveDetails(trx, row, input.data, errors);
-  await syncListing(trx, row.id);
 }
 
 /** Removes one photo or floor plan of a listing (inside the caller's transaction); returns its files to delete after commit. */
@@ -529,7 +530,7 @@ export async function buildView(db: Knex, row: DraftRow): Promise<DraftView> {
   // Called with a transaction too (staff edits, resubmission): one connection, so the queries run in turn there.
   const [path, idRows, images, plan, finishes, history] = await allQueries(db, [
     () => (row.admin_area_id ? getAreaPath(db, row.admin_area_id) : Promise.resolve([])),
-    () => db("property_identifiers").where({ property_id: row.id }).select("scheme", "value", "parts", "needs_dls_numbers"),
+    () => db("property_identifiers").where({ property_id: row.property_id }).select("scheme", "value", "parts", "needs_dls_numbers"),
     () => db("property_images").where({ listing_id: row.id }).orderBy(["kind", "order_index"]).select("id", "kind", "url", "thumbnail_url", "width", "height"),
     () => db("listing_payment_plans").where({ listing_id: row.id }).first(...PLAN_COLUMNS),
     () => db("listing_finishes").where({ listing_id: row.id }).first(...FINISH_COLUMNS),
@@ -753,12 +754,11 @@ export async function saveStep(deps: SubmissionDeps, user: Lister, id: number, i
         await saveAssistantMarks(trx, row, input.data.filled);
         break;
       case "review":
-        if (input.data.offersVisibility) await trx("properties").where({ id }).update({ offers_visibility: input.data.offersVisibility });
+        if (input.data.offersVisibility) await updateListing(trx, row, { offers_visibility: input.data.offersVisibility });
         break;
     }
     // A returned listing's edit re-checks its risk flags (SPEC §31.1; drafts are checked on submit).
     if (row.status !== "draft") await refreshListingRisk(trx, id, { neighbours: true });
-    await syncListing(trx, id); // OR-0a double write (§40.1a): every step writes `properties`
   });
   return { draft: await getDraft(deps.db, user, id), fieldErrors };
 }
@@ -774,7 +774,7 @@ async function saveAssistantMarks(trx: Knex, row: DraftRow, filled: Record<strin
     const field = assistantFieldSchema.safeParse(key);
     if (field.success && assistantFieldApplies(field.data, row.property_type, row.listing_type)) kept[field.data] = value;
   }
-  await trx("properties").where({ id: row.id }).update({ assistant_filled: JSON.stringify(kept) });
+  await updateListing(trx, row, { assistant_filled: JSON.stringify(kept) });
 }
 
 /** Columns of the detail fields, cleared when the type no longer has them (SPEC §4.1). */
@@ -810,16 +810,14 @@ export function clearedForType(type: PropertyType): Record<string, unknown> {
 }
 
 async function saveType(trx: Knex, row: DraftRow, data: TypeStep) {
-  await trx("properties")
-    .where({ id: row.id })
-    .update({
-      property_type: data.propertyType,
-      listing_type: data.listingType,
-      rent_period: data.rentPeriod,
-      ...(data.propertyType !== row.property_type ? clearedForType(data.propertyType) : {}),
-    });
+  await updateListing(trx, row, {
+    property_type: data.propertyType,
+    listing_type: data.listingType,
+    rent_period: data.rentPeriod,
+    ...(data.propertyType !== row.property_type ? clearedForType(data.propertyType) : {}),
+  });
   // A unit retyped to a non-unit type leaves its building (and the reverse joins one), SPEC §4.3.
-  if (data.propertyType !== row.property_type) await syncLocationGroup(trx, row.id);
+  if (data.propertyType !== row.property_type) await syncLocationGroup(trx, row.property_id);
   // Intake blocks the new type or listing type cannot have: fit-out on land, a payment plan off a sale.
   if (!hasBuilding(data.propertyType)) await trx("listing_finishes").where({ listing_id: row.id }).delete();
   if (!hasPaymentPlan(data.listingType)) await trx("listing_payment_plans").where({ listing_id: row.id }).delete();
@@ -884,17 +882,17 @@ async function saveLocation(trx: Knex, row: DraftRow, data: LocationStep, errors
       }
       const empty = typeof input === "string" ? !input.trim() : Object.values(input).every((v) => !v?.trim());
       if (empty) {
-        await trx("property_identifiers").where({ property_id: row.id, scheme: key }).delete();
+        await trx("property_identifiers").where({ property_id: row.property_id, scheme: key }).delete();
         continue;
       }
       try {
         const n = normalizeIdentifier(scheme, input as IdentifierInput, row.property_type);
         const parts = n.parts ? JSON.stringify(n.parts) : null;
-        const existing = await trx("property_identifiers").where({ property_id: row.id, scheme: key }).first("value_normalized", "needs_dls_numbers");
+        const existing = await trx("property_identifiers").where({ property_id: row.property_id, scheme: key }).first("value_normalized", "needs_dls_numbers");
         // A verification (and its DLS check, SPEC §2.4) belongs to the value checked: it is cleared only when the value changes.
         const sameValue = existing && !existing.needs_dls_numbers && existing.value_normalized === n.value_normalized;
         await trx("property_identifiers")
-          .insert({ property_id: row.id, country_code: row.country_code, scheme: key, value: n.value, value_normalized: n.value_normalized, parts })
+          .insert({ property_id: row.property_id, country_code: row.country_code, scheme: key, value: n.value, value_normalized: n.value_normalized, parts })
           .onConflict(["property_id", "scheme"])
           .merge({
             value: n.value,
@@ -910,9 +908,9 @@ async function saveLocation(trx: Knex, row: DraftRow, data: LocationStep, errors
     }
   }
 
-  if (Object.keys(update).length) await trx("properties").where({ id: row.id }).update(update);
+  if (Object.keys(update).length) await updateListing(trx, row, update);
   // Units share their building's public point (SPEC §4.3): after the pin or the parcel identifier changed.
-  await syncLocationGroup(trx, row.id);
+  await syncLocationGroup(trx, row.property_id);
 }
 
 async function saveDetails(trx: Knex, row: DraftRow, data: DetailsStep, errors: FieldErrors) {
@@ -959,7 +957,7 @@ async function saveDetails(trx: Knex, row: DraftRow, data: DetailsStep, errors: 
     const v = data[key];
     if (v !== undefined) update[column] = typeof v === "string" && v.trim() ? v.trim() : null;
   }
-  if (Object.keys(update).length) await trx("properties").where({ id: row.id }).update(update);
+  if (Object.keys(update).length) await updateListing(trx, row, update);
 }
 
 /**
@@ -1077,8 +1075,8 @@ export async function saveIntake(trx: Knex, row: DraftRow, data: IntakeStepInput
       if (plan.installmentMonths !== undefined) set.installment_months = plan.installmentMonths;
       if (plan.deliveryLinkedBalancePct !== undefined) set.delivery_linked_balance_pct = plan.deliveryLinkedBalancePct;
       await trx("listing_payment_plans")
-        .insert({ listing_id: row.id, property_id: row.id, ...set })
-        .onConflict("property_id")
+        .insert({ listing_id: row.id, property_id: row.property_id, ...set })
+        .onConflict("listing_id")
         .merge({ ...set, updated_at: trx.fn.now() });
     }
   }
@@ -1104,14 +1102,14 @@ export async function saveIntake(trx: Knex, row: DraftRow, data: IntakeStepInput
         }).filter(([, v]) => v !== undefined),
       );
       await trx("listing_finishes")
-        .insert({ listing_id: row.id, property_id: row.id, ...set })
-        .onConflict("property_id")
+        .insert({ listing_id: row.id, property_id: row.property_id, ...set })
+        .onConflict("listing_id")
         .merge({ ...set, updated_at: trx.fn.now() });
     }
   }
 
   // Always touch the listing, so its version (`updated_at`) moves with its intake blocks too.
-  await trx("properties").where({ id: row.id }).update({ ...update, updated_at: trx.fn.now() });
+  await updateListing(trx, row, { ...update, updated_at: trx.fn.now() });
 }
 
 // ── Photos ──────────────────────────────────────────────────────────────────
@@ -1126,7 +1124,7 @@ export async function addImage(deps: SubmissionDeps, user: Lister, id: number, f
   const max = kind === "photo" ? MAX_PHOTOS : MAX_FLOOR_PLANS;
   const tooMany = () => new SubmissionError(kind === "photo" ? "too_many_photos" : "too_many_floor_plans");
   // Cheap checks first, so a refused upload costs no image processing.
-  await ownedDraft(deps.db, user, id);
+  const draft = await ownedDraft(deps.db, user, id);
   const existing = await deps.db("property_images").where({ listing_id: id, kind }).count({ n: "*" }).first();
   if (Number(existing?.n ?? 0) >= max) throw tooMany();
 
@@ -1142,10 +1140,9 @@ export async function addImage(deps: SubmissionDeps, user: Lister, id: number, f
       if (Number(r?.n ?? 0) >= max) throw tooMany();
       const order = r?.m === null || r?.m === undefined ? 0 : Number(r.m) + 1;
       const [row] = await trx("property_images")
-        .insert({ listing_id: id, property_id: id, kind, url, thumbnail_url: thumbUrl, width: image.full.width, height: image.full.height, order_index: order })
+        .insert({ listing_id: id, property_id: draft.property_id, kind, url, thumbnail_url: thumbUrl, width: image.full.width, height: image.full.height, order_index: order })
         .returning(["id"]);
-      await trx("properties").where({ id }).update({ updated_at: trx.fn.now() });
-      await syncListing(trx, id);
+      await trx("listings").where({ id }).update({ updated_at: trx.fn.now() });
       return { id: row.id as number, url, thumbnailUrl: thumbUrl!, width: image.full.width, height: image.full.height };
     });
   } catch (error) {
@@ -1187,10 +1184,13 @@ export async function deleteDraft(deps: SubmissionDeps, user: Lister, id: number
   assertLister(user);
   const files = await deps.db.transaction(async (trx) => {
     // Only drafts: a returned listing has a history (status, audit) and is archived instead (milestone 8).
-    if ((await ownedDraft(trx, user, id, true)).status !== "draft") throw new SubmissionError("not_editable");
+    const draft = await ownedDraft(trx, user, id, true);
+    if (draft.status !== "draft") throw new SubmissionError("not_editable");
     const imgs = (await trx("property_images").where({ listing_id: id }).select("url", "thumbnail_url")) as Array<{ url: string; thumbnail_url: string }>;
-    await trx("price_history").where({ listing_id: id }).delete();
-    await trx("properties").where({ id }).delete(); // images and identifiers cascade
+    // The listing goes with its photos, plans and price history (they cascade from it); its property (identifiers,
+    // building place) goes too unless another listing still offers it (SPEC §40.1a).
+    await trx("listings").where({ id }).delete();
+    if (!(await trx("listings").where({ property_id: draft.property_id }).first("id"))) await trx("properties").where({ id: draft.property_id }).delete();
     return imgs.flatMap((i) => [i.url, i.thumbnail_url]);
   });
   for (const url of files) await deps.storage.deleteUrl(url);
@@ -1343,9 +1343,7 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
     // One active lister per property (SPEC §40.1a): checked here first; the database constraints are the last line.
     const offer = (await trx("listings").where({ id }).first("property_id", "transaction_kind")) as { property_id: number; transaction_kind: string };
     await assertNoConflictingOffer(trx, { listingId: id, propertyId: offer.property_id, transactionKind: offer.transaction_kind, listerKey: listerKeyOf(organizationId, row.owner_id) });
-    await trx("properties")
-      .where({ id })
-      .update({
+    await updateListing(trx, row, {
         status: "pending",
         status_reason: null,
         returned_fields: null,
@@ -1363,7 +1361,6 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
         ...(newTerms ? { commission_terms_version: input.termsVersion, commission_terms_accepted_at: now, commission_rate: listingCommissionRate(info) } : {}),
         slug: slugFor(row.property_type, row.listing_type, areaSlug),
       });
-    await syncListing(trx, id); // OR-0a double write (§40.1a), before the handlers read the listing
     // Every status change is recorded (SPEC §26), and the listing goes to a supervisor (§4.2).
     await recordStatusChange(trx, { entityType: "listing", entityId: id, from: row.status, to: "pending", actorUserId: user.id });
     if (resubmit) await recordAudit(trx, { actorUserId: user.id, action: "listing_resubmitted", entityType: "listing", entityId: id });
@@ -1390,7 +1387,7 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
     const last = resubmit ? await trx("price_history").where({ listing_id: id }).orderBy("changed_at", "desc").first("price") : null;
     const samePrice = last && (last.price === null ? priced.price === null : priced.price !== null && Number(last.price) === Number(priced.price));
     if (!samePrice) {
-      await trx("price_history").insert({ listing_id: id, property_id: id, price: priced.price, currency: priced.currency, changed_by: user.id, changed_at: now });
+      await trx("price_history").insert({ listing_id: id, property_id: row.property_id, price: priced.price, currency: priced.currency, changed_by: user.id, changed_at: now });
     }
   });
 }

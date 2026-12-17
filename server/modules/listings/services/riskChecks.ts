@@ -26,6 +26,7 @@ const CHECKED_STATUSES: readonly ListingStatus[] = OPEN_LISTING_STATUSES;
 
 interface ListingFacts {
   id: number;
+  property_id: number;
   status: ListingStatus;
   owner_id: number;
   organization_id: number | null;
@@ -116,6 +117,7 @@ async function listingFacts(db: Db, id: number, lock: "wait" | "skip" | null): P
     .where("l.id", id)
     .first(
       "l.id",
+      "l.property_id",
       "l.status",
       "l.owner_id",
       "l.organization_id",
@@ -151,7 +153,7 @@ export async function refreshListingRisk(trx: Knex.Transaction, id: number, opts
   // The licence of the lister organization (SPEC §3.1); private owners have none.
   const license = listing.organization_id !== null ? await organizationLicense(trx, listing.organization_id, opts.today ?? todayIn()) : null;
   const licence = license && needsRenewalConfirmation(license.status) ? license.status : null;
-  await syncAutoFlags(trx, id, riskFlagsFor(listing, { location, identifiers, licence }));
+  await syncAutoFlags(trx, { listingId: id, propertyId: listing.property_id }, riskFlagsFor(listing, { location, identifiers, licence }));
 
   if (opts.neighbours) {
     const others = [...new Set(identifiers.flatMap((i) => i.others.map((o) => o.id)))].sort((a, b) => a - b);

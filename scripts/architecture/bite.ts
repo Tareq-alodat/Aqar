@@ -37,17 +37,22 @@ const BITES: Bite[] = [
   {
     name: "a read of an offer column of properties in SQL (OR-0c)",
     files: { "server/modules/search/__bite.ts": 'export const sql = "SELECT p.price FROM listings l JOIN properties p ON p.id = l.property_id";\n' },
-    expect: /new properties-offer-read: server\/modules\/search\/__bite\.ts properties\.price/,
+    expect: /new properties-offer-column: server\/modules\/search\/__bite\.ts properties\.price/,
   },
   {
     name: "a Knex read of properties' status (OR-0c)",
     files: { "server/modules/listings/__bite.ts": 'export const q = (db: (t: string) => { first(c: string): unknown }) => db("properties").first("status");\n' },
-    expect: /new properties-offer-read: server\/modules\/listings\/__bite\.ts properties\.status/,
+    expect: /new properties-offer-column: server\/modules\/listings\/__bite\.ts properties\.status/,
+  },
+  {
+    name: "a Knex write of properties' price (OR-0c PR 4)",
+    files: { "server/modules/listings/__bite.ts": 'export const q = (db: (t: string) => { update(v: object): unknown }) => db("properties").update({ price: 1 });\n' },
+    expect: /new properties-offer-column: server\/modules\/listings\/__bite\.ts properties\.price/,
   },
   {
     name: "a read of properties.search_tsv (OR-0c PR 2)",
     files: { "server/modules/search/__bite.ts": 'export const sql = "SELECT id FROM properties WHERE properties.search_tsv @@ plainto_tsquery(?)";\n' },
-    expect: /new properties-offer-read: server\/modules\/search\/__bite\.ts properties\.search_tsv/,
+    expect: /new properties-offer-column: server\/modules\/search\/__bite\.ts properties\.search_tsv/,
   },
   {
     name: "a module cycle that grows (identity ↔ listings joins listings ↔ moderation ↔ search)",

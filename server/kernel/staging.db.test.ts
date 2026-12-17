@@ -12,6 +12,7 @@ import { seed, TEST_SEED } from "../db/seeds/01_dev_data";
 import { createTestDb } from "../db/test/testDb";
 import { requireSecrets } from "./env";
 import { createAccessVerifier } from "./services/accessService";
+import { listingsTable } from "../db/test/listingSplit";
 
 /**
  * Staging (docs/deploy/staging.md), end to end on the dev build: every request behind a valid Cloudflare
@@ -114,7 +115,7 @@ describe("no real phone numbers", () => {
   });
 
   it("the listing page shows the demo number with the call and WhatsApp buttons disabled", async () => {
-    const l = await db("properties").where({ status: "published" }).first("id", "slug");
+    const l = await listingsTable(db).where({ status: "published" }).first("id", "slug");
     const page = await get(`/en/property/${l.id}-${l.slug}`);
     expect(page.status).toBe(200);
     expect(page.text).not.toMatch(/href="tel:|wa\.me\/\d/);

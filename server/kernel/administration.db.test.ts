@@ -6,6 +6,7 @@ import { listAuditEntries } from "./services/auditBrowserService";
 import { recordAudit } from "./services/auditService";
 import { countryReadiness, listCountriesWithReadiness, setCountryActive, updateSalesTaxRate, type CountryAdminError } from "./services/countryAdminService";
 import { activeCountriesLegalProblems, clearLegalSettingsCache, getLegalSettings, legalSettingsHistory, updateLegalSettings } from "./services/legalSettingsService";
+import { listingsTable } from "../db/test/listingSplit";
 
 /**
  * Milestone 7g, the kernel's part (SPEC §2.1, §9): country legal settings in the database with history, the
@@ -126,7 +127,7 @@ describe("readiness checklist and activation (SPEC §2.1)", () => {
     const audit = await db("audit_log").where({ action: "country_deactivated", entity_id: 400 }).orderBy("id", "desc").first();
     expect(audit).toMatchObject({ actor_user_id: superAdmin.id, reason: "Pause the market" });
     // The search API answers 400 for an inactive country and the listing page 404 (covered in their tests); the data stays.
-    expect(Number((await db("properties").where({ country_code: "JO" }).count({ n: "*" }).first())!.n)).toBeGreaterThan(0);
+    expect(Number((await listingsTable(db).where({ country_code: "JO" }).count({ n: "*" }).first())!.n)).toBeGreaterThan(0);
     // Reactivating Jordan is refused while commission rules are unmet (10b), so the test restores it directly.
     await expectCode(setCountryActive(db, superAdmin, "JO", true, "Back"), "country_not_ready");
     await db("countries").where({ code: "JO" }).update({ is_active: true });
@@ -155,8 +156,8 @@ describe("audit browser (SPEC §9)", () => {
   });
 
   it("a supervisor sees their own actions and entries for listings in their scope, nothing else", async () => {
-    const inScope = (await db("properties").where({ assigned_supervisor_id: supAmman.id }).first("id")).id as number;
-    const outOfScope = (await db("properties").where({ assigned_supervisor_id: supRegions.id }).first("id")).id as number;
+    const inScope = (await listingsTable(db).where({ assigned_supervisor_id: supAmman.id }).first("id")).id as number;
+    const outOfScope = (await listingsTable(db).where({ assigned_supervisor_id: supRegions.id }).first("id")).id as number;
     await recordAudit(db, { actorUserId: superAdmin.id, action: "listing_approved", entityType: "listing", entityId: inScope, reason: "in" });
     await recordAudit(db, { actorUserId: superAdmin.id, action: "listing_approved", entityType: "listing", entityId: outOfScope, reason: "out" });
     await recordAudit(db, { actorUserId: supAmman.id, action: "password_issued", entityType: "user", entityId: superAdmin.id, reason: "own" });

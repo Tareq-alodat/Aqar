@@ -8,7 +8,7 @@ import { createTestDb } from "../../../db/test/testDb";
 import { createApiRouter } from "../../../app/api";
 import { createLimiters } from "../../../kernel/services/rateLimitService";
 import { clearActiveCountriesCache } from "../../../kernel/services/countryService";
-import { syncListings } from "../../../db/test/listingCopy";
+import { insertTestListing, listingsTable, propertyOfListing, updateTestListing } from "../../../db/test/listingSplit";
 import { LOCATION_PRIVACY, syncLocationGroup } from "./buildingService";
 import { destination, distanceMeters, type LngLat } from "../../geo";
 
@@ -64,9 +64,8 @@ const POINT = "ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography";
 async function listing(point: LngLat, u: Unit = {}): Promise<number> {
   const listingType = u.listing ?? "sale";
   // With its listing in one transaction: the snapshot trigger's row references the listing (OR-0b).
-  const [row] = await db.transaction(async (db) => {
-    const rows = await db("properties")
-    .insert({
+  const row = await db.transaction(async (db) =>
+    insertTestListing(db, {
       owner_id: owner,
       country_code: u.country ?? "JO",
       title_ar: "وحدة اختبار",
@@ -85,28 +84,25 @@ async function listing(point: LngLat, u: Unit = {}): Promise<number> {
       owner_phone_hash: `h-${Math.random()}`,
       status: u.status ?? "published",
       published_at: (u.status ?? "published") === "published" ? db.fn.now() : null,
-    })
-    .returning("id");
-    await syncListings(db, [rows[0].id]);
-    return rows;
-  });
+    }),
+  );
   if (u.parcel) {
     await db("property_identifiers").insert({
-      property_id: row.id,
+      property_id: row.property_id,
       country_code: u.country ?? "JO",
       scheme: "jo_land_parcel",
       value: u.parcel,
       value_normalized: u.parcel,
     });
   }
-  await syncLocationGroup(db, row.id);
-  return row.id as number;
+  await syncLocationGroup(db, row.property_id);
+  return row.id;
 }
 
-const groupOf = async (id: number): Promise<string | null> => (await db("properties").where({ id }).first("location_group_id")).location_group_id;
+const groupOf = async (id: number): Promise<string | null> => (await listingsTable(db).where({ id }).first("location_group_id")).location_group_id;
 const publicPoint = async (id: number): Promise<LngLat> =>
-  (await db.raw("SELECT ST_X(display_point::geometry) AS lng, ST_Y(display_point::geometry) AS lat FROM properties WHERE id = ?", [id])).rows[0];
-const truePoint = async (id: number): Promise<LngLat> => (await db.raw("SELECT ST_X(point::geometry) AS lng, ST_Y(point::geometry) AS lat FROM properties WHERE id = ?", [id])).rows[0];
+  (await db.raw("SELECT ST_X(display_point::geometry) AS lng, ST_Y(display_point::geometry) AS lat FROM properties WHERE id = (SELECT property_id FROM listings WHERE id = ?)", [id])).rows[0];
+const truePoint = async (id: number): Promise<LngLat> => (await db.raw("SELECT ST_X(point::geometry) AS lng, ST_Y(point::geometry) AS lat FROM properties WHERE id = (SELECT property_id FROM listings WHERE id = ?)", [id])).rows[0];
 const groupPoints = async (gid: string) =>
   (
     await db.raw(
@@ -168,8 +164,8 @@ describe("public points", () => {
     expect(d).toBeGreaterThanOrEqual(LOCATION_PRIVACY.offset.minM - 0.5);
     expect(d).toBeLessThanOrEqual(LOCATION_PRIVACY.offset.maxM + 0.5);
     const b = await listing(destination(p, 2, 5));
-    await syncLocationGroup(db, a);
-    await syncLocationGroup(db, b);
+    await syncLocationGroup(db, await propertyOfListing(db, a));
+    await syncLocationGroup(db, await propertyOfListing(db, b));
     expect(await groupPoints(gid)).toEqual(before);
     for (const id of [a, b]) expect(await publicPoint(id)).toEqual({ lng: before.dx, lat: before.dy });
   });
@@ -193,12 +189,12 @@ describe("public points", () => {
     expect(await groupOf(b)).toBe(gid);
     // b moves 300 m away: a new building.
     const moved = destination(p, 0, 300);
-    await db("properties").where({ id: b }).update({ point: db.raw(POINT, [moved.lng, moved.lat]) });
-    await syncLocationGroup(db, b);
+    await updateTestListing(db, b, { point: db.raw(POINT, [moved.lng, moved.lat]) });
+    await syncLocationGroup(db, await propertyOfListing(db, b));
     expect(await groupOf(b)).not.toBe(gid);
     // a is retyped to a villa: no building, a public point of its own 50–100 m from its true point.
-    await db("properties").where({ id: a }).update({ property_type: "villa", floor_number: null });
-    await syncLocationGroup(db, a);
+    await updateTestListing(db, a, { property_type: "villa", floor_number: null });
+    await syncLocationGroup(db, await propertyOfListing(db, a));
     expect(await groupOf(a)).toBeNull();
     const d = distanceMeters(await truePoint(a), await publicPoint(a));
     expect(d).toBeGreaterThanOrEqual(49.5);

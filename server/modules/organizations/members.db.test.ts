@@ -14,6 +14,7 @@ import { createLimiters } from "../../kernel/services/rateLimitService";
 import { LocalDiskStorage } from "../../kernel/services/storageService";
 import { createApiRouter } from "../../app/api";
 import { createDraft, getDraft, listDrafts, SubmissionError } from "../listings/services/submissionService";
+import { listingsTable } from "../../db/test/listingSplit";
 
 /**
  * Milestone 7h: organizations with a flat membership (SPEC §3.1). Staff (the super_admin, or a supervisor whose scope
@@ -148,7 +149,7 @@ describe("the Organization members screen (SPEC §3.1, §9)", () => {
   it("every member manages the organization's listings, equally", async () => {
     const deps = { db, storage: new LocalDiskStorage("./uploads"), phoneSecrets: () => requireSecrets() };
     const draft = await createDraft(deps, { id: ids.agent1!, role: "agent" }, "JO", { propertyType: "apartment", listingType: "sale", rentPeriod: null });
-    expect(await db("properties").where({ id: draft }).first("owner_id", "organization_id")).toEqual({ owner_id: ids.agent1, organization_id: dar });
+    expect(await listingsTable(db).where({ id: draft }).first("owner_id", "organization_id")).toEqual({ owner_id: ids.agent1, organization_id: dar });
     // Another member opens and lists it; someone outside the organization can't.
     expect((await getDraft(db, { id: ids.owner1!, role: "agent" }, draft)).id).toBe(draft);
     expect((await listDrafts(db, { id: ids.agent2!, role: "agent" })).map((d) => d.id)).toContain(draft);
@@ -161,13 +162,13 @@ describe("the Organization members screen (SPEC §3.1, §9)", () => {
     expect((await remove(amman, dar, { userId: ids.agent1, reason: "غادر المكتب" })).body).toEqual({ error: "reassign_required" });
     expect((await remove(amman, dar, { userId: ids.agent1, reason: "غادر المكتب", reassignTo: ids.grace })).body).toEqual({ error: "reassign_invalid" });
     expect((await remove(amman, dar, { userId: ids.owner2, reason: "x", reassignTo: ids.agent2 })).body).toEqual({ error: "not_member" });
-    const held = (await db("properties").where({ owner_id: ids.agent1 }).pluck("id")) as number[];
+    const held = (await listingsTable(db).where({ owner_id: ids.agent1 }).pluck("id")) as number[];
     expect(held.length).toBeGreaterThan(1);
-    expect(await db("properties").whereIn("id", held).distinct("organization_id").pluck("organization_id")).toEqual([dar]);
+    expect(await listingsTable(db).whereIn("id", held).distinct("organization_id").pluck("organization_id")).toEqual([dar]);
 
     const res = await remove(amman, dar, { userId: ids.agent1, reason: "غادر المكتب", reassignTo: ids.agent2 });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
-    expect(await db("properties").whereIn("id", held).distinct("owner_id", "organization_id")).toEqual([{ owner_id: ids.agent2, organization_id: dar }]);
+    expect(await listingsTable(db).whereIn("id", held).distinct("owner_id", "organization_id")).toEqual([{ owner_id: ids.agent2, organization_id: dar }]);
     expect(await role(ids.agent1!)).toBe("owner");
     expect(await orgOf(ids.agent1!)).toBeNull();
     await expect(getDraft(db, { id: ids.agent1!, role: "owner" }, ids.draft!)).rejects.toBeInstanceOf(SubmissionError);
@@ -191,16 +192,16 @@ describe("the Organization members screen (SPEC §3.1, §9)", () => {
     expect((await remove(admin, dar, { userId: ids.owner1, reason: "أغلق", reassignTo: ids.owner1 })).body).toEqual({ error: "reassign_invalid" });
     expect((await remove(admin, dar, { userId: ids.owner1, reason: "أغلق" })).status).toBe(200);
     expect(await db("organization_members").where({ organization_id: dar }).whereNull("removed_at").count({ n: "*" }).first()).toEqual({ n: "0" });
-    const listings = (await db("properties").where({ organization_id: dar }).pluck("id")) as number[];
-    expect(await db("properties").whereIn("id", listings).distinct("owner_id").pluck("owner_id")).toEqual([ids.owner1]);
+    const listings = (await listingsTable(db).where({ organization_id: dar }).pluck("id")) as number[];
+    expect(await listingsTable(db).whereIn("id", listings).distinct("owner_id").pluck("owner_id")).toEqual([ids.owner1]);
     const detail = await request(app).get(`/api/v1/backoffice/organizations/${dar}`).set("Cookie", amman);
     expect(detail.body.organization.members).toEqual([]);
     expect(detail.body.organization.formerMembers.length).toBe(3);
 
     expect((await add(amman, dar, ids.owner2!)).status).toBe(201);
-    expect(await db("properties").whereIn("id", listings).distinct("owner_id").pluck("owner_id")).toEqual([ids.owner2]);
+    expect(await listingsTable(db).whereIn("id", listings).distinct("owner_id").pluck("owner_id")).toEqual([ids.owner2]);
     // owner2's own listings from before they joined stay private owner listings.
-    expect(await db("properties").where({ owner_id: ids.owner2 }).whereNull("organization_id").count({ n: "*" }).first()).not.toEqual({ n: "0" });
+    expect(await listingsTable(db).where({ owner_id: ids.owner2 }).whereNull("organization_id").count({ n: "*" }).first()).not.toEqual({ n: "0" });
   });
 
   it("the member's own organization: names and joining dates only, read-only", async () => {

@@ -7,7 +7,7 @@ import { COMMISSION_TERMS_VERSION } from "../../../app/modules/deals/shared";
 import { env, requireSecrets } from "../../kernel";
 import { protectPhone } from "../../kernel";
 import { getIdentifierScheme, normalizeIdentifier, type IdentifierInput } from "../../modules/listings";
-import { LOCATION_PRIVACY, listingsListingCounts, refreshPendingListingRisk, syncListings, syncLocationGroup } from "../../modules/listings";
+import { insertListing, LOCATION_PRIVACY, listingsListingCounts, propertyIdOf, refreshPendingListingRisk, separateListingIds, syncLocationGroup } from "../../modules/listings";
 import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../modules/geo";
 import { hashPassword } from "../../kernel";
 import { registerEventHandler, registerListingCounts, registerStaffDirectory, staffDirectory } from "../../kernel";
@@ -196,6 +196,8 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     "users",
     "organizations",
   ]);
+  // A listing id is never also a property id (SPEC §40.1a, OR-0c PR 4): the truncation restarted both sequences at 1.
+  await separateListingIds(knex);
 
   if (legalRows.length) {
     await knex("country_legal_settings").insert(legalRows.map((r) => ({ ...r, extra: JSON.stringify(r.extra ?? {}), updated_by: null })));
@@ -350,10 +352,9 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     const ownerPhone = protectPhone(phone(), "JO", secrets);
     const publishedAt = p.status === "published" || p.status === "sold" ? knex.raw(`now() - interval '${45 - i} days'`) : null;
 
-    // The property and its listing in one transaction: the snapshot trigger's row references the listing (OR-0b).
-    const [row] = await knex.transaction(async (knex) => {
-      const rows = await knex("properties")
-      .insert({
+    // The property and its listing in one transaction (SPEC §40.1a): the snapshot trigger's row references the listing.
+    const row = await knex.transaction((knex) =>
+      insertListing(knex, {
         owner_id: p.owner,
         country_code: "JO",
         admin_area_id: match?.areaId ?? null,
@@ -412,11 +413,8 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
         // Jordan's default rate (no agreement), as shown before submission (SPEC §19).
         commission_rate: 0.01,
         commission_terms_accepted_at: publishedAt ?? knex.raw("now() - interval '2 days'"),
-      })
-      .returning("id");
-      await syncListings(knex, [rows[0].id]);
-      return rows;
-    });
+      }),
+    );
     ids.push(row.id);
 
     // Every listing has 3–6 photos: local placeholders (tests, offline), or real photos fetched below
@@ -427,26 +425,28 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
       if (options.photos === "placeholder") {
         const list = await photos.placeholders(row.id, p.propertyType, count);
         await knex("property_images").insert(
-          list.map((ph, n) => ({ property_id: row.id, url: ph.url, thumbnail_url: ph.thumbnailUrl, width: ph.width, height: ph.height, order_index: n })),
+          list.map((ph, n) => ({ listing_id: row.id, property_id: row.property_id, url: ph.url, thumbnail_url: ph.thumbnailUrl, width: ph.width, height: ph.height, order_index: n })),
         );
       } else {
         corePhotos.push({ propertyId: row.id, key: `core-${i}`, kind: p.propertyType, propertyType: p.propertyType, photoSets: KIND_KEYWORDS_BY_TYPE[p.propertyType], point, count });
       }
     }
 
-    await knex("price_history").insert({ property_id: row.id, price, currency: "JOD", changed_by: p.owner });
+    await knex("price_history").insert({ listing_id: row.id, property_id: row.property_id, price, currency: "JOD", changed_by: p.owner });
     // A few published listings had a price drop.
     if (price !== null && p.status === "published" && i % 8 === 1) {
       const dropped = Math.round((price * 0.93) / 10) * 10;
-      await knex("properties").where({ id: row.id }).update({ price: dropped });
-      await knex("price_history").insert({ property_id: row.id, price: dropped, currency: "JOD", changed_by: p.owner });
+      await knex("listings").where({ id: row.id }).update({ price: dropped });
+      await knex("price_history").insert({ listing_id: row.id, property_id: row.property_id, price: dropped, currency: "JOD", changed_by: p.owner });
     }
   }
 
   if (corePhotos.length) {
-    for (const [propertyId, list] of await photos.forListings(corePhotos)) {
+    // Keyed by listing id (the photo source's `propertyId` is the key it was given).
+    for (const [listingId, list] of await photos.forListings(corePhotos)) {
+      const propertyId = (await propertyIdOf(knex, listingId))!;
       await knex("property_images").insert(
-        list.map((ph, n) => ({ property_id: propertyId, url: ph.url, thumbnail_url: ph.thumbnailUrl, width: ph.width, height: ph.height, order_index: n })),
+        list.map((ph, n) => ({ listing_id: listingId, property_id: propertyId, url: ph.url, thumbnail_url: ph.thumbnailUrl, width: ph.width, height: ph.height, order_index: n })),
       );
     }
   }
@@ -494,10 +494,9 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
       const [typeAr, typeEn] = TYPE_NAMES[u.listing];
       const ownerPhone = protectPhone(phone(), "JO", secrets);
       const publishedAt = knex.raw(`now() - interval '${10 + n} hours'`);
-      // The property and its listing in one transaction: the snapshot trigger's row references the listing (OR-0b).
-      const [row] = await knex.transaction(async (knex) => {
-        const rows = await knex("properties")
-        .insert({
+      // The property and its listing in one transaction (SPEC §40.1a): the snapshot trigger's row references the listing.
+      const row = await knex.transaction((knex) =>
+        insertListing(knex, {
           owner_id: ownerId,
           country_code: "JO",
           admin_area_id: match?.areaId ?? abdoun.id,
@@ -533,26 +532,23 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
           commission_terms_version: COMMISSION_TERMS_VERSION,
           commission_rate: 0.01,
           commission_terms_accepted_at: publishedAt,
-        })
-        .returning("id");
-        await syncListings(knex, [rows[0].id]);
-        return rows;
-      });
+        }),
+      );
       ids.push(row.id);
       const list = await photos.placeholders(row.id, u.type, 3);
       await knex("property_images").insert(
-        list.map((ph, k) => ({ property_id: row.id, url: ph.url, thumbnail_url: ph.thumbnailUrl, width: ph.width, height: ph.height, order_index: k })),
+        list.map((ph, k) => ({ listing_id: row.id, property_id: row.property_id, url: ph.url, thumbnail_url: ph.thumbnailUrl, width: ph.width, height: ph.height, order_index: k })),
       );
-      await knex("price_history").insert({ property_id: row.id, price: u.price, currency: "JOD", changed_by: ownerId });
+      await knex("price_history").insert({ listing_id: row.id, property_id: row.property_id, price: u.price, currency: "JOD", changed_by: ownerId });
     }
     lap(`${units.length} listings in 3 demo buildings`);
   }
 
   // ── Assignment (SPEC §4.2): every submitted listing goes to its area's supervisor ─
   for (const id of ids) {
-    const row = await knex("properties").where({ id }).first("admin_area_id", "owner_id");
+    const row = await knex("listings as l").join("properties as p", "p.id", "l.property_id").where("l.id", id).first("p.admin_area_id", "l.owner_id");
     const to = await staffDirectory().findAssignee(knex, { kind: "listing", adminAreaId: row.admin_area_id, ownerId: row.owner_id });
-    if (to !== null) await knex("properties").where({ id }).update({ assigned_supervisor_id: to, assigned_at: knex.raw("now() - interval '2 days'") });
+    if (to !== null) await knex("listings").where({ id }).update({ assigned_supervisor_id: to, assigned_at: knex.raw("now() - interval '2 days'") });
   }
 
   // ── Moderation history (milestone 7b, SPEC §26) ─────────────────────────
@@ -563,7 +559,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   for (const [n, h] of submittedHoursAgo.entries()) {
     await knex("status_history").insert({ entity_type: "listing", entity_id: ids[40 + n], from_status: "draft", to_status: "pending", actor_user_id: plan[40 + n]!.owner, created_at: hoursAgo(h) });
     // The review deadline counts from here (SPEC §4.2 B3); the overdue job has not run yet.
-    await knex("properties").where({ id: ids[40 + n] }).update({ review_started_at: hoursAgo(h) });
+    await knex("listings").where({ id: ids[40 + n] }).update({ review_started_at: hoursAgo(h) });
   }
   for (const [offset, status] of [
     [0, "returned"],
@@ -571,7 +567,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   ] as const) {
     const id = ids[RETURNED_AT + offset]!;
     const owner = plan[RETURNED_AT + offset]!.owner;
-    const row = await knex("properties").where({ id }).first("assigned_supervisor_id", "title_ar", "title_en", "owner_phone_hash");
+    const row = await knex("listings").where({ id }).first("assigned_supervisor_id", "title_ar", "title_en", "owner_phone_hash");
     const reviewer = row.assigned_supervisor_id ?? admin;
     const reason = SEED_REASONS[status]!;
     await knex("status_history").insert([
@@ -591,10 +587,9 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     });
     if (status === "returned") {
       // Fingerprints of the requested fields, so resubmitting checks they changed.
-      await syncListings(knex, [id]); // the editing view reads the listing (OR-0b)
       const view = await listingViewById(knex, id);
       const all = fieldFingerprints(view!, row.owner_phone_hash);
-      await knex("properties")
+      await knex("listings")
         .where({ id })
         .update({ returned_snapshot: JSON.stringify(Object.fromEntries(SEED_RETURNED_FIELDS.map((f) => [f, all[f]]))) });
     }
@@ -609,9 +604,12 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   }
 
   // ── Property identifiers: the DLS land parcel (SPEC §2.4, milestone 7d) ──
+  // Identifiers and DLS checks are the property's: `ids` holds listing ids, so each goes to its listing's property.
+  const propertyOf = async (listingId: number | undefined) => (await propertyIdOf(knex, listingId!))!;
   const scheme = await getIdentifierScheme(knex, "jo_land_parcel");
   if (!scheme) throw new Error("jo_land_parcel scheme missing (run migrations)");
-  const addIdentifier = async (propertyId: number, propertyType: PropertyType, input: IdentifierInput, verified = false) => {
+  const addIdentifier = async (listingId: number, propertyType: PropertyType, input: IdentifierInput, verified = false) => {
+    const propertyId = await propertyOf(listingId);
     const n = normalizeIdentifier(scheme, input, propertyType);
     const [row] = await knex("property_identifiers")
       .insert({
@@ -628,7 +626,8 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     return row as { id: number; value_normalized: string };
   };
   /** A DLS check copied by hand (seed): the parcel point is placed `offsetM` from the true pin. */
-  const addDlsCheck = async (propertyId: number, ident: { id: number; value_normalized: string }, check: { adminPrice: number; dlsArea: number; offsetM: number }) => {
+  const addDlsCheck = async (listingId: number, ident: { id: number; value_normalized: string }, check: { adminPrice: number; dlsArea: number; offsetM: number }) => {
+    const propertyId = await propertyOf(listingId);
     const p = (await knex.raw("SELECT ST_X(point::geometry) AS lng, ST_Y(point::geometry) AS lat FROM properties WHERE id = ?", [propertyId])).rows[0] as { lng: number; lat: number };
     const at = destination({ lng: p.lng, lat: p.lat }, Math.PI / 3, check.offsetM);
     await knex("property_identifier_dls_checks").insert({
@@ -647,7 +646,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   const umUthaina = { directorate_name: "عمان الغربية", village_name: "وادي السير", village_no: "301", basin_name: "أم أذينة", basin_no: "3", parcel_no: "123" };
   const abdounBuilding = { directorate_no: "11", village_name: "عبدون", village_no: "185", basin_name: "عبدون الشمالي", basin_no: "12", hay_no: "4", parcel_no: "456" };
   // Land, verified, with a DLS check that disagrees: the DLS area is 30 % larger and its point 400 m from the pin.
-  const landArea = Number((await knex("properties").where({ id: ids[0] }).first("area_sqm")).area_sqm);
+  const landArea = Number((await knex("properties").where({ id: await propertyOf(ids[0]) }).first("area_sqm")).area_sqm);
   const land = await addIdentifier(ids[0]!, "land", khalda, true);
   await addDlsCheck(ids[0]!, land, { adminPrice: 95, dlsArea: Math.round(landArea * 1.3), offsetM: 400 });
   // Duplicate: the same parcel typed with different digits and spellings; the first is verified with a clean check.
@@ -662,7 +661,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   await addIdentifier(ids[41]!, "apartment", { ...abdounBuilding, apartment: "4" });
   // Saved before the DLS format (names only): kept, flagged, left out of matching.
   await knex("property_identifiers").insert({
-    property_id: ids[5],
+    property_id: await propertyOf(ids[5]),
     country_code: "JO",
     scheme: scheme.key,
     value: "عمان الغربية/وادي السير/3 أم أذينة/0123",
@@ -676,11 +675,12 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     { phone_number: "+962790009002", whatsapp: true, label: "Jordan", scope: "country", country_code: "JO", created_by: admin },
     { phone_number: "+962790009003", whatsapp: false, label: "Amman", scope: "admin_area", admin_area_id: amman.id, created_by: admin },
     { phone_number: "+962790009004", whatsapp: true, label: "Abdoun", scope: "admin_area", admin_area_id: abdoun.id, created_by: admin },
-    { phone_number: "+962790009005", whatsapp: true, label: `Listing ${ids[5]}`, scope: "property", property_id: ids[5], created_by: admin },
+    // A listing's own number is kept on its property (SPEC §40.1a).
+    { phone_number: "+962790009005", whatsapp: true, label: `Listing ${ids[5]}`, scope: "property", property_id: await propertyOf(ids[5]), created_by: admin },
   ]);
 
   // ── Favorites ────────────────────────────────────────────────────────────
-  await knex("saved_properties").insert(ids.slice(12, 16).map((property_id) => ({ user_id: owners[0], property_id })));
+  for (const listingId of ids.slice(12, 16)) await knex("saved_properties").insert({ user_id: owners[0], listing_id: listingId, property_id: await propertyOf(listingId) });
 
   // ── Agent registrations and the office licence (SPEC §3, milestone 7c) ───
   await seedAgentRegistrations(knex, {
@@ -716,26 +716,28 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   await user("agent.grace@aqar.test", "يوسف القاسم", "agent", graceCompany.id);
 
   // ── Organizations' listings (SPEC §3.1): every agent listing (fixtures included) belongs to its agent's organization ─
-  await knex.raw(`UPDATE properties p SET organization_id = m.organization_id
+  await knex.raw(`UPDATE listings l SET organization_id = m.organization_id
                     FROM organization_members m
-                   WHERE m.user_id = p.owner_id AND m.removed_at IS NULL AND p.organization_id IS NULL
-                     AND p.commission_payer_type IS DISTINCT FROM 'owner'`);
+                   WHERE m.user_id = l.owner_id AND m.removed_at IS NULL AND l.organization_id IS NULL
+                     AND l.commission_payer_type IS DISTINCT FROM 'owner'`);
 
   // ── Buildings (SPEC §4.3), after the parcel identifiers: every unit with a pin joins its building (same parcel, else
   // within 15 m) and takes the building's public point ─
   {
     const groupRandom = rng(20261211);
     const unitTypes = (Object.keys(PROPERTY_TYPE_CONFIG) as PropertyType[]).filter((t) => PROPERTY_TYPE_CONFIG[t].unit);
-    const unitIds: number[] = await knex("properties").whereNotNull("point").whereIn("property_type", unitTypes).orderByRaw("published_at NULLS LAST, id").pluck("id");
+    // In listing order (first published first), as before the split; each unit's property joins its building.
+    const unitIds: number[] = await knex("listings as l")
+      .join("properties as p", "p.id", "l.property_id")
+      .whereNotNull("p.point")
+      .whereIn("p.property_type", unitTypes)
+      .orderByRaw("l.published_at NULLS LAST, l.id")
+      .pluck("p.id");
     for (const id of unitIds) await syncLocationGroup(knex, id, groupRandom);
   }
 
   // ── Risk flags (SPEC §31): the pending listings' auto checks, as a submit would have raised them ─
   await knex.transaction((trx) => refreshPendingListingRisk(trx));
-
-  // ── The OR-0a double write (SPEC §40.1a): the seed writes `properties` directly, so its listings are copied once
-  // at the end, as the listings module's write functions do after each write ─
-  await syncListings(knex);
 
   const userCount = Number((await knex("users").count<{ count: string }[]>("id as count"))[0]!.count);
   await photos.writeCredits();

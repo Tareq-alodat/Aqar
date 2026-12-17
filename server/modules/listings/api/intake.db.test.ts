@@ -10,6 +10,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { COMMISSION_TERMS_VERSION } from "../../../../app/modules/deals/shared";
 import { DEV_PASSWORD, seed, TEST_SEED } from "../../../db/seeds/01_dev_data";
+import { propertyOfListing, updateTestListing } from "../../../db/test/listingSplit";
 import { createTestDb } from "../../../db/test/testDb";
 import { requireSecrets } from "../../../kernel/env";
 import { createAuthCookies } from "../../../kernel/services/authCookies";
@@ -222,7 +223,7 @@ describe("saving intake facts", () => {
     expect(res.body.draft.intake.priceState).toBeNull();
 
     // An earlier, higher asking price (as a returned listing has from its first submission).
-    await db("price_history").insert({ property_id: id, price: 110000, currency: "JOD", changed_at: new Date(Date.now() - 86_400_000) });
+    await db("price_history").insert({ listing_id: id, property_id: await propertyOfListing(db, id), price: 110000, currency: "JOD", changed_at: new Date(Date.now() - 86_400_000) });
     res = await a.patch(id, "intake", { priceState: "reduced" });
     expect(res.body.fieldErrors).toEqual({});
     expect(res.body.draft.intake).toMatchObject({ priceState: "reduced", previousAskingPrice: 110000 });
@@ -264,9 +265,11 @@ describe("the database checks the shapes", () => {
       { price_state: "cheap" },
       { lister_type: "agent" },
     ];
-    for (const update of bad) await expect(db("properties").where({ id }).update(update), JSON.stringify(update)).rejects.toThrow(/check constraint/);
-    await expect(db("listing_finishes").insert({ property_id: id, home_systems_quality_index: 6 })).rejects.toThrow(/check constraint/);
-    await expect(db("listing_payment_plans").insert({ property_id: id, delivery_linked_balance_pct: 101 })).rejects.toThrow(/check constraint/);
+    // Offer columns on the listing, the asset's on its property (SPEC §40.1a): each table has its own checks.
+    for (const update of bad) await expect(updateTestListing(db, id, update), JSON.stringify(update)).rejects.toThrow(/check constraint/);
+    const propertyId = await propertyOfListing(db, id);
+    await expect(db("listing_finishes").insert({ listing_id: id, property_id: propertyId, home_systems_quality_index: 6 })).rejects.toThrow(/check constraint/);
+    await expect(db("listing_payment_plans").insert({ listing_id: id, property_id: propertyId, delivery_linked_balance_pct: 101 })).rejects.toThrow(/check constraint/);
   });
 });
 
@@ -288,19 +291,19 @@ describe("submit", () => {
     const id = await completeDraft();
     await api(owner).patch(id, "intake", { finishes: { finishesNotes: "للاستفسار 0791234567" } });
     expect((await api(owner).submit(id)).status).toBe(200);
-    expect((await db("properties").where({ id }).first("lister_type")).lister_type).toBe("owner");
+    expect((await db("listings").where({ id }).first("lister_type")).lister_type).toBe("owner");
     const audit = await db("audit_log").where({ entity_type: "listing", entity_id: id, action: "contact_details_detected" }).first("after");
     expect(Object.keys(audit.after)).toEqual(["finishes_notes"]);
     expect(JSON.stringify(audit.after)).not.toContain("0791234567");
 
     const byAgent = await completeDraft(agent);
     expect((await api(agent).submit(byAgent)).status).toBe(200);
-    expect((await db("properties").where({ id: byAgent }).first("lister_type")).lister_type).toBe("broker");
+    expect((await db("listings").where({ id: byAgent }).first("lister_type")).lister_type).toBe("broker");
 
     const chosen = await completeDraft(agent);
     await api(agent).patch(chosen, "intake", { listerType: "developer" });
     expect((await api(agent).submit(chosen)).status).toBe(200);
-    expect((await db("properties").where({ id: chosen }).first("lister_type")).lister_type).toBe("developer");
+    expect((await db("listings").where({ id: chosen }).first("lister_type")).lister_type).toBe("developer");
   });
 });
 

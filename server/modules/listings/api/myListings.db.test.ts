@@ -20,7 +20,7 @@ import { distanceMeters } from "../../geo";
 import { createLimiters } from "../../../kernel/services/rateLimitService";
 import { LocalDiskStorage } from "../../../kernel/services/storageService";
 import { createApiRouter } from "../../../app/api";
-import { syncListings } from "../../../db/test/listingCopy";
+import { deleteTestListings, listingsTable, propertyOfListing, updateTestListing } from "../../../db/test/listingSplit";
 
 /**
  * Submit wizard API (milestone 6): owner-only drafts, location (always
@@ -150,17 +150,17 @@ describe("limits", () => {
   it("at most 10 drafts per user", async () => {
     const cookie = await login(app, "owner3@aqar.test");
     const uid = (await db("users").where({ email: "owner3@aqar.test" }).first("id")).id;
-    await db("properties").where({ owner_id: uid, status: "draft" }).delete();
+    await deleteTestListings(db, (q) => q.where({ owner_id: uid, status: "draft" }));
     for (let i = 0; i < DRAFT_LIMIT; i++) expect((await api(cookie).create()).status).toBe(201);
     const res = await api(cookie).create();
     expect(res.status).toBe(409);
     expect(res.body.error).toBe("draft_limit");
-    await db("properties").where({ owner_id: uid, status: "draft" }).delete();
+    await deleteTestListings(db, (q) => q.where({ owner_id: uid, status: "draft" }));
   });
 
   it("no limit on active listings: an owner with 5+ active listings can create and submit", async () => {
     const uid = (await db("users").where({ email: "owner1@aqar.test" }).first("id")).id;
-    const active = await db("properties").where({ owner_id: uid }).whereIn("status", ["pending", "published", "reserved"]).count({ n: "*" }).first();
+    const active = await listingsTable(db).where({ owner_id: uid }).whereIn("status", ["pending", "published", "reserved"]).count({ n: "*" }).first();
     expect(Number(active!.n)).toBeGreaterThanOrEqual(5);
     const id = await completeDraft(owner);
     expect((await api(owner).submit(id)).status).toBe(200);
@@ -178,10 +178,9 @@ describe("limits", () => {
     expect(res.status).toBe(429);
     expect(res.body.error).toBe("submission_rate_limited");
     expect(Number(res.headers["retry-after"])).toBeGreaterThan(0);
-    expect((await db("properties").where({ id: third }).first("status")).status).toBe("draft");
+    expect((await listingsTable(db).where({ id: third }).first("status")).status).toBe("draft");
     // Once the window has passed, it is allowed again.
-    await db("properties").where({ owner_id: uid }).whereNotNull("commission_terms_accepted_at").update({ commission_terms_accepted_at: db.raw("now() - interval '25 hours'") });
-    await syncListings(db);
+    await db("listings").where({ owner_id: uid }).whereNotNull("commission_terms_accepted_at").update({ commission_terms_accepted_at: db.raw("now() - interval '25 hours'") });
     expect((await submit(third)).status).toBe(200);
   });
 });
@@ -199,7 +198,7 @@ describe("location step", () => {
     // 50–100 m (SPEC §4.3); a new building's point, anchored on this pin.
     expect(d).toBeGreaterThan(49);
     expect(d).toBeLessThan(101);
-    expect((await db("properties").where({ id }).first("location_precision")).location_precision).toBe("approximate");
+    expect((await listingsTable(db).where({ id }).first("location_precision")).location_precision).toBe("approximate");
 
     // Saving the same pin or other fields does not move the public point.
     const again = await a.patch(id, "location", { point: ABDOUN, address: { street: "شارع عبدون" } });
@@ -238,7 +237,7 @@ describe("location step", () => {
     });
     expect(ok.body.fieldErrors).toEqual({});
     expect(ok.body.draft.identifiers.jo_land_parcel).toMatchObject({ village_no: "0185", basin_no: "012", hay_no: "000", parcel_no: "00456", apartment: "3" });
-    const row = await db("property_identifiers").where({ property_id: id }).first("value_normalized");
+    const row = await db("property_identifiers").where({ property_id: await propertyOfListing(db, id) }).first("value_normalized");
     // The DLS parcel key (SPEC §2.4).
     expect(row.value_normalized).toBe("018501200000456/3");
   });
@@ -278,7 +277,7 @@ describe("photos", () => {
     expect((await request(app).delete(`/api/v1/my/listings/${id}/images/${ids[0]}`).set("Cookie", owner)).status).toBe(204);
     const left = (await a.get(id)).body.draft.images;
     expect(left.map((i: { id: number }) => i.id)).toEqual([ids[1]]);
-    expect(await db("property_images").where({ property_id: id }).pluck("order_index")).toEqual([0]);
+    expect(await db("property_images").where({ listing_id: id }).pluck("order_index")).toEqual([0]);
     expect(existsSync(path.join(uploadDir, up2.body.image.url.replace("/uploads/", "")))).toBe(false);
   });
 
@@ -316,7 +315,7 @@ describe("photos", () => {
     expect(existsSync(file)).toBe(true);
     expect((await a.remove(id)).status).toBe(204);
     expect(existsSync(file)).toBe(false);
-    expect(await db("properties").where({ id }).first()).toBeUndefined();
+    expect(await listingsTable(db).where({ id }).first()).toBeUndefined();
   });
 });
 
@@ -330,7 +329,7 @@ describe("submit", () => {
     expect(res.body.missing.map((m: { field: string }) => m.field)).toEqual(["point", "price", "title", "images"]);
 
     const land = await completeDraft(owner, "land");
-    expect((await db("property_images").where({ property_id: land }).count({ n: "*" }).first())!.n).toBe("0");
+    expect((await db("property_images").where({ listing_id: land }).count({ n: "*" }).first())!.n).toBe("0");
     expect((await a.submit(land)).status).toBe(200);
   });
 
@@ -357,7 +356,7 @@ describe("submit", () => {
     expect(res.body).toEqual({ id, status: "pending" });
     expect(res.text).not.toContain("795551234");
 
-    const row = await db("properties").where({ id }).first();
+    const row = await listingsTable(db).where({ id }).first();
     expect(row.status).toBe("pending");
     expect(decrypt(row.owner_phone_encrypted, requireSecrets().encryptionKey)).toBe("+962795551234");
     expect(row.commission_payer_type).toBe("agent");
@@ -367,7 +366,7 @@ describe("submit", () => {
     expect(row.commission_terms_accepted_at).toBeInstanceOf(Date);
     expect(row.slug).toBe("apartment-sale-abdoun");
     expect(row.location_precision).toBe("approximate");
-    expect(await db("price_history").where({ property_id: id }).count({ n: "*" }).first()).toEqual({ n: "1" });
+    expect(await db("price_history").where({ listing_id: id }).count({ n: "*" }).first()).toEqual({ n: "1" });
 
     // Milestone 7a: assigned to the supervisor of Amman city (Abdoun is inside it), recorded in the status history.
     const ammanSup = await db("users").where({ email: "sup.amman@aqar.test" }).first("id");
@@ -391,7 +390,7 @@ describe("submit", () => {
   it("an owner without a different number uses the profile phone; payer is the owner", async () => {
     const id = await completeDraft(owner);
     expect((await api(owner).submit(id)).status).toBe(200);
-    const row = await db("properties as p").join("users as u", "u.id", "p.owner_id").where("p.id", id).first("p.owner_phone_hash", "u.phone_hash", "p.commission_payer_type");
+    const row = await listingsTable(db, "p").join("users as u", "u.id", "p.owner_id").where("p.id", id).first("p.owner_phone_hash", "u.phone_hash", "p.commission_payer_type");
     expect(row.owner_phone_hash).toBe(row.phone_hash);
     expect(row.commission_payer_type).toBe("owner");
   });
@@ -404,9 +403,9 @@ describe("submit", () => {
     expect(reg.status).toBe(201);
     const kw = ((reg.headers["set-cookie"] as unknown as string[]) ?? []).map((c) => c.split(";")[0]).join("; ");
     const id = await completeDraft(kw);
-    expect((await db("properties").where({ id }).first("country_code")).country_code.trim()).toBe("JO");
+    expect((await listingsTable(db).where({ id }).first("country_code")).country_code.trim()).toBe("JO");
     expect((await api(kw).submit(id)).status).toBe(200);
-    const row = await db("properties").where({ id }).first("status", "owner_phone_encrypted", "currency");
+    const row = await listingsTable(db).where({ id }).first("status", "owner_phone_encrypted", "currency");
     expect(row.status).toBe("pending");
     expect(row.currency.trim()).toBe("JOD");
     expect(decrypt(row.owner_phone_encrypted, requireSecrets().encryptionKey)).toBe("+96598765432");
@@ -415,19 +414,18 @@ describe("submit", () => {
     const other = await completeDraft(kw);
     expect((await api(kw).submit(other, { ...TERMS, phone: "07700 900123", phoneCountry: "GB" })).body.error).toBe("phone_invalid");
     expect((await api(kw).submit(other, { ...TERMS, phone: "07911 123456", phoneCountry: "GB" })).status).toBe(200);
-    const o = await db("properties").where({ id: other }).first("owner_phone_encrypted");
+    const o = await listingsTable(db).where({ id: other }).first("owner_phone_encrypted");
     expect(decrypt(o.owner_phone_encrypted, requireSecrets().encryptionKey)).toBe("+447911123456");
   });
 
   it("listings are created and submitted only in an active market", async () => {
     // A draft whose market is not active (Kuwait is seeded inactive): the submit is refused.
     const id = await completeDraft(owner);
-    await db("properties").where({ id }).update({ country_code: "KW" });
-    await syncListings(db, [id]);
+    await updateTestListing(db, id, { country_code: "KW" });
     const res = await api(owner).submit(id);
     expect(res.status).toBe(409);
     expect(res.body).toEqual({ error: "country_inactive" });
-    expect((await db("properties").where({ id }).first("status")).status).toBe("draft");
+    expect((await listingsTable(db).where({ id }).first("status")).status).toBe("draft");
 
     // No new drafts while the market is switched off.
     await db("countries").where({ code: "JO" }).update({ is_active: false });
@@ -445,7 +443,7 @@ describe("property types (SPEC §4.1)", () => {
   // Earlier tests left owner1 and owner2 near the 10-draft limit.
   beforeAll(async () => {
     const owners = await db("users").whereIn("email", ["owner1@aqar.test", "owner2@aqar.test"]).pluck("id");
-    await db("properties").whereIn("owner_id", owners).where({ status: "draft" }).delete();
+    await deleteTestListings(db, (q) => q.whereIn("owner_id", owners).where({ status: "draft" }));
   });
 
   it("the type's rules: rooms are rent only, short-term rent only where allowed, old categories refused", async () => {

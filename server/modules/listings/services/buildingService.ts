@@ -1,6 +1,5 @@
 import type { Knex } from "knex";
 import { randomInt } from "node:crypto";
-import { syncListing } from "./listingCopy";
 import { isUnitType } from "./submissionService";
 
 /**
@@ -117,9 +116,8 @@ async function createGroup(trx: Knex, l: ListingLocation, random: () => number):
  * everything else uses the default crypto randomness.
  */
 export async function syncLocationGroup(trx: Knex, propertyId: number, random: () => number = secureRandom): Promise<void> {
+  // The building is the property's (SPEC §40.1a): `propertyId` is the listing's `property_id`, never its id.
   await placeInBuilding(trx, propertyId, random);
-  // The asset's columns are not copied, but the row's updated_at is (OR-0a double write, §40.1a).
-  await syncListing(trx, propertyId);
 }
 
 async function placeInBuilding(trx: Knex, propertyId: number, random: () => number): Promise<void> {

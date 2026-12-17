@@ -8,7 +8,7 @@ import { hasField, typeConfig, type ApartmentStyle, type LandZoning } from "../.
 import { COMMISSION_TERMS_VERSION } from "../../../../app/modules/deals/shared";
 import type { Secrets } from "../../../kernel";
 import { protectPhone } from "../../../kernel";
-import { LOCATION_PRIVACY, syncListings } from "../../../modules/listings";
+import { insertListing, LOCATION_PRIVACY, propertyIdOf } from "../../../modules/listings";
 import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../../modules/geo";
 import type { PhotoSource } from "./photos";
 
@@ -727,10 +727,9 @@ export async function seedFixtureListings(knex: Knex, ctx: FixtureSeedContext): 
     const days = 1 + Math.floor(random() * 120);
     const publishedAt = knex.raw(`now() - make_interval(days => ?)`, [days]);
     const phone = protectPhone(ctx.phone(), "JO", ctx.secrets);
-    // The property and its listing in one transaction: the snapshot trigger's row references the listing (OR-0b).
-    const [row] = await knex.transaction(async (knex) => {
-      const rows = await knex("properties")
-      .insert({
+    // The property and its listing in one transaction (SPEC §40.1a): the snapshot trigger's row references the listing.
+    const row = await knex.transaction((knex) =>
+      insertListing(knex, {
         owner_id: owner,
         country_code: "JO",
         admin_area_id: match?.areaId ?? null,
@@ -775,21 +774,20 @@ export async function seedFixtureListings(knex: Knex, ctx: FixtureSeedContext): 
         commission_terms_version: COMMISSION_TERMS_VERSION,
         commission_rate: 0.01,
         commission_terms_accepted_at: publishedAt,
-      })
-      .returning("id");
-      await syncListings(knex, [rows[0].id]);
-      return rows;
-    });
+      }),
+    );
     ids.push(row.id);
-    await knex("price_history").insert({ property_id: row.id, price: g.price, currency: "JOD", changed_by: owner });
+    await knex("price_history").insert({ listing_id: row.id, property_id: row.property_id, price: g.price, currency: "JOD", changed_by: owner });
     forPhotos.push({ propertyId: row.id, key: f.id, kind: f.kind, propertyType: g.propertyType, photoSets: f.photos, point });
   }
 
   const photos = await ctx.photos.forListings(forPhotos);
-  for (const [propertyId, list] of photos) {
+  // Keyed by listing id (the photo source's `propertyId` is the key it was given).
+  for (const [listingId, list] of photos) {
     if (!list.length) continue;
+    const propertyId = (await propertyIdOf(knex, listingId))!;
     await knex("property_images").insert(
-      list.map((p, order) => ({ property_id: propertyId, url: p.url, thumbnail_url: p.thumbnailUrl, width: p.width, height: p.height, order_index: order })),
+      list.map((p, order) => ({ listing_id: listingId, property_id: propertyId, url: p.url, thumbnail_url: p.thumbnailUrl, width: p.width, height: p.height, order_index: order })),
     );
   }
   await ctx.photos.writeCredits();

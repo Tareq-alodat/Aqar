@@ -15,7 +15,7 @@ The scripts in `deploy/` are written for reuse: milestone 16 runs them for produ
 | Settings | `/etc/aqar/aqar.env` (secrets, **root 600**, generated on the server) and `/etc/aqar/site.conf` (host, Access team and AUD, admin emails; root 600) | Never in the repo; the committed `deploy/config/staging.env` has no secrets and no personal data |
 | Data | `/var/lib/aqar/uploads`, `/var/lib/aqar/private-uploads` (700), `/var/lib/aqar/seed-cache` | Outside the app folder |
 | Database | PostgreSQL 16 + PostGIS + `pg_trgm` on localhost | Roles: `aqar_owner` (owns the schema, runs migrations and the seed) and `aqar_app` (the app: no `UPDATE`/`DELETE`/`TRUNCATE` on the append-only tables, nothing on knex's tables) |
-| Timers | `aqar-deploy.timer` (2 min), `aqar-backup.timer` (03:30 UTC), `aqar-parity.timer` (hourly, the listings parity check below), `aqar-reseed.timer` (04:00 UTC, **off** unless `NIGHTLY_RESEED=true`) | |
+| Timers | `aqar-deploy.timer` (2 min), `aqar-backup.timer` (03:30 UTC), `aqar-parity.timer` (hourly, the listings contract check below), `aqar-reseed.timer` (04:00 UTC, **off** unless `NIGHTLY_RESEED=true`) | |
 | Logs | `/var/log/aqar/deploy.log` (deploys, reseeds, backups), `journalctl -u aqar` (the app), `journalctl -u cloudflared` | |
 | Backups | `/var/backups/aqar` (root 700): `db-<time>.dump`, `files-<time>.tar.gz`, 7 days | Off-server copies: milestone 16 |
 
@@ -102,7 +102,7 @@ The **Staging action** workflow (`.github/workflows/staging-action.yml`) runs on
 | `status` | read-only summary | running release and commit, services, health, `parity.json`, timers, the last 20 deploy-log lines |
 | `deploy` | `deploy.sh` | deploys `main` only if it changed |
 | `deploy-force` | `deploy.sh --force` | rebuilds and redeploys the current commit (5–15 min) |
-| `parity` | `parity.sh` | the listings parity check |
+| `parity` | `parity.sh` | the listings contract check |
 | `backup` | `backup.sh` | a backup now, the same as the nightly `aqar-backup.timer` (`db-<time>.dump` + `files-<time>.tar.gz` in `/var/backups/aqar`, kept 7 days); the log shows the file names and sizes. Take one before a deploy with a migration that is hard to undo (e.g. OR-0c PR 4). Restore: "Restore a backup" below |
 
 **How it is restricted:**
@@ -140,20 +140,49 @@ It stops the app, drops and recreates the database (extensions, migrations), emp
 
 The owner role may set `session_replication_role` on staging only (`GRANT SET ON PARAMETER`): the seed empties the append-only tables with it. Production never gets this grant.
 
-## Listings parity check (OR-0a)
+## Listings contract check (OR-0c PR 4; the OR-0a parity check before it)
 
-Until OR-0c the offer's columns live on `properties` **and** on `listings`, and every listing-level table has `listing_id` next to `property_id` (SPEC §40.1a). `parity.sh` runs `npm run listings:parity` in the running release (read-only, runtime role) and compares them: every shared column (including `organization_id` and `owner_id`), `listing_purpose`, and `listing_id` = `property_id`.
+Since OR-0c PR 4 a listing and its property are two rows with their own ids, nothing copies one into the other, and every listing-level table has `listing_id` written by its module (SPEC §40.1a). `parity.sh` runs `npm run listings:parity` (alias `listings:contract`) in the running release (read-only, runtime role) and checks the split: every listing has its property and every property a listing; `listing_id` is set and names a listing of that `property_id` on every table that has both (11 today); nothing was written to the frozen offer columns of a property created after PR 4 (`listing_contract.first_new_property_id`); and the schema is in place (`listings_id_seq` ahead of every listing id, trigger `properties_offer_frozen` enabled, the old copying trigger gone). The script, the timer, the unit, the `parity:` log prefix and the status file kept their names, so nothing on the server changes with PR 4.
 
 - **When:** `aqar-parity.timer` every hour, and once after every deploy. `setup-server.sh` installs and enables the timer. On a server set up before it, `deploy.sh` installs the units only from the deploy **after** the one that brings them, because a running deploy uses the `deploy.sh` copied in by the previous one; install them by hand to have them sooner (staging: installed by hand on 2026-12-16).
-- **On a mismatch:** an `ERROR MISMATCH` line with the JSON report in `/var/log/aqar/deploy.log`, and the unit fails, so it shows in `systemctl --failed` and `journalctl -u aqar-parity -p err`. The deploy is not rolled back: a mismatch means a write path missed the double write, which is a code fix.
-- **Status file:** every run also writes `/var/lib/aqar/status/parity.json` (result `ok` / `mismatch` / `error`, the time, and the counts only: properties, listings, tables, mismatching listing rows and `listing_id` rows; no row ids, no messages), and links the running release's `.status` to that folder. The super_admin's **System status** card on the back-office home reads it (SPEC §9); writing it never changes the script's log lines or exit code. `deploy.sh` also writes the commit and the switch time into the release (`.deploy-info.json`) and creates the `.status` link, and the database grants give the runtime role SELECT on `knex_migrations` for the card's "latest migration". Until the first run of the new `parity.sh` the card shows "not reported yet"; until a deploy with the new `deploy.sh`, the deploy time is the release's `.deployed-sha` file time and the latest migration may show "unknown" (the old grants).
+- **On a problem:** an `ERROR MISMATCH` line with the JSON report in `/var/log/aqar/deploy.log`, and the unit fails, so it shows in `systemctl --failed` and `journalctl -u aqar-parity -p err`. The deploy is not rolled back automatically (see "Rolling back OR-0c PR 4" below).
+- **Status file:** every run also writes `/var/lib/aqar/status/parity.json` (result `ok` / `mismatch` / `error`, the time, and the counts only: properties, listings, tables, listing/property problems and `listing_id` rows, plus the check's name `listings_contract`; no row ids, no messages), and links the running release's `.status` to that folder. The super_admin's **System status** card on the back-office home reads it (SPEC §9, "Last listings contract check"); writing it never changes the script's log lines or exit code. `deploy.sh` also writes the commit and the switch time into the release (`.deploy-info.json`) and creates the `.status` link, and the database grants give the runtime role SELECT on `knex_migrations` for the card's "latest migration".
 - **By hand:**
 
 ```bash
-sudo /opt/aqar/bin/parity.sh                                   # logs the result and writes status/parity.json; exit 1 on a mismatch
+sudo /opt/aqar/bin/parity.sh                                   # logs the result and writes status/parity.json; exit 1 on a problem
 grep 'parity:' /var/log/aqar/deploy.log | tail -n 5
 systemctl list-timers aqar-parity.timer
 ```
+
+### Before deploying OR-0c PR 4: a backup
+
+PR 4's migration (`20261225000100_listings_own_ids`) gives listings their own ids. Its `down` can undo it only while every property still has exactly one listing, so take a fresh backup right before the deploy and keep it until the 24 hours of clean checks have passed:
+
+```bash
+sudo systemctl stop aqar-deploy.timer                  # no deploy starts while the backup runs
+sudo /opt/aqar/bin/backup.sh                           # pg_dump -Fc + files tarball in /var/backups/aqar (logged as "backup:")
+sudo ls -lt /var/backups/aqar | head -n 3              # note the db-<time>.dump name
+sudo /opt/aqar/bin/deploy.sh --force                   # deploys main with PR 4, runs the contract check once
+sudo systemctl start aqar-deploy.timer
+```
+
+### Rolling back OR-0c PR 4
+
+The old code writes the offer to `properties`, which PR 4's trigger refuses, so **code and migration go back together**; `deploy.sh`'s own rollback on a failed health check puts back only the code (migrations stay applied), so after such a rollback follow these steps too.
+
+1. Stop deploys: `sudo systemctl stop aqar-deploy.timer`.
+2. **If no listing was created since the deploy** (the migration's `down` checks this and refuses with counts otherwise): run the migration down from the PR 4 release, then deploy the commit before PR 4 (as a temporary branch, `BRANCH=` in `/etc/aqar/site.conf`, or a revert PR merged into main):
+
+```bash
+sudo bash -c 'set -a; . /etc/aqar/aqar.env; set +a; export DATABASE_URL="$DATABASE_URL_OWNER" HOME=/var/lib/aqar; runuser -u aqar -- env -C "$(readlink -f /opt/aqar/current)" npx tsx node_modules/knex/bin/cli.js --knexfile knexfile.ts migrate:down 20261225000100_listings_own_ids.ts'
+# (if deploy.sh already switched current back to the old release, use the PR 4 folder instead: ls -1dt /opt/aqar/releases/*/ | head -n 1)
+# then deploy the commit before PR 4, and check:
+sudo /opt/aqar/bin/parity.sh        # the old parity check of that commit: expect "listings parity OK"
+```
+
+3. **Otherwise** (the `down` refused): restore the backup taken before the deploy ("Restore a backup" below), with the commit before PR 4 deployed. Anything created on staging after the backup is lost (staging data only).
+4. Start deploys again: `sudo systemctl start aqar-deploy.timer`.
 
 ## Logs and status
 

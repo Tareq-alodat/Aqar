@@ -307,6 +307,8 @@ export interface ReviewView {
 
 interface ListingRow {
   id: number;
+  /** The listing's property (SPEC §40.1a). */
+  property_id: number;
   owner_id: number;
   /** The lister organization (SPEC §3.1), null for a private owner. */
   organization_id: number | null;
@@ -325,6 +327,7 @@ interface ListingRow {
 
 const ROW_COLUMNS = [
   "l.id",
+  "l.property_id",
   "l.owner_id",
   "l.organization_id",
   "l.status",
@@ -795,8 +798,8 @@ export async function raiseListingFlag(db: Knex, actor: Actor, id: number, input
   const reason = clean(input.reason);
   if (!reason) throw new ModerationError("reason_required");
   return db.transaction(async (trx) => {
-    await flaggable(trx, actor, id);
-    return raiseStaffFlag(trx, { propertyId: id, actorId: actor.id, level: input.level, reason }, ctx).catch(flagError);
+    const row = await flaggable(trx, actor, id);
+    return raiseStaffFlag(trx, { listingId: id, propertyId: row.property_id, actorId: actor.id, level: input.level, reason }, ctx).catch(flagError);
   });
 }
 
@@ -812,7 +815,7 @@ export async function decideListingFlag(
   if (!reason) throw new ModerationError("reason_required");
   await db.transaction(async (trx) => {
     await flaggable(trx, actor, id);
-    await decideFlag(trx, { propertyId: id, flagId: input.flagId, actorId: actor.id, decision: input.decision, reason }, ctx).catch(flagError);
+    await decideFlag(trx, { listingId: id, flagId: input.flagId, actorId: actor.id, decision: input.decision, reason }, ctx).catch(flagError);
   });
 }
 

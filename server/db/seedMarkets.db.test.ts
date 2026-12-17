@@ -4,6 +4,7 @@ import { truncateForDev } from "../kernel";
 import { createTestDb } from "./test/testDb";
 import { seed, TEST_SEED } from "./seeds/01_dev_data";
 import { MARKET_CODES, seedMarketListings } from "./seeds/support/marketListings";
+import { listingsTable } from "./test/listingSplit";
 
 /** The test markets of the dev seed (SEED_MARKETS, SPEC §17): boundaries, listings, local currency. A few listings each. */
 
@@ -57,7 +58,7 @@ describe("test markets (SEED_MARKETS)", () => {
 
   it("adds published listings in the country's currency, placed in its areas, approximate", async () => {
     for (const code of MARKET_CODES) {
-      const rows = await db("properties as p")
+      const rows = await listingsTable(db, "p")
         .leftJoin("admin_areas as a", "a.id", "p.admin_area_id")
         .whereIn("p.id", ids[code]!)
         .select("p.currency", "p.status", "p.location_precision", "a.country_code as area_country", "p.listing_type", "p.price", "p.rent_period");
@@ -73,19 +74,19 @@ describe("test markets (SEED_MARKETS)", () => {
   });
 
   it("has no exchange listings in Germany", async () => {
-    expect(await db("properties").whereIn("id", ids.DE!).where({ listing_type: "exchange" }).count({ n: "*" }).first()).toMatchObject({ n: "0" });
+    expect(await listingsTable(db).whereIn("id", ids.DE!).where({ listing_type: "exchange" }).count({ n: "*" }).first()).toMatchObject({ n: "0" });
   });
 
   it("is deterministic", async () => {
-    const first = await db("properties").whereIn("id", ids.KW!).orderBy("id").select("title_en", "price");
-    await db("property_images").whereIn("property_id", ids.KW!).del();
-    await db("price_history").whereIn("property_id", ids.KW!).del();
+    const first = await listingsTable(db).whereIn("id", ids.KW!).orderBy("id").select("title_en", "price");
+    await db("property_images").whereIn("listing_id", ids.KW!).del();
+    await db("price_history").whereIn("listing_id", ids.KW!).del();
     const owners = (await db("users").where({ role: "owner" }).orderBy("id").pluck("id")) as number[];
     const agents = (await db("users").where({ role: "agent" }).orderBy("id").pluck("id")) as number[];
     const { requireSecrets } = await import("../kernel/env");
     let n = 0;
     const again = await seedMarketListings(db, "KW", { owners, agents, secrets: requireSecrets(), phone: () => `079000${6000 + ++n}` }, PER_MARKET);
-    const second = await db("properties").whereIn("id", again).orderBy("id").select("title_en", "price");
+    const second = await listingsTable(db).whereIn("id", again).orderBy("id").select("title_en", "price");
     expect(second).toEqual(first);
   });
 });

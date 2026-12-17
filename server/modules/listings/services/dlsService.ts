@@ -37,13 +37,13 @@ export interface DlsCheckInput {
 export async function recordDlsCheck(
   db: Knex,
   actor: Actor,
-  propertyId: number,
+  listingId: number,
   identifierId: number,
   input: DlsCheckInput,
   ctx: { ipHash?: string | null } = {},
 ): Promise<void> {
   await db.transaction(async (trx) => {
-    const row = (await whereListingInScope(trx("listings as l").join("properties as p", "p.id", "l.property_id").where("l.id", propertyId), actor)
+    const row = (await whereListingInScope(trx("listings as l").join("properties as p", "p.id", "l.property_id").where("l.id", listingId), actor)
       .first("l.id", "l.property_id", "l.owner_id", "l.status", "l.assigned_supervisor_id", "p.country_code")
       .forUpdate()) as { id: number; property_id: number; owner_id: number; status: ListingStatus; assigned_supervisor_id: number | null; country_code: string } | undefined;
     if (!row) throw new DlsError("not_found");
@@ -66,12 +66,12 @@ export async function recordDlsCheck(
     });
     await trx("property_identifiers").where({ id: identifierId }).update({ verified_by: actor.id, verified_at: trx.fn.now() });
     // The DLS checks and the price against the administrative value are risk flags (SPEC §31.2).
-    await refreshListingRisk(trx, propertyId);
+    await refreshListingRisk(trx, listingId);
     await recordAudit(trx, {
       actorUserId: actor.id,
       action: "identifier_verified",
       entityType: "listing",
-      entityId: propertyId,
+      entityId: listingId,
       after: { identifier_id: identifierId, admin_price_per_sqm: input.adminPricePerSqm, dls_area_sqm: input.dlsAreaSqm, dls_point: "[changed]" },
       ipHash: ctx.ipHash ?? null,
     });
@@ -169,14 +169,17 @@ export interface IdentifierFacts extends Omit<IdentifierReview, "duplicates" | "
 /**
  * Identifiers of one listing with their matches and their latest DLS check, for every caller: the review screen
  * (`identifierReview`, which splits the matches by the actor's scope) and the risk re-check (SPEC §31.2). No scope
- * here: the caller has checked access, and the matches are never shown from this.
+ * here: the caller has checked access, and the matches are never shown from this. The identifiers are the
+ * listing's property's; the matches are the other properties' listings, by listing id (SPEC §40.1a).
  */
-export async function identifierFacts(db: Knex | Knex.Transaction, propertyId: number): Promise<IdentifierFacts[]> {
-  const listing = await db("properties as p")
+export async function identifierFacts(db: Knex | Knex.Transaction, listingId: number): Promise<IdentifierFacts[]> {
+  const listing = await db("listings as l")
+    .join("properties as p", "p.id", "l.property_id")
     .join("countries as c", "c.code", "p.country_code")
-    .where("p.id", propertyId)
-    .first("p.property_type", "p.area_sqm", "p.land_area_sqm", "p.country_code", "c.dls_area_tolerance_pct", "c.dls_pin_distance_m");
+    .where("l.id", listingId)
+    .first("l.property_id", "p.property_type", "p.area_sqm", "p.land_area_sqm", "p.country_code", "c.dls_area_tolerance_pct", "c.dls_pin_distance_m");
   if (!listing) return [];
+  const propertyId = listing.property_id as number;
   const rows = (await db("property_identifiers").where({ property_id: propertyId }).orderBy("scheme").select("id", "scheme", "value", "value_normalized", "parts", "needs_dls_numbers", "verified_at")) as Array<{
     id: number;
     scheme: string;
@@ -194,7 +197,7 @@ export async function identifierFacts(db: Knex | Knex.Transaction, propertyId: n
     let others: Array<{ id: number; status: ListingStatus; value_normalized: string }> = [];
     if (scheme && !r.needs_dls_numbers) {
       others = (await db("property_identifiers as j")
-        // The other property's listing (one per property until OR-0c, §40.1a).
+        // The other properties' listings (§40.1a): matches are listings, by listing id.
         .join("listings as q", "q.property_id", "j.property_id")
         .where({ "j.country_code": listing.country_code, "j.scheme": r.scheme, "j.needs_dls_numbers": false })
         .whereNot("j.property_id", propertyId)
@@ -204,8 +207,8 @@ export async function identifierFacts(db: Knex | Knex.Transaction, propertyId: n
           const bkey = buildingKey(scheme, r.value_normalized);
           if (bkey) w.orWhere("j.value_normalized", bkey).orWhereLike("j.value_normalized", `${bkey.replace(/[\\%_]/g, (c) => `\\${c}`)}/%`);
         })
-        .orderBy("j.property_id")
-        .select("j.property_id as id", "q.status", "j.value_normalized")) as Array<{ id: number; status: ListingStatus; value_normalized: string }>;
+        .orderBy("q.id")
+        .select("q.id", "q.status", "j.value_normalized")) as Array<{ id: number; status: ListingStatus; value_normalized: string }>;
       for (const o of others) (o.value_normalized === r.value_normalized ? duplicateIds : sameBuildingIds).push(o.id);
     }
     const check = r.needs_dls_numbers
@@ -268,8 +271,8 @@ export async function identifierFacts(db: Knex | Knex.Transaction, propertyId: n
 }
 
 /** Identifiers of one listing for its review screen (scope already checked by the caller): matches split by the actor's scope. */
-export async function identifierReview(db: Knex, actor: Actor, propertyId: number): Promise<IdentifierReview[]> {
-  const facts = await identifierFacts(db, propertyId);
+export async function identifierReview(db: Knex, actor: Actor, listingId: number): Promise<IdentifierReview[]> {
+  const facts = await identifierFacts(db, listingId);
   const all = [...new Set(facts.flatMap((f) => f.others.map((o) => o.id)))];
   const inScope = new Set<number>(all.length ? await whereListingInScope(db("listings as l").join("properties as p", "p.id", "l.property_id").whereIn("l.id", all), actor).pluck("l.id") : []);
   return facts.map((f) => {

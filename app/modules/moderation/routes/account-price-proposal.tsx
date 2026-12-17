@@ -66,7 +66,7 @@ export default function PriceProposal() {
       <section className={card}>
         <h1 className="text-2xl font-bold">{t("proposals.lister.heading")}</h1>
         <p className="mt-1 text-sm text-muted">
-          <Link to={listingPath(locale, p.propertyId, null)} className="underline">
+          <Link to={listingPath(locale, p.listingId, null)} className="underline">
             {title}
           </Link>
         </p>

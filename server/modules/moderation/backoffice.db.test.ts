@@ -20,7 +20,7 @@ import { findAssignee, isAreaInScope } from "../../kernel/services/scopeService"
 import { isOwnListing, whereListingInScope } from "../listings";
 import { LocalDiskStorage } from "../../kernel/services/storageService";
 import { createApiRouter } from "../../app/api";
-import { syncListings } from "../../db/test/listingCopy";
+import { listingsTable, updateTestListing, updateTestListings } from "../../db/test/listingSplit";
 
 /**
  * Milestone 7a: supervisor model. Roles and scope isolation, automatic
@@ -95,8 +95,7 @@ async function makeSupervisor(email: string, scopeAreaIds: number[], phone = "+9
 }
 
 async function dropSupervisor(id: number) {
-  await db("properties").where({ assigned_supervisor_id: id }).update({ assigned_supervisor_id: null, assigned_at: null });
-  await syncListings(db);
+  await db("listings").where({ assigned_supervisor_id: id }).update({ assigned_supervisor_id: null, assigned_at: null });
   await db("supervisor_profiles").where({ user_id: id }).delete();
   await db("refresh_tokens").where({ user_id: id }).delete();
   // Audit rows reference users with RESTRICT; tests that audit a temporary supervisor keep the user (renamed).
@@ -184,9 +183,9 @@ describe("session revocation on role or active-status changes", () => {
 
 describe("scope (SPEC §3, §13)", () => {
   it("filters listings per supervisor, descendants included; the super_admin sees all; others nothing", async () => {
-    const all = await db("properties").pluck("id");
+    const all = await listingsTable(db).pluck("id");
     const inScope = async (actor: { id: number; role: "super_admin" | "supervisor" | "owner" }) =>
-      (await whereListingInScope(db("properties as p"), actor).pluck("p.id")) as number[];
+      (await whereListingInScope(listingsTable(db, "p"), actor).pluck("p.id")) as number[];
     const amman = await inScope({ id: supAmman, role: "supervisor" });
     const regions = await inScope({ id: supRegions, role: "supervisor" });
     expect((await inScope(superAdmin)).sort()).toEqual(all.sort());
@@ -194,7 +193,7 @@ describe("scope (SPEC §3, §13)", () => {
     expect(amman.length).toBeGreaterThan(20);
     expect(amman.filter((id) => regions.includes(id))).toEqual([]);
     // Listings without an area are the super_admin's only.
-    const noArea = await db("properties").whereNull("admin_area_id").pluck("id");
+    const noArea = await listingsTable(db).whereNull("admin_area_id").pluck("id");
     expect(noArea.length).toBeGreaterThan(0);
     for (const id of noArea) expect([...amman, ...regions]).not.toContain(id);
 
@@ -205,7 +204,7 @@ describe("scope (SPEC §3, §13)", () => {
   });
 
   it("unpublished listings: preview for the supervisor in scope and the super_admin; 404 out of scope", async () => {
-    const pending = await db("properties").where({ status: "pending", assigned_supervisor_id: supAmman }).first("id");
+    const pending = await listingsTable(db).where({ status: "pending", assigned_supervisor_id: supAmman }).first("id");
     const amman = await login("sup.amman@aqar.test");
     const regions = await login("sup.regions@aqar.test");
     const res = await request(app).get(`/api/v1/listings/${pending.id}`).set("Cookie", amman);
@@ -230,12 +229,10 @@ describe("assignment (SPEC §4.2)", () => {
     try {
       expect(await findAssignee(db, { adminAreaId: area, ownerId: owner })).toBe(Math.min(deepA, deepB));
       // deepA gets more open work → deepB wins the tie.
-      const someListing = await db("properties").whereIn("status", [...OPEN_LISTING_STATUSES]).first("id", "assigned_supervisor_id", "assigned_at");
-      await db("properties").where({ id: someListing.id }).update({ assigned_supervisor_id: Math.min(deepA, deepB), assigned_at: db.fn.now() });
-      await syncListings(db, [someListing.id]);
+      const someListing = await listingsTable(db).whereIn("status", [...OPEN_LISTING_STATUSES]).first("id", "assigned_supervisor_id", "assigned_at");
+      await updateTestListing(db, someListing.id, { assigned_supervisor_id: Math.min(deepA, deepB), assigned_at: db.fn.now() });
       expect(await findAssignee(db, { adminAreaId: area, ownerId: owner })).toBe(Math.max(deepA, deepB));
-      await db("properties").where({ id: someListing.id }).update({ assigned_supervisor_id: someListing.assigned_supervisor_id, assigned_at: someListing.assigned_at });
-      await syncListings(db, [someListing.id]);
+      await updateTestListing(db, someListing.id, { assigned_supervisor_id: someListing.assigned_supervisor_id, assigned_at: someListing.assigned_at });
 
       // Self-review guard: never the listing's owner.
       expect(await findAssignee(db, { adminAreaId: area, ownerId: Math.min(deepA, deepB) })).toBe(Math.max(deepA, deepB));
@@ -261,9 +258,8 @@ describe("assignment (SPEC §4.2)", () => {
   });
 
   it("assignOnSubmit sets the assignee and audits it (actor: system)", async () => {
-    const listing = await db("properties").where({ status: "pending", assigned_supervisor_id: supAmman }).first("id");
-    await db("properties").where({ id: listing.id }).update({ assigned_supervisor_id: null, assigned_at: null });
-    await syncListings(db, [listing.id]);
+    const listing = await listingsTable(db).where({ status: "pending", assigned_supervisor_id: supAmman }).first("id");
+    await updateTestListing(db, listing.id, { assigned_supervisor_id: null, assigned_at: null });
     const to = await db.transaction((trx) => assignOnSubmit(trx, listing.id));
     expect(to).toBe(supAmman);
     const last = await db("audit_log").where({ entity_type: "listing", entity_id: listing.id }).orderBy("id", "desc").first();
@@ -275,7 +271,7 @@ describe("reassignment API (super_admin, reason required)", () => {
   const url = (id: number) => `/api/v1/backoffice/listings/${id}/assignment`;
 
   it("refuses other roles, a missing reason, out-of-scope targets, closed listings and unknown ids", async () => {
-    const listing = await db("properties").where({ status: "published", assigned_supervisor_id: supAmman }).first("id");
+    const listing = await listingsTable(db).where({ status: "published", assigned_supervisor_id: supAmman }).first("id");
     const supCookie = await login("sup.amman@aqar.test");
     expect((await request(app).post(url(listing.id)).set("Cookie", supCookie).send({ supervisorId: null, reason: "x" })).status).toBe(403);
     expect((await request(app).post(url(listing.id)).set("Cookie", await login("owner1@aqar.test")).send({ supervisorId: null, reason: "x" })).status).toBe(403);
@@ -290,22 +286,21 @@ describe("reassignment API (super_admin, reason required)", () => {
     expect(outOfScope.status).toBe(400);
     expect(outOfScope.body.error).toBe("invalid_assignee");
 
-    const sold = await db("properties").where({ status: "sold" }).first("id");
+    const sold = await listingsTable(db).where({ status: "sold" }).first("id");
     expect((await request(app).post(url(sold.id)).set("Cookie", admin).send({ supervisorId: null, reason: "x" })).status).toBe(409);
     expect((await request(app).post(url(999999)).set("Cookie", admin).send({ supervisorId: null, reason: "x" })).status).toBe(404);
     expect((await request(app).post(url(listing.id)).set("Cookie", admin).send({ supervisorId: null, reason: "x" })).headers["cache-control"]).toBe(
       "private, no-store",
     );
-    await db("properties").where({ id: listing.id }).update({ assigned_supervisor_id: supAmman, assigned_at: db.fn.now() });
-    await syncListings(db, [listing.id]);
+    await updateTestListing(db, listing.id, { assigned_supervisor_id: supAmman, assigned_at: db.fn.now() });
   });
 
   it("moves the listing and stores the reason in the audit log", async () => {
-    const listing = await db("properties").where({ status: "published", assigned_supervisor_id: supAmman }).orderBy("id", "desc").first("id");
+    const listing = await listingsTable(db).where({ status: "published", assigned_supervisor_id: supAmman }).orderBy("id", "desc").first("id");
     const res = await request(app).post(url(listing.id)).set("Cookie", admin).send({ supervisorId: null, reason: "Covering while on leave" });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ assignedSupervisorId: null, changed: true });
-    const row = await db("properties").where({ id: listing.id }).first("assigned_supervisor_id", "assigned_at");
+    const row = await listingsTable(db).where({ id: listing.id }).first("assigned_supervisor_id", "assigned_at");
     expect(row).toEqual({ assigned_supervisor_id: null, assigned_at: null });
     const entry = await db("audit_log").where({ entity_type: "listing", entity_id: listing.id, action: "listing_reassigned" }).orderBy("id", "desc").first();
     expect(entry).toMatchObject({ actor_user_id: superAdmin.id, reason: "Covering while on leave", before: { assigned_supervisor_id: supAmman }, after: { assigned_supervisor_id: null } });
@@ -316,21 +311,18 @@ describe("reassignment API (super_admin, reason required)", () => {
   });
 
   it("the super_admin may route their own listing to a supervisor (assigning is not reviewing), never to its owner", async () => {
-    const listing = await db("properties").where({ status: "published" }).first("id", "owner_id", "assigned_supervisor_id");
+    const listing = await listingsTable(db).where({ status: "published" }).first("id", "owner_id", "assigned_supervisor_id");
     try {
-      await db("properties").where({ id: listing.id }).update({ owner_id: superAdmin.id });
-      await syncListings(db, [listing.id]);
+      await updateTestListing(db, listing.id, { owner_id: superAdmin.id });
       await expect(reassignListing(db, superAdmin, listing.id, { supervisorId: null, reason: "x" })).resolves.toMatchObject({ assignedSupervisorId: null });
       await expect(reassignListing(db, superAdmin, listing.id, { supervisorId: supAmman, reason: "Needs another reviewer" })).resolves.toMatchObject({
         assignedSupervisorId: supAmman,
       });
       // A supervisor never gets their own listing.
-      await db("properties").where({ id: listing.id }).update({ owner_id: supAmman });
-      await syncListings(db, [listing.id]);
+      await updateTestListing(db, listing.id, { owner_id: supAmman });
       await expect(reassignListing(db, superAdmin, listing.id, { supervisorId: supAmman, reason: "x" })).rejects.toThrow("invalid_assignee");
     } finally {
-      await db("properties").where({ id: listing.id }).update({ owner_id: listing.owner_id, assigned_supervisor_id: listing.assigned_supervisor_id });
-      await syncListings(db, [listing.id]);
+      await updateTestListing(db, listing.id, { owner_id: listing.owner_id, assigned_supervisor_id: listing.assigned_supervisor_id });
     }
   });
 });
@@ -340,7 +332,7 @@ describe("public contact (SPEC §8): supervisor's work mobile, then AQAR numbers
   async function listerPhones(): Promise<Set<string>> {
     const key = requireSecrets().encryptionKey;
     const out = new Set<string>();
-    for (const r of await db("properties").whereNotNull("owner_phone_encrypted").pluck("owner_phone_encrypted")) out.add(decrypt(r, key));
+    for (const r of await listingsTable(db).whereNotNull("owner_phone_encrypted").pluck("owner_phone_encrypted")) out.add(decrypt(r, key));
     for (const r of await db("users").whereNotNull("phone_encrypted").pluck("phone_encrypted")) out.add(decrypt(r, key));
     return out;
   }
@@ -350,9 +342,9 @@ describe("public contact (SPEC §8): supervisor's work mobile, then AQAR numbers
     expect(phones.size).toBeGreaterThan(10);
     // Adversarial: the listing's own phone equals… nothing in contact_numbers; and the chain is walked step by step.
     const propertyNumber = await db("contact_numbers").where({ scope: "property" }).first("property_id");
-    const listing = await db("properties").where({ id: propertyNumber.property_id }).first("id", "admin_area_id", "country_code", "assigned_supervisor_id", "owner_id");
+    const listing = await listingsTable(db).where({ property_id: propertyNumber.property_id }).first("id", "property_id", "admin_area_id", "country_code", "assigned_supervisor_id", "owner_id");
     const resolve = (assignedSupervisorId: number | null) =>
-      resolveContactNumber(db, { id: listing.id, adminAreaId: listing.admin_area_id, countryCode: "JO", assignedSupervisorId });
+      resolveContactNumber(db, { id: listing.id, propertyId: listing.property_id, adminAreaId: listing.admin_area_id, countryCode: "JO", assignedSupervisorId });
     const steps: Array<string | null> = [];
     const step = async (expected: string | null, assigned: number | null = listing.assigned_supervisor_id) => {
       const c = await resolve(assigned);
@@ -385,7 +377,7 @@ describe("public contact (SPEC §8): supervisor's work mobile, then AQAR numbers
     expect(steps).toHaveLength(7);
 
     // Every published listing, as the public API returns it.
-    for (const id of await db("properties").whereIn("status", ["published", "reserved"]).pluck("id")) {
+    for (const id of await listingsTable(db).whereIn("status", ["published", "reserved"]).pluck("id")) {
       const res = await request(app).get(`/api/v1/listings/${id}`);
       expect(res.status).toBe(200);
       expect(res.body.listing.contact).not.toBeNull();
@@ -522,18 +514,17 @@ describe("supervisor management API (super_admin)", () => {
     const { id } = (await request(app).post(base).set("Cookie", admin).send(body)).body as { id: number };
     // A queued pending listing in the Amman governorate, outside Amman city.
     const ammanGov = (await db("admin_areas").where({ id: await areaId("city", "عمان") }).first("parent_id")).parent_id as number;
-    const govListing = await db("properties").whereIn("status", ["published"]).whereNotNull("admin_area_id").first("id", "admin_area_id");
+    const govListing = await listingsTable(db).whereIn("status", ["published"]).whereNotNull("admin_area_id").first("id", "admin_area_id");
     const original = govListing.admin_area_id;
-    await db("properties").where({ id: govListing.id }).update({ admin_area_id: ammanGov, assigned_supervisor_id: null, assigned_at: null });
-    await syncListings(db, [govListing.id]);
+    await updateTestListing(db, govListing.id, { admin_area_id: ammanGov, assigned_supervisor_id: null, assigned_at: null });
     try {
       expect((await request(app).put(`${base}/${id}/scopes`).set("Cookie", admin).send({ areaIds: [999999] })).status).toBe(400);
       const set = await request(app).put(`${base}/${id}/scopes`).set("Cookie", admin).send({ areaIds: [ammanGov] });
       expect(set.status).toBe(200);
       expect(set.body.picked).toBeGreaterThanOrEqual(1);
-      expect((await db("properties").where({ id: govListing.id }).first("assigned_supervisor_id")).assigned_supervisor_id).toBe(id);
+      expect((await listingsTable(db).where({ id: govListing.id }).first("assigned_supervisor_id")).assigned_supervisor_id).toBe(id);
       // Amman-city listings stay with the deeper Amman-city supervisor (already assigned elsewhere).
-      expect(await db("properties").where({ assigned_supervisor_id: id }).count({ n: "*" }).first()).toEqual({ n: String(set.body.picked) });
+      expect(await listingsTable(db).where({ assigned_supervisor_id: id }).count({ n: "*" }).first()).toEqual({ n: String(set.body.picked) });
 
       const entry = await db("audit_log").where({ entity_id: id, action: "supervisor_scopes_changed" }).orderBy("id", "desc").first();
       expect(entry).toMatchObject({ before: { admin_area_ids: [] }, after: { admin_area_ids: [ammanGov] } });
@@ -541,15 +532,13 @@ describe("supervisor management API (super_admin)", () => {
       // Removing the scope moves its listings to the next match (none for the governorate → the queue).
       const cleared = await request(app).put(`${base}/${id}/scopes`).set("Cookie", admin).send({ areaIds: [] });
       expect(cleared.body.moved).toBe(set.body.picked);
-      expect((await db("properties").where({ id: govListing.id }).first("assigned_supervisor_id")).assigned_supervisor_id).toBeNull();
+      expect((await listingsTable(db).where({ id: govListing.id }).first("assigned_supervisor_id")).assigned_supervisor_id).toBeNull();
       const moved = await db("audit_log").where({ entity_type: "listing", entity_id: govListing.id, action: "listing_reassigned" }).orderBy("id", "desc").first();
       expect(moved.reason).toBe("scope_changed");
     } finally {
-      await db("properties").where({ id: govListing.id }).update({ admin_area_id: original });
-      await syncListings(db, [govListing.id]);
+      await updateTestListing(db, govListing.id, { admin_area_id: original });
       const to = await findAssignee(db, { adminAreaId: original, ownerId: 0 });
-      await db("properties").where({ id: govListing.id }).update({ assigned_supervisor_id: to, assigned_at: to ? db.fn.now() : null });
-      await syncListings(db, [govListing.id]);
+      await updateTestListing(db, govListing.id, { assigned_supervisor_id: to, assigned_at: to ? db.fn.now() : null });
     }
   });
 
@@ -557,9 +546,8 @@ describe("supervisor management API (super_admin)", () => {
     const abdoun = await areaId("area", "عبدون");
     const { id, oneTimePassword } = (await request(app).post(base).set("Cookie", admin).send(body)).body as { id: number; oneTimePassword: string };
     await request(app).put(`${base}/${id}/scopes`).set("Cookie", admin).send({ areaIds: [abdoun] });
-    const abdounListings = await db("properties").where({ admin_area_id: abdoun }).whereIn("status", [...OPEN_LISTING_STATUSES]).pluck("id");
-    await db("properties").whereIn("id", abdounListings).update({ assigned_supervisor_id: id, assigned_at: db.fn.now() });
-    await syncListings(db, abdounListings);
+    const abdounListings = await listingsTable(db).where({ admin_area_id: abdoun }).whereIn("status", [...OPEN_LISTING_STATUSES]).pluck("id");
+    await updateTestListings(db, abdounListings, { assigned_supervisor_id: id, assigned_at: db.fn.now() });
     const cookie = await login(body.email, oneTimePassword);
 
     const noReason = await request(app).post(`${base}/${id}/active`).set("Cookie", admin).send({ active: false });
@@ -571,7 +559,7 @@ describe("supervisor management API (super_admin)", () => {
     expect(res.status).toBe(200);
     expect(res.body.moved).toBe(abdounListings.length);
     // Back to the next match: the Amman-city supervisor.
-    expect(new Set(await db("properties").whereIn("id", abdounListings).pluck("assigned_supervisor_id"))).toEqual(new Set([supAmman]));
+    expect(new Set(await listingsTable(db).whereIn("id", abdounListings).pluck("assigned_supervisor_id"))).toEqual(new Set([supAmman]));
     expect((await request(app).get("/api/v1/auth/me").set("Cookie", cookie)).status).toBe(401);
     const entry = await db("audit_log").where({ entity_id: id, action: "supervisor_deactivated" }).first();
     expect(entry).toMatchObject({ reason: "Left the company", before: { is_active: true }, after: { is_active: false } });

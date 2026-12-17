@@ -1,5 +1,5 @@
 import { mkdtempSync, rmSync } from "node:fs";
-import { syncListings } from "../../db/test/listingCopy";
+import { listingsTable, updateTestListing } from "../../db/test/listingSplit";
 import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -72,7 +72,7 @@ const bo = (cookie: string) => ({
 });
 
 const flagsOf = async (id: number) =>
-  ((await db("listing_risk_flags").where({ property_id: id }).orderBy("id").select("id", "type", "level", "source", "status", "details", "raised_by", "decided_by", "reason")) as Array<{ id: string; type: string; level: string; source: string; status: string; details: Record<string, unknown>; raised_by: number | null; decided_by: number | null; reason: string | null }>).map(
+  ((await db("listing_risk_flags").where({ listing_id: id }).orderBy("id").select("id", "type", "level", "source", "status", "details", "raised_by", "decided_by", "reason")) as Array<{ id: string; type: string; level: string; source: string; status: string; details: Record<string, unknown>; raised_by: number | null; decided_by: number | null; reason: string | null }>).map(
     (f) => ({ ...f, id: Number(f.id) }),
   );
 const open = async (id: number) => (await flagsOf(id)).filter((f) => f.status === "open");
@@ -93,9 +93,9 @@ beforeAll(async () => {
     owner3: await login("owner3@aqar.test"),
   };
   adminId = (await db("users").where({ email: "admin@aqar.test" }).first("id")).id;
-  const ident = await db("property_identifiers").where({ value_normalized: "017900900000088" }).first("id", "property_id");
+  const ident = await db("property_identifiers as i").join("listings as l", "l.property_id", "i.property_id").where({ "i.value_normalized": "017900900000088" }).first("i.id", "i.property_id", "l.id as listing_id");
   const p = (await db.raw("SELECT area_sqm, ST_X(point::geometry) AS lng, ST_Y(point::geometry) AS lat FROM properties WHERE id = ?", [ident.property_id])).rows[0];
-  land = { id: ident.property_id, identifierId: ident.id, lng: p.lng, lat: p.lat, area: Number(p.area_sqm) };
+  land = { id: ident.listing_id, identifierId: ident.id, lng: p.lng, lat: p.lat, area: Number(p.area_sqm) };
 });
 afterAll(async () => {
   await db.destroy();
@@ -104,7 +104,7 @@ afterAll(async () => {
 
 describe("auto flags (SPEC §31.1, §31.2)", () => {
   it("the seed's pending listings carry their checks as flags: location (warning), duplicate parcel (warning), same building (info)", async () => {
-    const rows = await db("listing_risk_flags as f").join("properties as p", "p.id", "f.property_id").where({ "p.status": "pending", "f.status": "open" }).select("f.type", "f.level", "f.source", "f.raised_by");
+    const rows = await db("listing_risk_flags as f").join("listings as p", "p.id", "f.listing_id").where({ "p.status": "pending", "f.status": "open" }).select("f.type", "f.level", "f.source", "f.raised_by");
     expect(rows.map((r) => r.type).sort()).toEqual(expect.arrayContaining(["duplicate_identifier", "location_review", "same_building"]));
     for (const r of rows) expect(r).toMatchObject({ source: "auto", raised_by: null });
     expect(rows.find((r) => r.type === "same_building")!.level).toBe("info");
@@ -165,8 +165,8 @@ describe("auto flags (SPEC §31.1, §31.2)", () => {
 
 describe("price below the DLS administrative value (SPEC §31.2)", () => {
   it("is not raised for a unit in a building, whose parcel value is shared", async () => {
-    const flat = await db("property_identifiers as i").join("properties as p", "p.id", "i.property_id").where({ "i.value_normalized": "018501200400456/4", "p.status": "published" }).first("i.id as ident", "p.id");
-    const p = (await db.raw("SELECT ST_X(point::geometry) AS lng, ST_Y(point::geometry) AS lat FROM properties WHERE id = ?", [flat.id])).rows[0];
+    const flat = await db("property_identifiers as i").join("listings as p", "p.property_id", "i.property_id").where({ "i.value_normalized": "018501200400456/4", "p.status": "published" }).first("i.id as ident", "p.id", "p.property_id");
+    const p = (await db.raw("SELECT ST_X(point::geometry) AS lng, ST_Y(point::geometry) AS lat FROM properties WHERE id = ?", [flat.property_id])).rows[0];
     expect((await bo(cookies.admin).dls(flat.id, flat.ident, { adminPricePerSqm: 100000, dlsAreaSqm: 900, lng: p.lng, lat: p.lat })).status).toBe(201);
     expect((await open(flat.id)).some((f) => f.type === "price_below_admin_value")).toBe(false);
   });
@@ -174,13 +174,12 @@ describe("price below the DLS administrative value (SPEC §31.2)", () => {
 
 describe("approval and bulk approve (SPEC §31.3)", () => {
   it("an open danger flag needs an explicit confirmation with a note; the flag is then resolved with the note, audited", async () => {
-    await db("properties").where({ id: land.id }).update({ status: "pending", assigned_supervisor_id: null, review_started_at: db.fn.now() });
-    await syncListings(db); // OR-0b: the services read the listing
+    await updateTestListing(db, land.id, { status: "pending", assigned_supervisor_id: null, review_started_at: db.fn.now() });
     const flag = (await open(land.id)).find((f) => f.type === "price_below_admin_value")!;
     const approve = (body: object) => bo(cookies.admin).approve(land.id, { confirmContactDetails: true, ...body });
     expect((await approve({})).body.error).toBe("confirm_danger");
     expect((await approve({ confirmDanger: true })).body.error).toBe("danger_note_required");
-    expect((await db("properties").where({ id: land.id }).first("status")).status).toBe("pending");
+    expect((await listingsTable(db).where({ id: land.id }).first("status")).status).toBe("pending");
     expect((await approve({ confirmDanger: true, dangerNote: "Inherited plot, price checked with the deed" })).status).toBe(200);
     expect((await flagsOf(land.id)).find((f) => f.id === flag.id)).toMatchObject({ status: "resolved", decided_by: adminId, reason: "Inherited plot, price checked with the deed" });
     const audit = await db("audit_log").where({ entity_type: "listing", entity_id: land.id, action: "listing_approved" }).orderBy("id", "desc").first("after");
@@ -193,19 +192,18 @@ describe("approval and bulk approve (SPEC §31.3)", () => {
 
   it("bulk approve skips open warning and danger flags with the reason; info flags never block", async () => {
     const byType = async (type: string) =>
-      (await db("listing_risk_flags as f").join("properties as p", "p.id", "f.property_id").where({ "p.status": "pending", "f.type": type, "f.status": "open" }).first("p.id")).id as number;
+      (await db("listing_risk_flags as f").join("listings as p", "p.id", "f.listing_id").where({ "p.status": "pending", "f.type": type, "f.status": "open" }).first("p.id")).id as number;
     const duplicate = await byType("duplicate_identifier");
     const location = await byType("location_review");
     // A pending listing whose only open flag is the same-building hint.
     const infoOnly = (
-      await db("properties as p")
+      await listingsTable(db, "p")
         .where({ "p.status": "pending" })
-        .whereExists(db("listing_risk_flags as f").whereRaw("f.property_id = p.id").where({ "f.type": "same_building", "f.status": "open" }))
-        .whereNotExists(db("listing_risk_flags as f").whereRaw("f.property_id = p.id").where({ "f.status": "open" }).whereNot({ "f.level": "info" }))
+        .whereExists(db("listing_risk_flags as f").whereRaw("f.listing_id = p.id").where({ "f.type": "same_building", "f.status": "open" }))
+        .whereNotExists(db("listing_risk_flags as f").whereRaw("f.listing_id = p.id").where({ "f.status": "open" }).whereNot({ "f.level": "info" }))
         .first("p.id")
     ).id as number;
-    await db("properties").where({ id: infoOnly }).update({ description_ar: "وصف", description_en: null });
-    await syncListings(db); // OR-0b: the services read the listing
+    await updateTestListing(db, infoOnly, { description_ar: "وصف", description_en: null });
     const res = await bo(cookies.admin).bulk([duplicate, location, infoOnly]);
     expect(res.status).toBe(200);
     expect(res.body.approved).toEqual([infoOnly]);
@@ -216,13 +214,13 @@ describe("approval and bulk approve (SPEC §31.3)", () => {
       ]),
     );
     // A flag never changes the status by itself.
-    expect((await db("properties").where({ id: duplicate }).first("status")).status).toBe("pending");
+    expect((await listingsTable(db).where({ id: duplicate }).first("status")).status).toBe("pending");
   });
 });
 
 describe("staff flags (SPEC §31.1)", () => {
   it("the supervisor in scope or the super_admin raises one with a reason; out of scope is not found; listers have no access", async () => {
-    const pending = await db("properties").where({ status: "pending", assigned_supervisor_id: (await db("users").where({ email: "sup.amman@aqar.test" }).first("id")).id }).first("id");
+    const pending = await listingsTable(db).where({ status: "pending", assigned_supervisor_id: (await db("users").where({ email: "sup.amman@aqar.test" }).first("id")).id }).first("id");
     expect(pending).toBeDefined();
     expect((await bo(cookies.amman).raise(pending.id, { level: "danger" })).status).toBe(400);
     expect((await bo(cookies.regions).raise(pending.id, { level: "danger", reason: "x" })).status).toBe(404);
@@ -249,9 +247,9 @@ describe("staff flags (SPEC §31.1)", () => {
 
 describe("the 15-minute job (SPEC §31.1)", () => {
   it("re-checks every pending listing", async () => {
-    const pending = (await db("properties").where({ status: "pending" }).pluck("id")) as number[];
-    const target = (await db("listing_risk_flags as f").join("properties as p", "p.id", "f.property_id").where({ "p.status": "pending", "f.type": "location_review", "f.status": "open" }).first("p.id")).id as number;
-    await db("listing_risk_flags").where({ property_id: target }).delete();
+    const pending = (await listingsTable(db).where({ status: "pending" }).pluck("id")) as number[];
+    const target = (await db("listing_risk_flags as f").join("listings as p", "p.id", "f.listing_id").where({ "p.status": "pending", "f.type": "location_review", "f.status": "open" }).first("p.id")).id as number;
+    await db("listing_risk_flags").where({ listing_id: target }).delete();
     const result = await runAvailabilityJob(db);
     expect(result.riskChecked).toBe(pending.length);
     expect((await open(target)).map((f) => f.type)).toContain("location_review");
@@ -260,7 +258,7 @@ describe("the 15-minute job (SPEC §31.1)", () => {
 
 describe("privacy (SPEC §31.4)", () => {
   it("the lister's own view of a flagged listing has no flag, reason or figures, and the back office is never cached", async () => {
-    const flagged = await db("listing_risk_flags as f").join("properties as p", "p.id", "f.property_id").join("users as u", "u.id", "p.owner_id").where({ "f.status": "open" }).first("p.id", "u.email");
+    const flagged = await db("listing_risk_flags as f").join("listings as p", "p.id", "f.listing_id").join("users as u", "u.id", "p.owner_id").where({ "f.status": "open" }).first("p.id", "u.email");
     const cookie = cookies[flagged.email.split("@")[0] as "owner1" | "owner2" | "owner3"];
     const mine = await request(app).get(`/api/v1/my/listings/${flagged.id}`).set("Cookie", cookie);
     expect(mine.status).toBe(200);

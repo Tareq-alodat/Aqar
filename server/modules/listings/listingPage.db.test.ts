@@ -9,6 +9,7 @@ import { createTestDb } from "../../db/test/testDb";
 import { requireSecrets } from "../../kernel/env";
 import { decrypt } from "../../kernel/services/cryptoService";
 import { createLimiters } from "../../kernel/services/rateLimitService";
+import { listingsTable } from "../../db/test/listingSplit";
 
 /**
  * The listing detail page, server-rendered through the real dev setup
@@ -65,7 +66,7 @@ interface Row {
   py: number;
 }
 const find = async (where: Record<string, unknown>): Promise<Row> =>
-  db("properties")
+  listingsTable(db)
     .where(where)
     .orderBy("id")
     .first(
@@ -102,8 +103,8 @@ describe("listing detail page", () => {
     expectNoLeak(res.text, r);
 
     const identifiers = (await db("property_identifiers").select("value", "value_normalized")) as Array<{ value: string; value_normalized: string }>;
-    for (const id of await db("property_identifiers").pluck("property_id")) {
-      const p = await db("properties").where({ id }).first("slug", "status");
+    for (const id of await db("property_identifiers as i").join("listings as l", "l.property_id", "i.property_id").pluck("l.id")) {
+      const p = await listingsTable(db).where({ id }).first("slug", "status");
       if (p.status !== "published") continue;
       const html = (await request(server.app).get(`/en/property/${id}-${p.slug}`)).text;
       for (const v of identifiers) expect(html).not.toContain(v.value_normalized);
@@ -148,7 +149,7 @@ describe("listing detail page", () => {
 
   it("shows an individual owner's first name only, never the full name; agents keep the full name", async () => {
     const row = (role: string) =>
-      db("properties as p")
+      listingsTable(db, "p")
         .join("users as u", "u.id", "p.owner_id")
         .where({ "p.status": "published", "u.role": role })
         .orderBy("p.id")
@@ -226,7 +227,7 @@ describe("submit wizard pages", () => {
     const m = /^\/ar\/listings\/(\d+)\/edit\?step=location$/.exec(res.headers.location ?? "");
     expect(m).not.toBeNull();
     // Without JavaScript the rent period defaults to monthly.
-    expect((await db("properties").where({ id: Number(m![1]) }).first("rent_period")).rent_period).toBe("monthly");
+    expect((await listingsTable(db).where({ id: Number(m![1]) }).first("rent_period")).rent_period).toBe("monthly");
   });
 
   it("the wizard is owner-only, private, and shows the phone masked — never the number", async () => {
