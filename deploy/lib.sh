@@ -93,3 +93,54 @@ wait_healthy() {
   done
   return 1
 }
+
+# Restricted SSH access for the "Staging action" GitHub workflow (.github/workflows/staging-action.yml,
+# docs/deploy/staging.md "Run actions from GitHub"). The public key is committed as deploy/config/ci-<APP_ENV>.pub
+# (public by nature); this installs it for the user aqar-ci with a forced command, so the key can only run
+# ci-ssh-command.sh, which accepts the fixed action names and nothing else, each through one exact sudo rule.
+# No key file (or an empty one): the access is removed. Idempotent and cheap: deploy.sh calls it on every run.
+CI_USER=aqar-ci
+CI_ACTIONS=(status deploy deploy-force parity)
+install_ci_access() {
+  local key_file="$1" home="/home/$CI_USER" key="" auth sudoers tmp a
+  if [[ -f "$key_file" ]]; then key="$(grep -vE '^\s*(#|$)' "$key_file" || true)"; fi
+  if [[ -z "$key" ]]; then
+    if [[ -f "$home/.ssh/authorized_keys" || -f /etc/sudoers.d/aqar-ci ]]; then
+      rm -f "$home/.ssh/authorized_keys" /etc/sudoers.d/aqar-ci
+      log "ci-access: removed (no $(basename "$key_file"))"
+    fi
+    return 0
+  fi
+  if [[ "$(wc -l <<<"$key")" -ne 1 || ! "$key" =~ ^ssh-ed25519\ [A-Za-z0-9+/]+=*(\ [^\"]*)?$ ]]; then
+    log "ci-access: ERROR $(basename "$key_file") must hold exactly one ssh-ed25519 public key — access unchanged"
+    return 0
+  fi
+  if ! id "$CI_USER" >/dev/null 2>&1; then
+    useradd --create-home --shell /bin/sh "$CI_USER"
+    usermod -p '*' "$CI_USER" # no password, but not "locked" (a locked account can't use a key either)
+    log "ci-access: created user $CI_USER"
+  fi
+  # Owned by root: the account can't change its own keys.
+  install -d -o root -g root -m 755 "$home/.ssh"
+  auth="restrict,command=\"$APP_DIR/bin/ci-ssh-command.sh\" $key"
+  if [[ "$(cat "$home/.ssh/authorized_keys" 2>/dev/null)" != "$auth" ]]; then
+    printf '%s\n' "$auth" >"$home/.ssh/authorized_keys.tmp"
+    chown root:root "$home/.ssh/authorized_keys.tmp"
+    chmod 644 "$home/.ssh/authorized_keys.tmp"
+    mv -f "$home/.ssh/authorized_keys.tmp" "$home/.ssh/authorized_keys"
+    log "ci-access: key installed for $CI_USER ($(cut -d' ' -f3- <<<"$key"))"
+  fi
+  sudoers="# AQAR (deploy/lib.sh install_ci_access): the staging-action workflow's fixed actions, nothing else."
+  for a in "${CI_ACTIONS[@]}"; do sudoers+=$'\n'"$CI_USER ALL=(root) NOPASSWD: $APP_DIR/bin/ci-action.sh $a"; done
+  if [[ "$(cat /etc/sudoers.d/aqar-ci 2>/dev/null)" != "$sudoers" ]]; then
+    tmp="$(mktemp)"
+    printf '%s\n' "$sudoers" >"$tmp"
+    if visudo -cqf "$tmp"; then
+      install -o root -g root -m 440 "$tmp" /etc/sudoers.d/aqar-ci
+      log "ci-access: sudo rules installed (${CI_ACTIONS[*]})"
+    else
+      log "ci-access: ERROR the generated sudo rules did not pass visudo — not installed"
+    fi
+    rm -f "$tmp"
+  fi
+}

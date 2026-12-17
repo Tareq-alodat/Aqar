@@ -19,7 +19,12 @@ FORCE=false
 [[ "${1:-}" == "--force" ]] && FORCE=true
 
 exec 9>/run/aqar-deploy.lock
-flock -n 9 || { echo "another deploy is running"; exit 0; }
+# AQAR_LOCK_WAIT_S (the GitHub "Staging action" via ci-action.sh): wait for a running deploy instead of skipping.
+if [[ -n "${AQAR_LOCK_WAIT_S:-}" ]]; then
+  flock -w "$AQAR_LOCK_WAIT_S" 9 || { log "deploy: another deploy is still running after ${AQAR_LOCK_WAIT_S}s"; exit 1; }
+else
+  flock -n 9 || { echo "another deploy is running"; exit 0; }
+fi
 
 REPO="$APP_DIR/repo"
 CURRENT="$APP_DIR/current"
@@ -42,6 +47,9 @@ if [[ "$BRANCH" != "main" ]]; then
   if [[ "$BRANCH" == main && -f "$ETC_DIR/site.conf" ]]; then sed -i '/^BRANCH=/d' "$ETC_DIR/site.conf"; fi
 fi
 SHA="$(runuser -u "$APP_USER" -- git -C "$REPO" rev-parse "origin/$BRANCH")"
+# The GitHub workflow's restricted key (deploy/config/ci-<APP_ENV>.pub in the running release): checked on every run,
+# so adding or deleting the key file in the repo turns the access on or off a few minutes after the deploy.
+if [[ -d "$CURRENT/deploy" ]]; then install_ci_access "$CURRENT/deploy/config/ci-${APP_ENV}.pub" || log "ci-access: ERROR could not update (deploy continues)"; fi
 DEPLOYED="$(cat "$CURRENT/.deployed-sha" 2>/dev/null || true)"
 if [[ "$SHA" == "$DEPLOYED" && "$FORCE" == false ]]; then exit 0; fi
 

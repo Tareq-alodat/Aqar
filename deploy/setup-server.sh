@@ -223,6 +223,8 @@ done
 systemctl daemon-reload
 systemctl enable aqar.service >/dev/null
 systemctl enable --now aqar-deploy.timer aqar-backup.timer >/dev/null
+# The GitHub "Staging action" workflow's restricted key, if one is committed for this environment (docs/deploy/staging.md).
+install_ci_access "$HERE/config/ci-${APP_ENV}.pub"
 if [[ "$NIGHTLY_RESEED" == "true" ]]; then systemctl enable --now aqar-reseed.timer >/dev/null; else systemctl disable --now aqar-reseed.timer >/dev/null 2>&1 || true; fi
 
 # ── 8. cloudflared: installed separately; only checked ──────────────────────────

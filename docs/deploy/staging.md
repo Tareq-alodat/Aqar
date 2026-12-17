@@ -89,9 +89,41 @@ sudo /opt/aqar/bin/deploy.sh          # first deploy: build, migrate, seed, star
   - If the health check fails, **the previous release is put back** and restarted. Migrations are forward-only and stay applied.
   - A failure before the switch (install, build, migration) leaves the running release untouched.
   - Every step is logged to `/var/log/aqar/deploy.log`. The newest 3 releases are kept.
-- **By hand:** `sudo /opt/aqar/bin/deploy.sh` (only if `main` changed) or `--force` (rebuild the current commit).
+- **By hand:** `sudo /opt/aqar/bin/deploy.sh` (only if `main` changed) or `--force` (rebuild the current commit), or from GitHub without SSH (see [Run actions from GitHub](#run-actions-from-github-no-ssh-session)).
 - **Another branch** (e.g. to try a PR before merging): add `BRANCH="<branch>"` to `/etc/aqar/site.conf`. `deploy.sh` follows it only **until it is merged into `main` or deleted**; then it removes the line and follows `main` again on its own (logged). You can also remove the line by hand.
 - **Seeding** happens only on the first install, or with `reseed.sh`.
+
+## Run actions from GitHub (no SSH session)
+
+The **Staging action** workflow (`.github/workflows/staging-action.yml`) runs one of four fixed actions on the server, started by hand from GitHub (web or the mobile app: **Actions → Staging action → Run workflow**, branch `main`):
+
+| Action | Runs | Notes |
+|---|---|---|
+| `status` | read-only summary | running release and commit, services, health, `parity.json`, timers, the last 20 deploy-log lines |
+| `deploy` | `deploy.sh` | deploys `main` only if it changed |
+| `deploy-force` | `deploy.sh --force` | rebuilds and redeploys the current commit (5–15 min) |
+| `parity` | `parity.sh` | the listings parity check |
+
+**How it is restricted:**
+- The workflow takes only a choice from that list; there is no free-text input and no way to send a command.
+- On the server the key belongs to its own user, `aqar-ci`, in `authorized_keys` with `restrict,command="/opt/aqar/bin/ci-ssh-command.sh"`: no shell, no port forwarding, no pty. Whatever the client sends arrives as `SSH_ORIGINAL_COMMAND`, and only the four names pass. Each runs `sudo -n /opt/aqar/bin/ci-action.sh <action>`, and `/etc/sudoers.d/aqar-ci` allows exactly those four lines. The `authorized_keys` file and its folder are root's, so the account can't change them.
+- Deploys and the parity check run in their own systemd unit (`systemd-run`), so they finish even if the connection drops. A forced deploy waits for a running timer deploy (up to 20 minutes) instead of skipping.
+- The repository is public, so the workflow's log is public: `ci-action.sh` prints only the deploy scripts' own log lines (cut to 300 characters), never npm or build output, env files or site values. The host is a secret, so GitHub masks it.
+- The secrets live in the GitHub **environment** `staging`, which only `main` may use; the job also refuses any other branch.
+
+**How the key gets onto the server:** the **public** key is committed as `deploy/config/ci-staging.pub` (one `ssh-ed25519` line; public keys are not secrets). `deploy.sh` checks it on every run (every 2 minutes) and installs or updates the `aqar-ci` user, `authorized_keys` and the sudo rules (`install_ci_access` in `deploy/lib.sh`; `setup-server.sh` does the same). On a server that runs an older `deploy.sh`, the deploy that brings this change copies in the new scripts, and the next timer run (≤ 2 minutes later) installs the access. **To revoke:** delete the file (or empty it) and merge; the access is removed on the next run. To rotate: replace the line, merge, and update the secret.
+
+**One-time setup:**
+1. Create an ed25519 key pair for this purpose only (no passphrase), e.g. `ssh-keygen -t ed25519 -N "" -C "aqar-ci staging" -f aqar-ci`, or on a phone with Termius (Keychain → Generate key → Ed25519) or Termux (`pkg install openssh`, then the same command).
+2. GitHub → repository **Settings → Environments → New environment** `staging`. Under **Deployment branches and tags** choose **Selected branches and tags** and add `main`. Optionally add yourself under **Required reviewers** for one more click before each run.
+3. In that environment add the **secrets**:
+   - `STAGING_SSH_HOST`: the VM's public IP or SSH host name;
+   - `STAGING_SSH_KEY`: the whole **private** key, from `-----BEGIN OPENSSH PRIVATE KEY-----` to the `END` line;
+   - `STAGING_SSH_PORT` (optional, default 22);
+   - `STAGING_SSH_HOST_KEY` (recommended): the server's host key, `ssh-ed25519 AAAA…` (on the VM: `cut -d' ' -f1-2 /etc/ssh/ssh_host_ed25519_key.pub`). Until it is set, the workflow takes the key on first use and prints it as a warning in the run, to be copied into the secret. A wrong server could only show fake output: the key signs in without a password, and the signature can't be replayed to the real server.
+4. Commit the **public** key line as `deploy/config/ci-staging.pub` and merge. A few minutes later run the workflow with `status`.
+
+The private key never goes into the repository, a chat or a log; delete any copy outside GitHub's secret once it is saved there (or keep it only in a password manager).
 
 ## Reseed (reset to the demo data)
 
