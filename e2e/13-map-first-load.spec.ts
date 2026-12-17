@@ -3,7 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 /**
  * Map first load (SPEC §5.2): on a phone the pins and clusters arrive at the country's default view, and the loading
  * overlay covers the map the whole time until they are drawn, also while the basemap is still loading (it is slowed
- * here: every request to another host waits), then goes. From md the map ends on the first screen, also on staging,
+ * here: every request to another host waits), then goes. From md the map is the viewport less the header and 32 px
+ * (at least 640 px, SPEC §14.12), so scrolled to just under the sticky header it fits on one screen, also on staging,
  * where the demo strip sits above the header.
  */
 
@@ -57,7 +58,7 @@ test("phone: the first pins arrive at the default view and the overlay stays unt
 });
 
 for (const staging of [false, true]) {
-  test(`1024×768: the map ends on the first screen${staging ? " under the staging strip" : ""}`, async ({ browser }) => {
+  test(`1024×768: the map is the viewport less the header and 32 px${staging ? " and the staging strip" : ""}, at least 640 px`, async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 1024, height: 768 } });
     const page = await context.newPage();
     await page.goto("/ar/jo/map");
@@ -74,9 +75,10 @@ for (const staging of [false, true]) {
     }
     const box = await page.locator("[data-map-pins]").evaluate((el) => {
       const r = el.getBoundingClientRect();
-      return { top: r.top, bottom: r.bottom, vh: innerHeight };
+      return { height: Math.round(r.height), vh: innerHeight };
     });
-    expect(box.bottom, `map ${box.top}–${box.bottom} in a ${box.vh} px viewport`).toBeLessThanOrEqual(box.vh);
+    // Header 74 px, 32 px of room, the 24 px strip on staging.
+    expect(box.height, `map height in a ${box.vh} px viewport`).toBe(Math.max(640, box.vh - 74 - 32 - (staging ? 24 : 0)));
     await context.close();
   });
 }
