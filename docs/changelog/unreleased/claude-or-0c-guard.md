@@ -1,0 +1,5 @@
+## OR-0c PR 3b: guard against reading the old offer columns of `properties` (2026-12-17)
+
+- `npm run check:architecture` has a new category, `properties-offer-read`, with no allow-list: server code may not read an offer column of `properties` (the OR-0a copy list) or `properties.search_tsv` / `search_norm` (`scripts/architecture/offerColumns.ts`, unit tests, three new bites). Today there are none.
+- New DB test `server/app/propertiesPoison.db.test.ts`: those columns are filled with junk and 20 main flows (search, text search, map, listing page, wizard, back office) must answer byte-for-byte the same; the columns are restored afterwards.
+- 7h membership moves (SPEC §3.1, §40.1a): the handlers now write `listings` directly and move every listing of the member in one statement, a sale and a rent of the same property together, with `listings_one_active_lister` deferred and checked at the end of the move. Before, a member's second listing of a property (one without a `properties` row of its own id, possible from PR 4) did not move. Test `server/modules/organizations/memberMoves.db.test.ts`.

@@ -23,9 +23,10 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { cruise, type IReporterOutput, type ICruiseResult } from "dependency-cruiser";
 import { areaOf, entriesOf, TABLE_OWNERS, TESTS, type Area } from "./moduleMap";
+import { findPropertiesOfferReads, OFFER_READ_EXEMPT } from "./offerColumns";
 import { findTableUses, tableRulesApply } from "./tables";
 
-export const CATEGORIES = ["deep-import", "kernel-imports-module", "server-imports-app", "table-ownership", "module-cycle"] as const;
+export const CATEGORIES = ["deep-import", "kernel-imports-module", "server-imports-app", "table-ownership", "module-cycle", "properties-offer-read"] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type Counts = Record<Category, Record<string, number>>;
 /** One entry per violation, without line numbers: `file table [owner]`, `from -> to [module]`, `a <-> b <-> c`. */
@@ -90,7 +91,11 @@ function cycles(graph: Map<string, number>): string[][] {
 }
 
 /** The rules over resolved import edges and per-file table uses (pure; unit-tested). */
-export function analyze(edges: Edge[], tableUses: Array<{ file: string; table: string; line: number }>): Analysis {
+export function analyze(
+  edges: Edge[],
+  tableUses: Array<{ file: string; table: string; line: number }>,
+  offerReads: Array<{ file: string; column: string; line: number }> = [],
+): Analysis {
   const counts = Object.fromEntries(CATEGORIES.map((c) => [c, {}])) as Counts;
   const details = Object.fromEntries(CATEGORIES.map((c) => [c, [] as string[]])) as Record<Category, string[]>;
   const keys = Object.fromEntries(CATEGORIES.map((c) => [c, {}])) as Allowed;
@@ -124,6 +129,10 @@ export function analyze(edges: Edge[], tableUses: Array<{ file: string; table: s
     const owner = TABLE_OWNERS.get(u.table);
     if (!area || !owner || area === "tooling" || area === owner) continue;
     add("table-ownership", area, `${u.file}:${u.line} ${u.table} [${owner}]`, `${u.file} ${u.table} [${owner}]`);
+  }
+  // OR-0c (SPEC §40.1a): a read of an offer column of `properties`; never allowed (offerColumns.ts).
+  for (const r of offerReads) {
+    add("properties-offer-read", areaOf(r.file) ?? "unknown", `${r.file}:${r.line} properties.${r.column}`, `${r.file} properties.${r.column}`);
   }
   return { counts, details, keys, graph };
 }
@@ -195,6 +204,12 @@ async function edgesFromCruise(): Promise<Edge[]> {
   return edges;
 }
 
+function offerReadsFromFiles(files: string[]) {
+  return files
+    .filter((f) => tableRulesApply(f) && !OFFER_READ_EXEMPT.has(f))
+    .flatMap((file) => findPropertiesOfferReads(readFileSync(file, "utf8")).map((r) => ({ file, ...r })));
+}
+
 function tableUsesFromFiles(files: string[]) {
   return files.filter(tableRulesApply).flatMap((file) => findTableUses(readFileSync(file, "utf8")).map((u) => ({ file, ...u })));
 }
@@ -205,7 +220,7 @@ async function main() {
   const sources = tracked.filter((f) => /^(app|server)\/.*\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && existsSync(f));
   const testFiles = tracked.filter((f) => /\.test\.tsx?$/.test(f));
 
-  const analysis = analyze(await edgesFromCruise(), tableUsesFromFiles(sources));
+  const analysis = analyze(await edgesFromCruise(), tableUsesFromFiles(sources), offerReadsFromFiles(sources));
   const testProblems = testAssignmentProblems(testFiles);
 
   if (args.has("--graph")) {

@@ -311,7 +311,8 @@ scripts/, e2e/                     # tooling and Playwright journeys
     - `kernel-imports-module`: the kernel imports a module;
     - `module-cycle`: a group of modules that import each other;
     - `server-imports-app`: `server/` imports an `app/` file other than `app/modules/*/shared.ts` or `app/kernel/shared/*`;
-    - `table-ownership`: below.
+    - `table-ownership`: below;
+    - `properties-offer-read` (OR-0c, SPEC §40.1a): a **read** of an offer column of `properties` (the OR-0a copy list) or of its old search index `search_tsv` / `search_norm`, in server code (`scripts/architecture/offerColumns.ts`): `properties.<col>` or `<alias>.<col>` in a string, the alias bound to `properties` in the file or `p` of the read builder `listingsWithProperty`, and columns named in a Knex chain on `properties` that does not write. Writes (the OR-0a double write until PR 4) are not reads; the copy (`listingCopy.ts`) and the parity check (`listingParity.ts`) are exempt. There is no allow-list for it: any read fails. Its runtime twin is the "poison" test `server/app/propertiesPoison.db.test.ts` (those columns filled with junk, the main flows answer the same).
   - **Also:** every test file must be in exactly one module's list (a hard failure). `--graph` prints the module graph as Mermaid, `--details` lists every violation.
 - **ESLint rule `aqar/table-ownership`** (`eslint-rules/table-ownership.ts`): the table names in Knex calls and in SQL (`FROM|JOIN|INTO|UPDATE <name>`) must belong to the file's module, per the module map. Migrations, seeds and tests are exempt. It uses the same scanner as the check (`scripts/architecture/tables.ts`).
 - **CI and the allow-list (M-arch enforcement):**
