@@ -1,5 +1,5 @@
 import { ArrowLeft, Expand, House, Info, KeyRound, LocateFixed, Maximize2, Minimize2, PenLine, Repeat, Search, X } from "lucide-react";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { Button, buttonClasses, IconButton, joinList, selectClasses, TextButton, useLocale, useT } from "~/kernel";
 import type { CountrySlug } from "~/kernel/shared";
@@ -302,17 +302,19 @@ export function Notice() {
 }
 
 /**
- * Expand / collapse the map (the warm redesign, from md): expanded, the map takes the full width and grows taller and
- * the list follows below it. A browser preference (`listCollapsed` in the map UI store).
+ * Expand / collapse the map (the warm redesign, from md): expanded, the map takes the full width and the list follows
+ * below it. A browser preference (`listCollapsed` in the map UI store). The control rail's full-screen slot from md.
  */
 export function ExpandMapToggle({ expanded, onExpanded }: { expanded: boolean; onExpanded(expanded: boolean): void }) {
   const t = useT();
   return (
     <IconButton
+      size="rail"
+      tone="onMap"
       label={t(expanded ? "mapTools.collapse" : "mapTools.expand")}
       aria-pressed={expanded}
       onClick={() => onExpanded(!expanded)}
-      className="border border-border bg-card shadow-md max-md:hidden"
+      className="max-md:hidden"
       data-expand-map
     >
       {expanded ? <Minimize2 aria-hidden="true" className="size-5" strokeWidth={1.75} /> : <Maximize2 aria-hidden="true" className="size-5" strokeWidth={1.75} />}
@@ -320,48 +322,89 @@ export function ExpandMapToggle({ expanded, onExpanded }: { expanded: boolean; o
   );
 }
 
+const noSubscribe = () => () => undefined;
+const onFullscreenChange = (cb: () => void) => {
+  document.addEventListener("fullscreenchange", cb);
+  return () => document.removeEventListener("fullscreenchange", cb);
+};
+
 /**
- * The map legend (SPEC §14.10 UI-2), collapsed to one small button; open, it names each marker by its shape and
- * glyph (the type is never told by colour alone).
+ * Full screen for the map card (strip and map) below md, where the map already takes the full width: the browser's
+ * Fullscreen API, shown only where the browser offers it for an element (not on iPhone Safari).
+ */
+export function MapFullscreenToggle({ target }: { target: RefObject<HTMLElement | null> }) {
+  const t = useT();
+  // Read from the browser (false on the server, so the first paint matches and the button appears after hydration).
+  const supported = useSyncExternalStore(noSubscribe, () => Boolean(document.fullscreenEnabled), () => false);
+  const active = useSyncExternalStore(
+    onFullscreenChange,
+    () => document.fullscreenElement !== null && document.fullscreenElement === target.current,
+    () => false,
+  );
+  if (!supported) return null;
+  const toggle = () => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    else void target.current?.requestFullscreen().catch(() => undefined);
+  };
+  return (
+    <IconButton size="rail" tone="onMap" label={t(active ? "map.controls.exitFullscreen" : "map.controls.fullscreen")} aria-pressed={active} onClick={toggle} className="md:hidden" data-map-fullscreen>
+      {active ? <Minimize2 aria-hidden="true" className="size-5" strokeWidth={1.75} /> : <Maximize2 aria-hidden="true" className="size-5" strokeWidth={1.75} />}
+    </IconButton>
+  );
+}
+
+/** The map legend's entries: each marker by its shape and glyph (the type is never told by colour alone). */
+export function LegendList({ className = "" }: { className?: string }) {
+  const t = useT();
+  const swatch = "flex size-6 shrink-0 items-center justify-center";
+  return (
+    <ul data-map-legend className={`flex flex-col gap-2 text-sm ${className}`}>
+      <li className="flex items-center gap-2">
+        <span aria-hidden="true" className={`${swatch} rounded-full bg-sale text-on-primary`}>
+          <House className="size-3.5" strokeWidth={2} />
+        </span>
+        {t("map.legend.sale")}
+      </li>
+      <li className="flex items-center gap-2">
+        <span aria-hidden="true" className={`${swatch} rounded-aq-xs border-2 border-rent bg-card text-rent`}>
+          <KeyRound className="size-3.5" strokeWidth={2} />
+        </span>
+        {t("map.legend.rent")}
+      </li>
+      <li className="flex items-center gap-2">
+        <span aria-hidden="true" className={`${swatch} rounded-aq-xs border-2 border-ink bg-exchange text-on-accent`}>
+          <Repeat className="size-3.5" strokeWidth={2} />
+        </span>
+        {t("map.legend.exchange")}
+      </li>
+      <li className="flex items-center gap-2">
+        <span aria-hidden="true" className={`${swatch} rounded-full bg-cluster`} />
+        {t("map.legend.cluster")}
+      </li>
+    </ul>
+  );
+}
+
+/**
+ * The map guide (SPEC §14.10 UI-2, §14.12): an icon in the control rail ("دليل الخريطة" as its name), opening the legend
+ * as a popover beside the rail. Up to 680 px it has no button: the guide is inside the layers panel.
  */
 export function MapLegend() {
   const t = useT();
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const id = useId();
-  const swatch = "flex size-6 shrink-0 items-center justify-center";
   return (
-    <div className="pointer-events-auto flex flex-col items-start gap-2">
+    <div className="relative max-[680px]:hidden">
+      <IconButton size="rail" tone="onMap" label={t("map.legend.title")} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} data-map-guide>
+        <Info aria-hidden="true" className="size-5" strokeWidth={1.75} />
+      </IconButton>
       {open && (
-        <ul id={id} data-map-legend className={`${panel} flex flex-col gap-2 px-3 py-2.5 text-sm`}>
-          <li className="flex items-center gap-2">
-            <span aria-hidden="true" className={`${swatch} rounded-full bg-sale text-on-primary`}>
-              <House className="size-3.5" strokeWidth={2} />
-            </span>
-            {t("map.legend.sale")}
-          </li>
-          <li className="flex items-center gap-2">
-            <span aria-hidden="true" className={`${swatch} rounded-aq-xs border-2 border-rent bg-card text-rent`}>
-              <KeyRound className="size-3.5" strokeWidth={2} />
-            </span>
-            {t("map.legend.rent")}
-          </li>
-          <li className="flex items-center gap-2">
-            <span aria-hidden="true" className={`${swatch} rounded-aq-xs border-2 border-ink bg-exchange text-on-accent`}>
-              <Repeat className="size-3.5" strokeWidth={2} />
-            </span>
-            {t("map.legend.exchange")}
-          </li>
-          <li className="flex items-center gap-2">
-            <span aria-hidden="true" className={`${swatch} rounded-full bg-cluster`} />
-            {t("map.legend.cluster")}
-          </li>
-        </ul>
+        <div id={id} dir={locale === "ar" ? "rtl" : "ltr"} className={`${panel} absolute start-full top-0 z-30 ms-2 w-max bg-card px-3 py-2.5`}>
+          <p className="mb-2 text-sm font-semibold">{t("map.legend.title")}</p>
+          <LegendList />
+        </div>
       )}
-      {/* Only the button takes room from the map's fits (overlayInsets.ts); the open list is the user's choice. */}
-      <Button variant="secondary" size="sm" pill aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="shadow-md" data-map-reserve="bottom">
-        <Info aria-hidden="true" className="size-4" strokeWidth={1.75} />
-        {t("map.legend.title")}
-      </Button>
     </div>
   );
 }

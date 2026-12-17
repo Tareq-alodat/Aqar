@@ -1,7 +1,7 @@
 import { Bookmark, Layers, ScrollText } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Button, buttonClasses, cx, IconButton, useT } from "~/kernel";
+import { Button, buttonClasses, cx, IconButton, useLocale, useT } from "~/kernel";
 import type { ClientFeatureFlags } from "~/kernel/shared";
 import { isReady, MAP_LAYERS } from "~/modules/search/notYet";
 
@@ -19,24 +19,41 @@ export function LayersControl({
   prices = true,
   onPrices,
   layers = MAP_LAYERS,
+  rail = false,
+  extra,
 }: {
   outlines: boolean;
   onOutlines(on: boolean): void;
   prices?: boolean;
   onPrices?(on: boolean): void;
   layers?: readonly string[];
+  /** In the map's control rail (SPEC §14.12): the rail's button size, the panel opens beside the rail. */
+  rail?: boolean;
+  /** Shown at the end of the panel (the map guide on phones, where it has no button of its own). */
+  extra?: ReactNode;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const id = useId();
+  const locale = useLocale();
   if (layers.length < 2) return null;
   return (
     <div className="relative" data-layers-control>
-      <IconButton label={t("map.layers.title")} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="border border-border bg-card shadow-md">
-        <Layers aria-hidden="true" className="size-5" strokeWidth={1.75} />
-      </IconButton>
+      {rail ? (
+        <IconButton size="rail" tone="onMap" label={t("map.layers.title")} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+          <Layers aria-hidden="true" className="size-5" strokeWidth={1.75} />
+        </IconButton>
+      ) : (
+        <IconButton label={t("map.layers.title")} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="border border-border bg-card shadow-md">
+          <Layers aria-hidden="true" className="size-5" strokeWidth={1.75} />
+        </IconButton>
+      )}
       {open && (
-        <div id={id} className="absolute end-0 top-full z-30 mt-2 flex w-60 flex-col gap-2 rounded-aq-lg border border-border bg-card p-3 text-sm shadow-lg">
+        <div
+          id={id}
+          dir={locale === "ar" ? "rtl" : "ltr"}
+          className={`absolute z-30 flex w-60 flex-col gap-2 rounded-aq-lg border border-border bg-card p-3 text-sm shadow-lg ${rail ? "start-full top-0 ms-2" : "end-0 top-full mt-2"}`}
+        >
           <p className="font-semibold">{t("map.layers.title")}</p>
           <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
             <span>{t("map.layers.outlines")}</span>
@@ -48,6 +65,7 @@ export function LayersControl({
               <input type="checkbox" name="layerPrices" checked={prices} onChange={(e) => onPrices(e.target.checked)} className="size-4 accent-primary" />
             </label>
           )}
+          {extra}
         </div>
       )}
     </div>

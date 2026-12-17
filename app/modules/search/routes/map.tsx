@@ -3,12 +3,12 @@ import { data, useLoaderData, useLocation, useNavigate } from "react-router";
 import { Button, IconButton, useAuth, useRootData } from "~/kernel";
 import { ListingCard } from "~/modules/listings";
 import { BuildingPreview } from "~/modules/search/components/Building";
-import { LoaderCircle, X } from "lucide-react";
+import { LoaderCircle, Minus, Plus, X } from "lucide-react";
 import { ActiveFilters, DiscoveryBar, MoreFiltersDialog } from "~/modules/search/components/DiscoveryBar";
 import { DiscoveryHero } from "~/modules/search/components/DiscoveryHero";
 import { fetchCountryAt } from "~/modules/search/components/api";
 import { ringBBox } from "~/modules/search/polygonBounds";
-import { AreaChip, AreaPath, EmptyMapCard, ExpandMapToggle, JumpTo, MapLegend, MapToolbarStrip, NearUnavailable, Notice, ProgressLine, SearchThisArea } from "~/modules/search/components/MapChrome";
+import { AreaChip, AreaPath, EmptyMapCard, ExpandMapToggle, JumpTo, LegendList, MapFullscreenToggle, MapLegend, MapToolbarStrip, NearUnavailable, Notice, ProgressLine, SearchThisArea } from "~/modules/search/components/MapChrome";
 import { ResultsList } from "~/modules/search/components/ResultsList";
 import { ClosedPricesPanel, LayersControl, ListTabs, SaveSearchButton } from "~/modules/search/components/MarketItems";
 import { COUNTRY_TIME_ZONE } from "~/modules/search/components/dayHeaders";
@@ -332,6 +332,9 @@ function MapPage() {
 
   // The map and its fixed controls: fits keep clear of every control marked `data-map-reserve` (overlayInsets.ts).
   const mapAreaRef = useRef<HTMLDivElement>(null);
+  /** The map card (strip and map): the phone full-screen target. */
+  const mapCardRef = useRef<HTMLDivElement>(null);
+  const zoomBy = useMapUi((s) => s.zoomBy);
   // The toolbar is a strip above the map, not over it: the map needs no padding of its own for it.
   const mapPadding = useMemo(() => ({ top: 0, bottom: 0 }), []);
 
@@ -452,8 +455,9 @@ function MapPage() {
           {/* The map card: the toolbar strip, then the map. Pins drawn and the results total, for the dev hydration check
               (both are public counts). */}
           <div
+            ref={mapCardRef}
             dir={dir}
-            className={`flex flex-col overflow-hidden rounded-aq-lg border border-border bg-card ${panelHeight}`}
+            className={`flex flex-col overflow-hidden rounded-aq-lg border border-border bg-card ${panelHeight} [&:fullscreen]:h-dvh [&:fullscreen]:rounded-none`}
             data-map-pins={countUnits(search.points.features)}
             data-map-total={search.listingsLoading || search.listingsError ? undefined : (search.total ?? undefined)}
             data-map-truncated={search.truncated || undefined}
@@ -465,7 +469,7 @@ function MapPage() {
               onClearPolygon={clearPolygon}
               onRecenterPolygon={recenterPolygon}
             />
-            <div ref={mapAreaRef} className="relative h-[clamp(17rem,45vh,24rem)] overflow-hidden bg-map-land md:h-auto md:min-h-0 md:flex-1">
+            <div ref={mapAreaRef} className="relative h-[clamp(17rem,45vh,24rem)] overflow-hidden bg-map-land md:h-auto md:min-h-0 md:flex-1 [:fullscreen>&]:h-auto [:fullscreen>&]:min-h-0 [:fullscreen>&]:flex-1">
               {/* First load (SPEC §5.2): the overlay stays until the first pins answer is drawn on the map, not only fetched
                   (the basemap can still be loading on a phone network). */}
               {mounted && !pinsShown && <MapLoading label={t("map.loadingProperties")} overlay />}
@@ -511,18 +515,56 @@ function MapPage() {
               )}
 
               {/* "Search this area": top centre, just under the toolbar strip's bottom edge, so it never covers the pins in
-                  the lower part of the map. Only after the user moved the view with "search as I move" off. */}
-              {search.pendingMove && (
-                <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex justify-center" data-search-this-area>
-                  <SearchThisArea onClick={searchThisArea} />
+                  the lower part of the map. Only after the user moved the view with "search as I move" off. Beside it, a
+                  text search limited to the view goes back to the whole country. */}
+              {(search.pendingMove || (state.q && state.inView && search.scope === "view")) && (
+                <div className="pointer-events-none absolute inset-x-16 top-3 z-10 flex flex-wrap justify-center gap-2" data-search-this-area>
+                  {search.pendingMove && <SearchThisArea onClick={searchThisArea} />}
+                  {state.q && state.inView && search.scope === "view" && (
+                    <Button variant="secondary" size="sm" pill onClick={searchEverywhere} className="pointer-events-auto shadow-lg">
+                      {t("search.everywhere", { country: countryName })}
+                    </Button>
+                  )}
                 </div>
               )}
+              {/* Fits keep the top clear for that pill even while it is hidden (overlayInsets.ts), so no pin or cluster
+                  lands under it when it appears. */}
+              <div aria-hidden="true" data-map-reserve="top" data-map-no-fade className="pointer-events-none invisible absolute inset-x-0 top-3 h-9" />
 
-              {/* The map's own controls at the end side, below the zoom buttons (shown where there is a mouse):
-                  expand / collapse and the layers control. */}
-              <div data-map-reserve="end" className="absolute end-3 top-3 z-10 flex flex-col items-end gap-1.5 md:top-24">
-                <ExpandMapToggle expanded={expanded} onExpanded={setExpanded} />
-                <LayersControl outlines={outlines} onOutlines={setOutlines} prices={prices} onPrices={setPrices} />
+              {/* One control rail on the map's left edge in both languages (laid out left to right), icon-only:
+                  [zoom in, zoom out] then [near me, layers, full screen, map guide]. Up to 680 px (and on touch-only
+                  screens) no zoom buttons, since pinch zooms, and the guide is inside the layers panel. Fits keep its
+                  width clear (data-map-reserve). */}
+              <div dir="ltr" className="pointer-events-none absolute start-3 top-3 z-20">
+                <div data-map-reserve="start" data-map-rail className="pointer-events-auto flex flex-col gap-3">
+                  <div className="flex flex-col gap-1.5 max-[680px]:hidden [@media(hover:none)_and_(pointer:coarse)]:hidden">
+                    <IconButton size="rail" tone="onMap" label={t("map.controls.zoomIn")} onClick={() => zoomBy(1)} data-zoom-in>
+                      <Plus aria-hidden="true" className="size-5" strokeWidth={1.75} />
+                    </IconButton>
+                    <IconButton size="rail" tone="onMap" label={t("map.controls.zoomOut")} onClick={() => zoomBy(-1)} data-zoom-out>
+                      <Minus aria-hidden="true" className="size-5" strokeWidth={1.75} />
+                    </IconButton>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <NearMe rail near={state.near} radius={state.radius} onNear={onNear} onRadius={onRadius} />
+                    <LayersControl
+                      rail
+                      outlines={outlines}
+                      onOutlines={setOutlines}
+                      prices={prices}
+                      onPrices={setPrices}
+                      extra={
+                        <div className="border-t border-border pt-2 min-[681px]:hidden">
+                          <p className="mb-2 font-semibold">{t("map.legend.title")}</p>
+                          <LegendList />
+                        </div>
+                      }
+                    />
+                    <ExpandMapToggle expanded={expanded} onExpanded={setExpanded} />
+                    <MapFullscreenToggle target={mapCardRef} />
+                    <MapLegend />
+                  </div>
+                </div>
               </div>
 
               {showEmptyMap && (
@@ -530,24 +572,6 @@ function MapPage() {
                   <EmptyMapCard onZoomOut={zoomOut} />
                 </div>
               )}
-
-              {/* Bottom start, above the map credits: the legend (from lg), "near me", and the text-search scope (the
-                  whole country ↔ the map area). */}
-              <div className="pointer-events-none absolute start-3 bottom-10 z-10 flex max-w-[calc(100%-1.5rem)] flex-col items-start gap-2">
-                <div className="hidden lg:flex">
-                  <MapLegend />
-                </div>
-                <div data-map-reserve="bottom" className="flex flex-wrap items-end gap-2">
-                  <div className="pointer-events-auto">
-                    <NearMe near={state.near} radius={state.radius} onNear={onNear} onRadius={onRadius} />
-                  </div>
-                  {state.q && state.inView && search.scope === "view" && (
-                    <Button variant="secondary" size="sm" onClick={searchEverywhere} className="pointer-events-auto shadow-lg">
-                      {t("search.everywhere", { country: countryName })}
-                    </Button>
-                  )}
-                </div>
-              </div>
 
               <div className="pointer-events-none absolute inset-x-3 bottom-28 z-10">
                 {nearUnavailable && <NearUnavailable countries={data.activeCountries} onDismiss={() => setNearUnavailable(false)} />}

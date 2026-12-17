@@ -20,6 +20,13 @@ describe("overlayInsets", () => {
     expect(overlayInsets(MAP, controls("rtl"), "rtl")).toEqual({ top: 70, bottom: 76, left: 39, right: 0 });
   });
 
+  it("reads start / end in the control's own direction: the rail is on the left in both languages", () => {
+    // The control rail: start-3 top-3 inside a left-to-right wrapper, 40 px wide.
+    const rail = { side: "start" as const, rect: box(MAP.left + 12, MAP.top + 12, 40, 300), dir: "ltr" as const };
+    expect(overlayInsets(MAP, [rail], "rtl")).toEqual({ top: 0, bottom: 0, left: 52, right: 0 });
+    expect(overlayInsets(MAP, [rail], "ltr")).toEqual({ top: 0, bottom: 0, left: 52, right: 0 });
+  });
+
   it("ignores hidden controls (the legend below lg)", () => {
     expect(overlayInsets(MAP, [{ side: "bottom", rect: box(0, 0, 0, 0) }], "ltr")).toEqual(NO_INSETS);
   });

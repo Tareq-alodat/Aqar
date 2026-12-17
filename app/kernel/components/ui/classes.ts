@@ -122,8 +122,9 @@ export function inputClasses(invalid: boolean, className?: string, size: InputSi
 export const selectClasses = (className?: string): string => inputClasses(false, cx("cursor-pointer", className), "sm");
 
 /** Icon-only button: 44 px on mobile, 36 px from md (`xs`: 24 px, only inside a chip or a pill that already has its own target). */
-export const ICON_BUTTON_SIZE = { md: "size-11 md:size-9", xs: "size-6" } as const;
-export type IconButtonTone = "default" | "onPrimary" | "onImage" | "onHeader";
+/** `rail`: the map's control rail (SPEC §14.12): 44 px up to 680 px wide, 40 px above. */
+export const ICON_BUTTON_SIZE = { md: "size-11 md:size-9", xs: "size-6", rail: "size-11 min-[681px]:size-10" } as const;
+export type IconButtonTone = "default" | "onPrimary" | "onImage" | "onHeader" | "onMap";
 const ICON_BUTTON_TONE: Record<IconButtonTone, string> = {
   default: "text-muted hover:bg-surface hover:text-foreground disabled:opacity-40",
   onPrimary: "text-on-primary hover:bg-primary-hover disabled:opacity-40",
@@ -131,6 +132,8 @@ const ICON_BUTTON_TONE: Record<IconButtonTone, string> = {
   onImage: "bg-black/45 text-white hover:bg-black/65 disabled:opacity-0",
   // On the navy header bar (the phone header's bell and menu): white, a light tint on hover and a white ring.
   onHeader: "text-on-header hover:bg-on-header/10 disabled:opacity-40",
+  // Over the map (its control rail): a card with a hairline and a shadow, so it reads on any basemap.
+  onMap: "border border-border bg-card text-foreground shadow-md hover:bg-surface disabled:opacity-40",
 };
 export function iconButtonClasses({ size = "md", tone = "default", className }: { size?: keyof typeof ICON_BUTTON_SIZE; tone?: IconButtonTone; className?: string } = {}): string {
   return cx(

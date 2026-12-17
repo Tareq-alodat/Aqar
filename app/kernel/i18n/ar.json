@@ -65,7 +65,9 @@
     "controls": {
       "zoomIn": "تكبير",
       "zoomOut": "تصغير",
-      "attribution": "مصادر الخريطة"
+      "attribution": "مصادر الخريطة",
+      "fullscreen": "ملء الشاشة",
+      "exitFullscreen": "الخروج من ملء الشاشة"
     },
     "sheetHandle": "اسحب لعرض نتائج أكثر أو أقل",
     "closeCard": "إغلاق",

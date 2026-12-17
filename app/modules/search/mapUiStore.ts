@@ -23,6 +23,8 @@ interface MapUiState {
   notice: NoticeKind | null;
   /** Bounds to fit the map to; `key` changes on every request. */
   fit: { bbox: BBox; key: number } | undefined;
+  /** A zoom step from the control rail (+1 in, -1 out); `key` changes on every request. */
+  zoomStep: { delta: 1 | -1; key: number } | undefined;
   /** Listings opened on the map in this browser (their pins fade, SPEC §14.3); empty until `loadSeen` runs. */
   seen: number[];
   /** Reads the visited listings from localStorage (after hydration, so the first render matches the server's). */
@@ -56,6 +58,7 @@ interface MapUiState {
   setFiltersOpen(open: boolean): void;
   setNotice(n: NoticeKind | null): void;
   fitTo(bbox: BBox): void;
+  zoomBy(delta: 1 | -1): void;
 }
 
 const LIST_COLLAPSED_KEY = "aqar:list-collapsed";
@@ -86,6 +89,7 @@ export const useMapUi = create<MapUiState>((set) => ({
   filtersOpen: false,
   notice: null,
   fit: undefined,
+  zoomStep: undefined,
   seen: [],
   loadSeen: () => set({ seen: loadSeen(), listCollapsed: loadListCollapsed() }),
   listCollapsed: false,
@@ -117,4 +121,5 @@ export const useMapUi = create<MapUiState>((set) => ({
   setFiltersOpen: (filtersOpen) => set({ filtersOpen }),
   setNotice: (notice) => set({ notice }),
   fitTo: (bbox) => set((s) => ({ fit: { bbox, key: (s.fit?.key ?? 0) + 1 } })),
+  zoomBy: (delta) => set((s) => ({ zoomStep: { delta, key: (s.zoomStep?.key ?? 0) + 1 } })),
 }));
