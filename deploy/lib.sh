@@ -61,13 +61,15 @@ as_app_owner_db() {
 }
 
 # Database privileges after every migration (SPEC §18 milestone 16): the runtime role may read and write
-# the app tables, but only INSERT and SELECT on the append-only tables, and nothing on knex's own tables.
+# the app tables, but only INSERT and SELECT on the append-only tables, and only SELECT on knex_migrations (the
+# super_admin's "System status" card shows the latest migration; SPEC §9), nothing on knex_migrations_lock.
 apply_db_grants() {
   runuser -u postgres -- psql -v ON_ERROR_STOP=1 -q -d "$DB_NAME" <<SQL
 GRANT USAGE ON SCHEMA public TO $DB_APP;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO $DB_APP;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO $DB_APP;
 REVOKE ALL ON knex_migrations, knex_migrations_lock FROM $DB_APP;
+GRANT SELECT ON knex_migrations TO $DB_APP;
 DO \$\$
 DECLARE t text;
 BEGIN

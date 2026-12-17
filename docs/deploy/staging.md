@@ -111,10 +111,11 @@ Until OR-0c the offer's columns live on `properties` **and** on `listings`, and 
 
 - **When:** `aqar-parity.timer` every hour, and once after every deploy. `setup-server.sh` installs and enables the timer. On a server set up before it, `deploy.sh` installs the units only from the deploy **after** the one that brings them, because a running deploy uses the `deploy.sh` copied in by the previous one; install them by hand to have them sooner (staging: installed by hand on 2026-12-16).
 - **On a mismatch:** an `ERROR MISMATCH` line with the JSON report in `/var/log/aqar/deploy.log`, and the unit fails, so it shows in `systemctl --failed` and `journalctl -u aqar-parity -p err`. The deploy is not rolled back: a mismatch means a write path missed the double write, which is a code fix.
+- **Status file:** every run also writes `/var/lib/aqar/status/parity.json` (result `ok` / `mismatch` / `error`, the time, and the counts only: properties, listings, tables, mismatching listing rows and `listing_id` rows; no row ids, no messages), and links the running release's `.status` to that folder. The super_admin's **System status** card on the back-office home reads it (SPEC §9); writing it never changes the script's log lines or exit code. `deploy.sh` also writes the commit and the switch time into the release (`.deploy-info.json`) and creates the `.status` link, and the database grants give the runtime role SELECT on `knex_migrations` for the card's "latest migration". Until the first run of the new `parity.sh` the card shows "not reported yet"; until a deploy with the new `deploy.sh`, the deploy time is the release's `.deployed-sha` file time and the latest migration may show "unknown" (the old grants).
 - **By hand:**
 
 ```bash
-sudo /opt/aqar/bin/parity.sh                                   # logs the result; exit 1 on a mismatch
+sudo /opt/aqar/bin/parity.sh                                   # logs the result and writes status/parity.json; exit 1 on a mismatch
 grep 'parity:' /var/log/aqar/deploy.log | tail -n 5
 systemctl list-timers aqar-parity.timer
 ```

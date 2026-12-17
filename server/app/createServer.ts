@@ -25,6 +25,7 @@ import { createAuthCookies } from "../kernel";
 import { createAuthService } from "../kernel";
 import { checkDatabase } from "../kernel";
 import { createLimiters, type Limiters } from "../kernel";
+import { systemStatusSources, type SystemStatusSources } from "../kernel";
 
 export interface ServerOptions {
   isProduction: boolean;
@@ -57,6 +58,8 @@ export interface ServerOptions {
   accessVerifier?: AccessVerifier;
   /** The production build's folder (default `build`); tests pass their own, never the checkout's last build. */
   buildDir?: string;
+  /** The "System status" card's files (SPEC §9); default: the working directory (the running release) and its `.status`. */
+  systemStatus?: SystemStatusSources;
 }
 
 export interface AqarServer {
@@ -134,7 +137,8 @@ export async function createServer(o: ServerOptions): Promise<AqarServer> {
   // Back office: audit entries carry an IP hash keyed like the refresh-token IP hashes.
   const backoffice = { db: o.db, ipHashSecret: o.authSecrets.refreshTokenSecret, phoneSecrets: o.phoneSecrets, agents };
   const quickLoginStaging = stagingQuickLogin ? { host: o.staging!.host, adminEmails: o.staging!.adminEmails, requireAccess: o.staging!.access !== null } : null;
-  const services = { auth, cookies, db: o.db, views, publicOrigin, submission, backoffice, agents, devQuickLogin, appEnv, quickLoginStaging };
+  const systemStatus = o.systemStatus ?? systemStatusSources();
+  const services = { auth, cookies, db: o.db, views, publicOrigin, submission, backoffice, agents, devQuickLogin, appEnv, quickLoginStaging, systemStatus };
   // Compute the dummy password hash now rather than on the first failed login.
   auth.warmUp().catch(() => console.error("[auth] could not prepare the dummy password hash"));
 

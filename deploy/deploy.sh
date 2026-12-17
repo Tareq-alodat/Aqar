@@ -57,7 +57,10 @@ install -d -o "$APP_USER" -g "$APP_USER" "$RELEASE"
 runuser -u "$APP_USER" -- bash -c "git -C '$REPO' archive '$SHA' | tar -x -C '$RELEASE'"
 echo "$SHA" >"$RELEASE/.deployed-sha"
 ln -sfn "$DATA_DIR/seed-cache" "$RELEASE/.seed-cache"
-chown -h "$APP_USER:$APP_USER" "$RELEASE/.deployed-sha" "$RELEASE/.seed-cache"
+# The status folder (parity.sh writes parity.json there) for the super_admin's "System status" card (SPEC §9).
+install -d -m 755 "$DATA_DIR/status"
+ln -sfn "$DATA_DIR/status" "$RELEASE/.status"
+chown -h "$APP_USER:$APP_USER" "$RELEASE/.deployed-sha" "$RELEASE/.seed-cache" "$RELEASE/.status"
 
 fail() {
   log "deploy: FAILED ${SHA:0:7} at: $1 — the running release is unchanged"
@@ -79,7 +82,10 @@ if [[ "$FIRST_INSTALL" == true && "$ALLOW_SEED" == true ]]; then
   apply_db_grants || fail "database privileges"
 fi
 
-# 6. Switch, restart, health check; roll back on failure.
+# 6. Switch, restart, health check; roll back on failure. The commit and the switch time are baked into the release
+# for the "System status" card (read by the app, never from git at request time).
+jq -cn --arg commit "$SHA" --arg at "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" '{commit: $commit, deployedAt: $at}' >"$RELEASE/.deploy-info.json" || true
+chown "$APP_USER:$APP_USER" "$RELEASE/.deploy-info.json" 2>/dev/null || true
 ln -sfn "$RELEASE" "$CURRENT"
 systemctl restart aqar.service
 if wait_healthy; then

@@ -40,5 +40,6 @@ export * from "./services/rateLimitService";
 export * from "./services/scopeService";
 export * from "./services/settingsService";
 export * from "./services/storageService";
+export * from "./services/systemStatusService";
 export * from "./services/tokenService";
 export * from "./services/uploadQuota";
