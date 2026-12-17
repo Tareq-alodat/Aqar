@@ -1,7 +1,6 @@
 import {
   AttributionControl,
   Map as MapLibreMap,
-  NavigationControl,
   type ExpressionSpecification,
   type FilterSpecification,
   type GeoJSONSource,
@@ -15,7 +14,7 @@ import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { BBox } from "~/kernel/shared";
 import type { Locale } from "~/kernel/shared";
 import type { LngLatPair } from "~/kernel/shared";
-import { ATTRIBUTION, basemapPalette, controlPosition, isTouchOnly, OWN, transformStyle } from "../../../kernel/map";
+import { ATTRIBUTION, basemapPalette, controlPosition, OWN, transformStyle } from "../../../kernel/map";
 import {
   ACTIVE_SCALE,
   buildingImageExpression,
@@ -34,6 +33,7 @@ import { CLUSTER_MAX_ZOOM, LABEL_MAX, LABEL_ZOOM, pickLabelled } from "./pinLabe
 import { fitPadding, measureOverlayInsets, NO_INSETS, syncControlFade } from "./overlayInsets";
 import type { AreaLevelInfo, MapPoints, ViewChange } from "./types";
 import { rememberMapSize } from "../mapSize";
+import { useMapUi } from "../mapUiStore";
 
 export interface MapViewProps {
   locale: Locale;
@@ -383,12 +383,7 @@ export default function MapView(props: MapViewProps) {
     // Development only: lets browser tests inspect what the map renders.
     if (import.meta.env.DEV) (window as unknown as { __aqarMap?: MapLibreMap }).__aqarMap = map;
     map.touchZoomRotate.disableRotation();
-    // Zoom buttons only where there is a mouse; touch devices pinch to zoom.
-    if (!isTouchOnly()) {
-      map.addControl(new NavigationControl({ showCompass: false }), controlPosition("top-end", dir));
-      // Narrow and tall in the top-end corner: fits keep the end side clear of it (overlayInsets.ts).
-      map.getContainer().querySelector(".maplibregl-ctrl-group")?.setAttribute("data-map-reserve", "end");
-    }
+    // The zoom buttons are the page's control rail (MapRail), not MapLibre's: see the zoomStep effect below.
     const pad = latest.current.padding;
     if (pad) map.setPadding({ top: pad.top, bottom: pad.bottom, left: 0, right: 0 });
     map.addControl(new AttributionControl({ compact: false, customAttribution: ATTRIBUTION }), controlPosition("bottom-end", dir));
@@ -662,6 +657,15 @@ export default function MapView(props: MapViewProps) {
     firstStyle.current = props.styleUrl;
     map.setStyle(props.styleUrl, { transformStyle: transformStyle(props.locale, basemapPalette()) });
   }, [props.styleUrl, props.locale]);
+
+  // Zoom in / out from the control rail.
+  const zoomStep = useMapUi((s) => s.zoomStep);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!zoomStep || !map) return;
+    if (zoomStep.delta > 0) map.zoomIn();
+    else map.zoomOut();
+  }, [zoomStep?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Jump-to / breadcrumb.
   useEffect(() => {

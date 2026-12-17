@@ -61,7 +61,9 @@
     "controls": {
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
-      "attribution": "Map credits"
+      "attribution": "Map credits",
+      "fullscreen": "Full screen",
+      "exitFullscreen": "Exit full screen"
     },
     "sheetHandle": "Drag to show more or fewer results",
     "closeCard": "Close",

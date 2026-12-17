@@ -30,12 +30,17 @@ interface Box {
 
 export const NO_INSETS: Insets = { top: 0, bottom: 0, left: 0, right: 0 };
 
-/** The room (px) each side of `map` must keep so that none of `overlays` covers it; hidden (zero-size) ones count for nothing. */
-export function overlayInsets(map: Box, overlays: ReadonlyArray<{ side: ReserveSide; rect: Box }>, dir: "rtl" | "ltr"): Insets {
+/**
+ * The room (px) each side of `map` must keep so that none of `overlays` covers it; hidden (zero-size) ones count for
+ * nothing. "start" / "end" follow the overlay's own direction when it has one (the control rail is laid out left to
+ * right in both languages), else the page's.
+ */
+export function overlayInsets(map: Box, overlays: ReadonlyArray<{ side: ReserveSide; rect: Box; dir?: "rtl" | "ltr" }>, dir: "rtl" | "ltr"): Insets {
   const out = { ...NO_INSETS };
-  for (const { side, rect } of overlays) {
+  for (const { side, rect, dir: own } of overlays) {
     if (rect.width <= 0 || rect.height <= 0) continue;
-    const physical = side === "start" ? (dir === "ltr" ? "left" : "right") : side === "end" ? (dir === "ltr" ? "right" : "left") : side;
+    const d = own ?? dir;
+    const physical = side === "start" ? (d === "ltr" ? "left" : "right") : side === "end" ? (d === "ltr" ? "right" : "left") : side;
     const depth =
       physical === "top" ? rect.bottom - map.top : physical === "bottom" ? map.bottom - rect.top : physical === "left" ? rect.right - map.left : map.right - rect.left;
     out[physical] = Math.max(out[physical], Math.round(depth));
@@ -49,7 +54,7 @@ const SIDES: readonly string[] = ["top", "bottom", "start", "end"];
 export function measureOverlayInsets(root: HTMLElement, mapEl: HTMLElement, dir: "rtl" | "ltr"): Insets {
   const overlays = [...root.querySelectorAll<HTMLElement>("[data-map-reserve]")]
     .filter((el) => SIDES.includes(el.dataset.mapReserve ?? ""))
-    .map((el) => ({ side: el.dataset.mapReserve as ReserveSide, rect: el.getBoundingClientRect() }));
+    .map((el) => ({ side: el.dataset.mapReserve as ReserveSide, rect: el.getBoundingClientRect(), dir: getComputedStyle(el).direction === "rtl" ? ("rtl" as const) : ("ltr" as const) }));
   return overlayInsets(mapEl.getBoundingClientRect(), overlays, dir);
 }
 

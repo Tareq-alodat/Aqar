@@ -193,6 +193,9 @@ describe("UI-1d additions: IconButton, TextButton, pill, compact fields", () => 
     expect(out).toContain("focus-visible:ring-2");
     expect(iconButtonClasses({ size: "xs" })).toContain("size-6");
     expect(iconButtonClasses({ tone: "onPrimary" })).toContain("text-on-primary");
+    // The map's control rail: 44 px on phones, 40 px above 680 px, on a card.
+    expect(iconButtonClasses({ size: "rail", tone: "onMap" })).toContain("size-11 min-[681px]:size-10");
+    expect(iconButtonClasses({ tone: "onMap" })).toContain("bg-card");
   });
 
   it("the onHeader tone is white on the navy bar with a white ring (the petrol ring would not reach 3:1 there)", () => {

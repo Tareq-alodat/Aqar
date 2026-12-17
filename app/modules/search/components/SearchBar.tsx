@@ -220,15 +220,19 @@ interface NearMeProps {
   /** May look up where the location is first; the button shows "locating" until it settles. */
   onNear(near: LngLat | undefined): void | Promise<void>;
   onRadius(radius: RadiusKm): void;
+  /** In the map's control rail (SPEC §14.12): an icon button; on, it is pressed (a press turns it off) and the radius
+   *  and clear sit in a small pill beside it. */
+  rail?: boolean;
 }
 
 /**
  * "Near me": asks for the browser's location only when pressed (never on page
  * load), rounded to 3 decimals before it leaves this component (SPEC §5.6).
  */
-export function NearMe({ near, radius, onNear, onRadius }: NearMeProps) {
+export function NearMe({ near, radius, onNear, onRadius, rail = false }: NearMeProps) {
   const radiusId = useId();
   const t = useT();
+  const locale = useLocale();
   const setNotice = useMapUi((s) => s.setNotice);
   const [locating, setLocating] = useState(false);
 
@@ -251,6 +255,55 @@ export function NearMe({ near, radius, onNear, onRadius }: NearMeProps) {
       { enableHighAccuracy: false, timeout: 15_000, maximumAge: 60_000 },
     );
   };
+
+  if (rail) {
+    const icon = locating ? <LoaderCircle aria-hidden="true" className="size-5 animate-spin" /> : <LocateFixed aria-hidden="true" className="size-5" strokeWidth={1.75} />;
+    return (
+      <div className="relative" data-near-me>
+        <IconButton
+          size="rail"
+          tone={near ? "onPrimary" : "onMap"}
+          label={t("search.nearMe")}
+          aria-pressed={Boolean(near)}
+          aria-busy={locating || undefined}
+          disabled={locating}
+          onClick={near ? () => onNear(undefined) : locate}
+          className={near ? "bg-primary shadow-md" : undefined}
+        >
+          {icon}
+          <span className="sr-only">{t("search.nearMe")}</span>
+        </IconButton>
+        {near && (
+          <div
+            dir={locale === "ar" ? "rtl" : "ltr"}
+            role="group"
+            aria-label={t("search.nearActive", { km: radius })}
+            className="absolute start-full top-0 ms-2 flex h-11 items-center gap-1 rounded-full bg-primary ps-3 pe-1 text-sm whitespace-nowrap text-on-primary shadow-md min-[681px]:h-10"
+          >
+            <label htmlFor={radiusId} className="flex items-center">
+              <span className="sr-only">{t("search.radius")}</span>
+              <select
+                id={radiusId}
+                name="radius"
+                value={radius}
+                onChange={(e) => onRadius(Number(e.target.value) as RadiusKm)}
+                className="cursor-pointer rounded-md bg-transparent px-1 py-1 font-semibold text-on-primary focus-visible:outline-2 focus-visible:outline-on-primary [&>option]:bg-card [&>option]:text-foreground"
+              >
+                {RADII_KM.map((r) => (
+                  <option key={r} value={r}>
+                    {t("search.radiusKm", { km: r })}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <IconButton tone="onPrimary" onClick={() => onNear(undefined)} label={t("search.clearNear")}>
+              <X aria-hidden="true" className="size-4" />
+            </IconButton>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (!near) {
     return (
