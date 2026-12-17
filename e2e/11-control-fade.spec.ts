@@ -4,8 +4,8 @@ import { waitForMap, waitForPins, waitHydrated } from "./helpers";
 /**
  * Journey 11 — a fixed control fades over a pin (SPEC §5.1): after a pan leaves a pin under the legend, the legend
  * button is marked `data-map-fade` and drawn at partial opacity so the pin shows through; it is back at full
- * opacity while the pointer is on it, and the mark goes once no pin is under it. The draw / "search as I move" pill
- * never fades (its switch shows a state) and sits directly below the area dropdowns. On desktop the map takes about
+ * opacity while the pointer is on it, and the mark goes once no pin is under it. The area dropdowns, draw area and the
+ * "search as I move" switch are a strip above the map (SPEC §5.2), so they never sit over a pin. On desktop the map takes about
  * two thirds of the width, on the left, in both languages.
  */
 
@@ -51,33 +51,21 @@ test("the legend fades while a pin is under it, and comes back on hover or once 
   await expect(legend(page)).not.toHaveAttribute("data-map-fade");
 });
 
-const pill = (page: Page) => page.locator("[data-map-no-fade]:visible", { hasText: "Search as I move" });
-
-test("the draw / search-as-I-move pill sits below the area dropdowns and stays fully visible with a pin under it", async ({ page }) => {
+test("the area dropdowns, draw area and the search-as-I-move switch sit in a strip above the map, not over it", async ({ page }) => {
   await page.goto("/en/jo/map?lat=31.9555&lng=35.9008&z=16");
   await waitForMap(page);
   await waitHydrated(page);
-  const at = (await waitForPins(page))[0]!.at;
-  await expect(pill(page)).toHaveCount(1);
-  await expect(pill(page)).toContainText("Search as I move");
-
-  // Directly below the jump-to dropdowns, not over them.
-  const jump = page.locator("select[name=jumpGovernorate]:visible");
-  const [j, p] = [await jump.boundingBox(), await pill(page).boundingBox()];
-  expect(p!.y).toBeGreaterThanOrEqual(j!.y + j!.height);
-
-  // Pan so a pin sits under the pill: unlike the legend, it is never marked and keeps full opacity.
-  await page.evaluate((at) => {
-    const map = (window as Win).__aqarMap!;
-    const c = map.getContainer().getBoundingClientRect();
-    const b = [...document.querySelectorAll("[data-map-no-fade]")].find((x) => x.textContent?.includes("Search as I move"))!.getBoundingClientRect();
-    const p = map.project(at);
-    map.panBy([p.x - (b.left - c.left + b.width / 2), p.y - (b.bottom - c.top + 6)], { duration: 0 });
-  }, at);
-  // The legend check above proves the fade runs after a pan; give it the same chance here.
-  await page.waitForTimeout(500);
-  await expect(pill(page)).not.toHaveAttribute("data-map-fade");
-  expect(await pill(page).evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+  const strip = page.locator("[data-map-toolbar]:visible");
+  await expect(strip).toHaveCount(1);
+  await expect(strip).toContainText("Search as I move");
+  await expect(strip.locator("select[name=jumpGovernorate]")).toBeVisible();
+  await expect(strip.locator("button", { hasText: /^Draw an area$/ })).toBeVisible();
+  // Its own row: it ends where the map canvas begins, so it never covers a pin and never needs to fade.
+  const [s, c] = [await strip.boundingBox(), await page.locator("canvas.maplibregl-canvas").first().boundingBox()];
+  expect(s!.y + s!.height).toBeLessThanOrEqual(c!.y + 1);
+  // The switch at the inline end (right in English), the dropdowns at the start.
+  const [sw, jump] = [await strip.locator('input[name="searchAsMove"]').boundingBox(), await strip.locator("select[name=jumpGovernorate]").boundingBox()];
+  expect(sw!.x).toBeGreaterThan(jump!.x);
 });
 
 for (const lang of ["en", "ar"]) {
