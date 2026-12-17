@@ -60,8 +60,9 @@ describe("the listings table (OR-0a)", () => {
 
   it("copies every offer column of §40.1a that exists today, and no asset column", async () => {
     const columns = (await db("information_schema.columns").where({ table_schema: db.raw("current_schema()"), table_name: "listings" }).pluck("column_name")) as string[];
-    // search_tsv / search_norm: the listing's own text index (OR-0c PR 2), derived by a trigger, not copied.
-    expect(columns.sort()).toEqual(["id", "property_id", "listing_purpose", "transaction_kind", "search_tsv", "search_norm", ...LISTING_COPY_COLUMNS].sort());
+    // search_tsv / search_norm: the listing's own text index (OR-0c PR 2), derived by a trigger, not copied;
+    // lister_key: generated from organization_id / owner_id for the one-lister constraint (OR-0c PR 3).
+    expect(columns.sort()).toEqual(["id", "property_id", "listing_purpose", "transaction_kind", "lister_key", "search_tsv", "search_norm", ...LISTING_COPY_COLUMNS].sort());
     for (const asset of ["point", "display_point", "admin_area_id", "property_type", "area_sqm", "location_group_id", "address", "country_code"]) expect(columns).not.toContain(asset);
   });
 

@@ -49,6 +49,7 @@ import { getIdentifierScheme, IdentifierError, normalizeIdentifier, type Identif
 import { processImage } from "../../../kernel";
 import { activeOrganizationId, listingSubmitBlock } from "../../organizations";
 import { LISTING_COPY_COLUMNS, syncListing } from "./listingCopy";
+import { assertNoConflictingOffer, listerKeyOf } from "./offerRules";
 import { refreshListingRisk } from "./riskChecks";
 import { offsetPointSql, syncLocationGroup } from "./buildingService";
 import { findAdminAreaForPoint, getAreaPath, getCountryAddressFields } from "../../geo";
@@ -1339,6 +1340,9 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
     // owner listing of someone who became an agent stays an owner listing (SPEC §3), and its owner pays.
     const organizationId = row.organization_id ?? (user.role === "agent" && row.status === "draft" ? await activeOrganizationId(trx, user.id) : null);
     const payer: CommissionPayerType = organizationId !== null ? "agent" : "owner";
+    // One active lister per property (SPEC §40.1a): checked here first; the database constraints are the last line.
+    const offer = (await trx("listings").where({ id }).first("property_id", "transaction_kind")) as { property_id: number; transaction_kind: string };
+    await assertNoConflictingOffer(trx, { listingId: id, propertyId: offer.property_id, transactionKind: offer.transaction_kind, listerKey: listerKeyOf(organizationId, row.owner_id) });
     await trx("properties")
       .where({ id })
       .update({

@@ -23,6 +23,7 @@ import {
   type SubmissionDeps,
 } from "../services/submissionService";
 import { AssistantError, extractFromText } from "../services/assistantService";
+import { DuplicateOfferError } from "../services/offerRules";
 import { decideProposal, getProposalForLister, StaffEditError } from "../../moderation";
 
 /**
@@ -78,6 +79,11 @@ function fail(res: Response, next: NextFunction, error: unknown) {
   if (error instanceof SubmissionError) {
     if (error.retryAfterS) res.set("Retry-After", String(error.retryAfterS));
     res.status(STATUS[error.code]).json(error.missing ? { error: error.code, missing: error.missing } : { error: error.code });
+    return;
+  }
+  // One active lister per property (SPEC §40.1a): one fixed neutral answer, nothing about the other listing.
+  if (error instanceof DuplicateOfferError) {
+    res.status(409).json({ error: "listing_duplicate_offer" });
     return;
   }
   if (error instanceof AssistantError) {

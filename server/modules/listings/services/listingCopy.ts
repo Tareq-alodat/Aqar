@@ -1,4 +1,5 @@
 import type { Knex } from "knex";
+import { withOfferRules } from "./offerRules";
 
 /**
  * The OR-0a double write (SPEC §40.1a, "expand"): until OR-0c the offer's columns live on `properties` **and** on
@@ -79,13 +80,16 @@ const UPDATES = [...LISTING_COPY_COLUMNS, "listing_purpose"].map((c) => `${c} = 
 export async function syncListings(db: Db, ids?: readonly number[]): Promise<void> {
   if (ids && !ids.length) return;
   const where = ids ? "WHERE p.id = ANY(?::int[])" : "";
-  await db.raw(
-    `INSERT INTO listings (id, property_id, listing_purpose, ${COLUMNS})
+  // A copy that would give a property a second active lister or kind is refused as `listing_duplicate_offer` (§40.1a).
+  await withOfferRules(() =>
+    db.raw(
+      `INSERT INTO listings (id, property_id, listing_purpose, ${COLUMNS})
      SELECT p.id, p.id, ${PURPOSE_SQL}, ${SELECTED}
        FROM properties p ${where}
       ORDER BY p.id
      ON CONFLICT (id) DO UPDATE SET ${UPDATES}`,
-    ids ? [[...ids]] : [],
+      ids ? [[...ids]] : [],
+    ),
   );
 }
 
