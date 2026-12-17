@@ -12,7 +12,7 @@ import { clearActiveCountriesCache } from "../../../kernel/services/countryServi
 import { loadMapPage } from "../../../../app/modules/search/mapSearch.server";
 import { createLimiters } from "../../../kernel/services/rateLimitService";
 import { createApiRouter } from "../../../app/api";
-import { syncListings } from "../../../db/test/listingCopy";
+import { LISTING_ROWS_SQL, listingsTable, propertyOfListing, updateTestListing } from "../../../db/test/listingSplit";
 
 const JORDAN = "34.9,29.1,39.4,33.4";
 
@@ -71,7 +71,7 @@ describe("GET /api/v1/map/points", () => {
   it("returns only published listings, with allow-listed properties", async () => {
     const res = await request(app).get(`/api/v1/map/points?country=JO&bbox=${JORDAN}`);
     expect(res.status).toBe(200);
-    const published = await db("properties").where({ status: "published" }).count({ n: "*" }).first();
+    const published = await listingsTable(db).where({ status: "published" }).count({ n: "*" }).first();
     // A building (2+ units, SPEC §4.3) is one feature counting its units.
     expect(unitCount(res.body.features)).toBe(Number(published!.n));
     expect(res.body.features.some((f: Feature) => f.properties.count)).toBe(true);
@@ -89,7 +89,7 @@ describe("GET /api/v1/map/points", () => {
 
   it("uses display_point, never the true point", async () => {
     const res = await request(app).get(`/api/v1/map/points?country=JO&bbox=${JORDAN}`);
-    const rows = await db("properties")
+    const rows = await listingsTable(db)
       .where({ status: "published", location_precision: "approximate" })
       .select("id", "location_group_id", db.raw("ST_X(display_point::geometry) AS dx"), db.raw("ST_X(point::geometry) AS px"));
     expect(rows.length).toBeGreaterThan(0);
@@ -116,16 +116,16 @@ describe("GET /api/v1/map/points", () => {
     for (const f of priced) expect(f.properties.price).toBeLessThanOrEqual(200000);
 
     const fivePlus = ids(await get("beds=5"));
-    const rows = await db("properties").whereIn("id", fivePlus).pluck("bedrooms");
+    const rows = await listingsTable(db).whereIn("id", fivePlus).pluck("bedrooms");
     for (const b of rows) expect(b).toBeGreaterThanOrEqual(5);
 
     const pool = ids(await get("amen=pool,parking"));
-    for (const r of await db("properties").whereIn("id", pool).select("pool", "parking")) expect(r).toEqual({ pool: true, parking: true });
+    for (const r of await listingsTable(db).whereIn("id", pool).select("pool", "parking")) expect(r).toEqual({ pool: true, parking: true });
 
     const amman = await area("city", "عمان");
     const inAmman = ids(await get(`area=${amman.id}`));
     expect(inAmman.length).toBeGreaterThan(0);
-    const outside = await db("properties as p")
+    const outside = await listingsTable(db, "p")
       .whereIn("p.id", inAmman)
       .whereRaw(
         "NOT EXISTS (WITH RECURSIVE up AS (SELECT id, parent_id FROM admin_areas WHERE id = p.admin_area_id UNION ALL SELECT a.id, a.parent_id FROM admin_areas a JOIN up ON a.id = up.parent_id) SELECT 1 FROM up WHERE id = ?)",
@@ -156,7 +156,7 @@ describe("POST /api/v1/map/points (draw to search)", () => {
     expect(res.status).toBe(200);
     expect(res.body.features.length).toBeGreaterThan(0);
     const inside = await db.raw(
-      `SELECT count(*)::int AS n FROM properties p, admin_areas a
+      `SELECT count(*)::int AS n FROM (${LISTING_ROWS_SQL}) p, admin_areas a
         WHERE a.id = ? AND p.status = 'published' AND ST_Covers(a.boundary, p.display_point)`,
       [abdoun.id],
     );
@@ -207,7 +207,7 @@ describe("GET /api/v1/listings", () => {
       return out as Array<{ id: number; title: string; areaName: string }>;
     };
     const en = await all("en");
-    const arOnly = await db("properties").where({ status: "published" }).whereNull("title_en").pluck("id");
+    const arOnly = await listingsTable(db).where({ status: "published" }).whereNull("title_en").pluck("id");
     expect(arOnly.length).toBeGreaterThan(0);
     for (const item of en) {
       if (arOnly.includes(item.id)) expect(item.title).toMatch(/[؀-ۿ]/);
@@ -268,9 +268,9 @@ describe("price per m² and price change (SPEC §5.7)", () => {
   it("a drop older than the period leaves the filter but keeps the tag; a later rise or a drop under 2 % removes both", async () => {
     const [target] = await all("pc=reduced");
     const id = target!.id;
-    const history = await db("price_history").where({ property_id: id }).orderBy([{ column: "changed_at", order: "desc" }, { column: "id", order: "desc" }]);
+    const history = await db("price_history").where({ listing_id: id }).orderBy([{ column: "changed_at", order: "desc" }, { column: "id", order: "desc" }]);
     const latest = history[0] as { id: number; changed_at: Date };
-    const listing = (await db("properties").where({ id }).first("price", "currency")) as { price: string; currency: string };
+    const listing = (await listingsTable(db).where({ id }).first("price", "currency")) as { price: string; currency: string };
     try {
       await db("price_history").where({ id: latest.id }).update({ changed_at: db.raw("now() - interval '40 days'") });
       await db("price_history").whereIn("id", history.slice(1).map((h: { id: number }) => h.id)).update({ changed_at: db.raw("now() - interval '60 days'") });
@@ -280,23 +280,20 @@ describe("price per m² and price change (SPEC §5.7)", () => {
 
       // The price goes back up: no tag, not "reduced".
       const raised = Math.round(Number(listing.price) * 1.1);
-      const [rise] = await db("price_history").insert({ property_id: id, price: raised, currency: listing.currency.trim() }).returning("id");
-      await db("properties").where({ id }).update({ price: raised });
-      await syncListings(db, [id]);
+      const [rise] = await db("price_history").insert({ listing_id: id, property_id: await propertyOfListing(db, id), price: raised, currency: listing.currency.trim() }).returning("id");
+      await updateTestListing(db, id, { price: raised });
       expect((await all("")).find((i) => i.id === id)!.priceDrop).toBeNull();
       expect((await all("pc=reduced&pcDays=90")).some((i) => i.id === id)).toBe(false);
 
       // A drop of 1 % is not a reduction.
       const small = Math.round(raised * 0.99);
-      const [drop] = await db("price_history").insert({ property_id: id, price: small, currency: listing.currency.trim() }).returning("id");
-      await db("properties").where({ id }).update({ price: small });
-      await syncListings(db, [id]);
+      const [drop] = await db("price_history").insert({ listing_id: id, property_id: await propertyOfListing(db, id), price: small, currency: listing.currency.trim() }).returning("id");
+      await updateTestListing(db, id, { price: small });
       expect((await all("")).find((i) => i.id === id)!.priceDrop).toBeNull();
       expect((await all("pc=reduced")).some((i) => i.id === id)).toBe(false);
       await db("price_history").whereIn("id", [rise.id ?? rise, drop.id ?? drop]).delete();
     } finally {
-      await db("properties").where({ id }).update({ price: listing.price });
-      await syncListings(db, [id]);
+      await updateTestListing(db, id, { price: listing.price });
       for (const h of history as Array<{ id: number; changed_at: Date }>) await db("price_history").where({ id: h.id }).update({ changed_at: h.changed_at });
     }
   });
@@ -319,12 +316,12 @@ describe("building cards rank like single listings (SPEC §5.4, §14.4)", () => 
     }
     expect(cards.some((c) => c.building)).toBe(true);
     const published = new Map<number, number>(
-      (await db("properties").whereIn("id", cards.map((c) => c.id)).select("id", "published_at")).map((r: { id: number; published_at: Date }) => [r.id, r.published_at.getTime()]),
+      (await listingsTable(db).whereIn("id", cards.map((c) => c.id)).select("id", "published_at")).map((r: { id: number; published_at: Date }) => [r.id, r.published_at.getTime()]),
     );
     for (const c of cards.filter((x) => x.building)) {
       // The card stands at its newest unit (not its cheapest, not the one with a photo).
       const units = (await request(app).get(`/api/v1/map/groups/${c.building!.groupId}?country=JO&lang=en`)).body.units as Array<{ id: number }>;
-      const newest = await db("properties").whereIn("id", units.map((u) => u.id)).max({ at: "published_at" }).first();
+      const newest = await listingsTable(db).whereIn("id", units.map((u) => u.id)).max({ at: "published_at" }).first();
       expect(published.get(c.id), `building ${c.building!.groupId} sits at its newest unit`).toBe((newest as { at: Date }).at.getTime());
     }
     // Together, buildings and single listings are one sequence, newest first.
@@ -335,7 +332,7 @@ describe("building cards rank like single listings (SPEC §5.4, §14.4)", () => 
   it("the number of units gives no head start: a newer single listing precedes an older building", async () => {
     const res = await request(app).get(`/api/v1/listings?country=JO&bbox=${JORDAN}&sort=newest&page=1`);
     const items = res.body.items as Array<{ id: number; building?: { count: number } }>;
-    const rows = await db("properties").whereIn("id", items.map((i) => i.id)).select("id", "published_at");
+    const rows = await listingsTable(db).whereIn("id", items.map((i) => i.id)).select("id", "published_at");
     const at = new Map<number, number>(rows.map((r: { id: number; published_at: Date }) => [r.id, r.published_at.getTime()]));
     items.forEach((it, i) => {
       for (const later of items.slice(i + 1)) expect(at.get(it.id)!, `card ${it.id} (units: ${it.building?.count ?? 1}) before ${later.id}`).toBeGreaterThanOrEqual(at.get(later.id)!);
@@ -403,10 +400,9 @@ describe("selected-area filter (area=, SPEC §5.2)", () => {
     ).rows[0] as { lng: number; lat: number; in_zarqa: boolean };
     expect(outside.in_zarqa).toBe(false);
 
-    const listing = await db("properties").where({ status: "published" }).orderBy("id").first("id", "admin_area_id", "point", "display_point");
+    const listing = await listingsTable(db).where({ status: "published" }).orderBy("id").first("id", "admin_area_id", "point", "display_point");
     const pt = db.raw("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", [outside.lng, outside.lat]);
-    await db("properties").where({ id: listing.id }).update({ admin_area_id: ammanGov, point: pt, display_point: pt });
-    await syncListings(db, [listing.id]);
+    await updateTestListing(db, listing.id, { admin_area_id: ammanGov, point: pt, display_point: pt });
     try {
       const ids = async (extra: string) =>
         ((await request(app).get(`/api/v1/map/points?country=JO&bbox=${bbox}${extra}`)).body.features as Array<{ id: number }>).map((f) => f.id);
@@ -417,7 +413,7 @@ describe("selected-area filter (area=, SPEC §5.2)", () => {
       // Every result is in Zarqa or below it.
       const under = await db.raw(
         `WITH RECURSIVE d AS (SELECT id FROM admin_areas WHERE id = ? UNION ALL SELECT a.id FROM admin_areas a JOIN d ON a.parent_id = d.id)
-         SELECT p.id FROM properties p WHERE p.id = ANY(?) AND p.admin_area_id NOT IN (SELECT id FROM d)`,
+         SELECT p.id FROM (${LISTING_ROWS_SQL}) p WHERE p.id = ANY(?) AND p.admin_area_id NOT IN (SELECT id FROM d)`,
         [zarqa.id, inArea],
       );
       expect(under.rows).toEqual([]);
@@ -426,8 +422,7 @@ describe("selected-area filter (area=, SPEC §5.2)", () => {
       expect(list.body.total).toBe(inArea.length);
       expect(list.body.items.map((i: { id: number }) => i.id)).not.toContain(listing.id);
     } finally {
-      await db("properties").where({ id: listing.id }).update({ admin_area_id: listing.admin_area_id, point: listing.point, display_point: listing.display_point });
-      await syncListings(db, [listing.id]);
+      await updateTestListing(db, listing.id, { admin_area_id: listing.admin_area_id, point: listing.point, display_point: listing.display_point });
     }
   });
 
@@ -510,9 +505,8 @@ describe("map view = a flat lng/lat rectangle (dev hydration fix)", () => {
       [edge.lng, edge.lat, ...view],
     );
     expect(geodesic.rows[0].hit).toBe(true); // the case that used to disagree
-    const listing = await db("properties").where({ status: "published" }).orderBy("id").first("id", db.raw("ST_AsText(display_point::geometry) AS wkt"));
-    await db("properties").where({ id: listing.id }).update({ display_point: db.raw("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", [edge.lng, edge.lat]) });
-    await syncListings(db, [listing.id]);
+    const listing = await listingsTable(db).where({ status: "published" }).orderBy("id").first("id", db.raw("ST_AsText(display_point::geometry) AS wkt"));
+    await updateTestListing(db, listing.id, { display_point: db.raw("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", [edge.lng, edge.lat]) });
     try {
       const padded = padBBox(view);
       const points = await request(app).get(`/api/v1/map/points?country=JO&bbox=${padded.join(",")}`);
@@ -521,8 +515,7 @@ describe("map view = a flat lng/lat rectangle (dev hydration fix)", () => {
       expect(points.body.features.some((f: { id: number }) => f.id === listing.id)).toBe(true);
       expect(list.body.total).toBe(countInView(points.body.features, view));
     } finally {
-      await db("properties").where({ id: listing.id }).update({ display_point: db.raw("ST_GeomFromText(?, 4326)::geography", [listing.wkt]) });
-      await syncListings(db, [listing.id]);
+      await updateTestListing(db, listing.id, { display_point: db.raw("ST_GeomFromText(?, 4326)::geography", [listing.wkt]) });
     }
   });
 });

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seed, TEST_SEED } from "../../db/seeds/01_dev_data";
 import { createTestDb } from "../../db/test/testDb";
 import { getUserDetail, searchUsers, setUserStatus } from "./services/userAdminService";
+import { listingsTable } from "../../db/test/listingSplit";
 
 /**
  * Milestone 7g: the users screen (SPEC §9). Find users; suspend / reactivate with a required reason (status history
@@ -49,7 +50,7 @@ describe("users screen (SPEC §9)", () => {
     expect(await db("audit_log").where({ action: "user_suspended", entity_id: owner }).first()).toMatchObject({ actor_user_id: superAdmin.id, reason: "Repeated fake listings" });
     expect(await db("refresh_tokens").where({ user_id: owner }).whereNull("revoked_at").first()).toBeUndefined();
     // Listings stay as they are.
-    expect(await db("properties").where({ owner_id: owner }).whereNot("status", "archived").first()).toBeDefined();
+    expect(await listingsTable(db).where({ owner_id: owner }).whereNot("status", "archived").first()).toBeDefined();
     await expect(setUserStatus(db, superAdmin, owner, "suspended", "again")).rejects.toMatchObject({ code: "no_change" });
 
     await setUserStatus(db, superAdmin, owner, "active", "Appeal accepted");

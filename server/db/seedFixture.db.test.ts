@@ -6,6 +6,7 @@ import { seed } from "./seeds/01_dev_data";
 import { distanceMeters } from "../modules/geo";
 import { EXTRA_LISTINGS, loadFixture, tierFor, TIERS, TOWN_ANCHORS } from "./seeds/support/fixtureListings";
 import { createTestDb } from "./test/testDb";
+import { LISTING_ROWS_SQL, listingsTable } from "./test/listingSplit";
 
 /**
  * The dev seed with the fixture listings (real areas + other governorates),
@@ -32,11 +33,11 @@ afterAll(async () => {
 
 /** The fixture listings are inserted after the 47 scenario listings (45, plus the returned and rejected examples of milestone 7b). */
 const SCENARIO = 47;
-const fixtureRows = () => db("properties").where("id", ">", SCENARIO).orderBy("id");
+const fixtureRows = () => listingsTable(db).where("id", ">", SCENARIO).orderBy("id");
 
 describe("dev seed with the fixture listings", () => {
   it("keeps the 47 scenario listings and adds every fixture listing, published", async () => {
-    expect(await db("properties").where("id", "<=", SCENARIO).count({ n: "*" }).first()).toEqual({ n: String(SCENARIO) });
+    expect(await listingsTable(db).where("id", "<=", SCENARIO).count({ n: "*" }).first()).toEqual({ n: String(SCENARIO) });
     const rows = await fixtureRows().select("status");
     expect(rows).toHaveLength(fixture.length);
     expect(rows.every((r) => r.status === "published")).toBe(true);
@@ -47,13 +48,13 @@ describe("dev seed with the fixture listings", () => {
   it("places every listing in its fixture area (pin → deepest area) with a public point 50–100 m away (its building's, for units)", async () => {
     const r = await db.raw<{ rows: Array<{ id: number; path: string; d: number; review: boolean }> }>(
       `WITH RECURSIVE up AS (
-         SELECT p.id AS pid, a.id, a.parent_id, a.name_ar, 0 AS depth FROM properties p JOIN admin_areas a ON a.id = p.admin_area_id WHERE p.id > ${SCENARIO}
+         SELECT p.id AS pid, a.id, a.parent_id, a.name_ar, 0 AS depth FROM (${LISTING_ROWS_SQL}) p JOIN admin_areas a ON a.id = p.admin_area_id WHERE p.id > ${SCENARIO}
          UNION ALL
          SELECT up.pid, a.id, a.parent_id, a.name_ar, up.depth + 1 FROM up JOIN admin_areas a ON a.id = up.parent_id)
        SELECT p.id, (SELECT string_agg(name_ar, ' / ' ORDER BY depth DESC) FROM up WHERE up.pid = p.id) AS path,
               coalesce(ST_Distance(g.anchor_point, g.display_point), ST_Distance(p.point, p.display_point)) AS d,
-              EXISTS (SELECT 1 FROM listing_risk_flags f WHERE f.property_id = p.id AND f.type = 'location_review') AS review
-         FROM properties p LEFT JOIN location_groups g ON g.id = p.location_group_id WHERE p.id > ${SCENARIO} ORDER BY p.id`,
+              EXISTS (SELECT 1 FROM listing_risk_flags f WHERE f.listing_id = p.id AND f.type = 'location_review') AS review
+         FROM (${LISTING_ROWS_SQL}) p LEFT JOIN location_groups g ON g.id = p.location_group_id WHERE p.id > ${SCENARIO} ORDER BY p.id`,
     );
     expect(r.rows).toHaveLength(fixture.length);
     r.rows.forEach((row, i) => {
@@ -69,7 +70,7 @@ describe("dev seed with the fixture listings", () => {
     const towns = [...Object.values(TOWN_ANCHORS).map(([lng, lat]) => ({ lng, lat })), ...fixture.filter((f) => f.place).map((f) => f.place!)];
     const rows = await db.raw<{ rows: Array<{ id: number; property_type: string; lng: number; lat: number; cell: boolean }> }>(
       `SELECT p.id, p.property_type, ST_X(p.point::geometry) AS lng, ST_Y(p.point::geometry) AS lat, (a.level = 'area') AS cell
-         FROM properties p JOIN admin_areas a ON a.id = p.admin_area_id`,
+         FROM (${LISTING_ROWS_SQL}) p JOIN admin_areas a ON a.id = p.admin_area_id`,
     );
     let checked = 0;
     for (const r of rows.rows.filter((x) => !x.cell)) {
@@ -84,7 +85,7 @@ describe("dev seed with the fixture listings", () => {
 
   it("gives every listing (scenario and fixture) 3–6 photos", async () => {
     const r = await db.raw<{ rows: Array<{ n: number }> }>(
-      "SELECT (SELECT count(*)::int FROM property_images i WHERE i.property_id = p.id) AS n FROM properties p",
+      `SELECT (SELECT count(*)::int FROM property_images i WHERE i.listing_id = p.id) AS n FROM (${LISTING_ROWS_SQL}) p`,
     );
     expect(r.rows.every((x) => x.n >= 3 && x.n <= 6)).toBe(true);
   });
@@ -110,10 +111,10 @@ describe("dev seed with the fixture listings", () => {
       expect(r.title_ar && r.title_en && r.description_ar && r.description_en).toBeTruthy();
       for (const t of [r.title_ar, r.title_en, r.description_ar, r.description_en]) expect(maskContacts(t)).toBe(t);
     }
-    const photos = await db("property_images").where("property_id", ">", SCENARIO).groupBy("property_id").select("property_id", db.raw("count(*)::int AS n"));
+    const photos = await db("property_images").where("listing_id", ">", SCENARIO).groupBy("listing_id").select("listing_id", db.raw("count(*)::int AS n"));
     expect(photos).toHaveLength(fixture.length);
     expect(photos.every((p: { n: number }) => p.n >= 3 && p.n <= 6)).toBe(true);
-    expect(await db("price_history").where("property_id", ">", SCENARIO).count({ n: "*" }).first()).toEqual({ n: String(fixture.length) });
+    expect(await db("price_history").where("listing_id", ">", SCENARIO).count({ n: "*" }).first()).toEqual({ n: String(fixture.length) });
   });
 
   it("prices sale listings by area tier: west Amman > middle > east Amman > other cities > rural (per m²)", async () => {

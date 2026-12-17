@@ -9,7 +9,7 @@ export const contactNumberFormSchema = z.object({
   label: z.preprocess(emptyToNull, z.string().trim().max(80, { error: "invalid_input" }).nullable()),
   scope: z.enum(["global", "country", "admin_area", "property"], { error: "invalid_input" }),
   adminAreaId: z.preprocess(emptyToNull, idParamSchema.nullable()),
-  propertyId: z.preprocess(emptyToNull, idParamSchema.nullable()),
+  listingId: z.preprocess(emptyToNull, idParamSchema.nullable()),
   isActive: z.preprocess((v) => v === undefined || v === "on" || v === "true", z.boolean()),
   reason: reasonSchema,
 });

@@ -6,7 +6,7 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { OPEN_LISTING_STATUSES } from "../../../app/kernel/shared/constants";
 import { DEV_PASSWORD, seed, TEST_SEED } from "../../db/seeds/01_dev_data";
-import { syncListings } from "../../db/test/listingCopy";
+import { insertTestListing, listingsTable, updateTestListing } from "../../db/test/listingSplit";
 import { createTestDb } from "../../db/test/testDb";
 import { requireSecrets } from "../../kernel/env";
 import { reassignListing } from "./services/assignmentService";
@@ -60,7 +60,7 @@ async function login(email: string): Promise<string> {
 const userId = async (email: string) => (await db("users").where({ email }).first("id")).id as number;
 const today = async () => (await db.raw<{ rows: Array<{ d: string }> }>("SELECT to_char((now() AT TIME ZONE 'Asia/Amman')::date, 'YYYY-MM-DD') AS d")).rows[0]!.d;
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-const openOf = (supervisorId: number) => db("properties").where({ assigned_supervisor_id: supervisorId }).whereIn("status", [...OPEN_LISTING_STATUSES]).orderBy("id").pluck("id") as Promise<number[]>;
+const openOf = (supervisorId: number) => listingsTable(db).where({ assigned_supervisor_id: supervisorId }).whereIn("status", [...OPEN_LISTING_STATUSES]).orderBy("id").pluck("id") as Promise<number[]>;
 
 let ids: { admin: number; amman: number; amman2: number; regions: number; owner1: number };
 let ammanCity: number;
@@ -119,8 +119,8 @@ describe("leave (SPEC §4.2 B1)", () => {
     expect((await supervisorStatus(db, ids.amman)).state).toBe("on_leave");
 
     // The public contact of a moved listing is the backup's work mobile.
-    const moved = await db("properties").where({ id: before[0] }).first("id", "admin_area_id", "country_code", "assigned_supervisor_id");
-    const contact = await resolveContactNumber(db, { id: moved.id, adminAreaId: moved.admin_area_id, countryCode: moved.country_code.trim(), assignedSupervisorId: moved.assigned_supervisor_id });
+    const moved = await listingsTable(db).where({ id: before[0] }).first("id", "property_id", "admin_area_id", "country_code", "assigned_supervisor_id");
+    const contact = await resolveContactNumber(db, { id: moved.id, propertyId: moved.property_id, adminAreaId: moved.admin_area_id, countryCode: moved.country_code.trim(), assignedSupervisorId: moved.assigned_supervisor_id });
     expect(contact?.phone).toBe("+962790000777");
 
     // After the leave ends: new listings come back; moved ones stay with the backup.
@@ -139,7 +139,7 @@ describe("leave (SPEC §4.2 B1)", () => {
     expect((await recordLeave(admin, `/supervisors/${ids.amman}/leaves`, { startsOn: day, endsOn: day, backupId: ids.amman2 })).status).toBe(201);
     expect(await openOf(ids.amman2)).toHaveLength(backupOpen + 2);
     // Nobody else covers Amman city: the rest wait in the super_admin's queue.
-    const queued = await db("properties").whereIn("id", before).whereNull("assigned_supervisor_id").count({ n: "*" }).first();
+    const queued = await listingsTable(db).whereIn("id", before).whereNull("assigned_supervisor_id").count({ n: "*" }).first();
     expect(Number(queued!.n)).toBe(before.length - 2);
   });
 
@@ -198,11 +198,10 @@ describe("workload cap (SPEC §4.2 B2)", () => {
     await db("supervisor_profiles").where({ user_id: ids.amman2 }).update({ is_active: false });
     expect(await findAssignee(db, listing)).toBeNull();
     // The super_admin's deliberate reassignment may go over the cap.
-    const other = await db("properties").where({ status: "published", assigned_supervisor_id: null }).whereNotNull("admin_area_id").first("id");
-    const queued = other ?? (await db("properties").where({ status: "published" }).whereNot({ assigned_supervisor_id: ids.amman }).where({ admin_area_id: abdoun }).first("id"));
+    const other = await listingsTable(db).where({ status: "published", assigned_supervisor_id: null }).whereNotNull("admin_area_id").first("id");
+    const queued = other ?? (await listingsTable(db).where({ status: "published" }).whereNot({ assigned_supervisor_id: ids.amman }).where({ admin_area_id: abdoun }).first("id"));
     if (queued) {
-      await db("properties").where({ id: queued.id }).update({ admin_area_id: abdoun, assigned_supervisor_id: null, assigned_at: null });
-      await syncListings(db); // OR-0b: the services read the listing
+      await updateTestListing(db, queued.id, { admin_area_id: abdoun, assigned_supervisor_id: null, assigned_at: null });
       await expect(reassignListing(db, { id: ids.admin, role: "super_admin" }, queued.id, { supervisorId: ids.amman, reason: "Covering" })).resolves.toMatchObject({ assignedSupervisorId: ids.amman });
     }
     expect((await request(app).put(`/api/v1/backoffice/supervisors/${ids.amman}/capacity`).set("Cookie", admin).send({ maxOpenListings: 0 })).status).toBe(400);
@@ -211,11 +210,7 @@ describe("workload cap (SPEC §4.2 B2)", () => {
 
   it("the lister's choice is refused for supervisors on leave, at the cap, or out of scope", async () => {
     const owner = await login("owner1@aqar.test");
-    const draft = await db("properties")
-      .insert({ owner_id: ids.owner1, country_code: "JO", property_type: "apartment", listing_type: "sale", status: "draft", admin_area_id: abdoun })
-      .returning("id");
-    const id = draft[0].id as number;
-    await syncListings(db, [id]);
+    const { id } = await insertTestListing(db, { owner_id: ids.owner1, country_code: "JO", property_type: "apartment", listing_type: "sale", status: "draft", admin_area_id: abdoun });
     const offered = async () => ((await request(app).get(`/api/v1/my/listings/${id}/supervisors`).set("Cookie", owner)).body.supervisors as Array<{ id: number }>).map((s) => s.id).sort();
     expect(await offered()).toEqual([ids.amman, ids.amman2].sort());
     await db("supervisor_profiles").where({ user_id: ids.amman }).update({ max_open_listings: 1 });
@@ -231,11 +226,10 @@ describe("workload cap (SPEC §4.2 B2)", () => {
 describe("overdue reviews (SPEC §4.2 B3)", () => {
   /** A pending Amman listing assigned to sup.amman whose review started `hours` ago. */
   async function waiting(hours: number): Promise<number> {
-    const row = await db("properties").where({ status: "pending", assigned_supervisor_id: ids.amman }).orderBy("id").first("id");
-    await db("properties").where({ id: row.id }).update({ review_started_at: db.raw(`now() - make_interval(hours => ?)`, [hours]), review_reminded_at: null, overdue_reassigned_at: null });
+    const row = await listingsTable(db).where({ status: "pending", assigned_supervisor_id: ids.amman }).orderBy("id").first("id");
+    await updateTestListing(db, row.id, { review_started_at: db.raw(`now() - make_interval(hours => ?)`, [hours]), review_reminded_at: null, overdue_reassigned_at: null });
     // Keep the other seeded pending listings out of the way.
-    await db("properties").where({ status: "pending" }).whereNot({ id: row.id }).update({ review_started_at: db.fn.now() });
-    await syncListings(db); // OR-0b: the services read the listing
+    await db("listings").where({ status: "pending" }).whereNot({ id: row.id }).update({ review_started_at: db.fn.now() });
     return row.id as number;
   }
   const notes = (kind: string, id: number) => db("notifications").where({ kind, entity_id: id }).orderBy("user_id").pluck("user_id");
@@ -257,7 +251,7 @@ describe("overdue reviews (SPEC §4.2 B3)", () => {
     const id = await waiting(97);
     const r = await runAvailabilityJob(db);
     expect(r).toMatchObject({ reminded: 1, reassigned: 1 });
-    expect((await db("properties").where({ id }).first("assigned_supervisor_id")).assigned_supervisor_id).toBe(ids.amman2);
+    expect((await listingsTable(db).where({ id }).first("assigned_supervisor_id")).assigned_supervisor_id).toBe(ids.amman2);
     expect(await db("audit_log").where({ action: "listing_reassigned", entity_id: id, reason: "overdue" }).first("before", "after", "actor_user_id")).toEqual({
       before: { assigned_supervisor_id: ids.amman },
       after: { assigned_supervisor_id: ids.amman2 },
@@ -273,7 +267,7 @@ describe("overdue reviews (SPEC §4.2 B3)", () => {
     await db("supervisor_profiles").where({ user_id: ids.amman2 }).update({ is_active: false });
     const id = await waiting(100);
     expect((await runAvailabilityJob(db)).reassigned).toBe(1);
-    expect((await db("properties").where({ id }).first("assigned_supervisor_id")).assigned_supervisor_id).toBeNull();
+    expect((await listingsTable(db).where({ id }).first("assigned_supervisor_id")).assigned_supervisor_id).toBeNull();
   });
 
   it("two instances at once do the work once", async () => {

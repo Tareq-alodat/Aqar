@@ -82,9 +82,9 @@ async function record(out: string, root: string) {
     const res = await agent().post("/api/v1/dev/quick-login").set("Origin", "http://localhost:3989").send({ userId: id });
     return ((res.headers["set-cookie"] as unknown as string[]) ?? []).map((c) => c.split(";")[0]).join("; ");
   };
-  const listing = await db("properties").where({ status: "published" }).orderBy("id").first("id", "slug");
-  const pending = await db("properties").where({ status: "pending" }).orderBy("id").first("id");
-  const returned = await db("properties").where({ status: "returned" }).orderBy("id").first("id");
+  const listing = await db("listings").where({ status: "published" }).orderBy("id").first("id", "slug");
+  const pending = await db("listings").where({ status: "pending" }).orderBy("id").first("id");
+  const returned = await db("listings").where({ status: "returned" }).orderBy("id").first("id");
   const admin1 = await login("admin@aqar.test");
   const owner1 = await login("owner1@aqar.test");
   const bbox = "35.7,31.85,36.05,32.1";

@@ -10,6 +10,7 @@ import { requireSecrets } from "../kernel/env";
 import { createLimiters } from "../kernel/services/rateLimitService";
 import { loadFeatureFlags, setFeatureFlagRowsForTests, setKillSwitch } from "../kernel/services/featureFlagService";
 import { createServer, type AqarServer } from "./createServer";
+import { listingsTable } from "../db/test/listingSplit";
 
 /**
  * The platform with **every feature flag off** (SPEC §32.3, milestone 7f-flags), through the real dev server: the
@@ -37,7 +38,7 @@ beforeAll(async () => {
   await seed(db, TEST_SEED);
   const admin = (await db("users").where({ email: "admin@aqar.test" }).first("id")).id as number;
   for (const key of FEATURE_FLAG_KEYS) await setKillSwitch(db, { id: admin, role: "super_admin" }, key, true, "Every flag off");
-  listing = await db("properties").where({ status: "published" }).orderBy("id").first("id", "slug");
+  listing = await listingsTable(db).where({ status: "published" }).orderBy("id").first("id", "slug");
   server = await createServer({
     isProduction: false,
     port: 3995,

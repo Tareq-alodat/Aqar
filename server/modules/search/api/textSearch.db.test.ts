@@ -8,7 +8,7 @@ import { seed, TEST_SEED } from "../../../db/seeds/01_dev_data";
 import { createTestDb } from "../../../db/test/testDb";
 import { createLimiters } from "../../../kernel/services/rateLimitService";
 import { createApiRouter } from "../../../app/api";
-import { syncListings } from "../../../db/test/listingCopy";
+import { LISTING_ROWS_SQL, listingsTable, updateTestListing } from "../../../db/test/listingSplit";
 
 /** Text search, near me and location autocomplete (SPEC §5.6); contact masking in search output (§8.1). */
 
@@ -64,7 +64,7 @@ const area = (level: string, nameEn: string) => db("admin_areas").where({ countr
 async function publishedInside(areaId: number): Promise<number[]> {
   const r = await db.raw(
     `WITH RECURSIVE d AS (SELECT id FROM admin_areas WHERE id = ? UNION ALL SELECT a.id FROM admin_areas a JOIN d ON a.parent_id = d.id)
-     SELECT p.id FROM properties p WHERE p.status = 'published' AND p.admin_area_id IN (SELECT id FROM d) ORDER BY p.id`,
+     SELECT p.id FROM (${LISTING_ROWS_SQL}) p WHERE p.status = 'published' AND p.admin_area_id IN (SELECT id FROM d) ORDER BY p.id`,
     [areaId],
   );
   return r.rows.map((x: { id: number }) => x.id);
@@ -108,7 +108,7 @@ describe("text search (q)", () => {
   it("needs every word to match, skipping stop words", async () => {
     const khalda = await area("area", "Khalda");
     const inKhalda = await publishedInside(khalda.id);
-    const villas = await db("properties").whereIn("id", inKhalda).where({ property_type: "villa" }).orderBy("id").pluck("id");
+    const villas = await listingsTable(db).whereIn("id", inKhalda).where({ property_type: "villa" }).orderBy("id").pluck("id");
     expect(villas.length).toBeGreaterThan(0);
     expect(ids(await search(q("فيلا في خلدا")))).toEqual(villas);
     expect(ids(await search(q("villa in khalda")))).toEqual(villas);
@@ -117,7 +117,7 @@ describe("text search (q)", () => {
 
   it("returns only published listings, best match first by default", async () => {
     const res = await search(q("شقة"));
-    const statuses = await db("properties").whereIn("id", ids(res)).distinct("status").pluck("status");
+    const statuses = await listingsTable(db).whereIn("id", ids(res)).distinct("status").pluck("status");
     expect(statuses).toEqual(["published"]);
     const first = await request(app).get(`/api/v1/listings?country=JO&${q("شقة عبدون")}`);
     expect(first.body.items[0].areaName).toBe("عبدون");
@@ -130,7 +130,7 @@ describe("text search (q)", () => {
     const all = await search(q("شقة"));
     const rent = await search(`${q("شقة")}&type=rent`);
     expect(rent.total).toBeLessThan(all.total);
-    for (const id of ids(rent)) expect((await db("properties").where({ id }).first("listing_type")).listing_type).toBe("rent");
+    for (const id of ids(rent)) expect((await listingsTable(db).where({ id }).first("listing_type")).listing_type).toBe("rent");
 
     // In the view ("Search this area"): the client sends the bbox.
     const amman = await db.raw("SELECT ST_XMin(boundary::geometry) a, ST_YMin(boundary::geometry) b, ST_XMax(boundary::geometry) c, ST_YMax(boundary::geometry) d FROM admin_areas WHERE level = 'city' AND name_en = 'Amman'");
@@ -144,10 +144,9 @@ describe("text search (q)", () => {
     // Seed listing 1 has "للتواصل ٠٧٩١٢٣٤٥٦٧ أو واتساب" in its description.
     for (const text of ["0791234567", "٠٧٩١٢٣٤٥٦٧", "واتساب"]) expect((await search(q(text))).total, text).toBe(0);
 
-    const target = (await db("properties").where({ status: "published" }).orderBy("id").first("id", "title_ar")) as { id: number; title_ar: string };
+    const target = (await listingsTable(db).where({ status: "published" }).orderBy("id").first("id", "title_ar")) as { id: number; title_ar: string };
     try {
-      await db("properties").where({ id: target.id }).update({ title_ar: `${target.title_ar} 0791234567` });
-      await syncListings(db, [target.id]);
+      await updateTestListing(db, target.id, { title_ar: `${target.title_ar} 0791234567` });
       const res = await search(q(target.title_ar));
       const card = res.items.find((i) => i.id === target.id);
       expect(card?.title).toBe(`${target.title_ar} ${CONTACT_MASK}`);
@@ -155,13 +154,12 @@ describe("text search (q)", () => {
       expect(detail.body.listing.title).toBe(`${target.title_ar} ${CONTACT_MASK}`);
       expect(JSON.stringify(detail.body)).not.toContain("0791234567");
     } finally {
-      await db("properties").where({ id: target.id }).update({ title_ar: target.title_ar });
-      await syncListings(db, [target.id]);
+      await updateTestListing(db, target.id, { title_ar: target.title_ar });
     }
   });
 
   it("masks contact details in the listing description", async () => {
-    const withContact = await db("properties").where("description_ar", "like", "%واتساب%").first("id");
+    const withContact = await listingsTable(db).where("description_ar", "like", "%واتساب%").first("id");
     const detail = await request(app).get(`/api/v1/listings/${withContact.id}?lang=ar`);
     expect(detail.status).toBe(200);
     expect(detail.body.listing.description).toContain(`للتواصل ${CONTACT_MASK} أو ${CONTACT_MASK}`);
@@ -205,12 +203,12 @@ describe("near me", () => {
       const res = await search(near(r));
       counts.push(res.total);
       const far = await db.raw(
-        "SELECT count(*)::int AS n FROM properties WHERE id = ANY(?) AND ST_Distance(display_point, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) > ?",
+        `SELECT count(*)::int AS n FROM (${LISTING_ROWS_SQL}) properties WHERE id = ANY(?) AND ST_Distance(display_point, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) > ?`,
         [ids(res), centre.lng, centre.lat, r * 1000],
       );
       expect(far.rows[0].n).toBe(0);
       const inside = await db.raw(
-        "SELECT count(*)::int AS n FROM properties WHERE status = 'published' AND ST_DWithin(display_point, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)",
+        `SELECT count(*)::int AS n FROM (${LISTING_ROWS_SQL}) properties WHERE status = 'published' AND ST_DWithin(display_point, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)`,
         [centre.lng, centre.lat, r * 1000],
       );
       expect(res.total).toBe(inside.rows[0].n);
@@ -307,7 +305,7 @@ describe("GET /api/v1/areas/suggest", () => {
 
 describe("type words (SPEC §5.6, §4.1)", () => {
   it("a type word in the query becomes a type filter; the rest is matched as text", async () => {
-    const villas = await db("properties").where({ status: "published", property_type: "villa" }).orderBy("id").pluck("id");
+    const villas = await listingsTable(db).where({ status: "published", property_type: "villa" }).orderBy("id").pluck("id");
     expect(villas.length).toBeGreaterThan(0);
     // Every villa, whatever its title says.
     expect(ids(await search(q("فلل")))).toEqual(villas);

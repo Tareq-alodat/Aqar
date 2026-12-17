@@ -151,7 +151,7 @@ describe("extracting from a pasted ad", () => {
     // The run is counted with its cost; the text and values are not stored.
     const runs = await db("listing_assistant_runs").select("*");
     expect(runs).toHaveLength(1);
-    expect(runs[0]).toMatchObject({ user_id: ownerId, property_id: id, provider: "anthropic", model: "test-model", outcome: "ok", input_tokens: 1000, output_tokens: 200, proposed_count: 4, dropped_count: 1 });
+    expect(runs[0]).toMatchObject({ user_id: ownerId, listing_id: id, provider: "anthropic", model: "test-model", outcome: "ok", input_tokens: 1000, output_tokens: 200, proposed_count: 4, dropped_count: 1 });
     expect(Number(runs[0].cost_usd)).toBeCloseTo(0.002);
   });
 

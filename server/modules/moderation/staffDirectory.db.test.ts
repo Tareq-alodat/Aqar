@@ -14,6 +14,7 @@ import {
   supervisorAvailability,
 } from "../../kernel";
 import { resolveContactNumber } from "../listings";
+import { listingsTable } from "../../db/test/listingSplit";
 
 /**
  * The StaffDirectory port (server/kernel/ports.ts) as registered for the DB tests: each method answers exactly like
@@ -61,8 +62,8 @@ describe("StaffDirectory port", () => {
     const profile = await db("supervisor_profiles").where({ user_id: sup }).first("work_phone_e164", "work_phone_whatsapp");
     expect(await dir.workContact(db, sup)).toEqual({ phone: profile.work_phone_e164, whatsapp: profile.work_phone_whatsapp });
     expect(await dir.workContact(db, owner)).toBeNull();
-    const l = await db("properties").where({ status: "published" }).first("id", "admin_area_id", "country_code");
-    expect(await resolveContactNumber(db, { id: l.id, adminAreaId: l.admin_area_id, countryCode: l.country_code.trim(), assignedSupervisorId: sup })).toEqual({
+    const l = await listingsTable(db).where({ status: "published" }).first("id", "property_id", "admin_area_id", "country_code");
+    expect(await resolveContactNumber(db, { id: l.id, propertyId: l.property_id, adminAreaId: l.admin_area_id, countryCode: l.country_code.trim(), assignedSupervisorId: sup })).toEqual({
       phone: profile.work_phone_e164,
       whatsapp: profile.work_phone_whatsapp,
     });

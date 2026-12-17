@@ -13,6 +13,7 @@ import {
   setListingType,
   touchListing,
 } from "./listingWriteService";
+import { listingsTable, updateTestListing } from "../../../db/test/listingSplit";
 
 /** The listing write functions (modules.md §3.2): each runs in the caller's transaction, which these tests roll back. */
 let db: Knex;
@@ -49,7 +50,7 @@ interface Picked {
   currency: string;
   price: string;
 }
-const pick = async (status: string) => (await db("properties").where({ status }).first("id", "status", "property_type", "currency", "price")) as Picked;
+const pick = async (status: string) => (await listingsTable(db).where({ status }).first("id", "status", "property_type", "currency", "price")) as Picked;
 const historyCount = async (id: number) => Number((await db("status_history").where({ entity_type: "listing", entity_id: id }).count({ n: "id" }).first())?.n);
 
 describe("listing write functions", () => {
@@ -57,9 +58,9 @@ describe("listing write functions", () => {
     const l = await pick("pending");
     const r = await inRollback(async (trx) => {
       await setListingAssignee(trx, l.id, sup, { changedByLister: true });
-      const a = await trx("properties").where({ id: l.id }).first("assigned_supervisor_id", "assigned_at", "supervisor_changed_by_lister");
+      const a = await listingsTable(trx).where({ id: l.id }).first("assigned_supervisor_id", "assigned_at", "supervisor_changed_by_lister");
       await setListingAssignee(trx, l.id, null);
-      const b = await trx("properties").where({ id: l.id }).first("assigned_supervisor_id", "assigned_at", "supervisor_changed_by_lister");
+      const b = await listingsTable(trx).where({ id: l.id }).first("assigned_supervisor_id", "assigned_at", "supervisor_changed_by_lister");
       return { a, b };
     });
     expect(r.a.assigned_supervisor_id).toBe(sup);
@@ -77,7 +78,7 @@ describe("listing write functions", () => {
       const none = await markReviewReminded(trx, []);
       const first = await markReviewReminded(trx, [l.id, pub.id]);
       const again = await markReviewReminded(trx, [l.id]);
-      const row = await trx("properties").where({ id: l.id }).first("review_reminded_at");
+      const row = await listingsTable(trx).where({ id: l.id }).first("review_reminded_at");
       return { none, first, again, row };
     });
     expect(r.none).toEqual([]);
@@ -90,7 +91,7 @@ describe("listing write functions", () => {
     const l = await pick("pending");
     const row = await inRollback(async (trx) => {
       await markOverdueReassigned(trx, l.id);
-      return trx("properties").where({ id: l.id }).first("overdue_reassigned_at");
+      return listingsTable(trx).where({ id: l.id }).first("overdue_reassigned_at");
     });
     expect(row.overdue_reassigned_at).not.toBeNull();
   });
@@ -99,11 +100,11 @@ describe("listing write functions", () => {
     const l = await pick("pending");
     const r = await inRollback(async (trx) => {
       await applyReviewDecision(trx, l.id, { kind: "reject", reason: "no good" }, admin);
-      const rejected = await trx("properties").where({ id: l.id }).first("status", "status_reason", "returned_fields");
+      const rejected = await listingsTable(trx).where({ id: l.id }).first("status", "status_reason", "returned_fields");
       await applyReviewDecision(trx, l.id, { kind: "return", reason: "fix price", fields: ["price"], snapshot: { price: 1 } }, admin);
-      const returned = await trx("properties").where({ id: l.id }).first("status", "status_reason", "returned_fields", "returned_snapshot");
+      const returned = await listingsTable(trx).where({ id: l.id }).first("status", "status_reason", "returned_fields", "returned_snapshot");
       await applyReviewDecision(trx, l.id, { kind: "publish" }, admin);
-      const published = await trx("properties").where({ id: l.id }).first("status", "status_reason", "returned_fields", "published_at");
+      const published = await listingsTable(trx).where({ id: l.id }).first("status", "status_reason", "returned_fields", "published_at");
       const history = await trx("status_history").where({ entity_type: "listing", entity_id: l.id }).orderBy("id").select("from_status", "to_status", "reason", "actor_user_id");
       return { rejected, returned, published, history };
     });
@@ -125,7 +126,7 @@ describe("listing write functions", () => {
     const before = await historyCount(l.id);
     await inRollback((trx) => applyReviewDecision(trx, l.id, { kind: "publish" }, admin));
     expect(await historyCount(l.id)).toBe(before);
-    expect((await db("properties").where({ id: l.id }).first("status")).status).toBe("pending");
+    expect((await listingsTable(db).where({ id: l.id }).first("status")).status).toBe("pending");
   });
 
   it("applyReviewDecision fails for an unknown listing", async () => {
@@ -136,7 +137,7 @@ describe("listing write functions", () => {
     const l = await pick("published");
     const r = await inRollback(async (trx) => {
       await setListingType(trx, l.id, l.property_type, { propertyType: l.property_type, landZoning: null });
-      return trx("properties").where({ id: l.id }).first("property_type", "land_zoning");
+      return listingsTable(trx).where({ id: l.id }).first("property_type", "land_zoning");
     });
     expect(r).toMatchObject({ property_type: l.property_type, land_zoning: null });
   });
@@ -145,7 +146,7 @@ describe("listing write functions", () => {
     const l = await pick("published");
     const row = await inRollback(async (trx) => {
       await recordPriceChange(trx, l.id, 12345, admin);
-      return trx("price_history").where({ property_id: l.id }).orderBy("id", "desc").first("price", "currency", "changed_by");
+      return trx("price_history").where({ listing_id: l.id }).orderBy("id", "desc").first("price", "currency", "changed_by");
     });
     expect(Number(row.price)).toBe(12345);
     expect(row.currency).toBe(String(l.currency).trim());
@@ -156,8 +157,8 @@ describe("listing write functions", () => {
     const l = await pick("published");
     const r = await inRollback(async (trx) => {
       await applyAcceptedPrice(trx, l.id, 777, l.currency, admin);
-      const p = await trx("properties").where({ id: l.id }).first("price");
-      const h = await trx("price_history").where({ property_id: l.id }).orderBy("id", "desc").first("price", "currency", "changed_by");
+      const p = await listingsTable(trx).where({ id: l.id }).first("price");
+      const h = await trx("price_history").where({ listing_id: l.id }).orderBy("id", "desc").first("price", "currency", "changed_by");
       return { p, h };
     });
     expect(Number(r.p.price)).toBe(777);
@@ -169,9 +170,9 @@ describe("listing write functions", () => {
   it("touchListing moves updated_at forward", async () => {
     const l = await pick("published");
     const r = await inRollback(async (trx) => {
-      await trx("properties").where({ id: l.id }).update({ updated_at: new Date("2020-01-01") });
+      await updateTestListing(trx, l.id, { updated_at: new Date("2020-01-01") });
       await touchListing(trx, l.id);
-      return trx("properties").where({ id: l.id }).first("updated_at");
+      return listingsTable(trx).where({ id: l.id }).first("updated_at");
     });
     expect(new Date(r.updated_at).getFullYear()).toBeGreaterThan(2020);
   });

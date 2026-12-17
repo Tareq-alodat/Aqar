@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { syncListings } from "../../db/test/listingCopy";
+import { listingsTable, updateTestListing } from "../../db/test/listingSplit";
 import type { Knex } from "knex";
 import { RateLimiterMemory } from "rate-limiter-flexible";
 import request from "supertest";
@@ -149,9 +149,8 @@ describe("back-office pages", () => {
   it("the licence list and the listing review show the grace period; approving needs the renewal confirmation", async () => {
     const agent = await db("users as u").join("organization_members as m", "m.user_id", "u.id").whereNull("m.removed_at").where("u.email", "agent1@aqar.test").first("u.id", "m.organization_id");
     await db("organizations").where({ id: agent.organization_id }).update({ license_expires_on: addDays(todayIn(), -2) });
-    const listing = await db("properties").where({ owner_id: agent.id, status: "published" }).orderBy("id").first("id");
-    await db("properties").where({ id: listing.id }).update({ status: "pending", review_started_at: db.fn.now() });
-    await syncListings(db); // OR-0b: the services read the listing
+    const listing = await listingsTable(db).where({ owner_id: agent.id, status: "published" }).orderBy("id").first("id");
+    await updateTestListing(db, listing.id, { status: "pending", review_started_at: db.fn.now() });
     await db.transaction((trx) => refreshListingRisk(trx, listing.id));
     const admin = await login("admin@aqar.test");
 
@@ -168,7 +167,7 @@ describe("back-office pages", () => {
       .type("form")
       .send({ intent: "approve", confirmLocation: "on", confirmContactDetails: "on", confirmLicenseRenewal: "on" });
     expect(ok.status).toBe(200);
-    expect(await db("properties").where({ id: listing.id }).first("status")).toEqual({ status: "published" });
+    expect(await listingsTable(db).where({ id: listing.id }).first("status")).toEqual({ status: "published" });
 
     // Public pages never carry licence or registration numbers.
     const pub = await get(`/en/property/${listing.id}`);

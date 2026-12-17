@@ -14,7 +14,7 @@ import { createServer, type AqarServer } from "./createServer";
  * `properties` or its old search index any more. The same requests are made before and after every one of those
  * columns is filled with junk (a status no flow shows, a price nobody asked, another holder, words that match a
  * search, a different search index); every answer must stay byte-for-byte the same (after the snapshot script's
- * normalisation of times). The static side is `npm run check:architecture` (category `properties-offer-read`).
+ * normalisation of times). The static side is `npm run check:architecture` (category `properties-offer-column`).
  *
  * The columns are restored from a copy at the end (triggers off while poisoned and restored, so nothing recomputes
  * from the junk), so the parity check after this file still holds.
@@ -138,7 +138,7 @@ describe("nothing reads the offer columns of properties (OR-0c poison test)", ()
       expect(poisoned.rowCount).toBeGreaterThan(10);
       // The two tables really disagree now: any reader of the properties side would answer differently.
       const differ = await db.raw<{ rows: { n: number }[] }>(
-        "SELECT count(*)::int AS n FROM properties p JOIN listings l ON l.id = p.id WHERE p.price IS DISTINCT FROM l.price AND p.status IS DISTINCT FROM l.status AND p.search_tsv IS DISTINCT FROM l.search_tsv",
+        "SELECT count(*)::int AS n FROM properties p JOIN listings l ON l.property_id = p.id WHERE p.price IS DISTINCT FROM l.price AND p.status IS DISTINCT FROM l.status AND p.search_tsv IS DISTINCT FROM l.search_tsv",
       );
       expect(differ.rows[0]!.n).toBeGreaterThan(10);
       const after = await record();

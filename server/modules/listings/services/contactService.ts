@@ -19,7 +19,7 @@ export interface ContactNumber {
 
 export async function resolveContactNumber(
   db: Knex,
-  listing: { id: number; adminAreaId: number | null; countryCode: string; assignedSupervisorId: number | null },
+  listing: { id: number; propertyId: number; adminAreaId: number | null; countryCode: string; assignedSupervisorId: number | null },
 ): Promise<ContactNumber | null> {
   if (listing.assignedSupervisorId !== null) {
     const sup = await staffDirectory().workContact(db, listing.assignedSupervisorId);
@@ -43,7 +43,8 @@ export async function resolveContactNumber(
       ORDER BY CASE cn.scope WHEN 'property' THEN 0 WHEN 'admin_area' THEN 1 WHEN 'country' THEN 2 ELSE 3 END,
                chain.depth NULLS LAST, cn.id
       LIMIT 1`,
-    [listing.adminAreaId, listing.id, listing.countryCode],
+    // A listing's own number is kept on its property (SPEC §40.1a).
+    [listing.adminAreaId, listing.propertyId, listing.countryCode],
   );
   const row = r.rows[0];
   return row ? { phone: row.phone_number, whatsapp: row.whatsapp } : null;

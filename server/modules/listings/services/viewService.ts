@@ -2,7 +2,6 @@ import { createHmac, randomBytes } from "node:crypto";
 import { stringifySetCookie } from "cookie";
 import type { Knex } from "knex";
 import { isStaffRole } from "../../../../app/kernel/shared";
-import { syncListing } from "./listingCopy";
 import { isPublicStatus, type Viewer } from "./listingService";
 
 /**
@@ -55,11 +54,11 @@ export function visitorHash(visitor: { cookieId?: string | undefined; ip: string
 /** Records a view; true when it was counted. */
 export async function recordView(
   db: Knex,
-  input: { propertyId: number; visitorHash: string; viewer: Viewer | null; now?: Date },
+  input: { listingId: number; visitorHash: string; viewer: Viewer | null; now?: Date },
 ): Promise<boolean> {
   const now = input.now ?? new Date();
   return db.transaction(async (trx) => {
-    const p = await trx("listings").where({ id: input.propertyId }).first("owner_id", "status", "property_id");
+    const p = await trx("listings").where({ id: input.listingId }).first("owner_id", "status", "property_id");
     if (!p || !isPublicStatus(p.status)) return false;
     // The owner's and back-office staff's own views are not counted.
     if (input.viewer && (input.viewer.userId === p.owner_id || isStaffRole(input.viewer.role))) return false;
@@ -72,11 +71,10 @@ export async function recordView(
            WHERE listing_id = ? AND visitor_hash = ?
              AND viewed_at > ?::timestamptz - make_interval(hours => ?))
        ON CONFLICT DO NOTHING`,
-      [input.propertyId, p.property_id, input.visitorHash, now, now, input.propertyId, input.visitorHash, now, VIEW_WINDOW_HOURS],
+      [input.listingId, p.property_id, input.visitorHash, now, now, input.listingId, input.visitorHash, now, VIEW_WINDOW_HOURS],
     );
     if (!inserted.rowCount) return false;
-    await trx("properties").where({ id: input.propertyId }).increment("view_count", 1);
-    await syncListing(trx, input.propertyId);
+    await trx("listings").where({ id: input.listingId }).increment("view_count", 1);
     return true;
   });
 }

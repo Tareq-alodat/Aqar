@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findPropertiesOfferReads, PROPERTIES_OFFER_COLUMNS, withoutComments } from "./offerColumns";
 
-/** The OR-0c guard (SPEC §40.1a): reads of the offer columns of `properties` and of its old search index. */
+/** The OR-0c guard (SPEC §40.1a): reads and writes of the offer columns of `properties` and of its old search index. */
 const cols = (src: string) => findPropertiesOfferReads(src).map((r) => r.column);
 
 describe("findPropertiesOfferReads", () => {
@@ -22,14 +22,16 @@ describe("findPropertiesOfferReads", () => {
     expect(cols('db("x as p").select("p.price")')).toEqual([]);
   });
 
-  it("finds unqualified columns in a Knex chain on properties that does not write", () => {
+  it("finds unqualified columns in a Knex chain on properties, reading or writing (OR-0c PR 4)", () => {
     expect(cols('const r = await trx("properties").where({ id }).first("status", "point");')).toEqual(["status"]);
     expect(cols('const r = await db("properties").where({ status: "published", owner_id }).count();')).toEqual(["status", "owner_id"]);
+    expect(cols('await trx("properties").where({ id }).update({ status: "pending", price });')).toEqual(["status", "price"]);
+    expect(cols('await trx("properties").where({ id }).increment("view_count", 1);')).toEqual(["view_count"]);
   });
 
-  it("leaves writes, other tables, JavaScript access and comments alone", () => {
-    expect(cols('await trx("properties").where({ id }).update({ status: "pending", price });')).toEqual([]);
-    expect(cols('await trx("properties").where({ id }).increment("view_count", 1);')).toEqual([]);
+  it("leaves computed writes, the asset, other tables, JavaScript access and comments alone", () => {
+    expect(cols('await db("properties").where({ id: ref.property_id }).update(property);')).toEqual([]);
+    expect(cols('await trx("properties").where({ id }).update({ point, display_point, location_group_id: null });')).toEqual([]);
     expect(cols('const r = await db("listings").where({ status }).first("price");')).toEqual([]);
     expect(cols('const p = await db("listings").first("status"); if (p.status === "published") {}')).toEqual([]);
     expect(cols('db.raw("SELECT p.display_point, p.admin_area_id FROM properties p")')).toEqual([]);

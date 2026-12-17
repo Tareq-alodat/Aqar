@@ -4,7 +4,7 @@ import * as C from "../../../app/kernel/shared/constants";
 import * as T from "../../../app/modules/listings/propertyTypes";
 import { callingCode, isPhoneCountry } from "../../../app/kernel/shared/phone";
 import { createTestDb } from "../../db/test/testDb";
-import { stepDownListingSplit, stepUpListingSplit } from "../../db/test/listingCopy";
+import { insertTestListing, stepDownListingSplit, stepUpListingSplit } from "../../db/test/listingSplit";
 import { truncateForDev } from "./devTruncate";
 
 let db: Knex;
@@ -137,6 +137,8 @@ describe("migrations", () => {
   it("turn companies into organizations with their agents as members and their listings (SPEC §3.1), and back", async () => {
     const organizations = await import("./migrations/20261218000100_organizations");
     await truncateForDev(db, ["users"]);
+    // The listing columns it moves are frozen on properties since OR-0c PR 4: step the split back around it.
+    await stepDownListingSplit(db);
     let down = false;
     try {
       await organizations.down(db);
@@ -202,6 +204,7 @@ describe("migrations", () => {
     } finally {
       // Never leave the schema rolled back for the tests that follow.
       if (down) await organizations.up(db);
+      await stepUpListingSplit(db);
     }
   });
 
@@ -304,7 +307,7 @@ describe("phones", () => {
   });
 });
 
-describe("properties constraints", () => {
+describe("listing and property constraints (a listing written through the listings module, OR-0c PR 4)", () => {
   let owner: number;
   beforeAll(async () => {
     const [u] = await db("users").insert({ email: "constraints@aqar.test", password_hash: "x", name: "T" }).returning("id");
@@ -320,8 +323,8 @@ describe("properties constraints", () => {
   });
 
   it("sets currency from the country, ignoring input", async () => {
-    const [row] = await db("properties").insert(draft({ currency: "USD" })).returning("currency");
-    expect(row.currency).toBe("JOD");
+    const ref = await insertTestListing(db, draft({ currency: "USD" }));
+    expect((await db("listings").where({ id: ref.id }).first("currency")).currency).toBe("JOD");
   });
 
   it.each([
@@ -335,12 +338,13 @@ describe("properties constraints", () => {
     ["address that is not an object", { address: JSON.stringify(["x"]) }],
     ["rejected without a reason", { status: "rejected" }],
   ])("rejects %s", async (_, extra) => {
-    await expect(db("properties").insert(draft(extra))).rejects.toThrow(/violates/);
+    await expect(insertTestListing(db, draft(extra))).rejects.toThrow(/violates/);
   });
 
   it("accepts an exchange listing without a price", async () => {
     await expect(
-      db("properties").insert(
+      insertTestListing(
+        db,
         draft({
           listing_type: "exchange",
           status: "pending",
@@ -355,8 +359,8 @@ describe("properties constraints", () => {
   });
 
   it("enforces one identifier per scheme per listing", async () => {
-    const [p] = await db("properties").insert(draft()).returning("id");
-    const row = { property_id: p.id, country_code: "JO", scheme: "jo_land_parcel", value: "1/2/3/4", value_normalized: "000100200000004" };
+    const p = await insertTestListing(db, draft());
+    const row = { property_id: p.property_id, country_code: "JO", scheme: "jo_land_parcel", value: "1/2/3/4", value_normalized: "000100200000004" };
     await db("property_identifiers").insert(row);
     await expect(db("property_identifiers").insert(row)).rejects.toThrow(/unique/);
   });
@@ -374,7 +378,7 @@ describe("properties constraints", () => {
   });
 
   afterAll(async () => {
-    await truncateForDev(db, ["contact_numbers", "property_identifiers", "properties", "users"]);
+    await truncateForDev(db, ["contact_numbers", "property_identifiers", "listings", "properties", "users"]);
   });
 });
 
@@ -386,22 +390,22 @@ describe("commission rate (SPEC §19, terms 2026-12-v1)", () => {
     await expect(db("countries").where({ code: "JO" }).update({ commission_rate_max: 1 })).rejects.toThrow(/countries_commission_rate/);
   });
 
-  it("properties: the rate is stored exactly when terms were accepted", async () => {
+  it("listings: the rate is stored exactly when terms were accepted", async () => {
     const [u] = await db("users").insert({ email: "rate-check@aqar.test", name: "R", password_hash: "x" }).returning("id");
     const base = { owner_id: u.id, country_code: "JO", property_type: "land", listing_type: "exchange", status: "draft" };
     try {
-      await expect(db("properties").insert({ ...base, commission_rate: 0.01 })).rejects.toThrow(/properties_commission_rate/);
+      await expect(insertTestListing(db, { ...base, commission_rate: 0.01 })).rejects.toThrow(/listings_commission_rate/);
       await expect(
-        db("properties").insert({ ...base, commission_terms_version: "2026-12-v1", commission_terms_accepted_at: db.fn.now() }),
-      ).rejects.toThrow(/properties_commission_rate/);
+        insertTestListing(db, { ...base, commission_terms_version: "2026-12-v1", commission_terms_accepted_at: db.fn.now() }),
+      ).rejects.toThrow(/listings_commission_rate/);
       await expect(
-        db("properties").insert({ ...base, commission_terms_version: "2026-12-v1", commission_terms_accepted_at: db.fn.now(), commission_rate: 0 }),
-      ).rejects.toThrow(/properties_commission_rate/);
+        insertTestListing(db, { ...base, commission_terms_version: "2026-12-v1", commission_terms_accepted_at: db.fn.now(), commission_rate: 0 }),
+      ).rejects.toThrow(/listings_commission_rate/);
       await expect(
-        db("properties").insert({ ...base, commission_terms_version: "2026-12-v1", commission_terms_accepted_at: db.fn.now(), commission_rate: 0.01 }),
+        insertTestListing(db, { ...base, commission_terms_version: "2026-12-v1", commission_terms_accepted_at: db.fn.now(), commission_rate: 0.01 }),
       ).resolves.toBeDefined();
     } finally {
-      await truncateForDev(db, ["properties", "users"]);
+      await truncateForDev(db, ["listings", "properties", "users"]);
     }
   });
 });

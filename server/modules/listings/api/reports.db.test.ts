@@ -14,6 +14,7 @@ import { createApiRouter } from "../../../app/api";
 import { listingRouter } from "./listing";
 import { reportsBackofficeRouter } from "./reportsBackoffice";
 import { addImage, SubmissionError } from "../services/submissionService";
+import { listingsTable, propertyOfListing } from "../../../db/test/listingSplit";
 
 /**
  * UI-3 (SPEC §10, §4.4): "Report a problem with this listing" — the public endpoint (visitors and users, once a
@@ -71,7 +72,7 @@ const userId = async (email: string) => (await db("users").where({ email }).firs
 
 /** Published listings assigned to the Amman supervisor (in her scope). */
 async function ammanListings(): Promise<number[]> {
-  return (await db("properties").where({ status: "published", assigned_supervisor_id: await userId("sup.amman@aqar.test") }).orderBy("id").pluck("id")) as number[];
+  return (await listingsTable(db).where({ status: "published", assigned_supervisor_id: await userId("sup.amman@aqar.test") }).orderBy("id").pluck("id")) as number[];
 }
 
 beforeAll(async () => {
@@ -86,17 +87,17 @@ afterAll(async () => {
 describe("POST /api/v1/listings/:id/reports", () => {
   it("takes a visitor's report without changing the listing, notifies the assigned supervisor, once a day per IP", async () => {
     const [id] = await ammanListings();
-    const before = await db("properties").where({ id }).first("status", "updated_at", "price");
+    const before = await listingsTable(db).where({ id }).first("status", "updated_at", "price");
     const notesBefore = Number((await db("notifications").where({ kind: "listing_report" }).count({ n: "*" }).first())!.n);
 
     const res = await request(app).post(`/api/v1/listings/${id}/reports`).send({ reason: "wrong_price", note: "  The price says 1 JOD  " });
     expect(res.status).toBe(201);
-    const row = await db("listing_reports").where({ property_id: id }).first();
+    const row = await db("listing_reports").where({ listing_id: id }).first();
     expect(row).toMatchObject({ reason: "wrong_price", note: "The price says 1 JOD", status: "open", reporter_user_id: null });
     expect(row.reporter_ip_hash).toMatch(/^[0-9a-f]{64}$/);
 
     // A report never changes the listing by itself.
-    expect(await db("properties").where({ id }).first("status", "updated_at", "price")).toEqual(before);
+    expect(await listingsTable(db).where({ id }).first("status", "updated_at", "price")).toEqual(before);
     const notes = await db("notifications").where({ kind: "listing_report" }).orderBy("id", "desc");
     expect(notes.length).toBe(notesBefore + 1);
     expect(notes[0]).toMatchObject({ user_id: await userId("sup.amman@aqar.test"), entity_type: "listing", entity_id: String(id) });
@@ -112,7 +113,7 @@ describe("POST /api/v1/listings/:id/reports", () => {
     const cookie = await login("owner2@aqar.test");
     const res = await request(app).post(`/api/v1/listings/${id}/reports`).set("Cookie", cookie).send({ reason: "not_available" });
     expect(res.status).toBe(201);
-    expect(await db("listing_reports").where({ property_id: id, reporter_user_id: await userId("owner2@aqar.test") }).first("id")).toBeTruthy();
+    expect(await db("listing_reports").where({ listing_id: id, reporter_user_id: await userId("owner2@aqar.test") }).first("id")).toBeTruthy();
     const again = await request(app).post(`/api/v1/listings/${id}/reports`).set("Cookie", cookie).send({ reason: "other" });
     expect(again.status).toBe(409);
   });
@@ -121,14 +122,14 @@ describe("POST /api/v1/listings/:id/reports", () => {
     const [, id] = await ammanListings();
     expect((await request(app).post(`/api/v1/listings/${id}/reports`).send({ reason: "spam" })).status).toBe(400);
     expect((await request(app).post(`/api/v1/listings/${id}/reports`).send({ reason: "other", note: "x".repeat(501) })).status).toBe(400);
-    const draft = await db("properties").whereNotIn("status", ["published", "reserved"]).first("id");
+    const draft = await listingsTable(db).whereNotIn("status", ["published", "reserved"]).first("id");
     expect((await request(app).post(`/api/v1/listings/${draft.id}/reports`).send({ reason: "other" })).status).toBe(404);
     expect((await request(app).post(`/api/v1/listings/999999999/reports`).send({ reason: "other" })).status).toBe(404);
   });
 
   it("limits visitors by IP (5 an hour)", async () => {
     const limited = buildApp({ reportLimit: true });
-    const ids = (await db("properties").where({ status: "published" }).orderBy("id", "desc").limit(6).pluck("id")) as number[];
+    const ids = (await listingsTable(db).where({ status: "published" }).orderBy("id", "desc").limit(6).pluck("id")) as number[];
     const codes: number[] = [];
     for (const id of ids) codes.push((await request(limited).post(`/api/v1/listings/${id}/reports`).send({ reason: "wrong_details" })).status);
     expect(codes.slice(0, 5).every((c) => c === 201 || c === 409)).toBe(true);
@@ -171,8 +172,8 @@ describe("the report queue (/api/v1/backoffice/reports)", () => {
   });
 
   it("handles a report with status history and audit; out of scope is 404, twice is 409", async () => {
-    const report = await db("listing_reports as r").join("properties as p", "p.id", "r.property_id").where({ "r.status": "open", "p.assigned_supervisor_id": await userId("sup.amman@aqar.test") }).first("r.id", "r.property_id");
-    const listingBefore = await db("properties").where({ id: report.property_id }).first("status", "updated_at");
+    const report = await db("listing_reports as r").join("listings as p", "p.id", "r.listing_id").where({ "r.status": "open", "p.assigned_supervisor_id": await userId("sup.amman@aqar.test") }).first("r.id", "r.listing_id");
+    const listingBefore = await listingsTable(db).where({ id: report.listing_id }).first("status", "updated_at");
 
     const out = await request(app).post(`/api/v1/backoffice/reports/${report.id}/resolve`).set("Cookie", await login("sup.regions@aqar.test")).send({ outcome: "handled" });
     expect(out.status).toBe(404);
@@ -183,7 +184,7 @@ describe("the report queue (/api/v1/backoffice/reports)", () => {
     expect(await db("listing_reports").where({ id: report.id }).first("status", "handled_by", "handled_note")).toEqual({ status: "dismissed", handled_by: await userId("sup.amman@aqar.test"), handled_note: "Price is right" });
     expect(await db("status_history").where({ entity_type: "listing_report", entity_id: report.id }).first("from_status", "to_status")).toEqual({ from_status: "open", to_status: "dismissed" });
     expect(await db("audit_log").where({ entity_type: "listing_report", entity_id: report.id }).first("action")).toEqual({ action: "listing_report_dismissed" });
-    expect(await db("properties").where({ id: report.property_id }).first("status", "updated_at")).toEqual(listingBefore);
+    expect(await listingsTable(db).where({ id: report.listing_id }).first("status", "updated_at")).toEqual(listingBefore);
 
     const twice = await request(app).post(`/api/v1/backoffice/reports/${report.id}/resolve`).set("Cookie", cookie).send({ outcome: "handled" });
     expect(twice.status).toBe(409);
@@ -193,9 +194,9 @@ describe("the report queue (/api/v1/backoffice/reports)", () => {
 
 describe("floor plans (SPEC §4.4)", () => {
   it("are listed apart from the photos, never the cover, at most 3 per listing", async () => {
-    const id = (await db("property_images").join("properties as p", "p.id", "property_images.property_id").where("p.status", "published").first("p.id")).id as number;
-    const cover = (await db("property_images").where({ property_id: id, kind: "photo" }).orderBy("order_index").first("thumbnail_url")).thumbnail_url;
-    const plan = { property_id: id, kind: "floor_plan", url: "/uploads/plan-a.webp", thumbnail_url: "/uploads/plan-a-thumb.webp", width: 800, height: 600 };
+    const id = (await db("property_images").join("listings as p", "p.id", "property_images.listing_id").where("p.status", "published").first("p.id")).id as number;
+    const cover = (await db("property_images").where({ listing_id: id, kind: "photo" }).orderBy("order_index").first("thumbnail_url")).thumbnail_url;
+    const plan = { listing_id: id, property_id: await propertyOfListing(db, id), kind: "floor_plan", url: "/uploads/plan-a.webp", thumbnail_url: "/uploads/plan-a-thumb.webp", width: 800, height: 600 };
     await db("property_images").insert([0, 1, 2].map((order_index) => ({ ...plan, url: `/uploads/plan-${order_index}.webp`, order_index })));
     await expect(db("property_images").insert({ ...plan, order_index: 3 })).rejects.toThrow(/property_images_order_range/);
 

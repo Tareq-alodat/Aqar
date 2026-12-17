@@ -27,7 +27,7 @@ const REPORTABLE: readonly ListingStatus[] = ["published", "reserved"];
 const REPORT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export interface NewReport {
-  propertyId: number;
+  listingId: number;
   reason: ReportReason;
   note: string | null;
   reporterUserId: number | null;
@@ -40,16 +40,16 @@ export async function createReport(db: Knex, input: NewReport): Promise<{ id: nu
   return db.transaction(async (trx) => {
     const listing = await trx("listings as l")
       .join("properties as p", "p.id", "l.property_id")
-      .where("l.id", input.propertyId)
+      .where("l.id", input.listingId)
       .first("l.id", "l.property_id", "l.status", "p.country_code", "l.assigned_supervisor_id", "l.title_ar", "l.title_en");
     if (!listing || !REPORTABLE.includes(listing.status) || !(await isCountryActive(trx, String(listing.country_code).trim()))) {
       throw new ReportError("not_found");
     }
     // Serialize reports on one listing, so two quick submissions cannot both pass the once-a-day check.
-    await trx.raw("SELECT pg_advisory_xact_lock(hashtext('listing_report'), ?)", [input.propertyId]);
+    await trx.raw("SELECT pg_advisory_xact_lock(hashtext('listing_report'), ?)", [input.listingId]);
     const since = new Date(now.getTime() - REPORT_WINDOW_MS);
     const recent = await trx("listing_reports")
-      .where({ listing_id: input.propertyId })
+      .where({ listing_id: input.listingId })
       .where("created_at", ">", since)
       .where((q) => {
         if (input.reporterUserId !== null) q.where({ reporter_user_id: input.reporterUserId });
@@ -60,7 +60,7 @@ export async function createReport(db: Knex, input: NewReport): Promise<{ id: nu
 
     const [row] = await trx("listing_reports")
       .insert({
-        listing_id: input.propertyId,
+        listing_id: input.listingId,
         property_id: listing.property_id as number,
         reason: input.reason,
         note: input.note,
@@ -71,8 +71,8 @@ export async function createReport(db: Knex, input: NewReport): Promise<{ id: nu
       .returning(["id"]);
     // The assigned supervisor hears of it (display values only: the listing and the reason, never the reporter).
     if (listing.assigned_supervisor_id) {
-      await notify(trx, listing.assigned_supervisor_id as number, "listing_report", { type: "listing", id: input.propertyId }, {
-        listingId: input.propertyId,
+      await notify(trx, listing.assigned_supervisor_id as number, "listing_report", { type: "listing", id: input.listingId }, {
+        listingId: input.listingId,
         titleAr: listing.title_ar as string | null,
         titleEn: listing.title_en as string | null,
         reportReason: input.reason,

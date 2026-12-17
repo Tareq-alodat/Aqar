@@ -19,7 +19,7 @@ import { protectPhone } from "../../kernel/services/cryptoService";
 import { createLimiters } from "../../kernel/services/rateLimitService";
 import { LocalDiskStorage } from "../../kernel/services/storageService";
 import { createApiRouter } from "../../app/api";
-import { syncListings } from "../../db/test/listingCopy";
+import { listingsTable, propertyOfListing, updateTestListing } from "../../db/test/listingSplit";
 
 /**
  * Milestone 7b: moderation (SPEC §4.2, §8.1, §9, §26). Queues per role and scope, the review
@@ -153,11 +153,11 @@ describe("queues (SPEC §9)", () => {
     expect(mine.body.queue).toBe("mine");
     expect(mine.body.items.length).toBeGreaterThan(0);
     for (const item of mine.body.items) expect(item.assignee?.id ?? ids.amman).toBe(ids.amman);
-    const assigned = await db("properties").where({ status: "pending", assigned_supervisor_id: ids.amman }).count({ n: "*" }).first();
+    const assigned = await listingsTable(db).where({ status: "pending", assigned_supervisor_id: ids.amman }).count({ n: "*" }).first();
     expect(mine.body.total).toBe(Number(assigned!.n));
 
     const all = await bo(cookies.admin).queue("?queue=all");
-    expect(all.body.total).toBe(Number((await db("properties").where({ status: "pending" }).count({ n: "*" }).first())!.n));
+    expect(all.body.total).toBe(Number((await listingsTable(db).where({ status: "pending" }).count({ n: "*" }).first())!.n));
     const unassigned = await bo(cookies.admin).queue("?queue=unassigned");
     expect(unassigned.body.items.every((i: { assignee: unknown }) => i.assignee === null)).toBe(true);
     // The pending listing pinned across the border has no area → the super_admin's queue, flagged for location review.
@@ -183,7 +183,7 @@ describe("queues (SPEC §9)", () => {
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(res.body).toMatchObject({ queue: "mine", status: "open" });
     const items = res.body.items as Array<{ id: number; status: string; updatedAt: string; assignee: { id: number } | null }>;
-    const open = await db("properties").where({ assigned_supervisor_id: ids.amman }).whereIn("status", ["pending", "returned", "published", "reserved"]).pluck("status");
+    const open = await listingsTable(db).where({ assigned_supervisor_id: ids.amman }).whereIn("status", ["pending", "returned", "published", "reserved"]).pluck("status");
     expect(res.body.total).toBe(open.length);
     // More than the pending queue: the seed assigns published listings to sup.amman too.
     expect(open.some((s: string) => s !== "pending")).toBe(true);
@@ -207,7 +207,7 @@ describe("queues (SPEC §9)", () => {
 
 describe("review view", () => {
   it("shows the true pin, all address fields and the contact-detail spans to staff in scope; out of scope is a 404", async () => {
-    const flagged = await db("properties").where({ status: "pending" }).where("description_ar", "like", "%0790009998%").first("id", "assigned_supervisor_id");
+    const flagged = await listingsTable(db).where({ status: "pending" }).where("description_ar", "like", "%0790009998%").first("id", "assigned_supervisor_id");
     const res = await bo(cookies.amman).review(flagged.id);
     expect(res.status).toBe(200);
     expect(res.headers["cache-control"]).toBe("private, no-store");
@@ -227,7 +227,7 @@ describe("review view", () => {
 describe("decisions", () => {
   it("approve publishes, records status history + audit + notification together; contact details need a confirmation", async () => {
     const id = await submitted();
-    expect((await db("properties").where({ id }).first("assigned_supervisor_id")).assigned_supervisor_id).toBe(ids.amman);
+    expect((await listingsTable(db).where({ id }).first("assigned_supervisor_id")).assigned_supervisor_id).toBe(ids.amman);
     // Not the assignee (in scope) → 403; out of scope → 404; the lister → 403 (not staff).
     expect((await bo(cookies.amman2).approve(id)).body.error).toBe("not_assignee");
     expect((await bo(cookies.regions).approve(id)).status).toBe(404);
@@ -235,7 +235,7 @@ describe("decisions", () => {
 
     const res = await bo(cookies.amman).approve(id, { note: "checked photos" });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
-    const row = await db("properties").where({ id }).first("status", "published_at", "status_reason");
+    const row = await listingsTable(db).where({ id }).first("status", "published_at", "status_reason");
     expect(row).toMatchObject({ status: "published", status_reason: null });
     expect(row.published_at).toBeTruthy();
     expect((await historyOf(id)).at(-1)).toMatchObject({ from_status: "pending", to_status: "published", actor_user_id: ids.amman });
@@ -249,19 +249,19 @@ describe("decisions", () => {
     expect((await bo(cookies.amman).approve(id)).status).toBe(409);
 
     // Contact details in the text: refused without the confirmation, audited when confirmed.
-    const flagged = await db("properties").where({ status: "pending" }).where("description_ar", "like", "%0790009998%").first("id", "assigned_supervisor_id");
+    const flagged = await listingsTable(db).where({ status: "pending" }).where("description_ar", "like", "%0790009998%").first("id", "assigned_supervisor_id");
     const reviewer = flagged.assigned_supervisor_id === ids.amman ? cookies.amman : cookies.admin;
     expect((await bo(reviewer).approve(flagged.id)).body.error).toBe("confirm_contact_details");
-    expect((await db("properties").where({ id: flagged.id }).first("status")).status).toBe("pending");
+    expect((await listingsTable(db).where({ id: flagged.id }).first("status")).status).toBe("pending");
     expect((await bo(reviewer).approve(flagged.id, { confirmContactDetails: true })).status).toBe(200);
     expect((await auditOf(flagged.id, "listing_approved"))[0]!.after).toMatchObject({ contact_details_confirmed: true });
   });
 
   it("a listing flagged for location review needs the location confirmed; the flag is then resolved by the approver", async () => {
-    const flagged = await db("listing_risk_flags as f").join("properties as p", "p.id", "f.property_id").where({ "p.status": "pending", "f.type": "location_review", "f.status": "open" }).first("p.id", "f.id as flag_id");
+    const flagged = await db("listing_risk_flags as f").join("listings as p", "p.id", "f.listing_id").where({ "p.status": "pending", "f.type": "location_review", "f.status": "open" }).first("p.id", "f.id as flag_id");
     expect((await bo(cookies.admin).approve(flagged.id)).body.error).toBe("confirm_location");
     expect((await bo(cookies.admin).approve(flagged.id, { confirmLocation: true })).status).toBe(200);
-    expect(await db("properties").where({ id: flagged.id }).first("status")).toEqual({ status: "published" });
+    expect(await listingsTable(db).where({ id: flagged.id }).first("status")).toEqual({ status: "published" });
     expect(await db("listing_risk_flags").where({ id: flagged.flag_id }).first("status", "reason", "decided_by")).toEqual({ status: "resolved", reason: "location checked", decided_by: ids.admin });
   });
 
@@ -269,7 +269,7 @@ describe("decisions", () => {
     const id = await submitted();
     expect((await bo(cookies.amman).reject(id, { reason: "   " })).status).toBe(400);
     expect((await bo(cookies.amman).reject(id, { reason: "Duplicate of an existing listing" })).status).toBe(200);
-    expect(await db("properties").where({ id }).first("status", "status_reason")).toEqual({ status: "rejected", status_reason: "Duplicate of an existing listing" });
+    expect(await listingsTable(db).where({ id }).first("status", "status_reason")).toEqual({ status: "rejected", status_reason: "Duplicate of an existing listing" });
     expect((await historyOf(id)).at(-1)).toMatchObject({ to_status: "rejected", reason: "Duplicate of an existing listing" });
     expect((await auditOf(id, "listing_rejected"))[0]).toMatchObject({ reason: "Duplicate of an existing listing" });
     // Never public, and the lister can't resubmit it.
@@ -289,27 +289,24 @@ describe("decisions", () => {
     } finally {
       await db.raw("ALTER TABLE notifications DROP CONSTRAINT notifications_test_block");
     }
-    expect((await db("properties").where({ id }).first("status")).status).toBe("pending");
+    expect((await listingsTable(db).where({ id }).first("status")).status).toBe("pending");
     expect(await historyOf(id)).toHaveLength(before);
     expect(await auditOf(id, "listing_rejected")).toHaveLength(0);
   });
 
   it("staff never decide on their own listing, the super_admin included", async () => {
     const id = await submitted();
-    const original = await db("properties").where({ id }).first("owner_id");
+    const original = await listingsTable(db).where({ id }).first("owner_id");
     try {
-      await db("properties").where({ id }).update({ owner_id: ids.admin });
-      await syncListings(db, [id]);
+      await updateTestListing(db, id, { owner_id: ids.admin });
       expect((await bo(cookies.admin).approve(id)).body.error).toBe("own_listing");
       expect((await bo(cookies.admin).review(id)).body.review.blocked).toBe("own_listing");
       // …but may route it to a supervisor whose scope covers it (needs another reviewer).
       expect((await bo(cookies.admin).reassign(id, { supervisorId: ids.amman2, reason: "Needs another reviewer" })).status).toBe(200);
-      await db("properties").where({ id }).update({ owner_id: ids.amman, assigned_supervisor_id: ids.amman });
-      await syncListings(db, [id]);
+      await updateTestListing(db, id, { owner_id: ids.amman, assigned_supervisor_id: ids.amman });
       expect((await bo(cookies.amman).reject(id, { reason: "x" })).body.error).toBe("own_listing");
     } finally {
-      await db("properties").where({ id }).update({ owner_id: original.owner_id, assigned_supervisor_id: ids.amman });
-      await syncListings(db, [id]);
+      await updateTestListing(db, id, { owner_id: original.owner_id, assigned_supervisor_id: ids.amman });
     }
   });
 });
@@ -323,7 +320,7 @@ describe("return for changes and resubmission", () => {
     expect((await b.ret(id, { reason: "x", fields: ["nope"] })).status).toBe(400);
     const res = await b.ret(id, { reason: "Describe the floor and add a kitchen photo", fields: ["description", "photos"], note: "lister was polite" });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
-    const row = await db("properties").where({ id }).first("status", "status_reason", "returned_fields", "returned_snapshot", "commission_terms_accepted_at");
+    const row = await listingsTable(db).where({ id }).first("status", "status_reason", "returned_fields", "returned_snapshot", "commission_terms_accepted_at");
     expect(row).toMatchObject({ status: "returned", returned_fields: ["description", "photos"] });
     expect(Object.keys(row.returned_snapshot).sort()).toEqual(["description", "photos"]);
     expect((await auditOf(id, "listing_returned"))[0]!.after).toEqual({ status: "returned", fields: ["description", "photos"], note: "lister was polite" });
@@ -343,7 +340,7 @@ describe("return for changes and resubmission", () => {
     const ok = await m.submit(id);
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
 
-    const after = await db("properties").where({ id }).first("status", "status_reason", "returned_fields", "assigned_supervisor_id", "commission_terms_accepted_at");
+    const after = await listingsTable(db).where({ id }).first("status", "status_reason", "returned_fields", "assigned_supervisor_id", "commission_terms_accepted_at");
     expect(after).toMatchObject({ status: "pending", status_reason: null, returned_fields: null, assigned_supervisor_id: ids.amman });
     // A resubmission is not a new submission (the terms record and the daily count are unchanged).
     expect(after.commission_terms_accepted_at.getTime()).toBe(row.commission_terms_accepted_at.getTime());
@@ -373,15 +370,16 @@ describe("return for changes and resubmission", () => {
     await m.patch(id, "details", { titleAr: "شقة مميزة للبيع في عبدون" });
     expect((await m.submit(id, { ...TERMS, supervisorId: ids.regions })).body.error).toBe("supervisor_unavailable");
     expect((await m.submit(id, { ...TERMS, supervisorId: ids.amman2 })).status).toBe(200);
-    expect((await db("properties").where({ id }).first("assigned_supervisor_id", "supervisor_changed_by_lister"))).toEqual({
+    expect((await listingsTable(db).where({ id }).first("assigned_supervisor_id", "supervisor_changed_by_lister"))).toEqual({
       assigned_supervisor_id: ids.amman2,
       supervisor_changed_by_lister: true,
     });
     expect(await auditOf(id, "listing_supervisor_changed_by_lister")).toHaveLength(1);
     // The public contact follows the new assignee.
-    const listing = await db("properties").where({ id }).first("id", "admin_area_id", "country_code", "assigned_supervisor_id");
+    const listing = await listingsTable(db).where({ id }).first("id", "property_id", "admin_area_id", "country_code", "assigned_supervisor_id");
     const contact = await resolveContactNumber(db, {
       id,
+      propertyId: listing.property_id,
       adminAreaId: listing.admin_area_id,
       countryCode: listing.country_code.trim(),
       assignedSupervisorId: listing.assigned_supervisor_id,
@@ -394,12 +392,12 @@ describe("return for changes and resubmission", () => {
     await m.patch(id, "details", { titleAr: "شقة رائعة للبيع في عبدون" });
     expect((await m.submit(id, { ...TERMS, supervisorId: ids.amman })).body.error).toBe("supervisor_change_used");
     expect((await m.submit(id)).status).toBe(200);
-    expect((await db("properties").where({ id }).first("assigned_supervisor_id")).assigned_supervisor_id).toBe(ids.amman2);
+    expect((await listingsTable(db).where({ id }).first("assigned_supervisor_id")).assigned_supervisor_id).toBe(ids.amman2);
   });
 
   it("on first submission the lister may choose an available supervisor in scope (audited); otherwise automatic", async () => {
     const id = await submitted({ ...TERMS, supervisorId: ids.amman2 });
-    expect((await db("properties").where({ id }).first("assigned_supervisor_id")).assigned_supervisor_id).toBe(ids.amman2);
+    expect((await listingsTable(db).where({ id }).first("assigned_supervisor_id")).assigned_supervisor_id).toBe(ids.amman2);
     expect((await auditOf(id, "listing_supervisor_chosen"))[0]).toMatchObject({ actor_user_id: ids.owner1, after: { assigned_supervisor_id: ids.amman2 } });
 
     // Out of scope or not a supervisor → refused, nothing submitted.
@@ -410,7 +408,7 @@ describe("return for changes and resubmission", () => {
     await m.upload(draft);
     expect((await m.submit(draft, { ...TERMS, supervisorId: ids.regions })).body.error).toBe("supervisor_unavailable");
     expect((await m.submit(draft, { ...TERMS, supervisorId: ids.owner1 })).body.error).toBe("supervisor_unavailable");
-    expect((await db("properties").where({ id: draft }).first("status")).status).toBe("draft");
+    expect((await listingsTable(db).where({ id: draft }).first("status")).status).toBe("draft");
     // Inactive supervisors are not offered and not accepted.
     await db("supervisor_profiles").where({ user_id: ids.amman2 }).update({ is_active: false });
     try {
@@ -437,7 +435,7 @@ describe("return for changes and resubmission", () => {
 
 describe("show phone (SPEC §8)", () => {
   it("the supervisor in scope sees the lister's phone, audited; others don't", async () => {
-    const pending = await db("properties").where({ status: "pending", assigned_supervisor_id: ids.amman }).first("id");
+    const pending = await listingsTable(db).where({ status: "pending", assigned_supervisor_id: ids.amman }).first("id");
     const res = await bo(cookies.amman).contact(pending.id);
     expect(res.status).toBe(200);
     expect(res.headers["cache-control"]).toBe("private, no-store");
@@ -471,9 +469,8 @@ describe("notifications", () => {
 describe("property type correction (SPEC §4.1 taxonomy)", () => {
   it("the assignee or the super_admin corrects a flagged type; fields the new type lacks are cleared; audited", async () => {
     const id = await submitted();
-    await db("properties").where({ id }).update({ bedrooms: 3 });
-    await syncListings(db, [id]);
-    await db("listing_risk_flags").insert({ property_id: id, type: "type_review", level: "warning", source: "auto" });
+    await updateTestListing(db, id, { bedrooms: 3 });
+    await db("listing_risk_flags").insert({ listing_id: id, property_id: await propertyOfListing(db, id), type: "type_review", level: "warning", source: "auto" });
     const review = await bo(cookies.amman).review(id);
     expect(review.body.review).toMatchObject({ needsTypeReview: true, canCorrectType: true });
     // Out of scope it is not found; the lister has no back-office access at all.
@@ -484,9 +481,9 @@ describe("property type correction (SPEC §4.1 taxonomy)", () => {
 
     const ok = await bo(cookies.amman).type(id, { propertyType: "office" });
     expect(ok.status).toBe(200);
-    const row = await db("properties").where({ id }).first("property_type", "bedrooms");
+    const row = await listingsTable(db).where({ id }).first("property_type", "bedrooms");
     expect(row).toEqual({ property_type: "office", bedrooms: null });
-    expect(await db("listing_risk_flags").where({ property_id: id, type: "type_review" }).first("status", "reason", "decided_by")).toEqual({ status: "resolved", reason: "type corrected", decided_by: ids.amman });
+    expect(await db("listing_risk_flags").where({ listing_id: id, type: "type_review" }).first("status", "reason", "decided_by")).toEqual({ status: "resolved", reason: "type corrected", decided_by: ids.amman });
     expect((await bo(cookies.amman).review(id)).body.review.needsTypeReview).toBe(false);
     const [audit] = await auditOf(id, "listing_type_corrected");
     expect(audit).toMatchObject({ before: { property_type: "apartment", land_zoning: null }, after: { property_type: "office", land_zoning: null } });
@@ -494,6 +491,6 @@ describe("property type correction (SPEC §4.1 taxonomy)", () => {
     // A type that does not suit the listing type: rooms are rent only.
     expect((await bo(cookies.admin).type(id, { propertyType: "room" })).status).toBe(409);
     expect((await bo(cookies.admin).type(id, { propertyType: "land", landZoning: "commercial" })).status).toBe(200);
-    expect(await db("properties").where({ id }).first("property_type", "land_zoning")).toEqual({ property_type: "land", land_zoning: "commercial" });
+    expect(await listingsTable(db).where({ id }).first("property_type", "land_zoning")).toEqual({ property_type: "land", land_zoning: "commercial" });
   });
 });

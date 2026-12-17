@@ -26,7 +26,7 @@ import { areaOf, entriesOf, TABLE_OWNERS, TESTS, type Area } from "./moduleMap";
 import { findPropertiesOfferReads, OFFER_READ_EXEMPT } from "./offerColumns";
 import { findTableUses, tableRulesApply } from "./tables";
 
-export const CATEGORIES = ["deep-import", "kernel-imports-module", "server-imports-app", "table-ownership", "module-cycle", "properties-offer-read"] as const;
+export const CATEGORIES = ["deep-import", "kernel-imports-module", "server-imports-app", "table-ownership", "module-cycle", "properties-offer-column"] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type Counts = Record<Category, Record<string, number>>;
 /** One entry per violation, without line numbers: `file table [owner]`, `from -> to [module]`, `a <-> b <-> c`. */
@@ -132,7 +132,7 @@ export function analyze(
   }
   // OR-0c (SPEC §40.1a): a read of an offer column of `properties`; never allowed (offerColumns.ts).
   for (const r of offerReads) {
-    add("properties-offer-read", areaOf(r.file) ?? "unknown", `${r.file}:${r.line} properties.${r.column}`, `${r.file} properties.${r.column}`);
+    add("properties-offer-column", areaOf(r.file) ?? "unknown", `${r.file}:${r.line} properties.${r.column}`, `${r.file} properties.${r.column}`);
   }
   return { counts, details, keys, graph };
 }

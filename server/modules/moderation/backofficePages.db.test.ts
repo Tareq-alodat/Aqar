@@ -9,6 +9,7 @@ import { createTestDb } from "../../db/test/testDb";
 import { requireSecrets } from "../../kernel/env";
 import { decrypt } from "../../kernel/services/cryptoService";
 import { createLimiters } from "../../kernel/services/rateLimitService";
+import { listingsTable, propertyOfListing } from "../../db/test/listingSplit";
 
 /**
  * Back-office pages (milestone 7a), server-rendered through the real dev
@@ -94,7 +95,7 @@ describe("back-office pages", () => {
     const admin = await login("admin@aqar.test");
     const sup = await db("users").where({ email: "sup.regions@aqar.test" }).first("id");
     const key = requireSecrets().encryptionKey;
-    const listerPhones = (await db("properties").pluck("owner_phone_encrypted")).map((p: string) => decrypt(p, key).slice(4));
+    const listerPhones = (await listingsTable(db).pluck("owner_phone_encrypted")).map((p: string) => decrypt(p, key).slice(4));
     for (const lang of ["ar", "en"]) {
       for (const path of [`/${lang}/backoffice`, `/${lang}/backoffice/supervisors`, `/${lang}/backoffice/supervisors/new`, `/${lang}/backoffice/supervisors/${sup.id}`]) {
         const res = await get(path, admin);
@@ -180,7 +181,7 @@ describe("moderation pages (milestone 7b)", () => {
     expect(page.headers["cache-control"]).toBe("private, no-store");
     expect(page.headers["x-robots-tag"]).toBe("noindex");
     expect(page.text).toContain("مراجعة الإعلانات");
-    const mine = await db("properties").where({ status: "pending", assigned_supervisor_id: (await db("users").where({ email: "sup.amman@aqar.test" }).first("id")).id }).pluck("id");
+    const mine = await listingsTable(db).where({ status: "pending", assigned_supervisor_id: (await db("users").where({ email: "sup.amman@aqar.test" }).first("id")).id }).pluck("id");
     for (const id of mine) expect(page.text).toContain(`href="/ar/backoffice/listings/${id}"`);
     expect((await get("/en/backoffice/listings?queue=unassigned", sup)).status).toBe(403);
     expectNamedControls(page.text, "queue ar");
@@ -202,7 +203,7 @@ describe("moderation pages (milestone 7b)", () => {
   it("my open listings: status badges, no bulk approve or waiting time; only with queue=mine", async () => {
     const sup = await login("sup.amman@aqar.test");
     const supId = (await db("users").where({ email: "sup.amman@aqar.test" }).first("id")).id;
-    const open = await db("properties").where({ assigned_supervisor_id: supId }).whereIn("status", ["pending", "returned", "published", "reserved"]).orderBy("updated_at", "desc").orderBy("id", "desc").select("id", "status");
+    const open = await listingsTable(db).where({ assigned_supervisor_id: supId }).whereIn("status", ["pending", "returned", "published", "reserved"]).orderBy("updated_at", "desc").orderBy("id", "desc").select("id", "status");
     for (const lang of ["en", "ar"] as const) {
       const page = await get(`/${lang}/backoffice/listings?queue=mine&status=open`, sup);
       expect(page.status).toBe(200);
@@ -221,7 +222,7 @@ describe("moderation pages (milestone 7b)", () => {
 
   it("review page: the true pin and highlighted contact details for staff in scope; 404 outside the scope", async () => {
     const sup = await login("sup.amman@aqar.test");
-    const flagged = await db("properties")
+    const flagged = await listingsTable(db)
       .where({ status: "pending" })
       .where("description_ar", "like", "%0790009998%")
       .first("id", db.raw("ST_Y(point::geometry) AS lat"));
@@ -236,7 +237,7 @@ describe("moderation pages (milestone 7b)", () => {
     expect(en.text).toContain("Contact details");
     expectNamedControls(en.text, "review en");
     // The pending listing pinned across the border has no area: only the super_admin sees it.
-    const noArea = await db("properties").where({ status: "pending" }).whereNull("admin_area_id").first("id");
+    const noArea = await listingsTable(db).where({ status: "pending" }).whereNull("admin_area_id").first("id");
     expect((await get(`/ar/backoffice/listings/${noArea.id}`, sup)).status).toBe(404);
     expect((await get(`/ar/backoffice/listings/${noArea.id}`, await login("admin@aqar.test"))).status).toBe(200);
   });
@@ -245,13 +246,13 @@ describe("moderation pages (milestone 7b)", () => {
     const sup = await login("sup.amman@aqar.test");
     const supId = (await db("users").where({ email: "sup.amman@aqar.test" }).first("id")).id;
     const owner1 = (await db("users").where({ email: "owner1@aqar.test" }).first("id")).id;
-    const listing = await db("properties").where({ status: "pending", assigned_supervisor_id: supId, owner_id: owner1 }).first("id");
+    const listing = await listingsTable(db).where({ status: "pending", assigned_supervisor_id: supId, owner_id: owner1 }).first("id");
     const noReason = await post(`/ar/backoffice/listings/${listing.id}`, sup, { intent: "return", reason: "", fields: "photos" });
     expect(noReason.status).toBe(400);
     const done = await post(`/ar/backoffice/listings/${listing.id}`, sup, { intent: "return", reason: "أضف صورة للمطبخ", fields: "photos" });
     expect(done.status).toBe(200);
     expect(done.text).toContain("أُعيد الإعلان للتعديل");
-    expect((await db("properties").where({ id: listing.id }).first("status")).status).toBe("returned");
+    expect((await listingsTable(db).where({ id: listing.id }).first("status")).status).toBe("returned");
 
     const owner = await login("owner1@aqar.test");
     const map = await get("/ar/jo/map", owner);
@@ -324,27 +325,27 @@ describe("review tools pages (milestone 7d)", () => {
 
   it("the review page shows the identifier panel and edit link; the edit page reuses the wizard's steps; parcel data stays in the back office", async () => {
     const admin = await login("admin@aqar.test");
-    const land = await db("property_identifiers").where({ value_normalized: "017900900000088" }).first("property_id");
-    const review = await get(`/en/backoffice/listings/${land.property_id}`, admin);
+    const land = await db("property_identifiers as i").join("listings as l", "l.property_id", "i.property_id").where({ "i.value_normalized": "017900900000088" }).first("l.id as listing_id");
+    const review = await get(`/en/backoffice/listings/${land.listing_id}`, admin);
     expect(review.status).toBe(200);
     expect(review.text).toContain("017900900000088");
     expect(review.text).toContain("New check");
-    expect(review.text).toContain(`/en/backoffice/listings/${land.property_id}/edit`);
-    const edit = await get(`/ar/backoffice/listings/${land.property_id}/edit`, admin);
+    expect(review.text).toContain(`/en/backoffice/listings/${land.listing_id}/edit`);
+    const edit = await get(`/ar/backoffice/listings/${land.listing_id}/edit`, admin);
     expect(edit.status).toBe(200);
     expect(edit.text).toContain("حفظ التعديلات");
     expectNamedControls(edit.text, "staff edit");
-    expect((await get(`/ar/backoffice/listings/${land.property_id}/edit`, await login("owner1@aqar.test"))).status).toBe(403);
+    expect((await get(`/ar/backoffice/listings/${land.listing_id}/edit`, await login("owner1@aqar.test"))).status).toBe(403);
     // The public page of a published listing never carries the parcel key.
-    const pub = await db("properties").where({ id: land.property_id }).first("status", "slug");
-    if (pub.status === "published") expect((await get(`/en/property/${land.property_id}-${pub.slug}`)).text).not.toContain("017900900000088");
+    const pub = await listingsTable(db).where({ id: land.listing_id }).first("status", "slug");
+    if (pub.status === "published") expect((await get(`/en/property/${land.listing_id}-${pub.slug}`)).text).not.toContain("017900900000088");
   });
 
   it("the lister's price-proposal page: only the owner, accept through the page", async () => {
-    const listing = await db("properties as p").join("users as u", "u.id", "p.owner_id").where({ "p.status": "published", "u.email": "owner1@aqar.test" }).whereNotNull("p.price").first("p.id", "p.price");
+    const listing = await listingsTable(db, "p").join("users as u", "u.id", "p.owner_id").where({ "p.status": "published", "u.email": "owner1@aqar.test" }).whereNotNull("p.price").first("p.id", "p.price");
     const admin = await db("users").where({ email: "admin@aqar.test" }).first("id");
     const [proposal] = await db("listing_price_proposals")
-      .insert({ property_id: listing.id, proposed_by: admin.id, old_price: listing.price, proposed_price: 77000, currency: "JOD", reason: "سعر السوق" })
+      .insert({ listing_id: listing.id, property_id: await propertyOfListing(db, listing.id), proposed_by: admin.id, old_price: listing.price, proposed_price: 77000, currency: "JOD", reason: "سعر السوق" })
       .returning("id");
     const owner = await login("owner1@aqar.test");
     const page = await get(`/ar/account/price-proposals/${proposal.id}`, owner);
@@ -353,6 +354,6 @@ describe("review tools pages (milestone 7d)", () => {
     expect((await get(`/en/account/price-proposals/${proposal.id}`, owner)).text).toContain("Accept the price");
     expect((await get(`/ar/account/price-proposals/${proposal.id}`, await login("owner2@aqar.test"))).status).toBe(404);
     expect((await post(`/ar/account/price-proposals/${proposal.id}`, owner, { decision: "accept" })).status).toBe(200);
-    expect(Number((await db("properties").where({ id: listing.id }).first("price")).price)).toBe(77000);
+    expect(Number((await listingsTable(db).where({ id: listing.id }).first("price")).price)).toBe(77000);
   });
 });

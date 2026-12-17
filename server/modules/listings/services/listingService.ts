@@ -162,6 +162,7 @@ interface DetailRow {
   lat: number | null;
   owner_name: string;
   organization_id: number | null;
+  property_id: number;
   owner_since: Date;
 }
 
@@ -269,6 +270,7 @@ export async function getListingDetail(
       db.raw("ST_Y(p.display_point::geometry) AS lat"),
       "u.name as owner_name",
       "l.organization_id",
+      "l.property_id",
       "u.created_at as owner_since",
     )) as DetailRow | undefined;
   if (!row) return null;
@@ -287,6 +289,7 @@ export async function getListingDetail(
     hasContact(row.status)
       ? resolveContactNumber(db, {
           id: row.id,
+          propertyId: row.property_id,
           adminAreaId: row.admin_area_id,
           countryCode: row.country_code,
           assignedSupervisorId: row.assigned_supervisor_id,
@@ -379,7 +382,7 @@ export const SIMILAR_RADIUS_M = 5000;
  * newest first.
  */
 export async function similarListings(db: Knex, id: number, locale: Locale): Promise<ListingCard[]> {
-  const self = await listingsWithProperty(db).where("l.id", id).first("l.id", "p.property_type", "l.listing_type", "p.country_code", "p.admin_area_id");
+  const self = await listingsWithProperty(db).where("l.id", id).first("l.id", "l.property_id", "p.property_type", "l.listing_type", "p.country_code", "p.admin_area_id");
   if (!self) return [];
   const base = () =>
     listingsWithProperty(db)
@@ -387,8 +390,9 @@ export async function similarListings(db: Knex, id: number, locale: Locale): Pro
       .whereNot("l.id", id);
 
   const nearby: CardRow[] = await selectCards(db, base())
-    .whereRaw("ST_DWithin(p.display_point, (SELECT display_point FROM properties WHERE id = ?), ?)", [id, SIMILAR_RADIUS_M])
-    .orderByRaw("ST_Distance(p.display_point, (SELECT display_point FROM properties WHERE id = ?)), l.id", [id])
+    // The listing's own property (its id is not the listing's, SPEC §40.1a).
+    .whereRaw("ST_DWithin(p.display_point, (SELECT display_point FROM properties WHERE id = ?), ?)", [self.property_id, SIMILAR_RADIUS_M])
+    .orderByRaw("ST_Distance(p.display_point, (SELECT display_point FROM properties WHERE id = ?)), l.id", [self.property_id])
     .limit(SIMILAR_COUNT);
 
   let fill: CardRow[] = [];
@@ -422,20 +426,20 @@ export async function similarListings(db: Knex, id: number, locale: Locale): Pro
 }
 
 /** Whether the user saved the listing (favourite). */
-export async function isSaved(db: Knex, userId: number, propertyId: number): Promise<boolean> {
-  return Boolean(await db("saved_properties").where({ user_id: userId, listing_id: propertyId }).first("id"));
+export async function isSaved(db: Knex, userId: number, listingId: number): Promise<boolean> {
+  return Boolean(await db("saved_properties").where({ user_id: userId, listing_id: listingId }).first("id"));
 }
 
 /** Save (favourite) a publicly visible listing; false when it is not public. */
-export async function saveListing(db: Knex, userId: number, propertyId: number): Promise<boolean> {
-  const p = await db("listings").where({ id: propertyId }).first("status", "property_id");
-  if (!p || !isPublicStatus(p.status)) return false;
-  await db("saved_properties").insert({ user_id: userId, listing_id: propertyId, property_id: p.property_id }).onConflict(["user_id", "property_id"]).ignore();
+export async function saveListing(db: Knex, userId: number, listingId: number): Promise<boolean> {
+  const l = await db("listings").where({ id: listingId }).first("status", "property_id");
+  if (!l || !isPublicStatus(l.status)) return false;
+  await db("saved_properties").insert({ user_id: userId, listing_id: listingId, property_id: l.property_id }).onConflict(["user_id", "listing_id"]).ignore();
   return true;
 }
 
-export async function unsaveListing(db: Knex, userId: number, propertyId: number): Promise<void> {
-  await db("saved_properties").where({ user_id: userId, listing_id: propertyId }).delete();
+export async function unsaveListing(db: Knex, userId: number, listingId: number): Promise<void> {
+  await db("saved_properties").where({ user_id: userId, listing_id: listingId }).delete();
 }
 
 // ── Buildings (SPEC §4.3, §5.4): the published units listed in one building ──────────────────────────

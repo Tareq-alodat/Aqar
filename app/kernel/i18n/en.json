@@ -938,7 +938,7 @@
         "deployedAt": "deployed {time}",
         "migration": "Latest migration",
         "appliedAt": "applied {time}",
-        "parity": "Last parity / contract check",
+        "parity": "Last listings contract check",
         "checkedAt": "checked {time}",
         "unknown": "unknown",
         "notReported": "not reported yet",
@@ -946,7 +946,7 @@
         "mismatch": "Problems found",
         "error": "The check did not run",
         "counts": "{properties} properties, {listings} listings, listing_id on {tables} tables",
-        "problems": "{listingMismatches} listing rows differ, {listingIdMismatches} listing_id rows differ",
+        "problems": "{listingMismatches} listing or property problems, {listingIdMismatches} rows with a missing or wrong listing_id",
         "utc": "{time} UTC"
       }
     },

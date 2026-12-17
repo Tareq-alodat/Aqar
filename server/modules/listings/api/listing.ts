@@ -101,7 +101,7 @@ export function listingRouter({ db, views, limiters, reportsEnabled }: ListingAp
       if (!id.success) return void res.status(400).json({ error: "invalid_input" });
       const cookieId = req.headers.cookie ? parseCookie(req.headers.cookie)[VISITOR_COOKIE] : undefined;
       await recordView(db, {
-        propertyId: id.data,
+        listingId: id.data,
         visitorHash: visitorHash({ cookieId, ip: requestMeta(req).ip }, views.secret),
         viewer: viewerOf(res),
       });
@@ -146,7 +146,7 @@ export function listingRouter({ db, views, limiters, reportsEnabled }: ListingAp
         const body = listingReportSchema.safeParse(req.body);
         if (!body.success) return void res.status(400).json({ error: "invalid_input", fields: [...new Set(body.error.issues.map((i) => String(i.path[0])))] });
         await createReport(db, {
-          propertyId: id.data,
+          listingId: id.data,
           reason: body.data.reason,
           note: body.data.note,
           reporterUserId: res.locals.session?.user.id ?? null,

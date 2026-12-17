@@ -17,7 +17,7 @@ import { LocalDiskStorage } from "../../kernel/services/storageService";
 import { clearActiveCountriesCache } from "../../kernel";
 import { createApiRouter } from "../../app/api";
 import { createContactNumber, listContactNumbers, listingCounts, updateContactNumber } from "./services/listingAdminService";
-import { syncListings } from "../../db/test/listingCopy";
+import { listingsTable, propertyOfListing, updateTestListing } from "../../db/test/listingSplit";
 
 /**
  * Milestone 7g, the listings module's part: tenure, lease years and service charge on the details step (SPEC §4.1:
@@ -122,15 +122,14 @@ describe("tenure and service charge (SPEC §4.1)", () => {
   });
 
   it("the database refuses lease years without a lease tenure and a charge without its period", async () => {
-    const id = await draft("apartment");
+    const id = await propertyOfListing(db, await draft("apartment"));
     await expect(db("properties").where({ id }).update({ tenure: "freehold", lease_years_remaining: 5 })).rejects.toThrow(/properties_lease_years/);
     await expect(db("properties").where({ id }).update({ service_charge: 5 })).rejects.toThrow();
   });
 
   it("are public on the listing page, only while the country still offers the tenure", async () => {
-    const pub = (await db("properties").where({ country_code: "JO", status: "published", property_type: "apartment" }).first("id")).id as number;
-    await db("properties").where({ id: pub }).update({ tenure: "leasehold", lease_years_remaining: 30, service_charge: 40, service_charge_period: "monthly" });
-    await syncListings(db, [pub]);
+    const pub = (await listingsTable(db).where({ country_code: "JO", status: "published", property_type: "apartment" }).first("id")).id as number;
+    await updateTestListing(db, pub, { tenure: "leasehold", lease_years_remaining: 30, service_charge: 40, service_charge_period: "monthly" });
     let res = await request(app).get(`/api/v1/listings/${pub}?lang=en`);
     expect(res.status).toBe(200);
     expect(res.body.listing.tenure).toEqual({ kind: "leasehold", yearsRemaining: 30 });
@@ -144,7 +143,7 @@ describe("tenure and service charge (SPEC §4.1)", () => {
 
 describe("an inactive country (SPEC §2.1)", () => {
   it("hides its listings from the public; the owner can still preview", async () => {
-    const row = await db("properties as p").join("users as u", "u.id", "p.owner_id").where({ "p.country_code": "JO", "p.status": "published", "u.email": "owner1@aqar.test" }).first("p.id");
+    const row = await listingsTable(db, "p").join("users as u", "u.id", "p.owner_id").where({ "p.country_code": "JO", "p.status": "published", "u.email": "owner1@aqar.test" }).first("p.id");
     expect(row).toBeDefined();
     await db("countries").where({ code: "KW" }).update({ is_active: true });
     await db("countries").where({ code: "JO" }).update({ is_active: false });
@@ -166,7 +165,7 @@ describe("an inactive country (SPEC §2.1)", () => {
 describe("contact numbers and counts (SPEC §8, §9)", () => {
   it("creates and changes numbers with a reason, audited; super_admin only; never deleted", async () => {
     const sup = { id: (await db("users").where({ email: "sup.amman@aqar.test" }).first("id")).id, role: "supervisor" as const };
-    const input = { phone: "0790000123", whatsapp: true, label: "Amman office", scope: "country" as const, adminAreaId: null, propertyId: null, isActive: true };
+    const input = { phone: "0790000123", whatsapp: true, label: "Amman office", scope: "country" as const, adminAreaId: null, listingId: null, isActive: true };
     await expect(createContactNumber(db, sup, "JO", input, "x")).rejects.toMatchObject({ code: "forbidden" });
     await expect(createContactNumber(db, superAdmin, "JO", input, " ")).rejects.toMatchObject({ code: "reason_required" });
     await expect(createContactNumber(db, superAdmin, "JO", { ...input, phone: "12" }, "x")).rejects.toMatchObject({ code: "phone_invalid" });

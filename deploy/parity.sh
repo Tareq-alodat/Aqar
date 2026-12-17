@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# OR-0a parity check on the server (aqar-parity.timer, hourly; also after every deploy): compares `properties` with
-# `listings` and `listing_id` with `property_id` in the running release (npm run listings:parity, SPEC §40.1a),
-# read-only with the runtime role. A mismatch is logged as an ERROR line in deploy.log with the JSON report, and
-# the script exits 1 so the unit shows as failed (`systemctl --failed`, `journalctl -u aqar-parity -p err`).
+# The listings check on the server (aqar-parity.timer, hourly; also after every deploy), read-only with the runtime
+# role: `npm run listings:parity` in the running release (SPEC §40.1a). Up to OR-0c PR 3 it compared the OR-0a
+# copies; from PR 4 it is the contract check (every listing has its property, listing_id set and consistent on the
+# listing-level tables, nothing written to the frozen offer columns of properties). A problem is logged as an ERROR
+# line in deploy.log with the JSON report, and the script exits 1 so the unit shows as failed (`systemctl --failed`,
+# `journalctl -u aqar-parity -p err`). The unit, script and status file keep their parity names.
 # Each run also writes its result and counts (no row ids, no messages) to $DATA_DIR/status/parity.json, which the
 # super_admin's "System status" card on the back-office home reads through the release's `.status` link (SPEC §9).
 set -euo pipefail
@@ -28,12 +30,13 @@ write_status() {
     install -d -m 755 "$DATA_DIR/status" &&
       ln -sfn "$DATA_DIR/status" "$CURRENT/.status" &&
       jq -cn --arg result "$result" --arg at "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" --argjson counts "$counts" \
-        '{check: "listings_parity", result: $result, checkedAt: $at} + $counts' >"$DATA_DIR/status/parity.json.tmp" &&
+        '{check: "listings", result: $result, checkedAt: $at} + $counts' >"$DATA_DIR/status/parity.json.tmp" &&
       chmod 644 "$DATA_DIR/status/parity.json.tmp" &&
       mv -f "$DATA_DIR/status/parity.json.tmp" "$DATA_DIR/status/parity.json"
   } 2>/dev/null || true
 }
-COUNTS='{properties, listings, tables: (.tables | length), listingMismatches, listingIdMismatches: ([.listingIds[].rows] | add // 0)}'
+# The report's check name (listings_contract from OR-0c PR 4) and its counts; the same fields for both checks.
+COUNTS='{check: (.check // "listings_parity"), properties, listings, tables: (.tables | length), listingMismatches, listingIdMismatches: ([.listingIds[].rows] | add // 0)}'
 
 set +e
 report="$(as_app "$CURRENT" npm run --silent listings:parity -- --json --limit 50 2>&1)"
@@ -42,10 +45,10 @@ set -e
 case "$code" in
   0)
     write_status ok "$(echo "$report" | jq -c "$COUNTS" 2>/dev/null || echo '{}')"
-    log "parity: OK — $(echo "$report" | jq -r '"\(.properties) properties, \(.listings) listings, listing_id on \(.tables | length) tables"' 2>/dev/null || echo "$report")" ;;
+    log "parity: OK — $(echo "$report" | jq -r '"\(.check // "listings_parity"): \(.properties) properties, \(.listings) listings, listing_id on \(.tables | length) tables"' 2>/dev/null || echo "$report")" ;;
   1)
     write_status mismatch "$(echo "$report" | jq -c "$COUNTS" 2>/dev/null || echo '{}')"
-    log "parity: ERROR MISMATCH — properties and listings disagree (OR-0a double write): $report"
+    log "parity: ERROR MISMATCH — the listings check found problems (SPEC §40.1a): $report"
     echo "parity: MISMATCH $report" >&2
     exit 1
     ;;

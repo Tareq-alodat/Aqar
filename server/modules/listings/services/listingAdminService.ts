@@ -35,7 +35,8 @@ export interface ContactNumberView {
   adminAreaId: number | null;
   /** The area's path ("Amman › Jubeiha") in the page's language. */
   areaName: string | null;
-  propertyId: number | null;
+  /** A listing's own number: the listing id the super_admin entered (stored on its property, SPEC §40.1a). */
+  listingId: number | null;
   isActive: boolean;
 }
 
@@ -45,7 +46,7 @@ export interface ContactNumberInput {
   label: string | null;
   scope: ContactScope;
   adminAreaId: number | null;
-  propertyId: number | null;
+  listingId: number | null;
   isActive: boolean;
 }
 
@@ -66,7 +67,18 @@ export async function listContactNumbers(db: Knex, actor: Actor, code: string, l
         .orWhere((s) => s.where("n.scope", "property").andWhere("p.country_code", code)),
     )
     .orderByRaw("CASE n.scope WHEN 'global' THEN 0 WHEN 'country' THEN 1 WHEN 'admin_area' THEN 2 ELSE 3 END, n.id")
-    .select("n.id", "n.phone_number", "n.whatsapp", "n.label", "n.scope", "n.country_code", "n.admin_area_id", "n.property_id", "n.is_active");
+    .select(
+      "n.id",
+      "n.phone_number",
+      "n.whatsapp",
+      "n.label",
+      "n.scope",
+      "n.country_code",
+      "n.admin_area_id",
+      "n.is_active",
+      // The number is kept on the listing's property (its id is not the listing's, SPEC §40.1a); shown as the listing id.
+      db.raw("(SELECT min(l.id) FROM listings l WHERE l.property_id = n.property_id) AS listing_id"),
+    );
   const out: ContactNumberView[] = [];
   for (const r of rows) {
     let areaName: string | null = null;
@@ -83,7 +95,7 @@ export async function listContactNumbers(db: Knex, actor: Actor, code: string, l
       countryCode: r.country_code ? String(r.country_code).trim() : null,
       adminAreaId: r.admin_area_id,
       areaName,
-      propertyId: r.property_id,
+      listingId: r.listing_id,
       isActive: r.is_active,
     });
   }
@@ -106,8 +118,13 @@ async function rowFor(db: Db, code: string, input: ContactNumberInput) {
     base.admin_area_id = input.adminAreaId;
   }
   if (input.scope === "property") {
-    if (input.propertyId === null || !(await db("properties").where({ id: input.propertyId, country_code: code }).first("id"))) throw new ContactNumberError("target_invalid");
-    base.property_id = input.propertyId;
+    // The super_admin enters the listing id; the number is stored on that listing's property (SPEC §40.1a).
+    const target =
+      input.listingId === null
+        ? undefined
+        : ((await db("listings as l").join("properties as p", "p.id", "l.property_id").where({ "l.id": input.listingId, "p.country_code": code }).first("l.property_id")) as { property_id: number } | undefined);
+    if (!target) throw new ContactNumberError("target_invalid");
+    base.property_id = target.property_id;
   }
   return base;
 }

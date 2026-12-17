@@ -6,6 +6,7 @@ import { findIdentifierMatches, getIdentifierScheme } from "../modules/listings"
 import { verifyPassword } from "../kernel/services/passwordService";
 import { createTestDb } from "./test/testDb";
 import { DEV_PASSWORD, seed, TEST_SEED } from "./seeds/01_dev_data";
+import { LISTING_ROWS_SQL, listingsTable } from "./test/listingSplit";
 
 let db: Knex;
 
@@ -35,7 +36,7 @@ describe("dev seed (SPEC §17)", () => {
     // Every agent is an active member of an organization (SPEC §3.1), and the agents' listings belong to it.
     expect(await count(db("users as u").join("organization_members as m", "m.user_id", "u.id").where("u.role", "agent").whereNull("m.removed_at"))).toBe(3);
     expect((await db("organizations").first()).is_verified).toBe(true);
-    expect(await count(db("properties").where({ commission_payer_type: "agent" }).whereNull("organization_id"))).toBe(0);
+    expect(await count(listingsTable(db).where({ commission_payer_type: "agent" }).whereNull("organization_id"))).toBe(0);
     const admin = await db("users").where({ role: "super_admin" }).first();
     expect(await verifyPassword(DEV_PASSWORD, admin.password_hash)).toBe(true);
     expect(await count(db("users").where({ must_change_password: true }))).toBe(0);
@@ -64,7 +65,7 @@ describe("dev seed (SPEC §17)", () => {
   });
 
   it("assigns every seeded listing to the supervisor of its area, else the super_admin's queue", async () => {
-    const rows = await db("properties as p")
+    const rows = await listingsTable(db, "p")
       .leftJoin("admin_areas as a", "a.id", "p.admin_area_id")
       .select("p.id", "p.admin_area_id", "p.assigned_supervisor_id", "p.assigned_at");
     const [ammanSup] = await db("users").where({ email: "sup.amman@aqar.test" }).pluck("id");
@@ -79,12 +80,12 @@ describe("dev seed (SPEC §17)", () => {
     }
     // The six seed neighbourhoods are in Amman city.
     expect(amman).toBeGreaterThanOrEqual(30);
-    expect(await count(db("properties").whereNotNull("admin_area_id").whereNull("assigned_supervisor_id"))).toBeLessThan(rows.length);
+    expect(await count(listingsTable(db).whereNotNull("admin_area_id").whereNull("assigned_supervisor_id"))).toBeLessThan(rows.length);
   });
 
   it("creates 40 published, 3 pending, 2 sold, 1 returned and 1 rejected listing", async () => {
     const byStatus = Object.fromEntries(
-      (await db.raw<{ rows: Array<{ status: string; n: number }> }>("SELECT status, count(*)::int AS n FROM properties GROUP BY status")).rows.map(
+      (await db.raw<{ rows: Array<{ status: string; n: number }> }>(`SELECT status, count(*)::int AS n FROM (${LISTING_ROWS_SQL}) properties GROUP BY status`)).rows.map(
         (r) => [r.status, r.n],
       ),
     );
@@ -92,18 +93,18 @@ describe("dev seed (SPEC §17)", () => {
   });
 
   it("seeds the moderation examples: submission times, the returned and rejected listings with history and notifications", async () => {
-    const returned = await db("properties").where({ status: "returned" }).first("id", "owner_id", "status_reason", "returned_fields", "returned_snapshot");
+    const returned = await listingsTable(db).where({ status: "returned" }).first("id", "owner_id", "status_reason", "returned_fields", "returned_snapshot");
     expect(returned.status_reason).toBeTruthy();
     expect(returned.returned_fields).toEqual(["photos", "description"]);
     expect(Object.keys(returned.returned_snapshot).sort()).toEqual(["description", "photos"]);
-    const rejected = await db("properties").where({ status: "rejected" }).first("id", "status_reason");
+    const rejected = await listingsTable(db).where({ status: "rejected" }).first("id", "status_reason");
     expect(rejected.status_reason).toBeTruthy();
     for (const id of [returned.id, rejected.id]) {
       expect(await db("status_history").where({ entity_type: "listing", entity_id: id }).orderBy("created_at").pluck("to_status")).toHaveLength(2);
       expect(await db("notifications").where({ entity_type: "listing", entity_id: id }).count({ n: "*" }).first()).toEqual({ n: "1" });
     }
     // Every pending listing has its submission in the history; one is overdue (over 48 h).
-    const pending = await db("properties").where({ status: "pending" }).pluck("id");
+    const pending = await listingsTable(db).where({ status: "pending" }).pluck("id");
     const submitted = await db("status_history").whereIn("entity_id", pending).where({ to_status: "pending" }).select("entity_id", "created_at");
     expect(submitted).toHaveLength(3);
     expect(submitted.filter((s) => Date.now() - new Date(s.created_at).getTime() > 48 * 3_600_000)).toHaveLength(1);
@@ -111,14 +112,15 @@ describe("dev seed (SPEC §17)", () => {
 
   it("flags one pending listing for location review (an open risk flag, SPEC §31)", async () => {
     const flagged = await db("listing_risk_flags as f")
-      .join("properties as p", "p.id", "f.property_id")
+      .join("listings as l", "l.id", "f.listing_id")
+      .join("properties as p", "p.id", "l.property_id")
       .where({ "f.type": "location_review", "f.status": "open" })
-      .select("p.status", "p.admin_area_id", "f.level", "f.source");
+      .select("l.status", "p.admin_area_id", "f.level", "f.source");
     expect(flagged).toEqual([{ status: "pending", admin_area_id: null, level: "warning", source: "auto" }]);
   });
 
   it("records accepted commission terms on every submitted listing, dated outside today's submission window", async () => {
-    const rows = await db("properties")
+    const rows = await listingsTable(db)
       .whereNot({ status: "draft" })
       .select("commission_payer_type", "commission_terms_version", db.raw("commission_terms_accepted_at < now() - interval '1 day' AS old"));
     expect(rows.length).toBeGreaterThan(0);
@@ -130,9 +132,9 @@ describe("dev seed (SPEC §17)", () => {
   });
 
   it("covers the six seed neighbourhoods; every listing is approximate", async () => {
-    const names = await db("properties as p").join("admin_areas as a", "a.id", "p.admin_area_id").distinct("a.name_ar").pluck("a.name_ar");
+    const names = await listingsTable(db, "p").join("admin_areas as a", "a.id", "p.admin_area_id").distinct("a.name_ar").pluck("a.name_ar");
     for (const n of ["عبدون", "خلدا", "الصويفية", "الجبيهة", "دابوق", "تلاع العلي"]) expect(names).toContain(n);
-    expect(await count(db("properties").whereNot({ location_precision: "approximate" }))).toBe(0);
+    expect(await count(listingsTable(db).whereNot({ location_precision: "approximate" }))).toBe(0);
   });
 
   it("stores every public point 50–100 m from the true point; units share their building's point", async () => {
@@ -140,7 +142,7 @@ describe("dev seed (SPEC §17)", () => {
     const r = await db.raw<{ rows: Array<{ location_precision: string; grouped: boolean; d: number; gd: number | null; same: boolean | null }> }>(
       `SELECT p.location_precision, p.location_group_id IS NOT NULL AS grouped, ST_Distance(p.point, p.display_point) AS d,
               ST_Distance(g.anchor_point, g.display_point) AS gd, ST_Equals(p.display_point::geometry, g.display_point::geometry) AS same
-         FROM properties p LEFT JOIN location_groups g ON g.id = p.location_group_id`,
+         FROM (${LISTING_ROWS_SQL}) p LEFT JOIN location_groups g ON g.id = p.location_group_id`,
     );
     expect(r.rows.some((row) => row.grouped)).toBe(true);
     for (const row of r.rows) {
@@ -153,9 +155,9 @@ describe("dev seed (SPEC §17)", () => {
   });
 
   it("prices in JOD with no plaintext phones stored", async () => {
-    expect(await db("properties").distinct("currency").pluck("currency")).toEqual(["JOD"]);
+    expect(await listingsTable(db).distinct("currency").pluck("currency")).toEqual(["JOD"]);
     const { encryptionKey } = requireSecrets();
-    const rows = await db("properties").select("owner_phone_encrypted");
+    const rows = await listingsTable(db).select("owner_phone_encrypted");
     for (const r of rows) {
       expect(r.owner_phone_encrypted).not.toMatch(/\+962/);
       expect(decrypt(r.owner_phone_encrypted, encryptionKey)).toMatch(/^\+9627\d{8}$/);

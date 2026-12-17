@@ -2,13 +2,13 @@ import type { Knex } from "knex";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seed, TEST_SEED } from "../../db/seeds/01_dev_data";
 import { createTestDb } from "../../db/test/testDb";
-import { LISTING_COPY_COLUMNS } from "../listings";
+import { OFFER_COLUMNS } from "../listings";
 import { addMember, removeMember } from "./services/membershipService";
 
 /**
  * 7h membership moves with the one-lister rules (SPEC §3.1, §40.1a; OR-0c PR 3b, owner request 2026-12-17): a member
  * who holds a sale and a rent of the SAME property (the second listing made by hand: one listing per property until
- * PR 4) — both listings move together in one transaction, and the unique index and the exclusion constraint hold
+ * the exact-match link, PR 6) — both listings move together in one transaction, and the unique index and the exclusion constraint hold
  * before, during and after. Also: a member's own private listings (no organization) never move when they join or
  * leave an organization (SPEC §3: an earlier owner listing stays an owner listing).
  */
@@ -20,7 +20,7 @@ const PRIVATE_RENT = 990_102;
 
 /** A rent listing next to listing `from`'s sale, on the same property, same holder and organization, pending. */
 async function addRentNextTo(from: number, id: number) {
-  const cols = LISTING_COPY_COLUMNS.filter((c) => !["listing_type", "rent_period", "status"].includes(c));
+  const cols = OFFER_COLUMNS.filter((c) => !["listing_type", "rent_period", "status"].includes(c));
   await db.raw(
     `INSERT INTO listings (id, property_id, listing_purpose, listing_type, rent_period, status, ${cols.join(", ")})
      SELECT ?, property_id, 'annual_lease', 'rent', 'yearly', 'pending', ${cols.map((c) => `l.${c}`).join(", ")} FROM listings l WHERE l.id = ?`,
@@ -94,8 +94,9 @@ describe("membership moves keep a property's sale and rent together (one lister)
       [newcomer, "pending", org, `o${org}`],
     ]);
     await rulesHold();
-    // The properties copy follows for the listing that has one (OR-0a double write, until PR 4).
-    expect((await db("properties").where({ id: sale.id }).first("owner_id")).owner_id).toBe(newcomer);
+    // Nothing is written to the property's frozen offer columns (OR-0c PR 4: the lister lives on listings only).
+    const property = await db("properties").where({ id: before[0]!.property_id }).first("owner_id", "organization_id");
+    expect(property.owner_id === null || property.owner_id === agent1).toBe(true);
   });
 
   it("a member's own private sale and rent of one property stay theirs when they join and leave an organization", async () => {
