@@ -985,7 +985,25 @@
       "supervisors": "المشرفون النشطون",
       "agentsMine": "تسجيلات وسطاء مسندة إليّ",
       "agentsAll": "تسجيلات وسطاء بانتظار القرار",
-      "agentsUnassigned": "تسجيلات وسطاء في قائمة غير المسندة"
+      "agentsUnassigned": "تسجيلات وسطاء في قائمة غير المسندة",
+      "status": {
+        "heading": "حالة النظام",
+        "hint": "تظهر للمدير العام فقط. للقراءة فقط.",
+        "deploy": "النسخة المنشورة (commit)",
+        "deployedAt": "نُشرت {time}",
+        "migration": "آخر ترحيل لقاعدة البيانات",
+        "appliedAt": "طُبّق {time}",
+        "parity": "آخر فحص تطابق / عقد",
+        "checkedAt": "فُحص {time}",
+        "unknown": "غير معروف",
+        "notReported": "لم يُبلَّغ عنه بعد",
+        "ok": "سليم",
+        "mismatch": "وُجدت مشكلات",
+        "error": "لم يعمل الفحص",
+        "counts": "{properties} عقار، {listings} إعلان، listing_id في {tables} جداول",
+        "problems": "{listingMismatches} صف إعلان مختلف، {listingIdMismatches} صف listing_id مختلف",
+        "utc": "{time} UTC"
+      }
     },
     "supervisors": {
       "heading": "المشرفون",

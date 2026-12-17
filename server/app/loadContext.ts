@@ -7,7 +7,7 @@ import type { AppEnv } from "../kernel";
 import type { AccessIdentity } from "../kernel";
 import type { QuickLoginStaging } from "../modules/identity";
 import type { AuthCookies } from "../kernel";
-import type { AuthService, RequestMeta, Session } from "../kernel";
+import type { AuthService, RequestMeta, Session, SystemStatusSources } from "../kernel";
 import type { AgentDeps } from "../modules/organizations";
 import type { SubmissionDeps } from "../modules/listings";
 import type { ViewConfig } from "../modules/listings";
@@ -34,6 +34,8 @@ export interface AppServices {
   appEnv: AppEnv;
   /** Staging quick login (host and super_admin emails), or null. */
   quickLoginStaging: QuickLoginStaging | null;
+  /** Where the super_admin's "System status" card reads the deployed commit and the last parity check (SPEC §9). */
+  systemStatus: SystemStatusSources;
 }
 
 declare module "react-router" {

@@ -929,7 +929,25 @@
       "supervisors": "Active supervisors",
       "agentsMine": "Agent registrations assigned to me",
       "agentsAll": "Agent registrations waiting",
-      "agentsUnassigned": "Agent registrations in the unassigned queue"
+      "agentsUnassigned": "Agent registrations in the unassigned queue",
+      "status": {
+        "heading": "System status",
+        "hint": "Visible to the super_admin only. Read-only.",
+        "deploy": "Deployed commit",
+        "deployedAt": "deployed {time}",
+        "migration": "Latest migration",
+        "appliedAt": "applied {time}",
+        "parity": "Last parity / contract check",
+        "checkedAt": "checked {time}",
+        "unknown": "unknown",
+        "notReported": "not reported yet",
+        "ok": "OK",
+        "mismatch": "Problems found",
+        "error": "The check did not run",
+        "counts": "{properties} properties, {listings} listings, listing_id on {tables} tables",
+        "problems": "{listingMismatches} listing rows differ, {listingIdMismatches} listing_id rows differ",
+        "utc": "{time} UTC"
+      }
     },
     "supervisors": {
       "heading": "Supervisors",
