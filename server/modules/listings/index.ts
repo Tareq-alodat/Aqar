@@ -39,5 +39,6 @@ export { LISTING_COPY_COLUMNS, syncListing, syncListings } from "./services/list
 export { checkListingParity, parityProblems, type ListingParityReport } from "./services/listingParity";
 // Administration (milestone 7g): contact numbers, basic counts, the address-value probe and the audit scopes.
 export * from "./services/listingAdminService";
+export { listingsListingCounts, listingQueueCounts } from "./services/listingCounts";
 // Organization members (milestone 7h): the listings follow membership changes (domain event handlers).
 export { onOrganizationMemberAdded, onOrganizationMemberRemoved } from "./services/organizationListings";

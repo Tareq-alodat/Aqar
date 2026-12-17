@@ -7,10 +7,10 @@ import { COMMISSION_TERMS_VERSION } from "../../../app/modules/deals/shared";
 import { env, requireSecrets } from "../../kernel";
 import { protectPhone } from "../../kernel";
 import { getIdentifierScheme, normalizeIdentifier, type IdentifierInput } from "../../modules/listings";
-import { LOCATION_PRIVACY, refreshPendingListingRisk, syncListings, syncLocationGroup } from "../../modules/listings";
+import { LOCATION_PRIVACY, listingsListingCounts, refreshPendingListingRisk, syncListings, syncLocationGroup } from "../../modules/listings";
 import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../modules/geo";
 import { hashPassword } from "../../kernel";
-import { registerEventHandler, registerStaffDirectory, staffDirectory } from "../../kernel";
+import { registerEventHandler, registerListingCounts, registerStaffDirectory, staffDirectory } from "../../kernel";
 import { moderationStaffDirectory, onListingSubmitted } from "../../modules/moderation";
 import { fieldFingerprints, listingViewById } from "../../modules/listings";
 import { LocalDiskStorage } from "../../kernel";
@@ -128,8 +128,10 @@ function defaultOptions(): SeedOptions {
 const SEED_CACHE_DIR = path.resolve(".seed-cache");
 
 export async function seed(knex: Knex, options: SeedOptions = defaultOptions()): Promise<void> {
-  // Scripts and tests that seed without createServer: the assignment below needs the supervisor directory.
+  // Scripts and tests that seed without createServer: the assignment below needs the supervisor directory and the
+  // listing counts (the workload cap).
   registerStaffDirectory(moderationStaffDirectory);
+  registerListingCounts(listingsListingCounts);
   registerEventHandler("listing.submitted", onListingSubmitted);
   // Keyed on APP_ENV (server/kernel/appEnv.ts): staging (NODE_ENV=production, APP_ENV=staging) uses the demo seed.
   if (currentAppEnv() === "production") {

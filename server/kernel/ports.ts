@@ -123,3 +123,33 @@ export function addressValueProbe(): AddressValueProbe {
   if (!impl) throw new Error("The AddressValueProbe port is not registered: call registerAddressValueProbe() at start-up.");
   return impl;
 }
+
+/**
+ * Listing counts the kernel needs (OR-0c PR 1, SPEC §40.1a): a supervisor's open listings for the workload cap and the
+ * assignment order (`scopeService`), and a lister's listings by status for the dev quick-login panel (SPEC §20.2).
+ * Implemented by listings, which owns `listings`; the kernel imports no module, so it never names that table.
+ */
+export interface ListingCounts {
+  /**
+   * A scalar SQL subquery (integer) counting the open listings assigned to the supervisor whose id is the SQL
+   * expression `supervisorSql` (a column of the caller's query, never user input). It takes two bindings, in order:
+   * the open statuses (`text[]`) and a listing id left out of the count (0 = none).
+   */
+  openForSupervisorSql(supervisorSql: string): string;
+  /** The lister's listings (`owner_id`) counted by status. */
+  byStatusForOwner(db: Db, ownerId: number): Promise<Record<string, number>>;
+}
+
+const LISTING_COUNTS = Symbol.for("aqar.ports.listingCounts");
+type CountsStore = { [LISTING_COUNTS]?: ListingCounts };
+const countsStore = globalThis as CountsStore;
+
+export function registerListingCounts(impl: ListingCounts): void {
+  countsStore[LISTING_COUNTS] = impl;
+}
+
+export function listingCounts(): ListingCounts {
+  const impl = countsStore[LISTING_COUNTS];
+  if (!impl) throw new Error("The ListingCounts port is not registered: call registerListingCounts() at start-up.");
+  return impl;
+}

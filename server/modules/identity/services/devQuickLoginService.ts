@@ -5,7 +5,7 @@ import type { Role } from "../../../../app/kernel/shared";
 import { recordAudit } from "../../../kernel";
 import type { AuthService, AuthSuccess, RequestMeta } from "../../../kernel";
 import { agentLicense } from "../../organizations";
-import { staffDirectory } from "../../../kernel";
+import { staffDirectory, listingCounts } from "../../../kernel";
 import { hashIp } from "../../../kernel";
 
 /**
@@ -56,8 +56,8 @@ async function factsFor(db: Knex, u: UserRow, today: string): Promise<QuickLogin
   }
 
   if (u.role === "agent" || u.role === "owner") {
-    const counts = (await db("properties").where({ owner_id: u.id }).groupBy("status").select("status", db.raw("count(*)::int AS n"))) as Array<{ status: string; n: number }>;
-    const n = (status: string) => counts.find((c) => c.status === status)?.n ?? 0;
+    const counts = await listingCounts().byStatusForOwner(db, u.id);
+    const n = (status: string) => counts[status] ?? 0;
     const listings = { published: n("published"), pending: n("pending"), returned: n("returned"), rejected: n("rejected") };
     if (Object.values(listings).some((v) => v > 0)) facts.push({ kind: "listings", ...listings });
   }
