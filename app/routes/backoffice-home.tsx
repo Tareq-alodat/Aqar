@@ -58,13 +58,17 @@ function useUtcTime() {
     });
 }
 
-function StatusRow({ label, value, detail, code }: { label: string; value: string; detail?: string; code?: boolean }) {
+function StatusRow({ label, value, detail = [], code }: { label: string; value: string; detail?: string[]; code?: boolean }) {
   return (
     <div className="flex flex-col gap-0.5">
       <dt className="text-sm text-muted">{label}</dt>
       <dd className="font-medium">
         {code ? <bdi dir="ltr" className="font-mono">{value}</bdi> : value}
-        {detail && <span className="block text-sm font-normal text-muted">{detail}</span>}
+        {detail.map((line) => (
+          <span key={line} className="block text-sm font-normal text-muted">
+            {line}
+          </span>
+        ))}
       </dd>
     </div>
   );
@@ -82,10 +86,8 @@ function SystemStatusCard({ status }: { status: SystemStatus }) {
           ? t(k("counts"), { properties: parity.properties, listings: parity.listings, tables: parity.tables })
           : null,
         parity.result === "mismatch" ? t(k("problems"), { listingMismatches: parity.listingMismatches ?? 0, listingIdMismatches: parity.listingIdMismatches ?? 0 }) : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : undefined;
+      ].filter((line): line is string => !!line)
+    : [];
   return (
     <section aria-labelledby="system-status" className="rounded-2xl border border-border bg-card p-4" data-testid="system-status">
       <h2 id="system-status" className="text-lg font-bold">{t(k("heading"))}</h2>
@@ -95,9 +97,9 @@ function SystemStatusCard({ status }: { status: SystemStatus }) {
           label={t(k("deploy"))}
           value={deploy?.commit ?? t(k("unknown"))}
           code={!!deploy}
-          detail={deploy ? t(k("deployedAt"), { time: deploy.deployedAt ? time(deploy.deployedAt) : t(k("unknown")) }) : undefined}
+          detail={deploy ? [t(k("deployedAt"), { time: deploy.deployedAt ? time(deploy.deployedAt) : t(k("unknown")) })] : []}
         />
-        <StatusRow label={t(k("migration"))} value={migration?.name ?? t(k("unknown"))} code={!!migration} detail={migration ? t(k("appliedAt"), { time: time(migration.appliedAt) }) : undefined} />
+        <StatusRow label={t(k("migration"))} value={migration?.name ?? t(k("unknown"))} code={!!migration} detail={migration ? [t(k("appliedAt"), { time: time(migration.appliedAt) })] : []} />
         <StatusRow label={t(k("parity"))} value={parity ? t(k(parity.result)) : t(k("notReported"))} detail={parityDetail} />
       </dl>
     </section>
