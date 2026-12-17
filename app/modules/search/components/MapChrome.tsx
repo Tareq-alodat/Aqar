@@ -1,5 +1,5 @@
-import { ArrowLeft, Expand, House, Info, KeyRound, LocateFixed, Maximize2, Minimize2, PenLine, PencilRuler, Repeat, Search, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, Expand, House, Info, KeyRound, LocateFixed, Maximize2, Minimize2, PenLine, Repeat, Search, X } from "lucide-react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button, buttonClasses, IconButton, joinList, selectClasses, TextButton, useLocale, useT } from "~/kernel";
 import type { CountrySlug } from "~/kernel/shared";
@@ -77,49 +77,12 @@ export function AreaPath({ country, countryBBox, path, plain = false }: { countr
 }
 
 /**
- * Below md: the jump dropdowns and the draw / "search as I move" controls
- * behind one icon button, opening a small menu (closes on Escape, outside
- * click or after a choice), so they do not cover the pins.
- */
-export function MapToolsMenu({ children }: { children: ReactNode }) {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const menuId = useId();
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-  return (
-    <div ref={ref} className="relative">
-      <IconButton aria-expanded={open} aria-controls={menuId} label={t("map.tools")} onClick={() => setOpen((o) => !o)} className={`border border-border bg-surface/95 shadow-lg backdrop-blur ${open ? "text-primary-text" : ""}`}>
-        <PencilRuler aria-hidden="true" className="size-5" />
-      </IconButton>
-      {open && (
-        <div id={menuId} className="absolute start-0 top-11 z-20 flex w-max max-w-[calc(100vw-1.5rem)] flex-col gap-2">
-          {children}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/**
  * Governorate/city dropdowns (SPEC §5.2): choosing one filters results to that
  * area (`area=`) and fits the map to it. They show the selected area's
  * governorate and city (one source of truth with the chip and the filters);
  * "All governorates" clears the filter, "All cities" keeps only the governorate.
  */
-export function JumpTo({ areas, selectedPath, onArea }: { areas: AreaSummary[]; selectedPath: AreaSummary[] | null; onArea(path: AreaSummary[] | null): void }) {
+export function JumpTo({ areas, selectedPath, onArea, plain = false }: { areas: AreaSummary[]; selectedPath: AreaSummary[] | null; onArea(path: AreaSummary[] | null): void; plain?: boolean }) {
   const t = useT();
   const locale = useLocale();
   const top = areas[0]?.level;
@@ -141,7 +104,7 @@ export function JumpTo({ areas, selectedPath, onArea }: { areas: AreaSummary[]; 
   const govId = useId();
   const cityId = useId();
   return (
-    <div className={`${panel} flex items-center gap-2 px-2 py-1.5`} role="group" aria-label={t("map.jumpTo")}>
+    <div className={`${plain ? "" : `${panel} px-2 py-1.5`} flex items-center gap-2`} role="group" aria-label={t("map.jumpTo")}>
       <select id={govId} name="jumpGovernorate" aria-label={t("map.governorate")} value={governorate?.id ?? ""} onChange={(e) => chooseGovernorate(e.target.value)} className={select}>
         <option value="">{top === "state" ? t("map.allStates") : t("map.allGovernorates")}</option>
         {[...governorates].sort(byName).map((a) => (
@@ -185,23 +148,23 @@ export function AreaChip({ area, onRemove, jump = false }: { area: AreaSummary; 
 }
 
 /**
- * Draw / clear / re-center area and the "search as I move" switch in one pill (SPEC §14.10 UI-2, §5.2), below the jump-to dropdowns from xl;
- * below md the same controls sit in the tools menu. The draw hint shows under it; "Search this area" is the page's
- * own button at the map's top centre (SearchThisArea).
+ * The map's toolbar strip (SPEC §5.2, §14.12): its own row above the map canvas, inside the map card, so nothing but
+ * the map's own controls floats over the map. Inline start: the jump-to dropdowns and draw area (while drawing:
+ * cancel and the hint; with a drawn area: clear and re-center). Inline end: the "search as I move" switch, always
+ * visible. Up to 680 px the row wraps, draw area is an icon button and the switch has a short label.
  */
-export function MapToolbar({
+export function MapToolbarStrip({
+  jumpTo,
   hasPolygon,
   onClearPolygon,
   onRecenterPolygon,
-  show = "all",
 }: {
+  /** The governorate / city dropdowns. */
+  jumpTo: ReactNode;
   hasPolygon: boolean;
   onClearPolygon(): void;
   /** Fits the map to the drawn polygon again (after a pan or zoom away); the search does not change. */
   onRecenterPolygon(): void;
-  /** "controls": the draw / search-as-I-move panel only (mobile menu); "prompts": only what must stay visible
-   *  (draw hint and cancel, clear and re-center area) outside that menu; "all": both (md and up). */
-  show?: "all" | "controls" | "prompts";
 }) {
   const t = useT();
   const drawing = useMapUi((s) => s.drawing);
@@ -209,83 +172,68 @@ export function MapToolbar({
   const searchAsMove = useMapUi((s) => s.searchAsMove);
   const setSearchAsMove = useMapUi((s) => s.setSearchAsMove);
   const checkboxId = useId();
-  const controls = show !== "prompts";
-  const prompts = show !== "controls";
+  // Up to 680 px a label shows only to screen readers (the button keeps its name) and the icon stays.
+  const phoneSr = "max-[680px]:sr-only";
 
   return (
-    <div className="flex flex-col items-start gap-2">
-      {prompts && !controls && (hasPolygon || drawing) && (
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-          <Button size="sm" variant={hasPolygon ? "primary" : "secondary"} onClick={hasPolygon ? onClearPolygon : () => setDrawing(false)} className="shadow-lg">
-            {t(hasPolygon ? "map.clearArea" : "map.cancelDraw")}
-          </Button>
-          {hasPolygon && (
-            <Button size="sm" variant="secondary" onClick={onRecenterPolygon} data-recenter-area className="shadow-lg">
+    <div data-map-toolbar className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-card px-3 py-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {jumpTo}
+        {hasPolygon ? (
+          <>
+            <Button size="sm" pill onClick={onClearPolygon}>
+              {t("map.clearArea")}
+            </Button>
+            <Button size="sm" pill variant="ghost" onClick={onRecenterPolygon} data-recenter-area>
               <LocateFixed aria-hidden="true" className="size-4" strokeWidth={1.75} />
               {t("map.recenterArea")}
             </Button>
-          )}
-        </div>
-      )}
-      {controls && (
-        <div data-map-pill className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-full border border-border bg-card/95 p-1 shadow-md backdrop-blur">
-          {!hasPolygon && (
-            <label htmlFor={checkboxId} className="flex min-h-9 cursor-pointer items-center gap-2 ps-3 pe-2 text-sm font-medium">
-              {t("map.searchAsMove")}
-              {/* A switch: the native checkbox (name searchAsMove) drawn as a track and thumb; logical, so it mirrors. */}
-              <span className="relative inline-flex">
-                <input
-                  id={checkboxId}
-                  name="searchAsMove"
-                  type="checkbox"
-                  role="switch"
-                  checked={searchAsMove}
-                  onChange={(e) => setSearchAsMove(e.target.checked)}
-                  className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
-                />
-                <span
-                  aria-hidden="true"
-                  className="h-6 w-10 rounded-full border-2 border-input-border bg-surface transition-colors duration-150 peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring motion-reduce:transition-none"
-                />
-                <span
-                  aria-hidden="true"
-                  className="absolute start-1 top-1 size-4 rounded-full bg-input-border transition-transform duration-150 peer-checked:bg-on-primary peer-checked:ltr:translate-x-4 peer-checked:rtl:-translate-x-4 motion-reduce:transition-none"
-                />
-              </span>
-            </label>
-          )}
-          {!hasPolygon && <span aria-hidden="true" className="h-6 w-px bg-border" />}
-          {hasPolygon ? (
-            <>
-              <Button size="sm" pill onClick={onClearPolygon}>
-                {t("map.clearArea")}
-              </Button>
-              <Button size="sm" pill variant="ghost" onClick={onRecenterPolygon} data-recenter-area>
-                <LocateFixed aria-hidden="true" className="size-4" strokeWidth={1.75} />
-                {t("map.recenterArea")}
-              </Button>
-            </>
-          ) : drawing ? (
-            <Button size="sm" pill variant="ghost" onClick={() => setDrawing(false)}>
+          </>
+        ) : drawing ? (
+          <>
+            <Button size="sm" pill variant="secondary" onClick={() => setDrawing(false)}>
               {t("map.cancelDraw")}
             </Button>
-          ) : (
-            <Button size="sm" pill variant="ghost" onClick={() => setDrawing(true)}>
-              <PenLine aria-hidden="true" className="size-4" strokeWidth={1.75} />
-              {t("map.drawArea")}
-            </Button>
-          )}
-        </div>
-      )}
-      {/* Only the pill and the buttons take clicks (the caller's wrapper lets them through): clicks go through the
-          hint to the map, so a corner can be placed under it while drawing. */}
-      {prompts && drawing && <p className={`${panel} pointer-events-none max-w-72 px-3 py-2 text-xs text-muted`}>{t("map.drawHint")}</p>}
+            <p className="text-xs text-muted">{t("map.drawHint")}</p>
+          </>
+        ) : (
+          <Button size="sm" pill variant="secondary" onClick={() => setDrawing(true)} className="max-[680px]:size-11 max-[680px]:px-0">
+            <PenLine aria-hidden="true" className="size-4" strokeWidth={1.75} />
+            <span className={phoneSr}>{t("map.drawArea")}</span>
+          </Button>
+        )}
+      </div>
+      <label htmlFor={checkboxId} className="ms-auto flex min-h-9 shrink-0 cursor-pointer items-center gap-2 text-sm font-medium">
+        <span className="max-[680px]:hidden">{t("map.searchAsMove")}</span>
+        <span className="hidden max-[680px]:inline">{t("map.searchAsMoveShort")}</span>
+        {/* A switch: the native checkbox (name searchAsMove) drawn as a track and thumb; logical, so it mirrors. */}
+        <span className="relative inline-flex">
+          <input
+            id={checkboxId}
+            name="searchAsMove"
+            type="checkbox"
+            role="switch"
+            checked={searchAsMove}
+            onChange={(e) => setSearchAsMove(e.target.checked)}
+            className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
+          />
+          <span
+            aria-hidden="true"
+            className="h-6 w-10 rounded-full border-2 border-input-border bg-surface transition-colors duration-150 peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring motion-reduce:transition-none"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute start-1 top-1 size-4 rounded-full bg-input-border transition-transform duration-150 peer-checked:bg-on-primary peer-checked:ltr:translate-x-4 peer-checked:rtl:-translate-x-4 motion-reduce:transition-none"
+          />
+        </span>
+      </label>
     </div>
   );
 }
 
 /**
- * "Search this area" (SPEC §5.2): at the map's top centre, under the toolbar, never over the lower part of the map.
+ * "Search this area" (SPEC §5.2): at the map's top centre, just under the toolbar strip, never over the lower part of
+ * the map.
  * Shown only while "search as I move" is off and the user has moved the view since the last search; until then the
  * pins and the list still show the previous search.
  */

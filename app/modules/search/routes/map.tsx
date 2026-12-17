@@ -8,7 +8,7 @@ import { ActiveFilters, DiscoveryBar, MoreFiltersDialog } from "~/modules/search
 import { DiscoveryHero } from "~/modules/search/components/DiscoveryHero";
 import { fetchCountryAt } from "~/modules/search/components/api";
 import { ringBBox } from "~/modules/search/polygonBounds";
-import { AreaChip, AreaPath, EmptyMapCard, ExpandMapToggle, JumpTo, MapLegend, MapToolbar, MapToolsMenu, NearUnavailable, Notice, ProgressLine, SearchThisArea } from "~/modules/search/components/MapChrome";
+import { AreaChip, AreaPath, EmptyMapCard, ExpandMapToggle, JumpTo, MapLegend, MapToolbarStrip, NearUnavailable, Notice, ProgressLine, SearchThisArea } from "~/modules/search/components/MapChrome";
 import { ResultsList } from "~/modules/search/components/ResultsList";
 import { ClosedPricesPanel, LayersControl, ListTabs, SaveSearchButton } from "~/modules/search/components/MarketItems";
 import { COUNTRY_TIME_ZONE } from "~/modules/search/components/dayHeaders";
@@ -19,7 +19,6 @@ import { isBuildingPoint, type AreaSuggestion, type AreaSummary, type ListingCar
 import { useMapSearch } from "~/modules/search/components/useMapSearch";
 import { useSelectedArea } from "~/modules/search/components/useSelectedArea";
 import { useMapUrlState } from "~/modules/search/useMapUrlState";
-import { useMediaQuery } from "~/kernel";
 import { useTheme } from "~/kernel";
 import { getT } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
@@ -330,24 +329,11 @@ function MapPage() {
     [state.near, state.radius],
   );
 
-  const toolbarProps = { hasPolygon: Boolean(state.poly), onClearPolygon: clearPolygon, onRecenterPolygon: recenterPolygon };
 
-  // Map padding (px) so fits and the centre stay clear of the overlays where the tools are compact.
-  const overlayRef = useRef<HTMLDivElement>(null);
   // The map and its fixed controls: fits keep clear of every control marked `data-map-reserve` (overlayInsets.ts).
   const mapAreaRef = useRef<HTMLDivElement>(null);
-  const [overlayHeight, setOverlayHeight] = useState(0);
-  useEffect(() => {
-    const el = overlayRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(([entry]) => setOverlayHeight(Math.round(entry!.contentRect.height)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [mounted]);
-  // The compact tools menu is used where the map is narrow: phones and the side-by-side view below xl (not expanded).
-  const narrowMap = useMediaQuery("(max-width: 1279.98px)");
-  const compactTools = narrowMap && !expanded;
-  const mapPadding = useMemo(() => ({ top: compactTools ? overlayHeight + 12 : 0, bottom: 0 }), [compactTools, overlayHeight]);
+  // The toolbar is a strip above the map, not over it: the map needs no padding of its own for it.
+  const mapPadding = useMemo(() => ({ top: 0, bottom: 0 }), []);
 
   const countryBBox = useMemo(
     () => unionBBox(data.jumpAreas.filter((a) => a.level === data.levels[0]?.level).map((a) => a.bbox)),
@@ -415,7 +401,7 @@ function MapPage() {
       onSort={onSort}
       onPage={onPage}
       timeZone={COUNTRY_TIME_ZONE[data.country]}
-      breadcrumb={compactTools || expanded ? undefined : <AreaPath country={data.country} countryBBox={countryBBox} path={search.path} plain />}
+      breadcrumb={<AreaPath country={data.country} countryBBox={countryBBox} path={search.path} plain />}
       tabs={<ListTabs tab={listTab} onTab={setListTab} ready={flags} />}
       replacement={listTab === "closed" && isReady("closedPrices", flags) ? <ClosedPricesPanel summary={null} /> : undefined}
     />
@@ -463,158 +449,128 @@ function MapPage() {
         {/* The grid is laid out left to right in both languages (the map on the left, 2fr : 1fr); each panel keeps the
             page's direction inside. */}
         <div dir="ltr" className={`grid grid-cols-1 gap-3 md:gap-4 ${expanded ? "" : "md:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]"}`}>
-          {/* Pins drawn and the results total, for the dev hydration check (both are public counts). */}
+          {/* The map card: the toolbar strip, then the map. Pins drawn and the results total, for the dev hydration check
+              (both are public counts). */}
           <div
-            ref={mapAreaRef}
             dir={dir}
-            className={`relative h-[clamp(17rem,45vh,24rem)] overflow-hidden rounded-aq-lg border border-border bg-map-land ${panelHeight}`}
+            className={`flex flex-col overflow-hidden rounded-aq-lg border border-border bg-card ${panelHeight}`}
             data-map-pins={countUnits(search.points.features)}
             data-map-total={search.listingsLoading || search.listingsError ? undefined : (search.total ?? undefined)}
             data-map-truncated={search.truncated || undefined}
             data-map-expanded={expanded || undefined}
           >
-            {/* First load (SPEC §5.2): the overlay stays until the first pins answer is drawn on the map, not only fetched
-                (the basemap can still be loading on a phone network). */}
-            {mounted && !pinsShown && <MapLoading label={t("map.loadingProperties")} overlay />}
-            {mounted ? (
-              <Suspense fallback={pinsShown ? <MapLoading label={t("map.loadingMap")} /> : null}>
-                <MapView
-                  locale={locale}
-                  dir={dir}
-                  country={data.countryCode}
-                  styleUrl={data.styles[theme]}
-                  initialView={{ lng: data.view.lng, lat: data.view.lat, zoom: data.view.z }}
-                  levels={data.levels}
-                  points={search.points}
-                  polygon={state.poly ?? nearRing}
-                  padding={mapPadding}
-                  overlayRoot={mapAreaRef}
-                  selectedArea={selectedArea.area ? { id: selectedArea.area.id, level: selectedArea.area.level } : null}
-                  activeId={hoveredId ?? selectedId}
-                  seenIds={seenIds}
-                  activeGroupId={hoveredGroupId ?? selectedGroupId}
-                  drawing={drawing}
-                  fit={fit && fit.key !== staleFitKey ? fit : undefined}
-                  controlLabels={controlLabels}
-                  onViewChange={onViewChange}
-                  onInitialView={search.onViewChange}
-                  onPinClick={select}
-                  onPinHover={setHovered}
-                  onBuildingClick={(id) => {
-                    selectGroup(id);
-                    if (id) useMapUi.getState().setExpandedGroup(id);
-                  }}
-                  onBuildingHover={setHoveredGroup}
-                  onDrawFinish={onDrawFinish}
-                  onTileError={tilesFailed}
-                  outlines={outlines}
-                  showPrices={prices}
-                  pointsReady={search.pointsReady}
-                  onPointsDrawn={onPointsDrawn}
-                />
-              </Suspense>
-            ) : (
-              <MapLoading label={t("map.loadingMap")} />
-            )}
+            <MapToolbarStrip
+              jumpTo={<JumpTo plain areas={data.jumpAreas} selectedPath={selectedArea.path} onArea={onArea} />}
+              hasPolygon={Boolean(state.poly)}
+              onClearPolygon={clearPolygon}
+              onRecenterPolygon={recenterPolygon}
+            />
+            <div ref={mapAreaRef} className="relative h-[clamp(17rem,45vh,24rem)] overflow-hidden bg-map-land md:h-auto md:min-h-0 md:flex-1">
+              {/* First load (SPEC §5.2): the overlay stays until the first pins answer is drawn on the map, not only fetched
+                  (the basemap can still be loading on a phone network). */}
+              {mounted && !pinsShown && <MapLoading label={t("map.loadingProperties")} overlay />}
+              {mounted ? (
+                <Suspense fallback={pinsShown ? <MapLoading label={t("map.loadingMap")} /> : null}>
+                  <MapView
+                    locale={locale}
+                    dir={dir}
+                    country={data.countryCode}
+                    styleUrl={data.styles[theme]}
+                    initialView={{ lng: data.view.lng, lat: data.view.lat, zoom: data.view.z }}
+                    levels={data.levels}
+                    points={search.points}
+                    polygon={state.poly ?? nearRing}
+                    padding={mapPadding}
+                    overlayRoot={mapAreaRef}
+                    selectedArea={selectedArea.area ? { id: selectedArea.area.id, level: selectedArea.area.level } : null}
+                    activeId={hoveredId ?? selectedId}
+                    seenIds={seenIds}
+                    activeGroupId={hoveredGroupId ?? selectedGroupId}
+                    drawing={drawing}
+                    fit={fit && fit.key !== staleFitKey ? fit : undefined}
+                    controlLabels={controlLabels}
+                    onViewChange={onViewChange}
+                    onInitialView={search.onViewChange}
+                    onPinClick={select}
+                    onPinHover={setHovered}
+                    onBuildingClick={(id) => {
+                      selectGroup(id);
+                      if (id) useMapUi.getState().setExpandedGroup(id);
+                    }}
+                    onBuildingHover={setHoveredGroup}
+                    onDrawFinish={onDrawFinish}
+                    onTileError={tilesFailed}
+                    outlines={outlines}
+                    showPrices={prices}
+                    pointsReady={search.pointsReady}
+                    onPointsDrawn={onPointsDrawn}
+                  />
+                </Suspense>
+              ) : (
+                <MapLoading label={t("map.loadingMap")} />
+              )}
 
-            {/* Overlays at the top start corner. Where the map is narrow (below xl, not expanded): one tools menu (the
-                jump-to dropdowns and the draw tools), the address path and the draw prompts; the map is padded below
-                them. Wider: the jump-to dropdowns here with the draw pill directly below them, the path in the list head. */}
-            <div ref={overlayRef} data-map-reserve="top" className="pointer-events-none absolute start-3 end-16 top-3 z-10 flex flex-col items-start gap-2">
-              <div className="pointer-events-auto flex max-w-full items-start gap-2">
-                {compactTools && (
-                  <MapToolsMenu>
-                    <JumpTo areas={data.jumpAreas} selectedPath={selectedArea.path} onArea={onArea} />
-                    <MapToolbar show="controls" {...toolbarProps} />
-                  </MapToolsMenu>
-                )}
-                {(compactTools || expanded) && (
-                  <div className="min-w-0">
-                    <AreaPath country={data.country} countryBBox={countryBBox} path={search.path} />
+              {/* "Search this area": top centre, just under the toolbar strip's bottom edge, so it never covers the pins in
+                  the lower part of the map. Only after the user moved the view with "search as I move" off. */}
+              {search.pendingMove && (
+                <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex justify-center" data-search-this-area>
+                  <SearchThisArea onClick={searchThisArea} />
+                </div>
+              )}
+
+              {/* The map's own controls at the end side, below the zoom buttons (shown where there is a mouse):
+                  expand / collapse and the layers control. */}
+              <div data-map-reserve="end" className="absolute end-3 top-3 z-10 flex flex-col items-end gap-1.5 md:top-24">
+                <ExpandMapToggle expanded={expanded} onExpanded={setExpanded} />
+                <LayersControl outlines={outlines} onOutlines={setOutlines} prices={prices} onPrices={setPrices} />
+              </div>
+
+              {showEmptyMap && (
+                <div className="pointer-events-none absolute inset-x-3 top-1/3 z-10 flex justify-center">
+                  <EmptyMapCard onZoomOut={zoomOut} />
+                </div>
+              )}
+
+              {/* Bottom start, above the map credits: the legend (from lg), "near me", and the text-search scope (the
+                  whole country ↔ the map area). */}
+              <div className="pointer-events-none absolute start-3 bottom-10 z-10 flex max-w-[calc(100%-1.5rem)] flex-col items-start gap-2">
+                <div className="hidden lg:flex">
+                  <MapLegend />
+                </div>
+                <div data-map-reserve="bottom" className="flex flex-wrap items-end gap-2">
+                  <div className="pointer-events-auto">
+                    <NearMe near={state.near} radius={state.radius} onNear={onNear} onRadius={onRadius} />
                   </div>
-                )}
+                  {state.q && state.inView && search.scope === "view" && (
+                    <Button variant="secondary" size="sm" onClick={searchEverywhere} className="pointer-events-auto shadow-lg">
+                      {t("search.everywhere", { country: countryName })}
+                    </Button>
+                  )}
+                </div>
               </div>
-              {!compactTools && (
-                <div data-map-no-fade className="pointer-events-auto flex flex-wrap items-start gap-2">
-                  <JumpTo areas={data.jumpAreas} selectedPath={selectedArea.path} onArea={onArea} />
+
+              <div className="pointer-events-none absolute inset-x-3 bottom-28 z-10">
+                {nearUnavailable && <NearUnavailable countries={data.activeCountries} onDismiss={() => setNearUnavailable(false)} />}
+                <Notice />
+              </div>
+
+              {/* A building pin's preview (SPEC §4.3): the same place as a listing's preview card. */}
+              <div className="pointer-events-none absolute inset-x-3 bottom-3 z-30 flex justify-center">
+                <BuildingPreview filters={state.filters} q={state.q} currencyDecimals={data.currencyDecimals} />
+              </div>
+
+              {/* One preview card for a clicked pin (no popups), at the map's bottom centre. */}
+              {selected && (
+                <div className="absolute inset-x-3 bottom-3 z-30 flex justify-center" data-pin-preview={selected.id}>
+                  <div className="relative w-full max-w-[30rem] shadow-lg">
+                    <ListingCard item={selected} currencyDecimals={data.currencyDecimals} active />
+                    <IconButton onClick={() => select(null)} label={t("map.closeCard")} className="absolute -top-2 end-2 border border-border bg-surface shadow">
+                      <X aria-hidden="true" className="size-4" />
+                    </IconButton>
+                  </div>
                 </div>
               )}
-              {/* Draw area and "search as I move": one pill directly below the jump-to dropdowns (where the tools are
-                  not compact). Neither row fades over a pin (data-map-no-fade): they show the chosen area and the
-                  switch's state, so they stay legible. */}
-              {!compactTools && (
-                <div data-map-no-fade>
-                  <MapToolbar {...toolbarProps} />
-                </div>
-              )}
-              {compactTools && (
-                <div>
-                  <MapToolbar show="prompts" {...toolbarProps} />
-                </div>
-              )}
             </div>
-
-            {/* "Search this area": top centre, directly under the toolbar column (its measured height), so it never
-                covers the pins in the lower part of the map. Only after the user moved the view with "search as I
-                move" off. */}
-            {search.pendingMove && (
-              <div className="pointer-events-none absolute inset-x-3 z-10 flex justify-center" style={{ top: overlayHeight + 20 }} data-search-this-area>
-                <SearchThisArea onClick={searchThisArea} />
-              </div>
-            )}
-
-            {/* The map's own controls at the end side, below the zoom buttons (shown where there is a mouse):
-                expand / collapse and the layers control. */}
-            <div data-map-reserve="end" className="absolute end-3 top-3 z-10 flex flex-col items-end gap-1.5 md:top-24">
-              <ExpandMapToggle expanded={expanded} onExpanded={setExpanded} />
-              <LayersControl outlines={outlines} onOutlines={setOutlines} prices={prices} onPrices={setPrices} />
-            </div>
-
-            {showEmptyMap && (
-              <div className="pointer-events-none absolute inset-x-3 top-1/3 z-10 flex justify-center">
-                <EmptyMapCard onZoomOut={zoomOut} />
-              </div>
-            )}
-
-            {/* Bottom start, above the map credits: the legend (from lg), "near me", and the text-search scope (the
-                whole country ↔ the map area). */}
-            <div className="pointer-events-none absolute start-3 bottom-10 z-10 flex max-w-[calc(100%-1.5rem)] flex-col items-start gap-2">
-              <div className="hidden lg:flex">
-                <MapLegend />
-              </div>
-              <div data-map-reserve="bottom" className="flex flex-wrap items-end gap-2">
-                <div className="pointer-events-auto">
-                  <NearMe near={state.near} radius={state.radius} onNear={onNear} onRadius={onRadius} />
-                </div>
-                {state.q && state.inView && search.scope === "view" && (
-                  <Button variant="secondary" size="sm" onClick={searchEverywhere} className="pointer-events-auto shadow-lg">
-                    {t("search.everywhere", { country: countryName })}
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            <div className="pointer-events-none absolute inset-x-3 bottom-28 z-10">
-              {nearUnavailable && <NearUnavailable countries={data.activeCountries} onDismiss={() => setNearUnavailable(false)} />}
-              <Notice />
-            </div>
-
-            {/* A building pin's preview (SPEC §4.3): the same place as a listing's preview card. */}
-            <div className="pointer-events-none absolute inset-x-3 bottom-3 z-30 flex justify-center">
-              <BuildingPreview filters={state.filters} q={state.q} currencyDecimals={data.currencyDecimals} />
-            </div>
-
-            {/* One preview card for a clicked pin (no popups), at the map's bottom centre. */}
-            {selected && (
-              <div className="absolute inset-x-3 bottom-3 z-30 flex justify-center" data-pin-preview={selected.id}>
-                <div className="relative w-full max-w-[30rem] shadow-lg">
-                  <ListingCard item={selected} currencyDecimals={data.currencyDecimals} active />
-                  <IconButton onClick={() => select(null)} label={t("map.closeCard")} className="absolute -top-2 end-2 border border-border bg-surface shadow">
-                    <X aria-hidden="true" className="size-4" />
-                  </IconButton>
-                </div>
-              </div>
-            )}
           </div>
 
           <aside dir={dir} aria-label={t("map.listHeading")} className={`flex flex-col overflow-hidden rounded-aq-lg border border-border bg-card ${panelHeight}`}>
