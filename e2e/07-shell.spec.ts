@@ -47,11 +47,13 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.locator("#discover-title")).toBeVisible();
     await expect(page.locator("section[aria-labelledby=discover-title]")).toContainText(lang === "ar" ? "الأردن" : "Jordan");
     const map = (await page.locator("[data-map-pins]").boundingBox())!;
-    const list = (await page.locator("#results-heading").boundingBox())!;
+    const list = (await page.locator("[data-list-head]").boundingBox())!;
     expect(map.x).toBeLessThan(list.x);
-    // 31 rem, less on short screens so the map and the list end on the first screen (100dvh − 22 rem, at least 22 rem).
+    // The map and the results panel: one height, the viewport less the header (74 px) and 32 px, at least 640 px.
     const vh = page.viewportSize()!.height;
-    expect(Math.round(map.height)).toBe(Math.max(352, Math.min(496, vh - 352)));
+    expect(Math.round(map.height)).toBe(Math.max(640, vh - 74 - 32));
+    const panel = (await page.locator("aside").filter({ has: page.locator("[data-list-head]") }).boundingBox())!;
+    expect(Math.round(panel.height)).toBe(Math.round(map.height));
     await expect(page.locator("footer")).toBeVisible();
     expect(await overflow(page)).toBe(0);
   });
@@ -97,7 +99,7 @@ for (const lang of ["ar", "en"] as const) {
       await expect(page.locator("section[aria-labelledby=discover-title] img")).toBeHidden();
       await expect(page.locator("#discover-title")).toBeVisible();
       const map = (await page.locator("[data-map-pins]").boundingBox())!;
-      const list = (await page.locator("#results-heading").boundingBox())!;
+      const list = (await page.locator("[data-list-head]").boundingBox())!;
       expect(map.y + map.height).toBeLessThanOrEqual(list.y);
       expect(await overflow(page)).toBe(0);
 

@@ -11,7 +11,8 @@ import { dayLabel, groupByDay } from "./dayHeaders";
 import type { ListingsPage } from "./types";
 
 interface ResultsListProps {
-  /** Where the results are: the deepest area holding the whole view, else the country ("Properties in Khalda"). */
+  /** Where the results are: the deepest area holding the whole view, else the country (the screen-reader heading
+   *  "Properties in Khalda"; the address path shows it on screen). */
   place: string;
   listings: ListingsPage;
   /** Null while the first count for the real map view is on its way (shown as a placeholder, never a guess). */
@@ -40,7 +41,7 @@ interface ResultsListProps {
   breadcrumb?: ReactNode;
   /** The country's time zone, for the day headers under the newest sort (SPEC §5.7). */
   timeZone: string;
-  /** At the end of the breadcrumb row (UI-2c): the expand-map button on desktop. */
+  /** At the end of the head row, after the sort. */
   headEnd?: ReactNode;
   /** Above the cards (UI-2c): the Available / Closed prices tabs. */
   tabs?: ReactNode;
@@ -79,17 +80,6 @@ export function ResultsList({
 }: ResultsListProps) {
   const t = useT();
   const locale = useLocale();
-  const neutralNote = (className: string) => (
-    <p data-neutral-note className={`flex items-center gap-2 rounded-aq-md border border-dashed border-border px-3 py-2 text-xs text-muted ${className}`}>
-      <ShieldCheck aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
-      <span>
-        {t("map.neutralNote")}{" "}
-        <Link to={`/${locale}/how-we-order`} className="font-medium text-primary-text underline-offset-2 hover:underline">
-          {t("map.howWeOrder")}
-        </Link>
-      </span>
-    </p>
-  );
   const hoveredId = useMapUi((s) => s.hoveredId);
   const selectedId = useMapUi((s) => s.selectedId);
   const setHovered = useMapUi((s) => s.setHovered);
@@ -128,47 +118,42 @@ export function ResultsList({
 
   return (
     <section aria-labelledby="results-heading" className="flex min-h-0 flex-1 flex-col">
-      {/* The head: "Properties in <place>" with the live count, and the sort; then the calm "no paid ranking" line. */}
+      {/* The head (SPEC §14.10): the address path at the start and the sort at the end on one row, the count under it.
+          No visible "Properties in <place>" heading: it repeated the path (kept for screen readers). */}
       <div className="flex flex-col gap-2 border-b border-border px-4 py-3">
-        {(breadcrumb || headEnd) && (
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">{breadcrumb}</div>
+        <h2 id="results-heading" className="sr-only">
+          {t("discover.resultsIn", { place })}
+        </h2>
+        <div data-list-head className="flex min-h-9 items-center justify-between gap-3">
+          <div className="min-w-0">{breadcrumb}</div>
+          <div className="flex shrink-0 items-center gap-2">
+            <label htmlFor={sortId} className="flex items-center gap-2 text-sm">
+              <span className="text-muted">{t("list.sort")}</span>
+              <select id={sortId} name="sort" value={sort} onChange={(e) => onSort(e.target.value as Sort)} className={selectClasses("max-w-44")}>
+                {SORTS.filter((s) => hasQuery || s !== "relevance").map((s) => (
+                  <option key={s} value={s}>
+                    {t(`list.sorts.${s}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
             {headEnd}
           </div>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div className="min-w-0">
-            <h2 id="results-heading" className="truncate text-base font-semibold">
-              {t("discover.resultsIn", { place })}
-            </h2>
-            <p className="mt-1" aria-live="polite">
-              <span data-results-count className="inline-flex min-h-6 items-center rounded-full bg-primary-tint px-2 text-xs font-semibold tabular-nums text-primary-text">
-                {error ? (
-                  t("list.loadError")
-                ) : total === null ? (
-                  <>
-                    <span aria-hidden="true" className="inline-block h-2 w-14 animate-pulse rounded-full bg-primary-text/20" />
-                    <span className="sr-only">{t("list.loading")}</span>
-                  </>
-                ) : (
-                  t(searching ? "map.resultsCountSearch" : "map.resultsCount", { count: total })
-                )}
-              </span>
-            </p>
-          </div>
-          <label htmlFor={sortId} className="flex shrink-0 items-center gap-2 text-sm">
-            <span className="text-muted">{t("list.sort")}</span>
-            <select id={sortId} name="sort" value={sort} onChange={(e) => onSort(e.target.value as Sort)} className={selectClasses("max-w-44")}>
-              {SORTS.filter((s) => hasQuery || s !== "relevance").map((s) => (
-                <option key={s} value={s}>
-                  {t(`list.sorts.${s}`)}
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
-        {/* Neutrality (SPEC §14.4): one calm line, no badge or banner. */}
-        {neutralNote("")}
+        <p aria-live="polite">
+          <span data-results-count className="inline-flex min-h-6 items-center rounded-full bg-primary-tint px-2 text-xs font-semibold tabular-nums text-primary-text">
+            {error ? (
+              t("list.loadError")
+            ) : total === null ? (
+              <>
+                <span aria-hidden="true" className="inline-block h-2 w-14 animate-pulse rounded-full bg-primary-text/20" />
+                <span className="sr-only">{t("list.loading")}</span>
+              </>
+            ) : (
+              t(searching ? "map.resultsCountSearch" : "map.resultsCount", { count: total })
+            )}
+          </span>
+        </p>
         {tabs}
       </div>
 
@@ -283,6 +268,19 @@ export function ResultsList({
           </>
         )}
       </div>
+
+      {/* Neutrality (SPEC §14.4): one calm line in the panel's footer, outside the scrolling list, so it never scrolls
+          away and never covers a card. */}
+      <p data-neutral-note className="flex shrink-0 items-center gap-1.5 border-t border-border px-4 py-2 text-xs text-muted">
+        <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.75} />
+        {/* One line: the sentence shortens with an ellipsis (its full text in the title) and the link always shows. */}
+        <span className="min-w-0 truncate" title={t("map.neutralNote")}>
+          {t("map.neutralNote")}
+        </span>
+        <Link to={`/${locale}/how-we-order`} className="shrink-0 font-medium text-primary-text underline-offset-2 hover:underline">
+          {t("map.howWeOrder")}
+        </Link>
+      </p>
     </section>
   );
 }
