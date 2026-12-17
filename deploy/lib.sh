@@ -102,7 +102,7 @@ wait_healthy() {
 # ci-ssh-command.sh, which accepts the fixed action names and nothing else, each through one exact sudo rule.
 # No key file (or an empty one): the access is removed. Idempotent and cheap: deploy.sh calls it on every run.
 CI_USER=aqar-ci
-CI_ACTIONS=(status deploy deploy-force parity)
+CI_ACTIONS=(status deploy deploy-force parity backup)
 install_ci_access() {
   local key_file="$1" home="/home/$CI_USER" key="" auth sudoers tmp a
   if [[ -f "$key_file" ]]; then key="$(grep -vE '^\s*(#|$)' "$key_file" || true)"; fi
