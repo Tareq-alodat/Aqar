@@ -4,7 +4,7 @@ The reference implementation is `server/modules/intelligence/reference/` (pure T
 
 ## 0. General
 
-- A missing attribute value is `v = 0.5` with reason code `missing`. It is never dropped and renormalised. A criterion is dropped only when the user has no request for it.
+- A missing attribute value is **`v = min(0.5, m)`** with reason code `missing`, where `m` is the median of that criterion's value over the candidate set of the same search; `v = 0.5` where there is no candidate set (a single report, OpportunityScore parts). It is never dropped and renormalised. A criterion is dropped only when the user has no request for it. (**v7.1**, §13: plain 0.5 rewarded leaving out a weak attribute.)
 - Prices are averaged, blended and compared in **log space**. Rent is compared monthly.
 - `clamp(x, lo, hi)`, `σ(x) = 1/(1+e^−x)`, `Φ` = the standard normal CDF, `Φ⁻¹(0.9) = 1.2816`.
 
@@ -45,7 +45,7 @@ P > Bt            v = max(0, 1 − ((P − Bt)/(δ·Bt))^1.5)
 | residential_rent | .33 | .27 | .16 | .13 | .11 |
 | commercial | .29 | .33 | .18 | .08 | .12 |
 
-**Best-fit order.** Order by MatchScore descending (compared at 4 decimals); ties broken by `sha256(property_id || UTC date)` ascending. Only the allow-listed rank input can reach the score.
+**Best-fit order.** Order by MatchScore descending (compared at 4 decimals); ties broken by `sha256(listing_id || UTC date)` ascending (the reference code names it `propertyId`; it is renamed in OR-1, SPEC §40.1a). Only the allow-listed rank input can reach the score.
 
 ## 2. Behavioural learning (`learning.ts`)
 
@@ -74,10 +74,11 @@ s: card open 1, dwell > 20 s 1, photos 1 (once), save 3, share 3, compare 4, enq
 - Hedonic model (ridge first): `ln(P/A) = α_area + xᵀβ + γ_month + ε`.
 - Hierarchy: `α_a = n_a/(n_a+10)·ᾱ_a + 10/(n_a+10)·α_parent` (neighbourhood → city → governorate).
 - Observation weights by tier: T1 1.0, T2 0.8, T5 0.4. Before enough platform deals, the month effects γ take their priors from the official governorate price index and ARPI (T3).
-- Asking → closed gap: `g_a = median ln(P_close / P_ask_last)`; `ĝ_a = n/(n+15)·g_a + 15/(n+15)·ĝ_parent`; country prior −0.05; `y_close = y_ask + ĝ`.
+- **Asking-price observations (v7.1):** a T5 observation uses the listing's **first** asking price (`price_history`); listings of one property are deduplicated (the §31.2 fingerprints, the OR-0c property match); one observation per property and period.
+- Asking → closed gap: `g_a = median ln(P_close / P_ask_first)`, estimated **per days-on-market bucket** `b` (edges are parameters, e.g. < 30, 30–90, 90–180, > 180 days) and shrunk to the area's overall gap (`ĝ_a,b = n_b/(n_b+15)·g_a,b + 15/(n_b+15)·ĝ_a`; v7.1, replacing the last asking price); `ĝ_a = n/(n+15)·g_a + 15/(n+15)·ĝ_parent`; country prior −0.05; `y_close = y_ask + ĝ`.
 - Comparables: `ln P̂_c = ln P_c + βᵀ(x_p − x_c) + (I_now − I_tc) + [tier = T5]·ĝ` (an asking-price comparable enters only after the asking → closed gap); `w_c = exp(−d/1000)·exp(−|ln(A_c/A_p)|/0.15)·exp(−age_days/180)·ω_tier`; `V_comps = A_p·exp(weighted median of ln(P̂_c/A_c))`; `N_eff = (Σw)²/Σw²`.
 - Blend: `ln V = ω·ln V_comps + (1−ω)·ln V_hed`, `ω = min(0.75, N_eff/8)`.
-- Interval: `[V·e^−q_eff, V·e^+q_eff]`, `q_eff = q·sqrt(1 + 1/N_eff)`; `q` = the split-conformal quantile at rank `⌈(n+1)·0.8⌉` of `|ln P − ln V̂|` on recent held-out deals per type × governorate; before 30 calibration deals `q = 1.2816·max(σ, 0.10)`.
+- Interval: `[V·e^−q_eff, V·e^+q_eff]`, `q_eff = q·sqrt(1 + 1/N_eff)`; `q` = the split-conformal quantile at rank `⌈(n+1)·0.8⌉` of the **scaled** residuals `|ln P − ln V̂| / sqrt(1 + 1/N_eff,i)` on recent held-out deals per type × governorate (**v7.1**: calibrating on raw residuals and then multiplying by `sqrt(1 + 1/N_eff)` over-covers); before 30 calibration deals `q = 1.2816·max(σ, 0.10)`.
 - **Basis:** V and its interval are closed-price estimates. An **asking** price is always compared with the asking equivalent `V_ask = V·e^−ĝ` (interval `[low·e^−ĝ, high·e^−ĝ]`), never with V itself; with the prior ĝ = −0.05 the direct comparison would push every listing about 5 % toward "above range".
 - Labels below / within / above the range: the asking price against the interval on the asking basis (SPEC §28.2 wording).
 - Reliability, with `W = 2·q_eff`: **high** N_eff ≥ 6 and W ≤ 0.25; **medium** N_eff ≥ 3 and W ≤ 0.40; **insufficient** N_eff < 3 and area sample < 10 (numbers NULL by DB CHECK); otherwise **low** (computed). **By design, "high" is unreachable before 30 calibration deals:** the fallback `q = 1.2816·max(σ, 0.10) ≥ 0.128` gives `W = 2·q·sqrt(1 + 1/N_eff) > 0.256 > 0.25` for any N_eff.
@@ -118,13 +119,13 @@ Scenarios: conservative (rent −10 %, vacancy +5 pts, rate +2 pts, exit −10 %
 ## 6. Market index, demand, advertiser pricing (`market.ts`)
 
 - Index: `I_a,t = 100·exp(γ̂_a,t − γ̂_a,base)` (hedonic month effect); median fallback; labelled the asking-price index until deals exist; benchmarked against ARPI for Amman (with permission).
-- Demand: `D_a,s = Σ_users max_e c_e·exp(−Δt/30)` (each user once per area × segment); `R = D/(S+1)`, S = active comparable listings; never shown under 10 distinct users; shrunk to the parent area; WorldPop density per H3 is the prior where no behaviour exists (T4).
+- Demand: `D_a,s = Σ_users max_e c_e·exp(−Δt/30)` (each user once per area × segment; **only users with the `behavior_analytics` consent, or engaged sessions after bot filtering**, v7.1); `R = D/(S+1)`, S = active comparable listings; never shown under 10 distinct users; shrunk to the parent area; WorldPop density per H3 is the prior where no behaviour exists (T4).
 - Competitiveness: `100·(1 − F̂(ln(P/V)))`, F̂ over active competing listings; not shown (NULL) when there is no competitor.
 - Price–time curve: `logit h_t = α_t + β1·ln(p/V) + β2·ln R + β3·LQ` (weekly discrete-time hazard); `F_T(p) = 1 − Π(1−h_t)`; `p* = argmax p·e^ĝ·F_T(p)` s.t. `F_T(p) ≥ φ` (quick 0.7 @ 60 d, balanced 0.5 @ 90 d, patient 0.3 @ 180 d). Price-cut advice when F conditional on surviving to t0 drops below φ. **Before the gate** (≥ 200 closed or expired outcomes per country): three **asking-price** ranges only, centred on `V_a = V·e^−ĝ` — quick `[V_a·e^−q, V_a]`, balanced `[V_a·e^−q/2, V_a·e^q/2]`, patient `[V_a, V_a·e^q]`. Expected negotiation range = 25th–75th percentile of the area gap, only with ≥ 20 deals.
 
 ## 7. Multi-party exchange (`exchange.ts`)
 
-Edge `i→j` iff `o_j` meets i's hard criteria, `Match_i(o_j) ≥ 60`, and both valuations have reliability ≥ medium. `cash_i = V_succ(i) − V_i` within `[−κ_i_rec, κ_i_pay]`; the cash over a cycle sums to 0. `max Σ_c w_c x_c` s.t. `Σ_{c∋i} x_c ≤ 1`, cycle length ≤ 3 (setting, up to 4), `w_c = Σ Match_i(o_j)/100 − 0.5·Σ |cash_i|/V_i`. DFS cycle enumeration + ILP; nightly and on each new exchange listing; proposals to supervisors only; no party is notified before supervisor approval.
+Edge `i→j` iff `o_j` meets i's hard criteria, `Match_i(o_j) ≥ 60`, and both valuations have reliability ≥ medium. **Swap match (v7.1):** `Match_i` is MatchScore with i's stated weights only (no learned weights) and **without the price criterion** (renormalised over the other four requested criteria, as for any criterion the user did not request); the cash limits replace the budget. Each node keeps at most its top `K` edges by `Match_i` (default 20). `cash_i = V_succ(i) − V_i` within `[−κ_i_rec, κ_i_pay]`; the cash over a cycle sums to 0. `max Σ_c w_c x_c` s.t. `Σ_{c∋i} x_c ≤ 1`, cycle length ≤ 3 (setting, up to 4), `w_c = Σ Match_i(o_j)/100 − 0.5·Σ |cash_i|/V_i`. DFS cycle enumeration + ILP; nightly and on each new exchange listing; proposals to supervisors only; no party is notified before supervisor approval.
 
 ## 8. Where to live (`whereToLive.ts`)
 
@@ -137,7 +138,7 @@ Edge `i→j` iff `o_j` meets i's hard criteria, `Match_i(o_j) ≥ 60`, and both 
 - **Offer optimizer** (gated, ≥ 200 verified offer outcomes): `P_acc(x) = σ(θ0 + θ1·x/V + θ2·x/P_ask + θ3·ln(DOM+1) + θ4·cuts)`; `x* = argmax_{x ≥ r_c·P_ask} P_acc(x)·(U − x)`, `U = min(buyer max budget, interval high)`, `r_c = countries.min_offer_ratio`. Neither side ever sees the other's limit.
 - **VRPTW:** `min Σ τ_ij x_ij`, `t_i + s_i + τ_ij ≤ t_j + M(1 − x_ij)`, `a_i ≤ t_i ≤ b_i` (owner ∩ supervisor availability), `t_end − t_start ≤ H`, `s_i = 25 min`, ≤ 12 stops.
 
-The reference code solves the portfolio and the tour by exhaustive search for tiny instances only; production uses HiGHS / OR-Tools in the small Python service (OR-8).
+The reference code solves the portfolio and the tour by exhaustive search for tiny instances only; production uses **HiGHS compiled to WebAssembly** for the ILP / MILP (exchange, portfolio) and **exact dynamic programming** for tours of up to 12 stops, in the worker process (SPEC §40.1, decision D9; no Python service). Monte Carlo shrinks the covariance toward a constant correlation and checks positive definiteness before Cholesky.
 
 ## 10. Backtesting (`backtest.ts`)
 
@@ -153,6 +154,8 @@ The reference code solves the portfolio and the tour by exhaustive search for ti
 6. **Also changed in the review of 2026-12-12:** the IRR bracket (§5), ψ on the 1-based position of p+ (§2), asking prices compared with `V·e^−ĝ` (§3, §4, §6), ĝ on T5 comparables (§3), OpportunityScore without renormalisation (§4), management as a share of rent (§5), coverage in the promotion rule (§10), and inputs that used to give NaN now refuse (no anchors → the C term is dropped; no amenity or anchor requested → the caller drops the criterion; no competitor → competitiveness NULL).
 7. **Neutrality guard scope:** the reference test proves the ranking reads only the allow-listed input. It cannot prove the criterion values were built without a forbidden field; OR-1 adds that guard where it builds the values from the database row (mutate the forbidden columns, assert identical values, scores and order).
 8. **OpportunityScore with every part missing** is NULL rather than a meaningless 50 (an explicit exception to "missing = 0.5", because no part was computed at all).
+9. **Price score below 0.8·Bt:** `max(0.85, 1 − 0.15·(0.8·Bt − P)/(0.8·Bt))` never reaches the 0.85 floor for P ≥ 0, so the `max` never binds (the lowest value is 0.85 at P = 0). The intent, that a much cheaper listing never scores below 0.85, holds; confirm it is intended (raised by the 2026-12-14 proposal).
+10. **Symbols:** `ĝ` is the asking → closed gap only. The area momentum in §4 is `ĝ12` and the exit growth in §5 is `g`; they will be renamed `m12` and `g_exit` when the code is next touched, to avoid reading them as the gap.
 
 ## 12. Changes against v6.1 / v6.4
 
@@ -202,3 +205,23 @@ The reference code solves the portfolio and the tour by exhaustive search for ti
 | N6 | Multi-party exchange engine (cycles, cash, ILP) |
 | N7 | "Where to live" commute cost and zone ranking |
 | N8 | MMR, portfolio CVaR, offer optimizer, VRPTW, and the backtesting protocol |
+
+## 13. v7.1 (2026-12-15): corrections from the owner's enhancement proposal
+
+The proposal of 2026-12-14 reviewed an older copy of v7. Checked against this sheet and the reference code:
+
+| # | Proposal item | Status in v7 | v7.1 |
+|---|---|---|---|
+| 1 | Position weight ψ | already fixed (ψ on the 1-based position of p+, §2) | unchanged; estimating the position bias ρ from impressions and weighting ignored items by ρ is an OR-1 improvement (SPEC §41.7) |
+| 2 | Asking price against V | already fixed (`V·e^−ĝ`, §3, §4, §6) | unchanged |
+| 3 | Opportunity renormalisation | already fixed (missing = 0.5, NULL only when every part is missing, §4, §11.8) | unchanged |
+| 4 | Omitting a weak attribute scores 0.5 | **real** | missing = `min(0.5, candidate-set median)` (§0); finishing and condition required for residential listings (SPEC §4.1) |
+| 5 | Conformal interval scaled after calibration | **real** | calibrate on residuals divided by `sqrt(1 + 1/N_eff)` (§3) |
+| 6 | "High" reliability unreachable before calibration | already documented as intended (§3) | unchanged; thresholds revisited after the first backtest |
+| 7 | Bias in asking-price data | improvement | first asking price, deduplication, ĝ per days-on-market bucket (§3) |
+| C11 | Demand inflated by cookie resets | improvement | consented users only (§6) |
+| C13 | Swap match uses the budget criterion | improvement | swap match without price and learned weights; top K edges (§7) |
+| D9 | Solvers | change | HiGHS WASM and exact DP, no Python (§9) |
+
+**The reference code still implements v7 on items 4, 5, 7 and C13** (`valuation.ts` `conformalQuantile` / `effectiveQ`, the missing handling in `matchScore.ts`, `exchange.ts`). This PR changes documentation only. The code and its hand-computed tests are updated in the first PR that touches each file (OR-1 for matching and the swap match, 12b for valuation), and until then this sheet, not the code, is the specification.
+

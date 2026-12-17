@@ -21,7 +21,7 @@ export const envSchema = z.object({
   UPLOAD_DIR: z.string().min(1).default("./uploads"),
   /** Private files (SPEC §13): encrypted, never served by URL; outside UPLOAD_DIR (checked at startup). */
   PRIVATE_UPLOAD_DIR: z.string().min(1).default("./private-uploads"),
-  /** Scheduled fetching of official market statistics (SPEC §40.15); off by default, becomes a 7f flag later. */
+  /** Scheduled fetching of official market statistics (SPEC §40.15); off by default. Stays env-only: it starts a job whose URLs are checked at startup. */
   OFFICIAL_STATS_INGEST: z.enum(["true", "false"]).default("false"),
   /** The page that links the DLS monthly report PDFs (portal.jordan.gov.jo/OD/files/<id>.pdf); required when the ingest is on. */
   OFFICIAL_DLS_LISTING_URL: optional(z.url()),
@@ -33,17 +33,6 @@ export const envSchema = z.object({
   OFFICIAL_CBJ_RPI_URL: optional(z.url()),
   /** Size cap of one download by the scheduled ingestion, in MB (checked at startup when the ingest is on). */
   OFFICIAL_STATS_MAX_DOWNLOAD_MB: z.coerce.number().positive().max(500).default(25),
-  /** Listing intake steps in the submit wizard (SPEC §7, phase 1). Unset: on in development, off elsewhere; becomes a 7f flag later. */
-  LISTING_INTAKE: optional(z.enum(["true", "false"])),
-  /** "Report a problem with this listing" and the supervisors' report queue (SPEC §10, flag `listing_reports`). Unset: on in development, off elsewhere. */
-  LISTING_REPORTS: optional(z.enum(["true", "false"])),
-  /** Reference deals from partner offices (SPEC §28.9, flag `reference_deals`): back-office only. Unset: on in development, off elsewhere. */
-  REFERENCE_DEALS: optional(z.enum(["true", "false"])),
-  /**
-   * Listing assistant (SPEC §37.3, listing intake phase 2): free-text extraction in the submit wizard. Unset: on in
-   * development, off elsewhere; becomes a 7f flag later. Off anyway without LLM_API_KEY (SPEC §16, §37).
-   */
-  LISTING_ASSISTANT: optional(z.enum(["true", "false"])),
   /** The LLM provider's key (SPEC §0 approved exception, §37): no key, no LLM feature, whatever the flags say. */
   LLM_API_KEY: optional(z.string().trim().min(10).max(400)),
   /**
@@ -101,6 +90,16 @@ export const envSchema = z.object({
   // and SEED_PHOTOS=placeholder to skip the network entirely.
   PIXABAY_API_KEY: optional(z.string().trim().min(10).max(100)),
   SEED_PHOTOS: optional(z.enum(["auto", "placeholder"])),
+  // Test markets for the development seed (comma-separated, e.g. "KW,EG,DE"): 1,000 synthetic listings each, and the
+  // country is switched on in the seeded database (dev and staging seeds only; never production).
+  SEED_MARKETS: optional(
+    z
+      .string()
+      .trim()
+      .toUpperCase()
+      .transform((v) => v.split(",").map((c) => c.trim()).filter(Boolean))
+      .pipe(z.array(z.enum(["KW", "EG", "DE"]))),
+  ),
   // Basemap styles (SPEC §1): OpenFreeMap, no API key. Empty means the default below.
   MAP_STYLE_URL_DARK: optional(z.url()).transform((v) => v ?? "https://tiles.openfreemap.org/styles/dark"),
   MAP_STYLE_URL_LIGHT: optional(z.url()).transform((v) => v ?? "https://tiles.openfreemap.org/styles/positron"),

@@ -5,6 +5,7 @@ import { CLEAN_TEXTS, CONTACT_FIXTURES } from "../../../app/modules/listings/con
 import { normalizeSearchText } from "../../../app/kernel/shared/normalizeText";
 import { seed, TEST_SEED } from "../../db/seeds/01_dev_data";
 import { createTestDb } from "../../db/test/testDb";
+import { syncListings } from "../../db/test/listingCopy";
 
 /** The SQL side of text search (SPEC §5.6) and contact stripping (§8.1), checked against the TypeScript twins. */
 
@@ -53,14 +54,16 @@ describe("listing search columns", () => {
       admin_area_id: number;
       updated_at: Date;
     };
+  // The index is the listing's (OR-0c PR 2): built from the listing's texts and its property's area path.
   const columns = async (id: number) =>
-    (await db("properties").where({ id }).first("search_norm", db.raw("search_tsv::text AS tsv"))) as { search_norm: string; tsv: string };
+    (await db("listings").where({ id }).first("search_norm", db.raw("search_tsv::text AS tsv"))) as { search_norm: string; tsv: string };
 
   it("index titles and the area path, normalized, without contact details", async () => {
     const { id } = await listing();
     await db("properties")
       .where({ id })
       .update({ title_ar: "شَقّة مميزة للتواصل 0791234567", description_ar: "راسلنا واتساب أو ahmad@mail.com", title_en: "Nice flat www.example.com" });
+    await syncListings(db, [id]); // a direct write: copy it as the listings module would (OR-0a)
     const c = await columns(id);
     expect(c.search_norm).toContain("شقه مميزه");
     expect(c.search_norm).toContain("nice flat");

@@ -2,12 +2,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { MAP_ROUTE_ID } from "~/kernel/hooks/useOnMap";
-import { HEADER_ICON_CONTROL, HEADER_TEXT_CONTROL } from "./headerStyles";
-import { navItemClasses } from "./MobileNav";
+import { HEADER_GLOBE_CONTROL, HEADER_ICON_CONTROL, HEADER_TEXT_CONTROL } from "./headerStyles";
 import { STAGING_BANNER_HEIGHT, STAGING_BANNER_VAR } from "./StagingBanner";
 
 /**
- * The shell (SPEC §14.7, UI-1b): header, user menu, bottom nav, footer and the staging banner. Touch targets,
+ * The shell (SPEC §14.7, UI-1b; the warm direction): header, mobile menu, user menu, footer and the staging banner. Touch targets,
  * the route id the shell keys on, logical direction, tokens and neutrality.
  */
 const DIR = import.meta.dirname;
@@ -36,33 +35,28 @@ describe("touch targets: 44 px on mobile, 36 px from md (SPEC §14.3)", () => {
   it("header text controls and icon buttons", () => {
     expect(HEADER_TEXT_CONTROL).toMatch(/\bh-11\b.*\bmd:h-9\b/);
     expect(HEADER_ICON_CONTROL).toMatch(/\bsize-11\b.*\bmd:size-9\b/);
+    expect(HEADER_GLOBE_CONTROL).toMatch(/\bsize-11\b.*\bmd:size-9\b/);
   });
 
-  it("the header and bottom nav heights, and the bottom nav items fill a 56 px bar", () => {
-    expect(code("Header.tsx")).toContain("h-14");
-    expect(code("Header.tsx")).toContain("md:h-16");
-    expect(code("MobileNav.tsx")).toContain("h-14 shrink-0");
-    expect(navItemClasses(false)).toContain("flex-1");
-    expect(navItemClasses(false)).toContain("text-xs");
-  });
-
-  it("the current bottom-nav item is bold as well as coloured", () => {
-    expect(navItemClasses(true)).toContain("font-semibold text-primary-text");
-    expect(navItemClasses(false)).not.toContain("font-semibold");
+  it("the header is 60 px on mobile and 74 px from md", () => {
+    expect(code("Header.tsx")).toContain("h-15");
+    expect(code("Header.tsx")).toContain("md:h-18.5");
   });
 });
 
-describe("the phone header (SPEC §14.7, UI-1d)", () => {
-  it("below md holds only the lockup, the bell and one menu; the rest is in the menu or from md", () => {
+describe("the phone header (SPEC §14.7, UI-1d, the warm direction)", () => {
+  it("below md holds the lockup and the country, then the bell and one menu at the far end; the rest is in the menu or from md", () => {
     const header = code("Header.tsx");
     // The phone cluster is `md:hidden`: the bell (signed in) and the menu, nothing else.
     const phone = /<div className="[^"]*md:hidden">([\s\S]*?)<\/div>/.exec(header)?.[1] ?? "";
     expect(phone).toContain("NotificationsLink");
     expect(phone).toContain("<HeaderMenu");
     expect(phone).not.toMatch(/data-header-add|ThemeToggle|data-header-language|UserMenu|LayoutDashboard/);
-    // Everything else is in the desktop nav, hidden below md.
-    expect(header).toMatch(/<nav className="hidden[^"]*md:flex">/);
-    expect(header).toMatch(/<nav[\s\S]*data-header-add[\s\S]*data-header-language[\s\S]*<ThemeToggle \/>[\s\S]*<UserMenu/);
+    expect(header).toMatch(/<div className="ms-auto[^"]*md:hidden">/);
+    expect(header).toMatch(/<HeaderLockup \/>[\s\S]*<CountryControl \/>/);
+    // Everything else is in the desktop nav and actions, hidden below md: sign in, theme, the globe, then "List your property".
+    expect(header).toMatch(/<nav [^>]*className="hidden[^"]*md:flex">/);
+    expect(header).toMatch(/<div className="hidden[^"]*md:flex[^"]*">\s*<UserMenu \/>\s*<ThemeToggle \/>\s*<LanguageSwitch \/>[\s\S]*data-header-add/);
   });
 
   it("the menu holds the language and theme switches, the back office, the account links and log in / out", () => {
@@ -70,15 +64,16 @@ describe("the phone header (SPEC §14.7, UI-1d)", () => {
     for (const part of ["data-menu-language", 'ThemeToggle variant="menu"', "data-menu-backoffice", "data-menu-login", "data-menu-logout", "account/agent-application", "auth.signedInAs"]) {
       expect(menu, part).toContain(part);
     }
-    // Add listing is a plain menu row, never the amber button, and not on the map page (its bottom nav has Add).
-    expect(menu).toMatch(/canAdd && !onMap[\s\S]*data-menu-add/);
+    // Explore properties and List your property are plain menu rows, never the amber button, on every page.
+    expect(menu).toContain("data-menu-explore");
+    expect(menu).toMatch(/canAdd && \([\s\S]*data-menu-add/);
   });
 
   it("the lockup shows the full wordmark at every width (no mark-only breakpoint)", () => {
     expect(code("Brand.tsx")).not.toMatch(/max-\[\d+px\]:hidden/);
   });
 
-  it("the header stacks above the page (its menu panel must not go under the map's overlays and bottom nav)", () => {
+  it("the header stacks above the page (its menu panel must not go under the map's overlays)", () => {
     expect(code("Header.tsx")).toMatch(/sticky top-0 z-40/);
   });
 });
@@ -93,7 +88,7 @@ describe("the staging banner (docs/deploy/staging.md)", () => {
 
   it("the layouts that fill the viewport subtract its height (the variable the body sets on staging)", () => {
     expect(readFileSync(path.join(ROOT, "app/root.tsx"), "utf8")).toContain(`[${STAGING_BANNER_VAR}:${STAGING_BANNER_HEIGHT}]`);
-    for (const f of ["app/routes/lang.tsx", "app/modules/search/routes/map.tsx", "app/root.tsx"]) {
+    for (const f of ["app/routes/lang.tsx", "app/root.tsx"]) {
       expect(readFileSync(path.join(ROOT, f), "utf8"), f).toContain(`var(${STAGING_BANNER_VAR},0rem)`);
     }
   });
@@ -119,9 +114,9 @@ describe.each(FILES)("%s", (f) => {
     expect(code(f)).not.toMatch(/featured|promoted|boosted|sponsored|ribbon|gold|glow/i);
   });
 
-  it("uses amber only for Add listing (the button), the unread count and the staging banner", () => {
+  it("uses amber only for the unread count and the staging banner", () => {
     const amber = code(f).match(/bg-accent|variant:\s*"accent"/g) ?? [];
-    const allowed: Record<string, number> = { "Header.tsx": 1, "UserMenu.tsx": 1, "StagingBanner.tsx": 1 };
+    const allowed: Record<string, number> = { "UserMenu.tsx": 1, "StagingBanner.tsx": 1 };
     expect(amber.length).toBeLessThanOrEqual(allowed[f] ?? 0);
   });
 });

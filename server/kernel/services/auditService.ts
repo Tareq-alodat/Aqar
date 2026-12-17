@@ -52,6 +52,12 @@ export const AUDIT_ACTIONS = [
   "agent_document_removed",
   "company_created",
   "company_license_renewed",
+  // Organizations (milestone 7h, SPEC §3.1): entity `organization`; `company_*` above are the rows written before it.
+  "organization_created",
+  "organization_license_renewed",
+  "org_member_added",
+  "org_member_removed",
+  "org_listings_reassigned",
   // Official market statistics (SPEC §40.15).
   "official_stats_imported",
   "official_stats_approved",
@@ -92,36 +98,52 @@ export const AUDIT_ACTIONS = [
   "user_reactivated",
   "contact_number_created",
   "contact_number_changed",
+  // Feature flags (milestone 7f-flags, SPEC §32.2): entity `feature_flag`, the row id; key, level and value in before/after.
+  "feature_flag_changed",
   // Development only (DEV_QUICK_LOGIN, SPEC §20): never written in production.
   "dev_quick_login",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
+// `company`: audit rows written before milestone 7h (append-only); new ones use `organization`.
 export type AuditEntityType =
   | "user"
   | "listing"
   | "agent_application"
   | "company"
+  | "organization"
   | "country"
   | "official_stat"
   | "listing_report"
   | "contact_number"
   | "partner_office"
-  | "market_transaction_batch";
+  | "market_transaction_batch"
+  | "feature_flag";
 export const AUDIT_ENTITY_TYPES = [
   "user",
   "listing",
   "agent_application",
   "company",
+  "organization",
   "country",
   "official_stat",
   "listing_report",
   "contact_number",
   "partner_office",
   "market_transaction_batch",
+  "feature_flag",
 ] as const satisfies readonly AuditEntityType[];
 /** `country` and `user` from milestone 7g (activation, suspension); a country's `entity_id` is its ISO 3166 numeric code. */
-export type StatusEntityType = "listing" | "agent_application" | "official_stat" | "listing_report" | "country" | "user" | "listing_risk_flag" | "market_transaction_batch";
+export type StatusEntityType =
+  | "listing"
+  | "agent_application"
+  | "official_stat"
+  | "listing_report"
+  | "country"
+  | "user"
+  | "listing_risk_flag"
+  | "organization_member"
+  | "market_transaction_batch";
 
 export type AuditValue = string | number | boolean | null | number[] | string[];
 export type AuditValues = Record<string, AuditValue>;

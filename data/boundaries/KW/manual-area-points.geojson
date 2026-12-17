@@ -1,0 +1,757 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "kuwait-city",
+    "name_ar": "مدينة الكويت",
+    "name_en": "Kuwait City",
+    "radius_m": 2500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.978,
+     29.373
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "dasman",
+    "name_ar": "دسمان",
+    "name_en": "Dasman",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.993,
+     29.389
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "shuwaikh",
+    "name_ar": "الشويخ",
+    "name_en": "Shuwaikh",
+    "radius_m": 2500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.935,
+     29.345
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "kaifan",
+    "name_ar": "كيفان",
+    "name_en": "Kaifan",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.957,
+     29.338
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "shamiya",
+    "name_ar": "الشامية",
+    "name_en": "Shamiya",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.966,
+     29.349
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "adailiya",
+    "name_ar": "العديلية",
+    "name_en": "Adailiya",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.987,
+     29.327
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "khaldiya",
+    "name_ar": "الخالدية",
+    "name_en": "Khaldiya",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.966,
+     29.325
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "qadsiya",
+    "name_ar": "القادسية",
+    "name_en": "Qadsiya",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.0,
+     29.345
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "yarmouk",
+    "name_ar": "اليرموك",
+    "name_en": "Yarmouk",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.96,
+     29.312
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "surra",
+    "name_ar": "السرة",
+    "name_en": "Surra",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.997,
+     29.31
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "sulaibikhat",
+    "name_ar": "الصليبخات",
+    "name_en": "Sulaibikhat",
+    "radius_m": 2500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.833,
+     29.322
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "hawalli",
+    "name_ar": "حولي",
+    "name_en": "Hawalli",
+    "radius_m": 1800
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.028,
+     29.338
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "salmiya",
+    "name_ar": "السالمية",
+    "name_en": "Salmiya",
+    "radius_m": 2500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.083,
+     29.333
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "jabriya",
+    "name_ar": "الجابرية",
+    "name_en": "Jabriya",
+    "radius_m": 1800
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.023,
+     29.318
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "rumaithiya",
+    "name_ar": "الرميثية",
+    "name_en": "Rumaithiya",
+    "radius_m": 1800
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.076,
+     29.312
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "salwa",
+    "name_ar": "سلوى",
+    "name_en": "Salwa",
+    "radius_m": 2000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.083,
+     29.293
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "mishref",
+    "name_ar": "مشرف",
+    "name_en": "Mishref",
+    "radius_m": 1800
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.065,
+     29.279
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "bayan",
+    "name_ar": "بيان",
+    "name_en": "Bayan",
+    "radius_m": 1800
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.043,
+     29.293
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "shaab",
+    "name_ar": "الشعب",
+    "name_en": "Shaab",
+    "radius_m": 1200
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.026,
+     29.355
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "siddiq",
+    "name_ar": "الصديق",
+    "name_en": "Siddiq",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.998,
+     29.293
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "farwaniya",
+    "name_ar": "الفروانية",
+    "name_en": "Farwaniya",
+    "radius_m": 2000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.958,
+     29.277
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "khaitan",
+    "name_ar": "خيطان",
+    "name_en": "Khaitan",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.976,
+     29.287
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "jleeb-al-shuyoukh",
+    "name_ar": "جليب الشيوخ",
+    "name_en": "Jleeb Al-Shuyoukh",
+    "radius_m": 2000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.937,
+     29.262
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "abdullah-al-mubarak",
+    "name_ar": "عبدالله المبارك",
+    "name_en": "Abdullah Al-Mubarak",
+    "radius_m": 2500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.89,
+     29.23
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "ardiya",
+    "name_ar": "العارضية",
+    "name_en": "Ardiya",
+    "radius_m": 2000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.906,
+     29.293
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "rabia",
+    "name_ar": "الرابية",
+    "name_en": "Rabia",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.935,
+     29.299
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "andalus",
+    "name_ar": "الأندلس",
+    "name_en": "Andalus",
+    "radius_m": 1800
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.877,
+     29.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "omariya",
+    "name_ar": "العمرية",
+    "name_en": "Omariya",
+    "radius_m": 1200
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.957,
+     29.295
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "mubarak-al-kabeer",
+    "name_ar": "مبارك الكبير",
+    "name_en": "Mubarak Al-Kabeer",
+    "radius_m": 1800
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.067,
+     29.188
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "sabah-al-salem",
+    "name_ar": "صباح السالم",
+    "name_en": "Sabah Al-Salem",
+    "radius_m": 2200
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.075,
+     29.25
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "qurain",
+    "name_ar": "القرين",
+    "name_en": "Qurain",
+    "radius_m": 1800
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.064,
+     29.205
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "adan",
+    "name_ar": "العدان",
+    "name_en": "Adan",
+    "radius_m": 1800
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.083,
+     29.226
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "messila",
+    "name_ar": "المسيلة",
+    "name_en": "Messila",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.097,
+     29.263
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "abu-fatira",
+    "name_ar": "أبو فطيرة",
+    "name_en": "Abu Fatira",
+    "radius_m": 1800
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.1,
+     29.2
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "ahmadi",
+    "name_ar": "الأحمدي",
+    "name_en": "Ahmadi",
+    "radius_m": 2500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.083,
+     29.077
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "fintas",
+    "name_ar": "الفنطاس",
+    "name_en": "Fintas",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.118,
+     29.173
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "egaila",
+    "name_ar": "العقيلة",
+    "name_en": "Egaila",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.1,
+     29.165
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "mahboula",
+    "name_ar": "المهبولة",
+    "name_en": "Mahboula",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.128,
+     29.145
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "abu-halifa",
+    "name_ar": "أبو حليفة",
+    "name_en": "Abu Halifa",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.12,
+     29.128
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "mangaf",
+    "name_ar": "المنقف",
+    "name_en": "Mangaf",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.125,
+     29.097
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "fahaheel",
+    "name_ar": "الفحيحيل",
+    "name_en": "Fahaheel",
+    "radius_m": 1800
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.127,
+     29.082
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "sabah-al-ahmad-sea-city",
+    "name_ar": "مدينة صباح الأحمد البحرية",
+    "name_en": "Sabah Al-Ahmad Sea City",
+    "radius_m": 3000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.32,
+     28.665
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "wafra",
+    "name_ar": "الوفرة",
+    "name_en": "Wafra",
+    "radius_m": 4000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.93,
+     28.57
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "jahra",
+    "name_ar": "الجهراء",
+    "name_en": "Jahra",
+    "radius_m": 2500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.658,
+     29.338
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "saad-al-abdullah",
+    "name_ar": "سعد العبدالله",
+    "name_en": "Saad Al-Abdullah",
+    "radius_m": 2000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.69,
+     29.318
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "qasr",
+    "name_ar": "القصر",
+    "name_en": "Qasr",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.68,
+     29.352
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "oyoun",
+    "name_ar": "العيون",
+    "name_en": "Oyoun",
+    "radius_m": 1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     47.705,
+     29.34
+    ]
+   }
+  }
+ ]
+}

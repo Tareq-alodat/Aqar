@@ -6,7 +6,7 @@ import type { Limiters } from "../kernel";
 import type { SubmissionDeps } from "../modules/listings";
 import type { ViewConfig } from "../modules/listings";
 import { apiPasswordGate } from "../kernel";
-import { agentsBackofficeRouter, agentsRouter, type AgentDeps } from "../modules/organizations";
+import { agentsBackofficeRouter, agentsRouter, organizationsBackofficeRouter, type AgentDeps } from "../modules/organizations";
 import { authRouter, usersAdminRouter, type AuthApiDeps } from "../modules/identity";
 import { adminRouter } from "../kernel";
 import { backofficeRouter, type BackofficeDeps } from "../modules/moderation";
@@ -67,6 +67,8 @@ export function createApiRouter(deps: ApiDeps): Router {
     const { db, ipHashSecret, phoneSecrets, agents } = deps.backoffice;
     api.use("/backoffice", agentsBackofficeRouter({ db, ipHashSecret, phoneSecrets, agents }));
   }
+  // Organizations and their members (milestone 7h): the back-office screen and the member's own organization.
+  if (deps.backoffice) api.use(organizationsBackofficeRouter({ db: deps.backoffice.db, ipHashSecret: deps.backoffice.ipHashSecret }));
   // Administration (milestone 7g): countries and the audit browser (kernel), the users screen (identity).
   if (deps.backoffice) {
     const { db, ipHashSecret, phoneSecrets } = deps.backoffice;

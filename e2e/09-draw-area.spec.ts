@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { encodePolygon } from "../app/modules/search/schemas/mapSearch";
-import { expectPinsMatchList, waitForMap, waitHydrated } from "./helpers";
+import { expectPinsMatchList, waitForMap, waitHydrated, centreMap, waitForPins } from "./helpers";
 
 /**
  * Journey 9 — draw to search (SPEC §5.2): drawing a polygon puts it in the URL and the results follow it; "Clear
@@ -13,6 +13,7 @@ const recenter = (page: Page) => page.locator("[data-recenter-area]:visible");
 const clear = (page: Page) => page.locator("button:visible", { hasText: /^Clear area$/ });
 
 async function canvasBox(page: Page) {
+  await centreMap(page);
   return (await page.locator("canvas.maplibregl-canvas").first().boundingBox())!;
 }
 
@@ -21,6 +22,7 @@ test("draw to search: re-center fits the map back to the drawn area; clear remov
   await waitForMap(page);
   await waitHydrated(page);
   await page.waitForLoadState("networkidle").catch(() => undefined);
+  await waitForPins(page);
   await expect(recenter(page)).toHaveCount(0);
 
   // Draw a quadrilateral around the centre (terra-draw closes the ring on a click on its first corner).
@@ -28,12 +30,15 @@ test("draw to search: re-center fits the map back to the drawn area; clear remov
   const c = await canvasBox(page);
   const cx = c.x + c.width / 2;
   const cy = c.y + c.height / 2;
+  // Clear of the overlays at the map's top (the area dropdowns and the draw pill), whatever the map's height (it is
+  // shorter on short screens).
+  const dy = Math.min(110, Math.round(c.height * 0.18));
   const corners: Array<[number, number]> = [
-    [cx - 150, cy - 110],
-    [cx + 150, cy - 110],
-    [cx + 150, cy + 110],
-    [cx - 150, cy + 110],
-    [cx - 150, cy - 110],
+    [cx - 150, cy - dy],
+    [cx + 150, cy - dy],
+    [cx + 150, cy + dy],
+    [cx - 150, cy + dy],
+    [cx - 150, cy - dy],
   ];
   for (const [x, y] of corners) {
     await page.mouse.click(x, y);

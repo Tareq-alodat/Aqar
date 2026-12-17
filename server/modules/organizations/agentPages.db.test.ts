@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { syncListings } from "../../db/test/listingCopy";
 import type { Knex } from "knex";
 import { RateLimiterMemory } from "rate-limiter-flexible";
 import request from "supertest";
@@ -146,10 +147,11 @@ describe("back-office pages", () => {
   });
 
   it("the licence list and the listing review show the grace period; approving needs the renewal confirmation", async () => {
-    const agent = await db("users").where({ email: "agent1@aqar.test" }).first("id", "company_id");
-    await db("companies").where({ id: agent.company_id }).update({ license_expires_on: addDays(todayIn(), -2) });
+    const agent = await db("users as u").join("organization_members as m", "m.user_id", "u.id").whereNull("m.removed_at").where("u.email", "agent1@aqar.test").first("u.id", "m.organization_id");
+    await db("organizations").where({ id: agent.organization_id }).update({ license_expires_on: addDays(todayIn(), -2) });
     const listing = await db("properties").where({ owner_id: agent.id, status: "published" }).orderBy("id").first("id");
     await db("properties").where({ id: listing.id }).update({ status: "pending", review_started_at: db.fn.now() });
+    await syncListings(db); // OR-0b: the services read the listing
     await db.transaction((trx) => refreshListingRisk(trx, listing.id));
     const admin = await login("admin@aqar.test");
 

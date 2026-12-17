@@ -2,7 +2,7 @@ import { data, redirect, type AppLoadContext } from "react-router";
 import { EDITABLE_LISTING_STATUSES, LISTER_ROLES, TENURE_KINDS, type TenureKind } from "~/kernel/shared";
 import { DEFAULT_COUNTRY, toCountryCode } from "~/kernel/shared";
 import type { Locale } from "~/kernel/shared";
-import { typeStepSchema, wizardStepSchema, type WizardStep } from "~/modules/listings/schemas/listingForm";
+import { typeStepSchema, wizardStepSchema, wizardSteps, type WizardStep } from "~/modules/listings/schemas/listingForm";
 import { COMMISSION_TERMS_VERSION, isDraftTermsVersion } from "~/modules/deals/shared";
 import { env } from "../../../server/kernel";
 import { getAreaTree, getCountryAddressFields } from "../../../server/modules/geo";
@@ -46,7 +46,9 @@ export async function loadNewListing(context: AppLoadContext, request: Request) 
   if (!lister) return data({ forbidden: true as const }, { headers: PRIVATE_HEADERS });
   const { submission } = context.services;
   const [drafts, limits] = await Promise.all([listDrafts(submission.db, lister), getListerLimits(submission, lister)]);
-  return data({ forbidden: false as const, drafts, limits }, { headers: PRIVATE_HEADERS });
+  // "Step 1 of N" (the wizard's own count: eight steps with the intake steps on).
+  const stepsTotal = wizardSteps(listingIntakeEnabled({ user: lister, country: toCountryCode(DEFAULT_COUNTRY) })).length;
+  return data({ forbidden: false as const, drafts, limits, stepsTotal }, { headers: PRIVATE_HEADERS });
 }
 
 /** Creates a draft from step 1 and continues at the location step. */
@@ -111,7 +113,7 @@ export async function loadEditListing(context: AppLoadContext, request: Request,
       // The rate the listing will be submitted with (no agreements yet: the country default), shown before submitting (SPEC §19).
       terms: { version: COMMISSION_TERMS_VERSION, draft: isDraftTermsVersion(COMMISSION_TERMS_VERSION), rate: listingCommissionRate(info) },
       styles: form.styles,
-      intake: listingIntakeEnabled(),
+      intake: listingIntakeEnabled({ user: lister, country: code }),
       // The listing assistant (SPEC §37.3): offered only while on and under the monthly cost cap; null hides it.
       assistant: (EDITABLE_LISTING_STATUSES as readonly string[]).includes(draft.status) ? await assistantStatus({ db: submission.db }, lister) : null,
     },

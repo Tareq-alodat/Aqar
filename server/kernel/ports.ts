@@ -61,6 +61,27 @@ export function staffDirectory(): StaffDirectory {
 export interface UserDirectory {
   /** Display names by user id (missing ids are left out). */
   displayNames(db: Db, ids: number[]): Promise<Map<number, string>>;
+  /**
+   * One account's role and status (organization members, SPEC §3.1, milestone 7h), or null. `lock` takes a row lock
+   * (`FOR UPDATE`) so a role change and the membership it follows from are serialized.
+   */
+  account(db: Db, id: number, lock?: boolean): Promise<DirectoryAccount | null>;
+  /**
+   * Sets a lister's role when they join (`agent`) or leave (`owner`) an organization (SPEC §3.1). The role change
+   * signs them out once (the `users_revoke_sessions` trigger). Only between `owner` and `agent`.
+   */
+  setListerRole(trx: Knex.Transaction, id: number, role: "owner" | "agent"): Promise<void>;
+  /** Active owners and agents matching a staff search (an id, part of a name or email), at most `limit` (staff views only). */
+  findListers(db: Db, q: string, limit: number): Promise<DirectoryAccount[]>;
+}
+
+/** An account as the directory gives it (staff views only: the email is never public). */
+export interface DirectoryAccount {
+  id: number;
+  name: string;
+  email: string;
+  role: "super_admin" | "supervisor" | "agent" | "owner" | "financier" | "compliance_officer";
+  status: "active" | "suspended";
 }
 
 const USER_DIRECTORY = Symbol.for("aqar.ports.userDirectory");
@@ -100,5 +121,35 @@ export function registerAddressValueProbe(impl: AddressValueProbe): void {
 export function addressValueProbe(): AddressValueProbe {
   const impl = probeStore[ADDRESS_PROBE];
   if (!impl) throw new Error("The AddressValueProbe port is not registered: call registerAddressValueProbe() at start-up.");
+  return impl;
+}
+
+/**
+ * Listing counts the kernel needs (OR-0c PR 1, SPEC §40.1a): a supervisor's open listings for the workload cap and the
+ * assignment order (`scopeService`), and a lister's listings by status for the dev quick-login panel (SPEC §20.2).
+ * Implemented by listings, which owns `listings`; the kernel imports no module, so it never names that table.
+ */
+export interface ListingCounts {
+  /**
+   * A scalar SQL subquery (integer) counting the open listings assigned to the supervisor whose id is the SQL
+   * expression `supervisorSql` (a column of the caller's query, never user input). It takes two bindings, in order:
+   * the open statuses (`text[]`) and a listing id left out of the count (0 = none).
+   */
+  openForSupervisorSql(supervisorSql: string): string;
+  /** The lister's listings (`owner_id`) counted by status. */
+  byStatusForOwner(db: Db, ownerId: number): Promise<Record<string, number>>;
+}
+
+const LISTING_COUNTS = Symbol.for("aqar.ports.listingCounts");
+type CountsStore = { [LISTING_COUNTS]?: ListingCounts };
+const countsStore = globalThis as CountsStore;
+
+export function registerListingCounts(impl: ListingCounts): void {
+  countsStore[LISTING_COUNTS] = impl;
+}
+
+export function listingCounts(): ListingCounts {
+  const impl = countsStore[LISTING_COUNTS];
+  if (!impl) throw new Error("The ListingCounts port is not registered: call registerListingCounts() at start-up.");
   return impl;
 }

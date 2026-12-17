@@ -29,6 +29,17 @@ export function formatPrice(value: number, currency: string, decimals: number, l
   ).format(value);
 }
 
+/**
+ * The currency's name as the price format writes it ("JOD" in English, "د.أ." in Arabic): filter labels use it so a
+ * label and the prices it filters name the currency the same way (SPEC §5.3).
+ */
+export function currencyLabel(currency: string, locale: Locale): string {
+  const parts = fmt(`p:${locale}:${currency}:0`, () =>
+    new Intl.NumberFormat(numberLocale(locale), { style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: 0 }),
+  ).formatToParts(0);
+  return parts.find((p) => p.type === "currency")?.value ?? currency;
+}
+
 export function formatNumber(value: number, locale: Locale, maxFractionDigits = 0): string {
   return fmt(`n:${locale}:${maxFractionDigits}`, () =>
     new Intl.NumberFormat(numberLocale(locale), { maximumFractionDigits: maxFractionDigits }),

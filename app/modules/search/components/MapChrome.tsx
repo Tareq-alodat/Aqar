@@ -1,4 +1,4 @@
-import { ArrowLeft, Expand, House, Info, KeyRound, Layers, LocateFixed, PenLine, Repeat, X } from "lucide-react";
+import { ArrowLeft, Expand, House, Info, KeyRound, LocateFixed, Maximize2, Minimize2, PenLine, PencilRuler, Repeat, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button, buttonClasses, IconButton, joinList, selectClasses, TextButton, useLocale, useT } from "~/kernel";
@@ -102,7 +102,7 @@ export function MapToolsMenu({ children }: { children: ReactNode }) {
   return (
     <div ref={ref} className="relative">
       <IconButton aria-expanded={open} aria-controls={menuId} label={t("map.tools")} onClick={() => setOpen((o) => !o)} className={`border border-border bg-surface/95 shadow-lg backdrop-blur ${open ? "text-primary-text" : ""}`}>
-        <Layers aria-hidden="true" className="size-5" />
+        <PencilRuler aria-hidden="true" className="size-5" />
       </IconButton>
       {open && (
         <div id={menuId} className="absolute start-0 top-11 z-20 flex w-max max-w-[calc(100vw-1.5rem)] flex-col gap-2">
@@ -143,7 +143,7 @@ export function JumpTo({ areas, selectedPath, onArea }: { areas: AreaSummary[]; 
   return (
     <div className={`${panel} flex items-center gap-2 px-2 py-1.5`} role="group" aria-label={t("map.jumpTo")}>
       <select id={govId} name="jumpGovernorate" aria-label={t("map.governorate")} value={governorate?.id ?? ""} onChange={(e) => chooseGovernorate(e.target.value)} className={select}>
-        <option value="">{t("map.allGovernorates")}</option>
+        <option value="">{top === "state" ? t("map.allStates") : t("map.allGovernorates")}</option>
         {[...governorates].sort(byName).map((a) => (
           <option key={a.id} value={a.id}>
             {name(a)}
@@ -152,7 +152,7 @@ export function JumpTo({ areas, selectedPath, onArea }: { areas: AreaSummary[]; 
       </select>
       {cities.length > 0 && (
         <select id={cityId} name="jumpCity" aria-label={t("map.city")} value={city?.id ?? ""} onChange={(e) => chooseCity(e.target.value)} className={select}>
-          <option value="">{t("map.allCities")}</option>
+          <option value="">{cities[0]?.level === "area" ? t("map.allAreas") : t("map.allCities")}</option>
           {[...cities].sort(byName).map((a) => (
             <option key={a.id} value={a.id}>
               {name(a)}
@@ -185,7 +185,7 @@ export function AreaChip({ area, onRemove, jump = false }: { area: AreaSummary; 
 }
 
 /**
- * Draw / clear / re-center area and the "search as I move" switch in one pill (SPEC §14.10 UI-2, §5.2), centred over the map from md;
+ * Draw / clear / re-center area and the "search as I move" switch in one pill (SPEC §14.10 UI-2, §5.2), below the jump-to dropdowns from xl;
  * below md the same controls sit in the tools menu. The prompts (draw hint, "Search this area") show under it.
  */
 export function MapToolbar({
@@ -216,9 +216,9 @@ export function MapToolbar({
   const prompts = show !== "controls";
 
   return (
-    <div className={`flex flex-col gap-2 ${show === "all" ? "items-center" : "items-start"}`}>
+    <div className="flex flex-col items-start gap-2">
       {prompts && !controls && (hasPolygon || drawing) && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
           <Button size="sm" variant={hasPolygon ? "primary" : "secondary"} onClick={hasPolygon ? onClearPolygon : () => setDrawing(false)} className="shadow-lg">
             {t(hasPolygon ? "map.clearArea" : "map.cancelDraw")}
           </Button>
@@ -231,7 +231,7 @@ export function MapToolbar({
         </div>
       )}
       {controls && (
-        <div data-map-pill className="flex flex-wrap items-center gap-1 rounded-full border border-border bg-card/95 p-1 shadow-md backdrop-blur">
+        <div data-map-pill className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-full border border-border bg-card/95 p-1 shadow-md backdrop-blur">
           {!hasPolygon && (
             <label htmlFor={checkboxId} className="flex min-h-9 cursor-pointer items-center gap-2 ps-3 pe-2 text-sm font-medium">
               {t("map.searchAsMove")}
@@ -280,10 +280,12 @@ export function MapToolbar({
           )}
         </div>
       )}
-      {prompts && drawing && <p className={`${panel} max-w-72 px-3 py-2 text-xs text-muted`}>{t("map.drawHint")}</p>}
+      {/* Only the pill and the buttons take clicks (the caller's wrapper lets them through): clicks go through the
+          hint to the map, so a corner can be placed under it while drawing. */}
+      {prompts && drawing && <p className={`${panel} pointer-events-none max-w-72 px-3 py-2 text-xs text-muted`}>{t("map.drawHint")}</p>}
       {/* "Search as I move" off and the map moved: the pins and list still show the previous area until the user searches. */}
       {prompts && pendingMove && !hasPolygon && (
-        <Button size="sm" onClick={onSearchThisArea} data-stale-results className="max-w-72 shadow-lg">
+        <Button size="sm" onClick={onSearchThisArea} data-stale-results className="pointer-events-auto max-w-72 shadow-lg">
           {t("map.staleResults")}
         </Button>
       )}
@@ -342,6 +344,25 @@ export function Notice() {
     <div role="status" aria-live="polite" className="pointer-events-none flex justify-center">
       {text && <p className={`${panel} pointer-events-auto max-w-sm px-4 py-2 text-center text-sm`}>{text}</p>}
     </div>
+  );
+}
+
+/**
+ * Expand / collapse the map (the warm redesign, from md): expanded, the map takes the full width and grows taller and
+ * the list follows below it. A browser preference (`listCollapsed` in the map UI store).
+ */
+export function ExpandMapToggle({ expanded, onExpanded }: { expanded: boolean; onExpanded(expanded: boolean): void }) {
+  const t = useT();
+  return (
+    <IconButton
+      label={t(expanded ? "mapTools.collapse" : "mapTools.expand")}
+      aria-pressed={expanded}
+      onClick={() => onExpanded(!expanded)}
+      className="border border-border bg-card shadow-md max-md:hidden"
+      data-expand-map
+    >
+      {expanded ? <Minimize2 aria-hidden="true" className="size-5" strokeWidth={1.75} /> : <Maximize2 aria-hidden="true" className="size-5" strokeWidth={1.75} />}
+    </IconButton>
   );
 }
 

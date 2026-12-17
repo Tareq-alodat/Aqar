@@ -1,6 +1,6 @@
 import type { Knex } from "knex";
 import { OPEN_LISTING_STATUSES, type Role } from "../../../app/kernel/shared/constants";
-import { staffDirectory } from "../ports";
+import { listingCounts, staffDirectory } from "../ports";
 
 /**
  * Supervisor scope (SPEC §3, §13; CLAUDE.md rule 10): the only place that
@@ -82,17 +82,16 @@ export async function findAssignee(
          JOIN supervisor_profiles sp ON sp.user_id = s.supervisor_id AND sp.is_active
          JOIN users u ON u.id = s.supervisor_id AND u.status = 'active' AND u.role = 'supervisor'
         WHERE s.supervisor_id <> ? AND NOT (s.supervisor_id = ANY(?::int[]))
-          AND ${AVAILABLE_SQL}
+          AND ${availableSql()}
         GROUP BY s.supervisor_id
      )
      SELECT c.supervisor_id
        FROM candidates c
       ORDER BY c.depth,
-               (SELECT count(*) FROM properties p
-                 WHERE p.assigned_supervisor_id = c.supervisor_id AND p.status = ANY(?::text[])),
+               ${listingCounts().openForSupervisorSql("c.supervisor_id")},
                c.supervisor_id
       LIMIT 1`,
-    [listing.adminAreaId, listing.ownerId, exclude, ...availableBindings(listing.id), [...OPEN_LISTING_STATUSES]],
+    [listing.adminAreaId, listing.ownerId, exclude, ...availableBindings(listing.id), [...OPEN_LISTING_STATUSES], 0],
   );
   return r.rows[0]?.supervisor_id ?? null;
 }
@@ -107,9 +106,10 @@ const NOT_ON_LEAVE_SQL = `NOT EXISTS (
     SELECT 1 FROM supervisor_leaves l
      WHERE l.supervisor_id = s.supervisor_id AND l.cancelled_at IS NULL
        AND (now() AT TIME ZONE '${LEAVE_TIME_ZONE}')::date BETWEEN l.starts_on AND l.ends_on)`;
-const UNDER_CAP_SQL = `(SELECT count(*) FROM properties op
-        WHERE op.assigned_supervisor_id = s.supervisor_id AND op.status = ANY(?::text[]) AND op.id <> ?) < sp.max_open_listings`;
-const AVAILABLE_SQL = `${NOT_ON_LEAVE_SQL} AND ${UNDER_CAP_SQL}`;
+// The open-listing count comes from the listings module through the `ListingCounts` port (OR-0c PR 1): the kernel never
+// names `listings`. Built per query, because the port is registered at start-up, after this module loads.
+const underCapSql = () => `${listingCounts().openForSupervisorSql("s.supervisor_id")} < sp.max_open_listings`;
+const availableSql = () => `${NOT_ON_LEAVE_SQL} AND ${underCapSql()}`;
 const availableBindings = (listingId: number | undefined) => [[...OPEN_LISTING_STATUSES], listingId ?? 0];
 
 /** An active supervisor (active profile and account) by id; the caller picks the columns. */
@@ -157,8 +157,7 @@ export async function supervisorAvailability(db: Db, supervisorId: number, listi
     `SELECT (SELECT to_char(max(l.ends_on), 'YYYY-MM-DD') FROM supervisor_leaves l
               WHERE l.supervisor_id = sp.user_id AND l.cancelled_at IS NULL
                 AND (now() AT TIME ZONE '${LEAVE_TIME_ZONE}')::date BETWEEN l.starts_on AND l.ends_on) AS until,
-            (SELECT count(*)::int FROM properties p
-              WHERE p.assigned_supervisor_id = sp.user_id AND p.status = ANY(?::text[]) AND p.id <> ?) AS open,
+            ${listingCounts().openForSupervisorSql("sp.user_id")} AS open,
             sp.max_open_listings AS max
        FROM supervisor_profiles sp WHERE sp.user_id = ?`,
     [[...OPEN_LISTING_STATUSES], listingId ?? 0, supervisorId],
@@ -188,7 +187,7 @@ export async function listAssignable(
   opts: { ignoreCap?: boolean } = {},
 ): Promise<AssignableSupervisor[]> {
   if (listing.adminAreaId === null) return [];
-  const available = opts.ignoreCap ? NOT_ON_LEAVE_SQL : AVAILABLE_SQL;
+  const available = opts.ignoreCap ? NOT_ON_LEAVE_SQL : availableSql();
   const r = await db.raw<{ rows: Array<{ id: number; name: string; title_ar: string | null; title_en: string | null }> }>(
     `WITH RECURSIVE up AS (
        SELECT id, parent_id, 0 AS depth FROM admin_areas WHERE id = ?
@@ -213,7 +212,7 @@ export async function listAssignable(
 /**
  * Limits a query to rows whose area column (`areaColumn`, a trusted `alias.column`) the actor
  * may see: everything for the super_admin, the scope for a supervisor (descendants included),
- * nothing for anyone else. Agent applications use their office area; companies theirs.
+ * nothing for anyone else. Agent applications use their office area; organizations theirs.
  */
 export function whereAreaInScope<T extends Knex.QueryBuilder>(qb: T, actor: Actor, areaColumn: string): T {
   if (!COLUMN.test(areaColumn)) throw new Error("invalid column");

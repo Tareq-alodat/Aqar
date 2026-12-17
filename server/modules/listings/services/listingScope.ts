@@ -7,7 +7,7 @@ import { whereAreaInScope, type Actor } from "../../../kernel";
  */
 
 /**
- * Limits a listings query (`properties` aliased as `alias`) to what `actor` may see in the back office:
+ * Limits a listings query (`listingsWithProperty`, the property aliased as `alias`) to what `actor` may see in the back office:
  * everything for the super_admin, the scope for a supervisor (listings without an area are the super_admin's
  * only), nothing for anyone else.
  */

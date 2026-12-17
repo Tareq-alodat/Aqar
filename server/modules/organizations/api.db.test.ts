@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { syncListings } from "../../db/test/listingCopy";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import express from "express";
@@ -302,18 +303,21 @@ describe("review (SPEC §3, §9)", () => {
 
     const res = await approve({ confirmLicenseChecked: true, note: "تم التحقق من الرخصة في نظام الدائرة" });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
-    const company = await db("companies").where({ id: res.body.companyId }).first();
+    const company = await db("organizations").where({ id: res.body.organizationId }).first();
     expect(company).toMatchObject({ is_verified: true, license_verified_by: ids.amman, license_number: "DLS-2026-1187", kind: "company", office_admin_area_id: ids.abdoun });
     expect(company.logo_url).toMatch(/^\/uploads\/companies\/\d+\/logo-[0-9a-f]{16}\.webp$/);
     expect(existsSync(path.join("uploads", company.logo_url.replace("/uploads/", "")))).toBe(true);
-    expect(await db("users").where({ id: ids.owner2 }).first("role", "company_id")).toEqual({ role: "agent", company_id: company.id });
+    expect(await db("users").where({ id: ids.owner2 }).first("role")).toEqual({ role: "agent" });
+    // The applicant is the new organization's first member (SPEC §3.1), audited both ways.
+    expect(await db("organization_members").where({ user_id: ids.owner2 }).whereNull("removed_at").first("organization_id", "added_by")).toEqual({ organization_id: company.id, added_by: ids.amman });
+    expect(await db("audit_log").where({ entity_type: "organization", entity_id: company.id, action: "org_member_added" }).count({ n: "*" }).first()).toEqual({ n: "1" });
     // Role change → the refresh token families are revoked (one sign-out).
     expect(await db("refresh_tokens").where({ user_id: ids.owner2 }).whereNull("revoked_at").count({ n: "*" }).first()).toEqual({ n: "0" });
     expect((await request(app).post("/api/v1/auth/refresh").set("Cookie", ownerCookie)).status).toBe(401);
     expect(await db("notifications").where({ user_id: ids.owner2, kind: "agent_application_approved" }).count({ n: "*" }).first()).toEqual({ n: "1" });
     const after = await db("audit_log").where({ entity_type: "agent_application", entity_id: id, action: "agent_application_approved" }).first("after");
     expect(after.after).toMatchObject({ license_checked: true, company_mode: "new", note: "تم التحقق من الرخصة في نظام الدائرة" });
-    expect(await db("audit_log").where({ entity_type: "company", entity_id: company.id, action: "company_created" }).count({ n: "*" }).first()).toEqual({ n: "1" });
+    expect(await db("audit_log").where({ entity_type: "organization", entity_id: company.id, action: "organization_created" }).count({ n: "*" }).first()).toEqual({ n: "1" });
 
     // A listing owner2 published as an owner stays an owner listing (first name, no company).
     const ownerListing = await db("properties").where({ owner_id: ids.owner2, status: "published" }).first("id", "commission_payer_type");
@@ -330,7 +334,7 @@ describe("review (SPEC §3, §9)", () => {
     expect((await request(app).post(`/api/v1/backoffice/agent-applications/${owner3App}/approve`).set("Cookie", regions).send({ confirmLicenseChecked: true })).body.error).toBe("license_taken");
     const linked = await request(app).post(`/api/v1/backoffice/agent-applications/${owner3App}/approve`).set("Cookie", regions).send({ confirmLicenseChecked: true, companyMode: "link", companyId: company.id });
     expect(linked.status, JSON.stringify(linked.body)).toBe(200);
-    expect(await db("users").where({ id: ids.owner3 }).first("company_id")).toEqual({ company_id: company.id });
+    expect(await db("organization_members").where({ user_id: ids.owner3 }).whereNull("removed_at").first("organization_id")).toEqual({ organization_id: company.id });
   });
 
   it("reject needs a reason, notifies with it, and the applicant may apply again; reassignment is the super_admin's, with a reason", async () => {
@@ -351,8 +355,8 @@ describe("review (SPEC §3, §9)", () => {
 
 describe("office licence: grace period, block, renewal, reminders (SPEC §3, §26)", () => {
   const setExpiry = async (daysFromToday: number) => {
-    const company = (await db("users").where({ id: ids.agent1 }).first("company_id")).company_id;
-    await db("companies").where({ id: company }).update({ license_expires_on: addDays(today(), daysFromToday), license_reminded_on: null });
+    const company = (await db("organization_members").where({ user_id: ids.agent1 }).whereNull("removed_at").first("organization_id")).organization_id;
+    await db("organizations").where({ id: company }).update({ license_expires_on: addDays(today(), daysFromToday), license_reminded_on: null });
     return company as number;
   };
 
@@ -362,6 +366,7 @@ describe("office licence: grace period, block, renewal, reminders (SPEC §3, §2
     // One of agent1's published listings back in review (as after a price edit).
     const pending = await db("properties").where({ owner_id: ids.agent1, status: "published" }).orderBy("id").first("id", "assigned_supervisor_id");
     await db("properties").where({ id: pending.id }).update({ status: "pending", review_started_at: db.fn.now() });
+    await syncListings(db); // OR-0b: the services read the listing
     // A submit re-checks the risk flags (SPEC §31); here the status was set directly, so re-check it the same way.
     await db.transaction((trx) => refreshListingRisk(trx, pending.id));
     const reviewer = pending.assigned_supervisor_id === ids.amman ? await login("sup.amman@aqar.test") : admin;
@@ -405,14 +410,14 @@ describe("office licence: grace period, block, renewal, reminders (SPEC §3, §2
     const ok = await renew({ licenseNumber: "DEV-0001", licenseExpiresOn: addDays(today(), 365) }, [["license", pdf("renewed"), "l.pdf"]]);
     expect(ok.status, JSON.stringify(ok.body)).toBe(201);
     expect((await renew({ licenseNumber: "DEV-0001", licenseExpiresOn: addDays(today(), 366) }, [["license", pdf(), "l.pdf"]])).body.error).toBe("renewal_open");
-    const row = await db("agent_applications").where({ id: ok.body.id }).first("kind", "assigned_supervisor_id", "company_id");
-    expect(row).toEqual({ kind: "renewal", assigned_supervisor_id: ids.amman, company_id: companyId });
+    const row = await db("agent_applications").where({ id: ok.body.id }).first("kind", "assigned_supervisor_id", "organization_id");
+    expect(row).toEqual({ kind: "renewal", assigned_supervisor_id: ids.amman, organization_id: companyId });
 
     const sup = await login("sup.amman@aqar.test");
     const review = await request(app).get(`/api/v1/backoffice/agent-applications/${ok.body.id}`).set("Cookie", sup);
     expect(review.body.review).toMatchObject({ kind: "renewal", company: { id: companyId, license: { state: "expired" } }, requestableFields: expect.not.arrayContaining(["company_name"]) });
     expect((await request(app).post(`/api/v1/backoffice/agent-applications/${ok.body.id}/approve`).set("Cookie", sup).send({ confirmLicenseChecked: true })).status).toBe(200);
-    const c = await db("companies").where({ id: companyId }).first(db.raw("to_char(license_expires_on, 'YYYY-MM-DD') AS e"), "license_verified_by", "license_reminded_on");
+    const c = await db("organizations").where({ id: companyId }).first(db.raw("to_char(license_expires_on, 'YYYY-MM-DD') AS e"), "license_verified_by", "license_reminded_on");
     expect(c).toEqual({ e: addDays(today(), 365), license_verified_by: ids.amman, license_reminded_on: null });
     expect((await listingSubmitBlock(db, ids.agent1)).block).toBeNull();
     expect(await db("notifications").where({ user_id: ids.agent1, kind: "license_renewal_approved" }).count({ n: "*" }).first()).toEqual({ n: "1" });
@@ -420,19 +425,19 @@ describe("office licence: grace period, block, renewal, reminders (SPEC §3, §2
 
   it("reminders: from 7 days before expiry, every 2 days, to every agent of the office, once per run even with two instances", async () => {
     const companyId = await setExpiry(7);
-    const agents = (await db("users").where({ company_id: companyId, role: "agent" }).pluck("id")) as number[];
+    const agents = (await db("organization_members").where({ organization_id: companyId }).whereNull("removed_at").pluck("user_id")) as number[];
     expect(agents.length).toBe(2);
     // Other offices (the seeded office in its grace period, agent.grace@) were already reminded today.
-    await db("companies").whereNot({ id: companyId }).update({ license_reminded_on: today() });
+    await db("organizations").whereNot({ id: companyId }).update({ license_reminded_on: today() });
     const reminders = () => db("notifications").whereIn("kind", ["license_expiring", "license_grace"]).count({ n: "*" }).first();
     const [a, b] = await Promise.all([runAvailabilityJob(db), runAvailabilityJob(db)]);
     expect(a.licenseReminders + b.licenseReminders).toBe(1);
     expect(await reminders()).toEqual({ n: "2" });
     expect((await runAvailabilityJob(db)).licenseReminders).toBe(0); // same day
     // A day later: still nothing; two days later: again.
-    await db("companies").where({ id: companyId }).update({ license_reminded_on: addDays(today(), -1) });
+    await db("organizations").where({ id: companyId }).update({ license_reminded_on: addDays(today(), -1) });
     expect((await runAvailabilityJob(db)).licenseReminders).toBe(0);
-    await db("companies").where({ id: companyId }).update({ license_reminded_on: addDays(today(), -2) });
+    await db("organizations").where({ id: companyId }).update({ license_reminded_on: addDays(today(), -2) });
     expect((await runAvailabilityJob(db)).licenseReminders).toBe(1);
     // In grace: the grace reminder; after the grace period: none.
     await setExpiry(-2);

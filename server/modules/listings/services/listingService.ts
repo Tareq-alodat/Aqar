@@ -9,6 +9,8 @@ import { publicAddress } from "../../../../app/modules/listings/shared";
 import { getCountryAddressFields } from "../../geo";
 import { resolveContactNumber, type ContactNumber } from "./contactService";
 import { getStaffAccess, isAreaInScope } from "../../../kernel";
+import { activeOrganizationId, organizationCards } from "../../organizations";
+import { listingsWithProperty } from "./listingRead";
 import { applyFilters, filtersFromQuery, selectCards, toCard, type CardRow, type ListingCard } from "../../search";
 
 /**
@@ -102,13 +104,12 @@ export function publicOwnerName(fullName: string, role: Role): string {
 }
 
 /**
- * How the listing was listed (milestone 7c): an owner who later becomes an agent keeps their
- * earlier listings as owner listings (first name, no company), as recorded at submission
- * (`commission_payer_type`); listings without that record follow the current role.
+ * How the listing was listed (SPEC §3.1, milestone 7h): a listing with an organization is an agent listing (the
+ * organization is the lister); every other listing is a private owner's, including the earlier listings of an owner
+ * who later became an agent (first name, no organization).
  */
-function listedAs(row: { owner_role: Role; commission_payer_type: "agent" | "owner" | null }): Role {
-  if (row.commission_payer_type === "owner" && row.owner_role === "agent") return "owner";
-  return row.owner_role;
+function listedAs(row: { organization_id: number | null }): Role {
+  return row.organization_id !== null ? "agent" : "owner";
 }
 
 export type DetailAccess = "public" | "preview";
@@ -160,20 +161,18 @@ interface DetailRow {
   lng: number | null;
   lat: number | null;
   owner_name: string;
-  owner_role: Role;
-  commission_payer_type: "agent" | "owner" | null;
+  organization_id: number | null;
   owner_since: Date;
-  company_name_ar: string | null;
-  company_name_en: string | null;
-  company_logo: string | null;
-  company_verified: boolean | null;
 }
 
 const num = (v: string | number | null) => (v === null ? null : Number(v));
 const publicImage = (i: { url: string; thumbnail_url: string; width: number; height: number }) => ({ url: i.url, thumbnailUrl: i.thumbnail_url, width: i.width, height: i.height });
-/** Unpublished listings: the owner, the super_admin, or a supervisor (active profile) with the listing in scope. */
-async function canPreview(db: Knex, viewer: Viewer, row: { owner_id: number; admin_area_id: number | null }): Promise<boolean> {
-  if (viewer.userId === row.owner_id) return true;
+/**
+ * Unpublished listings: the holder (a private owner, or any active member of the listing's organization, SPEC §3.1),
+ * the super_admin, or a supervisor (active profile) with the listing in scope.
+ */
+async function canPreview(db: Knex, viewer: Viewer, row: { owner_id: number; organization_id: number | null; admin_area_id: number | null }): Promise<boolean> {
+  if (row.organization_id === null ? viewer.userId === row.owner_id : (await activeOrganizationId(db, viewer.userId)) === row.organization_id) return true;
   const actor = { id: viewer.userId, role: viewer.role };
   if ((await getStaffAccess(db, actor)) !== "ok") return false;
   return viewer.role === "super_admin" || (await isAreaInScope(db, viewer.userId, row.admin_area_id));
@@ -217,29 +216,29 @@ export async function getListingDetail(
   viewer: Viewer | null,
   locale: Locale,
 ): Promise<{ listing: ListingDetail; access: DetailAccess } | null> {
-  const row = (await db("properties as p")
+  const row = (await db("listings as l")
+    .join("properties as p", "p.id", "l.property_id")
     .join("countries as c", "c.code", "p.country_code")
-    .join("users as u", "u.id", "p.owner_id")
-    .leftJoin("companies as co", "co.id", "u.company_id")
-    .where("p.id", id)
+    .join("users as u", "u.id", "l.owner_id")
+    .where("l.id", id)
     .first(
-      "p.id",
-      "p.owner_id",
+      "l.id",
+      "l.owner_id",
       "p.country_code",
       "c.is_active as country_active",
       "p.admin_area_id",
-      "p.assigned_supervisor_id",
-      "p.slug",
-      "p.status",
-      "p.title_ar",
-      "p.title_en",
-      "p.description_ar",
-      "p.description_en",
+      "l.assigned_supervisor_id",
+      "l.slug",
+      "l.status",
+      "l.title_ar",
+      "l.title_en",
+      "l.description_ar",
+      "l.description_en",
       "p.property_type",
-      "p.listing_type",
-      "p.rent_period",
-      "p.price",
-      "p.currency",
+      "l.listing_type",
+      "l.rent_period",
+      "l.price",
+      "l.currency",
       "c.currency_decimals",
       "p.area_sqm",
       "p.land_area_sqm",
@@ -261,21 +260,16 @@ export async function getListingDetail(
       "p.service_charge",
       "p.service_charge_period",
       "c.tenure_options",
-      "p.view_count",
-      "p.published_at",
+      "l.view_count",
+      "l.published_at",
       "p.location_precision",
       "p.location_group_id",
       "p.address",
       db.raw("ST_X(p.display_point::geometry) AS lng"),
       db.raw("ST_Y(p.display_point::geometry) AS lat"),
       "u.name as owner_name",
-      "u.role as owner_role",
-      "p.commission_payer_type",
+      "l.organization_id",
       "u.created_at as owner_since",
-      "co.name_ar as company_name_ar",
-      "co.name_en as company_name_en",
-      "co.logo_url as company_logo",
-      "co.is_verified as company_verified",
     )) as DetailRow | undefined;
   if (!row) return null;
 
@@ -289,7 +283,7 @@ export async function getListingDetail(
   const [fields, path, images, contact] = await Promise.all([
     getCountryAddressFields(db, row.country_code),
     areaPath(db, row.admin_area_id, locale),
-    db("property_images").where({ property_id: row.id }).orderBy(["kind", "order_index"]).select("kind", "url", "thumbnail_url", "width", "height"),
+    db("property_images").where({ listing_id: row.id }).orderBy(["kind", "order_index"]).select("kind", "url", "thumbnail_url", "width", "height"),
     hasContact(row.status)
       ? resolveContactNumber(db, {
           id: row.id,
@@ -300,6 +294,8 @@ export async function getListingDetail(
       : Promise.resolve(null),
   ]);
   const visible = publicAddress(fields, row.address ?? {});
+  // The lister organization's public card (name, logo, verified badge; SPEC §3.1, §10).
+  const organization = row.organization_id !== null ? ((await organizationCards(db, [row.organization_id])).get(row.organization_id) ?? null) : null;
   const others =
     row.location_group_id && row.status === "published"
       ? await buildingUnits(db, row.location_group_id, {}, locale, { excludeId: row.id, limit: BUILDING_SECTION_MAX })
@@ -360,14 +356,13 @@ export async function getListingDetail(
         name: publicOwnerName(row.owner_name, listedAs(row)),
         role: listedAs(row),
         memberSince: row.owner_since.toISOString(),
-        company:
-          listedAs(row) === "agent" && (row.company_name_ar || row.company_name_en)
-            ? {
-                name: pick(row.company_name_ar, row.company_name_en) ?? "",
-                logoUrl: row.company_logo,
-                verified: Boolean(row.company_verified),
-              }
-            : null,
+        company: organization
+          ? {
+              name: pick(organization.nameAr, organization.nameEn) ?? "",
+              logoUrl: organization.logoUrl,
+              verified: organization.verified,
+            }
+          : null,
       },
       contact,
       building: others && others.total > 0 ? { groupId: others.groupId, total: others.total, units: others.units } : null,
@@ -384,16 +379,16 @@ export const SIMILAR_RADIUS_M = 5000;
  * newest first.
  */
 export async function similarListings(db: Knex, id: number, locale: Locale): Promise<ListingCard[]> {
-  const self = await db("properties").where({ id }).first("id", "property_type", "listing_type", "country_code", "admin_area_id");
+  const self = await listingsWithProperty(db).where("l.id", id).first("l.id", "p.property_type", "l.listing_type", "p.country_code", "p.admin_area_id");
   if (!self) return [];
   const base = () =>
-    db("properties as p")
-      .where({ "p.status": "published", "p.property_type": self.property_type, "p.listing_type": self.listing_type, "p.country_code": self.country_code })
-      .whereNot("p.id", id);
+    listingsWithProperty(db)
+      .where({ "l.status": "published", "p.property_type": self.property_type, "l.listing_type": self.listing_type, "p.country_code": self.country_code })
+      .whereNot("l.id", id);
 
   const nearby: CardRow[] = await selectCards(db, base())
     .whereRaw("ST_DWithin(p.display_point, (SELECT display_point FROM properties WHERE id = ?), ?)", [id, SIMILAR_RADIUS_M])
-    .orderByRaw("ST_Distance(p.display_point, (SELECT display_point FROM properties WHERE id = ?)), p.id", [id])
+    .orderByRaw("ST_Distance(p.display_point, (SELECT display_point FROM properties WHERE id = ?)), l.id", [id])
     .limit(SIMILAR_COUNT);
 
   let fill: CardRow[] = [];
@@ -408,7 +403,7 @@ export async function similarListings(db: Knex, id: number, locale: Locale): Pro
     const cityId = city.rows[0]?.id;
     if (cityId) {
       fill = await selectCards(db, base())
-        .whereNotIn("p.id", nearby.map((n) => n.id))
+        .whereNotIn("l.id", nearby.map((n) => n.id))
         .whereRaw(
           `p.admin_area_id IN (WITH RECURSIVE d AS (
              SELECT id FROM admin_areas WHERE id = ?
@@ -417,8 +412,8 @@ export async function similarListings(db: Knex, id: number, locale: Locale): Pro
           [cityId],
         )
         .orderBy([
-          { column: "p.published_at", order: "desc" },
-          { column: "p.id", order: "desc" },
+          { column: "l.published_at", order: "desc" },
+          { column: "l.id", order: "desc" },
         ])
         .limit(SIMILAR_COUNT - nearby.length);
     }
@@ -428,19 +423,19 @@ export async function similarListings(db: Knex, id: number, locale: Locale): Pro
 
 /** Whether the user saved the listing (favourite). */
 export async function isSaved(db: Knex, userId: number, propertyId: number): Promise<boolean> {
-  return Boolean(await db("saved_properties").where({ user_id: userId, property_id: propertyId }).first("id"));
+  return Boolean(await db("saved_properties").where({ user_id: userId, listing_id: propertyId }).first("id"));
 }
 
 /** Save (favourite) a publicly visible listing; false when it is not public. */
 export async function saveListing(db: Knex, userId: number, propertyId: number): Promise<boolean> {
-  const p = await db("properties").where({ id: propertyId }).first("status");
+  const p = await db("listings").where({ id: propertyId }).first("status", "property_id");
   if (!p || !isPublicStatus(p.status)) return false;
-  await db("saved_properties").insert({ user_id: userId, property_id: propertyId }).onConflict(["user_id", "property_id"]).ignore();
+  await db("saved_properties").insert({ user_id: userId, listing_id: propertyId, property_id: p.property_id }).onConflict(["user_id", "property_id"]).ignore();
   return true;
 }
 
 export async function unsaveListing(db: Knex, userId: number, propertyId: number): Promise<void> {
-  await db("saved_properties").where({ user_id: userId, property_id: propertyId }).delete();
+  await db("saved_properties").where({ user_id: userId, listing_id: propertyId }).delete();
 }
 
 // ── Buildings (SPEC §4.3, §5.4): the published units listed in one building ──────────────────────────
@@ -498,20 +493,20 @@ export async function buildingUnits(
   const { filters, text, invalid } = filtersFromQuery(query);
   if (invalid.length) throw new BuildingQueryError(invalid);
   const page = Math.max(1, Math.min(1000, Number(query.page) || 1));
-  const country = await db("properties").where({ location_group_id: groupId, status: "published" }).first("country_code");
+  const country = await listingsWithProperty(db).where({ "p.location_group_id": groupId, "l.status": "published" }).first("p.country_code");
   if (!country) return null;
 
-  const base = applyFilters(db("properties as p"), country.country_code as string, filters, text).where("p.location_group_id", groupId);
-  if (opts.excludeId !== undefined) base.whereNot("p.id", opts.excludeId);
+  const base = applyFilters(listingsWithProperty(db), country.country_code as string, filters, text).where("p.location_group_id", groupId);
+  if (opts.excludeId !== undefined) base.whereNot("l.id", opts.excludeId);
   const total = Number((await base.clone().count({ n: "*" }).first())?.n ?? 0);
   const size = opts.limit ?? BUILDING_PAGE_SIZE;
   const rows = (await selectCards(db, base.clone())
     .select("p.floor_number")
-    .orderByRaw("p.floor_number ASC NULLS LAST, p.price ASC NULLS LAST, p.id")
+    .orderByRaw("p.floor_number ASC NULLS LAST, l.price ASC NULLS LAST, l.id")
     .limit(size)
     .offset((page - 1) * size)) as Array<CardRow & { floor_number: number | null }>;
   // The area name from any published unit (all are in the same building), also when no unit matches.
-  const named = rows[0] ?? ((await selectCards(db, db("properties as p").where({ "p.location_group_id": groupId, "p.status": "published" })).first()) as CardRow);
+  const named = rows[0] ?? ((await selectCards(db, listingsWithProperty(db).where({ "p.location_group_id": groupId, "l.status": "published" })).first()) as CardRow);
   return {
     groupId,
     areaName: toCard(named, locale).areaName,

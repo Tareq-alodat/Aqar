@@ -105,7 +105,7 @@ export async function extractFromText(
       const retry = used.oldest ? Math.max(1, Math.ceil((used.oldest.getTime() + DAY_MS - now.getTime()) / 1000)) : 3600;
       throw new AssistantError("assistant_daily_limit", retry);
     }
-    const [row] = await trx("listing_assistant_runs").insert({ user_id: user.id, property_id: listingId, provider: config.provider, model: config.model, created_at: now }).returning("id");
+    const [row] = await trx("listing_assistant_runs").insert({ user_id: user.id, listing_id: listingId, property_id: listingId, provider: config.provider, model: config.model, created_at: now }).returning("id");
     return row.id as number;
   });
 

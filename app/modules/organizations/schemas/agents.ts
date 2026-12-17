@@ -48,6 +48,11 @@ export const AGENT_ERROR_CODES = [
   "license_mismatch",
   "invalid_assignee",
   "already_in_state",
+  // Linking the applicant to an existing organization goes through the add-member action (SPEC §3.1).
+  "member_elsewhere",
+  "broker_single_member",
+  "subscription_limit_reached",
+  "user_not_eligible",
 ] as const;
 export type AgentErrorCode = (typeof AGENT_ERROR_CODES)[number];
 
@@ -89,6 +94,10 @@ export const AGENT_ERROR_STATUS: Record<AgentErrorCode, number> = {
   license_mismatch: 409,
   invalid_assignee: 400,
   already_in_state: 409,
+  member_elsewhere: 409,
+  broker_single_member: 409,
+  subscription_limit_reached: 409,
+  user_not_eligible: 409,
 };
 
 const emptyToNull = (v: unknown) => (typeof v === "string" && v.trim() === "" ? null : v);

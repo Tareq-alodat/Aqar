@@ -17,6 +17,7 @@ export * from "./services/identifierService";
 export * from "./services/listingScope";
 export * from "./services/listingService";
 export * from "./services/priceHistoryRead";
+export { listingsWithProperty } from "./services/listingRead";
 export * from "./services/riskChecks";
 export * from "./services/submissionService";
 export * from "./services/viewService";
@@ -33,5 +34,11 @@ export {
   type DueReview,
   type ReviewDecision,
 } from "./services/listingWriteService";
+// OR-0a (SPEC §40.1a): the double write into `listings`, for the seeds and the tests that write `properties` directly.
+export { LISTING_COPY_COLUMNS, syncListing, syncListings } from "./services/listingCopy";
+export { checkListingParity, parityProblems, type ListingParityReport } from "./services/listingParity";
 // Administration (milestone 7g): contact numbers, basic counts, the address-value probe and the audit scopes.
 export * from "./services/listingAdminService";
+export { listingsListingCounts, listingQueueCounts } from "./services/listingCounts";
+// Organization members (milestone 7h): the listings follow membership changes (domain event handlers).
+export { onOrganizationMemberAdded, onOrganizationMemberRemoved } from "./services/organizationListings";

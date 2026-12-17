@@ -6,6 +6,7 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { OPEN_LISTING_STATUSES } from "../../../app/kernel/shared/constants";
 import { DEV_PASSWORD, seed, TEST_SEED } from "../../db/seeds/01_dev_data";
+import { syncListings } from "../../db/test/listingCopy";
 import { createTestDb } from "../../db/test/testDb";
 import { requireSecrets } from "../../kernel/env";
 import { reassignListing } from "./services/assignmentService";
@@ -201,6 +202,7 @@ describe("workload cap (SPEC §4.2 B2)", () => {
     const queued = other ?? (await db("properties").where({ status: "published" }).whereNot({ assigned_supervisor_id: ids.amman }).where({ admin_area_id: abdoun }).first("id"));
     if (queued) {
       await db("properties").where({ id: queued.id }).update({ admin_area_id: abdoun, assigned_supervisor_id: null, assigned_at: null });
+      await syncListings(db); // OR-0b: the services read the listing
       await expect(reassignListing(db, { id: ids.admin, role: "super_admin" }, queued.id, { supervisorId: ids.amman, reason: "Covering" })).resolves.toMatchObject({ assignedSupervisorId: ids.amman });
     }
     expect((await request(app).put(`/api/v1/backoffice/supervisors/${ids.amman}/capacity`).set("Cookie", admin).send({ maxOpenListings: 0 })).status).toBe(400);
@@ -213,6 +215,7 @@ describe("workload cap (SPEC §4.2 B2)", () => {
       .insert({ owner_id: ids.owner1, country_code: "JO", property_type: "apartment", listing_type: "sale", status: "draft", admin_area_id: abdoun })
       .returning("id");
     const id = draft[0].id as number;
+    await syncListings(db, [id]);
     const offered = async () => ((await request(app).get(`/api/v1/my/listings/${id}/supervisors`).set("Cookie", owner)).body.supervisors as Array<{ id: number }>).map((s) => s.id).sort();
     expect(await offered()).toEqual([ids.amman, ids.amman2].sort());
     await db("supervisor_profiles").where({ user_id: ids.amman }).update({ max_open_listings: 1 });
@@ -232,6 +235,7 @@ describe("overdue reviews (SPEC §4.2 B3)", () => {
     await db("properties").where({ id: row.id }).update({ review_started_at: db.raw(`now() - make_interval(hours => ?)`, [hours]), review_reminded_at: null, overdue_reassigned_at: null });
     // Keep the other seeded pending listings out of the way.
     await db("properties").where({ status: "pending" }).whereNot({ id: row.id }).update({ review_started_at: db.fn.now() });
+    await syncListings(db); // OR-0b: the services read the listing
     return row.id as number;
   }
   const notes = (kind: string, id: number) => db("notifications").where({ kind, entity_id: id }).orderBy("user_id").pluck("user_id");

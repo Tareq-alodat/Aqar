@@ -7,10 +7,10 @@ import { COMMISSION_TERMS_VERSION } from "../../../app/modules/deals/shared";
 import { env, requireSecrets } from "../../kernel";
 import { protectPhone } from "../../kernel";
 import { getIdentifierScheme, normalizeIdentifier, type IdentifierInput } from "../../modules/listings";
-import { LOCATION_PRIVACY, refreshPendingListingRisk, syncLocationGroup } from "../../modules/listings";
+import { LOCATION_PRIVACY, listingsListingCounts, refreshPendingListingRisk, syncListings, syncLocationGroup } from "../../modules/listings";
 import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../modules/geo";
 import { hashPassword } from "../../kernel";
-import { registerEventHandler, registerStaffDirectory, staffDirectory } from "../../kernel";
+import { registerEventHandler, registerListingCounts, registerStaffDirectory, staffDirectory } from "../../kernel";
 import { moderationStaffDirectory, onListingSubmitted } from "../../modules/moderation";
 import { fieldFingerprints, listingViewById } from "../../modules/listings";
 import { LocalDiskStorage } from "../../kernel";
@@ -23,10 +23,11 @@ import { importBoundaries } from "../../modules/geo/boundaries/importBoundaries"
 import { truncateForDev } from "../../kernel";
 import { KIND_KEYWORDS_BY_TYPE, realisticPoint, seedFixtureListings } from "./support/fixtureListings";
 import { createPhotoSource, type PhotoMode } from "./support/photos";
+import { MARKET_CODES, seedMarketListings, type MarketCode } from "./support/marketListings";
 
 /**
  * Development data (SPEC §17). Refuses to run in production. Re-running
- * replaces all users, companies, listings and related rows; boundaries are
+ * replaces all users, organizations, listings and related rows; boundaries are
  * re-imported (an upsert), and reference data from migrations is untouched.
  * Deterministic: the same data every run.
  */
@@ -106,6 +107,12 @@ export interface SeedOptions {
    * 1 apartment. On for `npm run db:seed` and the e2e journeys; off for the database tests (stable counts).
    */
   buildings?: boolean;
+  /**
+   * Test markets (`SEED_MARKETS`): 1,000 synthetic listings each in Kuwait, Egypt and/or Germany, and the country is
+   * switched on in this database (dev/staging data only, without the readiness checklist). Test markets not listed
+   * are switched off again, so a reseed without them leaves Jordan alone.
+   */
+  markets?: MarketCode[];
 }
 
 /** For the database tests: the 45 scenario listings only, placeholder photos, no network. */
@@ -114,15 +121,17 @@ export const TEST_SEED: SeedOptions = { fixtureListings: false, photos: "placeho
 /** `npm run db:seed`: everything; photos from the network unless SEED_PHOTOS=placeholder (never inside tests). */
 function defaultOptions(): SeedOptions {
   const offline = Boolean(process.env.VITEST) || env.SEED_PHOTOS === "placeholder";
-  return { fixtureListings: true, photos: offline ? "placeholder" : "auto", buildings: true };
+  return { fixtureListings: true, photos: offline ? "placeholder" : "auto", buildings: true, markets: env.SEED_MARKETS ?? [] };
 }
 
 /** Gitignored download cache and credits (photos are never committed). */
 const SEED_CACHE_DIR = path.resolve(".seed-cache");
 
 export async function seed(knex: Knex, options: SeedOptions = defaultOptions()): Promise<void> {
-  // Scripts and tests that seed without createServer: the assignment below needs the supervisor directory.
+  // Scripts and tests that seed without createServer: the assignment below needs the supervisor directory and the
+  // listing counts (the workload cap).
   registerStaffDirectory(moderationStaffDirectory);
+  registerListingCounts(listingsListingCounts);
   registerEventHandler("listing.submitted", onListingSubmitted);
   // Keyed on APP_ENV (server/kernel/appEnv.ts): staging (NODE_ENV=production, APP_ENV=staging) uses the demo seed.
   if (currentAppEnv() === "production") {
@@ -178,12 +187,14 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     "property_images",
     "property_identifiers",
     "contact_numbers",
+    "listings",
     "properties",
     // Buildings are never deleted by the app (SPEC §4.3); a dev/test reseed starts from none.
     "location_groups",
     "refresh_tokens",
+    "organization_members",
     "users",
-    "companies",
+    "organizations",
   ]);
 
   if (legalRows.length) {
@@ -192,8 +203,8 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   const report = await importBoundaries(knex, "JO");
   console.log(`Boundaries: ${JSON.stringify(report.byLevel)}, ${report.warnings.length} warnings`);
 
-  // ── Companies & users ────────────────────────────────────────────────────
-  const [company] = await knex("companies")
+  // ── Organizations & users (SPEC §3.1: every agent is a member of an organization) ─
+  const [company] = await knex("organizations")
     .insert({
       name_ar: "دار الأردن العقارية",
       name_en: "Dar Al-Urdun Real Estate",
@@ -209,11 +220,10 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
   // Demo range only (app/kernel/shared/phone.ts, DEMO_PHONE): 079 000 1001, 079 000 1002, … — never a real person's number.
   // Fixed blocks elsewhere: supervisors 079 000 01XX, applicants 079 000 03XX, contact numbers 079 000 90XX.
   const phone = () => `079000${1000 + ++phoneSeq}`;
-  const user = async (email: string, name: string, role: "super_admin" | "supervisor" | "agent" | "owner", companyId: number | null = null) => {
+  const user = async (email: string, name: string, role: "super_admin" | "supervisor" | "agent" | "owner", organizationId: number | null = null) => {
     const p = protectPhone(phone(), "JO", secrets);
-    const [row] = await knex("users")
-      .insert({ email, name, role, company_id: companyId, password_hash: passwordHash, phone_encrypted: p.encrypted, phone_hash: p.hash })
-      .returning("id");
+    const [row] = await knex("users").insert({ email, name, role, password_hash: passwordHash, phone_encrypted: p.encrypted, phone_hash: p.hash }).returning("id");
+    if (organizationId !== null) await knex("organization_members").insert({ organization_id: organizationId, user_id: row.id });
     return row.id as number;
   };
   const admin = await user("admin@aqar.test", "مدير النظام", "super_admin");
@@ -340,7 +350,9 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     const ownerPhone = protectPhone(phone(), "JO", secrets);
     const publishedAt = p.status === "published" || p.status === "sold" ? knex.raw(`now() - interval '${45 - i} days'`) : null;
 
-    const [row] = await knex("properties")
+    // The property and its listing in one transaction: the snapshot trigger's row references the listing (OR-0b).
+    const [row] = await knex.transaction(async (knex) => {
+      const rows = await knex("properties")
       .insert({
         owner_id: p.owner,
         country_code: "JO",
@@ -394,12 +406,17 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
         // Submitted listings accepted the commission terms (milestone 6); dated in the past so the
         // seed does not use up today's submission limit.
         commission_payer_type: agents.includes(p.owner) ? "agent" : "owner",
+        // The agents' listings belong to their organization (SPEC §3.1).
+        organization_id: agents.includes(p.owner) ? company.id : null,
         commission_terms_version: COMMISSION_TERMS_VERSION,
         // Jordan's default rate (no agreement), as shown before submission (SPEC §19).
         commission_rate: 0.01,
         commission_terms_accepted_at: publishedAt ?? knex.raw("now() - interval '2 days'"),
       })
       .returning("id");
+      await syncListings(knex, [rows[0].id]);
+      return rows;
+    });
     ids.push(row.id);
 
     // Every listing has 3–6 photos: local placeholders (tests, offline), or real photos fetched below
@@ -442,6 +459,17 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     lap(`${fixtureIds.length} fixture listings`);
   }
 
+  // ── Test markets (SEED_MARKETS): synthetic listings in Kuwait, Egypt, Germany ─
+  const markets = options.markets ?? [];
+  const off = MARKET_CODES.filter((c) => !markets.includes(c));
+  if (off.length) await knex("countries").whereIn("code", off).update({ is_active: false });
+  for (const code of markets) {
+    const marketIds = await seedMarketListings(knex, code, { owners, agents, secrets, phone, log: (line) => console.log(`  ${line}`) });
+    await knex("countries").where({ code }).update({ is_active: true });
+    ids.push(...marketIds);
+    lap(`${marketIds.length} test listings in ${code} (country switched on in this database only)`);
+  }
+
   // ── Demo buildings (SPEC §4.3): several units at one address, shown as one building pin ─
   if (options.buildings) {
     const b = rng(20261210);
@@ -466,7 +494,9 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
       const [typeAr, typeEn] = TYPE_NAMES[u.listing];
       const ownerPhone = protectPhone(phone(), "JO", secrets);
       const publishedAt = knex.raw(`now() - interval '${10 + n} hours'`);
-      const [row] = await knex("properties")
+      // The property and its listing in one transaction: the snapshot trigger's row references the listing (OR-0b).
+      const [row] = await knex.transaction(async (knex) => {
+        const rows = await knex("properties")
         .insert({
           owner_id: ownerId,
           country_code: "JO",
@@ -499,11 +529,15 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
           slug: `${u.type}-${u.listing}-abdoun-building-${u.site + 1}-floor-${u.floor}`,
           published_at: publishedAt,
           commission_payer_type: agents.includes(ownerId) ? "agent" : "owner",
+          organization_id: agents.includes(ownerId) ? company.id : null,
           commission_terms_version: COMMISSION_TERMS_VERSION,
           commission_rate: 0.01,
           commission_terms_accepted_at: publishedAt,
         })
         .returning("id");
+        await syncListings(knex, [rows[0].id]);
+        return rows;
+      });
       ids.push(row.id);
       const list = await photos.placeholders(row.id, u.type, 3);
       await knex("property_images").insert(
@@ -557,6 +591,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     });
     if (status === "returned") {
       // Fingerprints of the requested fields, so resubmitting checks they changed.
+      await syncListings(knex, [id]); // the editing view reads the listing (OR-0b)
       const view = await listingViewById(knex, id);
       const all = fieldFingerprints(view!, row.owner_phone_hash);
       await knex("properties")
@@ -662,7 +697,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
 
   // An agent whose office licence expired 5 days ago: in the grace period (SPEC §3, default 15 days).
   const graceToday = todayIn();
-  const [graceCompany] = await knex("companies")
+  const [graceCompany] = await knex("organizations")
     .insert({
       name_ar: "مكتب النخبة العقاري",
       name_en: "Al-Nukhba Real Estate Office",
@@ -680,6 +715,12 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     .returning("id");
   await user("agent.grace@aqar.test", "يوسف القاسم", "agent", graceCompany.id);
 
+  // ── Organizations' listings (SPEC §3.1): every agent listing (fixtures included) belongs to its agent's organization ─
+  await knex.raw(`UPDATE properties p SET organization_id = m.organization_id
+                    FROM organization_members m
+                   WHERE m.user_id = p.owner_id AND m.removed_at IS NULL AND p.organization_id IS NULL
+                     AND p.commission_payer_type IS DISTINCT FROM 'owner'`);
+
   // ── Buildings (SPEC §4.3), after the parcel identifiers: every unit with a pin joins its building (same parcel, else
   // within 15 m) and takes the building's public point ─
   {
@@ -691,6 +732,10 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
 
   // ── Risk flags (SPEC §31): the pending listings' auto checks, as a submit would have raised them ─
   await knex.transaction((trx) => refreshPendingListingRisk(trx));
+
+  // ── The OR-0a double write (SPEC §40.1a): the seed writes `properties` directly, so its listings are copied once
+  // at the end, as the listings module's write functions do after each write ─
+  await syncListings(knex);
 
   const userCount = Number((await knex("users").count<{ count: string }[]>("id as count"))[0]!.count);
   await photos.writeCredits();
@@ -726,7 +771,7 @@ async function seedAgentRegistrations(
   },
 ): Promise<boolean> {
   const today = todayIn();
-  await knex("companies").where({ id: o.companyId }).update({
+  await knex("organizations").where({ id: o.companyId }).update({
     kind: "company",
     commercial_registration_number: "DEV-CR-0001",
     license_expires_on: addDays(today, o.licenseExpiresInDays),

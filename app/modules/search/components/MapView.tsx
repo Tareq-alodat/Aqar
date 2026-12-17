@@ -33,6 +33,7 @@ import {
 import { CLUSTER_MAX_ZOOM, LABEL_MAX, LABEL_ZOOM, pickLabelled } from "./pinLabels";
 import { fitPadding, measureOverlayInsets, NO_INSETS, syncControlFade } from "./overlayInsets";
 import type { AreaLevelInfo, MapPoints, ViewChange } from "./types";
+import { rememberMapSize } from "../mapSize";
 
 export interface MapViewProps {
   locale: Locale;
@@ -64,6 +65,8 @@ export interface MapViewProps {
   /** MapLibre control labels in the page language. */
   controlLabels: Record<string, string>;
   onViewChange(view: ViewChange): void;
+  /** The view right after the map is created, before the style and tiles load (defaults to `onViewChange`). */
+  onInitialView?(view: ViewChange): void;
   onPinClick(id: number): void;
   onPinHover(id: number | null): void;
   /** A building pin (2+ matching units, SPEC §4.3): opens the building preview. */
@@ -74,6 +77,12 @@ export interface MapViewProps {
   onTileError?(): void;
   /** The layers control's "Area outlines and names" (SPEC §5.7); on unless turned off. */
   outlines?: boolean;
+  /** The layers control's "Prices in the pins": off, every listing is drawn as a dot (no price pins). */
+  showPrices?: boolean;
+  /** The first pins request has answered (or failed): `points` is a real answer, not the empty start. */
+  pointsReady?: boolean;
+  /** Once, when that first answer is drawn on the map (the page's loading overlay stays until then). */
+  onPointsDrawn?(): void;
 }
 
 const SRC_POINTS = `${OWN}points`;
@@ -367,6 +376,10 @@ export default function MapView(props: MapViewProps) {
       minZoom: 5,
     });
     mapRef.current = map;
+    // The view is known as soon as the map exists (its container gives the size): search it now, in parallel with
+    // the basemap. Waiting for "load" waited for the style and the first tiles too, seconds on a phone network.
+    // Only the search: the URL is written from "load" on as before (a navigation then would also close an open menu).
+    (latest.current.onInitialView ?? latest.current.onViewChange)(viewOf(map));
     // Development only: lets browser tests inspect what the map renders.
     if (import.meta.env.DEV) (window as unknown as { __aqarMap?: MapLibreMap }).__aqarMap = map;
     map.touchZoomRotate.disableRotation();
@@ -414,10 +427,13 @@ export default function MapView(props: MapViewProps) {
 
     map.on("load", () => {
       addOwnLayers(map, latest.current.levels, latest.current.locale, latest.current.dir);
+      watchFirstDraw(map);
       sync();
       loadOutlines();
       showSelected();
       latest.current.onViewChange(viewOf(map));
+      // The next server render counts the view at this size (stable count, mapSize.ts).
+      rememberMapSize({ width: map.getContainer().clientWidth, height: map.getContainer().clientHeight });
     });
     // After a theme swap our layers come back through transformStyle; refill outline data if it was lost.
     map.on("style.load", () => {
@@ -428,6 +444,8 @@ export default function MapView(props: MapViewProps) {
         // Carried over from the previous theme: recolour for the current one.
         applyOwnPaint(map, latest.current.levels);
       }
+      // The first style load comes before "load" (which also waits for the basemap tiles): pins can show from here.
+      watchFirstDraw(map);
       sync();
       loadOutlines();
       showSelected();
@@ -586,15 +604,41 @@ export default function MapView(props: MapViewProps) {
     };
   }, []);
 
+  /**
+   * First draw (SPEC §5.2 map first load): once the first pins answer is in and our points source exists, wait until
+   * MapLibre has processed that data and rendered it, then tell the page so its loading overlay goes. Armed before the
+   * data is set (the next setData is forced), so the "content" event of that very data is the one that counts.
+   */
+  const firstDraw = useRef<"waiting" | "armed" | "done">("waiting");
+  function watchFirstDraw(map: MapLibreMap) {
+    if (firstDraw.current !== "waiting" || !latest.current.pointsReady || !map.getSource(SRC_POINTS)) return;
+    firstDraw.current = "armed";
+    lastPoints.delete(map);
+    let content = false;
+    const onData = (e: { sourceId?: string; sourceDataType?: string }) => {
+      if (e.sourceId === SRC_POINTS && e.sourceDataType === "content") content = true;
+    };
+    const onRender = () => {
+      if (!content || !map.isSourceLoaded(SRC_POINTS)) return;
+      map.off("sourcedata", onData);
+      map.off("render", onRender);
+      firstDraw.current = "done";
+      latest.current.onPointsDrawn?.();
+    };
+    map.on("sourcedata", onData);
+    map.on("render", onRender);
+  }
+
   // Data updates. Not gated on isStyleLoaded(): it is false while tiles load (e.g. right after a
   // zoom or fly), and skipping then left the old pins on the map while the list showed the new
   // search. Our sources exist from the first load on; before that, the load handler syncs.
   useEffect(() => {
     const map = mapRef.current;
     if (!map?.getSource(SRC_POINTS)) return;
+    watchFirstDraw(map);
     labelled.current = labelledKeys(map, props);
     syncData(map, props, labelled.current);
-  }, [props.points, props.polygon, props.activeId, props.activeGroupId, props.seenIds]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [props.points, props.polygon, props.activeId, props.activeGroupId, props.seenIds, props.showPrices, props.pointsReady]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Selected-area outline (`area=`).
   useEffect(() => {
@@ -665,6 +709,7 @@ export default function MapView(props: MapViewProps) {
       if (!map || !entry) return;
       const canvas = map.getCanvas();
       const { width, height } = entry.contentRect;
+      rememberMapSize({ width, height });
       if (Math.round(width) === canvas.clientWidth && Math.round(height) === canvas.clientHeight) return;
       map.resize();
     });
@@ -704,7 +749,7 @@ function setOutlineVisibility(map: MapLibreMap, on: boolean) {
 /** The features that get a price pin in the map's current view (pinLabels.ts). */
 function labelledKeys(map: MapLibreMap, p: MapViewProps): string[] {
   const v = viewOf(map);
-  if (v.zoom < LABEL_ZOOM) return [];
+  if (p.showPrices === false || v.zoom < LABEL_ZOOM) return [];
   return [...pickLabelled(p.points.features, { zoom: v.zoom, center: [v.lng, v.lat], bbox: v.bbox }, LABEL_MAX, drawnAlone(map, v.zoom))];
 }
 

@@ -24,7 +24,6 @@ function selfView(user: SessionUser) {
     email: user.email,
     role: user.role,
     locale: user.locale,
-    companyId: user.companyId,
     mustChangePassword: user.mustChangePassword,
   };
 }

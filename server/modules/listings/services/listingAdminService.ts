@@ -171,17 +171,17 @@ export interface ListingCounts {
 /** Counts by status and the most viewed public listings, inside the actor's scope (super_admin: all). No prices. */
 export async function listingCounts(db: Knex, actor: Actor, locale: Locale, opts: { country?: string | null; topLimit?: number } = {}): Promise<ListingCounts> {
   const scoped = () => {
-    const q = whereListingInScope(db("properties as p"), actor);
+    const q = whereListingInScope(db("listings as l").join("properties as p", "p.id", "l.property_id"), actor);
     if (opts.country) q.where("p.country_code", opts.country);
     return q;
   };
-  const byStatus = (await scoped().groupBy("p.status").select("p.status", db.raw("count(*)::int AS count"))) as Array<{ status: ListingStatus; count: number }>;
+  const byStatus = (await scoped().groupBy("l.status").select("l.status", db.raw("count(*)::int AS count"))) as Array<{ status: ListingStatus; count: number }>;
   const top = await scoped()
-    .whereIn("p.status", [...PUBLIC_DETAIL_STATUSES])
-    .where("p.view_count", ">", 0)
-    .orderBy([{ column: "p.view_count", order: "desc" }, { column: "p.id" }])
+    .whereIn("l.status", [...PUBLIC_DETAIL_STATUSES])
+    .where("l.view_count", ">", 0)
+    .orderBy([{ column: "l.view_count", order: "desc" }, { column: "l.id" }])
     .limit(opts.topLimit ?? 10)
-    .select("p.id", "p.title_ar", "p.title_en", "p.status", "p.view_count");
+    .select("l.id", "l.title_ar", "l.title_en", "l.status", "l.view_count");
   return {
     byStatus: byStatus.sort((a, b) => b.count - a.count),
     topViewed: top.map((r) => ({ id: r.id, title: (locale === "ar" ? (r.title_ar ?? r.title_en) : (r.title_en ?? r.title_ar)) ?? `#${r.id}`, status: r.status, viewCount: r.view_count })),
@@ -199,9 +199,9 @@ export const listingsAddressValueProbe: AddressValueProbe = {
 
 /** The audit browser's scope for listings and their reports (a supervisor sees entries for listings in scope). */
 export const listingAuditScopes: AuditScopeProvider[] = [
-  { entityType: "listing", inScopeIds: (db, actor) => whereListingInScope(db("properties as p"), actor).select("p.id") },
+  { entityType: "listing", inScopeIds: (db, actor) => whereListingInScope(db("listings as l").join("properties as p", "p.id", "l.property_id"), actor).select("l.id") },
   {
     entityType: "listing_report",
-    inScopeIds: (db, actor) => whereListingInScope(db("listing_reports as r").join("properties as p", "p.id", "r.property_id"), actor).select("r.id"),
+    inScopeIds: (db, actor) => whereListingInScope(db("listing_reports as r").join("listings as l", "l.id", "r.listing_id").join("properties as p", "p.id", "l.property_id"), actor).select("r.id"),
   },
 ];

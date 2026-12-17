@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { hasContactDetails } from "../../../../app/modules/listings/shared";
 import { LocalDiskStorage } from "../../../kernel";
 import { allowedRentPeriods, hasField, typeConfig } from "../../../../app/modules/listings/shared";
-import { generateListing, KIND_TYPE, loadFixture, SALE_PER_SQM, tierFor, TIERS, type Kind, type Tier } from "./fixtureListings";
+import { AR_BATHROOM, AR_BEDROOM, arabicCount, generateListing, KIND_TYPE, loadFixture, SALE_PER_SQM, tierFor, TIERS, type Kind, type Tier } from "./fixtureListings";
 import { choose, createPhotoSource, fits, REUSE_DISTANCE_M, slotQueries, type Candidate } from "./photos";
 
 function rng(seed: number) {
@@ -266,4 +266,27 @@ describe("seed photos", () => {
     expect(source.stats.broadSearchesUsed).toBe(1);
     expect(source.stats.listingsWithPlaceholders).toBe(0);
   }, 60_000);
+});
+
+describe("Arabic counted nouns in the generated texts (UX review 2026-12)", () => {
+  it("one, two, three to ten, eleven and more", () => {
+    expect(arabicCount(1, AR_BEDROOM)).toBe("غرفة نوم واحدة");
+    expect(arabicCount(2, AR_BEDROOM)).toBe("غرفتا نوم");
+    expect(arabicCount(3, AR_BEDROOM)).toBe("3 غرف نوم");
+    expect(arabicCount(11, AR_BEDROOM)).toBe("11 غرفة نوم");
+    expect(arabicCount(1, AR_BATHROOM)).toBe("حمام واحد");
+    expect(arabicCount(2, AR_BATHROOM)).toBe("حمامان");
+    expect(arabicCount(4, AR_BATHROOM)).toBe("4 حمامات");
+    expect(arabicCount(12, AR_BATHROOM)).toBe("12 حماماً");
+  });
+
+  it("no generated description says «1 غرفة» or «و1 حمام»", () => {
+    const random = rng(7);
+    for (const kind of Object.keys(KIND_TYPE) as Kind[]) for (let i = 0; i < 30; i++) {
+      const g = generateListing(kind, "amman_west", { ar: "خلدا", en: "Khalda" }, random);
+      expect(g.titleAr, g.titleAr).not.toMatch(/(^|\s)[12] غرف/);
+      expect(g.descriptionAr, g.descriptionAr).not.toMatch(/(^|\s|و)1 (غرف|حمام)/);
+      expect(g.descriptionAr, g.descriptionAr).not.toMatch(/(^|\s|و)2 (غرف|حمام)/);
+    }
+  });
 });

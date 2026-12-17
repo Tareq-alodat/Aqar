@@ -10,6 +10,8 @@ export const COUNTRY_TIME_ZONE: Record<CountrySlug, string> = {
   sa: "Asia/Riyadh",
   kw: "Asia/Kuwait",
   ae: "Asia/Dubai",
+  eg: "Africa/Cairo",
+  de: "Europe/Berlin",
 };
 
 /** `YYYY-MM-DD` of an instant in a time zone. */

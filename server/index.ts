@@ -1,11 +1,11 @@
 import { createServer } from "./app/createServer";
-import { getDb } from "./kernel";
+import { getDb, loadFeatureFlags, startFeatureFlagRefresh } from "./kernel";
 import { COMMISSION_TERMS_VERSION, isDraftTermsVersion } from "../app/modules/deals/shared";
 import { activeCountriesLegalProblems, appEnv, devQuickLoginEnabled, devQuickLoginWarning, env, isProduction, requireAuthSecrets, requireSecrets, stagingConfig, stagingRequiresAccess } from "./kernel";
 import { assertLaunchReady, assertStagingReady, productionEnvProblems } from "./kernel";
 import { startAvailabilityScheduler } from "./modules/moderation";
 import { activeSuperAdminIds } from "./modules/identity";
-import { createIngestHttpClient, ingestStartupProblems, officialFetchers, referenceDealsEnabled, startOfficialIngestScheduler, startReferenceReminderScheduler } from "./modules/intelligence";
+import { createIngestHttpClient, ingestStartupProblems, officialFetchers, startOfficialIngestScheduler, startReferenceReminderScheduler } from "./modules/intelligence";
 import { EncryptedDiskStorage } from "./kernel";
 
 // Auth keys are required: refuse to start without them (SPEC §13).
@@ -69,6 +69,10 @@ const { app } = await createServer({
   staging: stagingConfig() ?? undefined,
 });
 
+// Feature flags (SPEC §32.2): read into memory before the first request, then refreshed every minute.
+await loadFeatureFlags(getDb());
+startFeatureFlagRefresh(getDb());
+
 app.listen(env.PORT, () => {
   console.log(`Server is running on http://localhost:${env.PORT}`);
 });
@@ -76,8 +80,9 @@ app.listen(env.PORT, () => {
 // Supervisor availability and office licence reminders: leaves starting, overdue reminders and reassignment, every 15 minutes
 // (SPEC §4.2 B, §26). In-process; safe with several instances (advisory lock).
 startAvailabilityScheduler(getDb());
-// Reference-deal batches awaiting approval for 48 h (SPEC §28.9): every 15 minutes, only with the flag on.
-if (referenceDealsEnabled()) startReferenceReminderScheduler(getDb());
+// Reference-deal batches awaiting approval for 48 h (SPEC §28.9): every 15 minutes; each run does nothing while the
+// `reference_deals` flag is off (flags change without a restart).
+startReferenceReminderScheduler(getDb());
 
 // Official market statistics (SPEC §40.15): a daily check per active source, behind OFFICIAL_STATS_INGEST (off by default).
 // Rows it fetches stay pending until a super_admin approves them; a failure writes nothing and tells the super_admins.

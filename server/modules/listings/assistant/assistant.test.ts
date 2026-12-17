@@ -1,6 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it, vi } from "vitest";
 import { EMPTY_INTAKE, type DraftView } from "../../../../app/modules/listings/shared";
+import { setFeatureFlagRowsForTests } from "../../../kernel";
 import { listingAssistantConfig } from "./config";
 import { anthropicProvider, costUsd, mockProvider, SYSTEM_PROMPT, userMessage, type ExtractionRequest } from "./provider";
 import { toProposals } from "./proposals";
@@ -11,7 +12,6 @@ import { toProposals } from "./proposals";
  */
 
 const ENV = {
-  LISTING_ASSISTANT: undefined,
   LLM_API_KEY: undefined,
   LLM_PROVIDER: undefined,
   LLM_MODEL: "claude-haiku-5-5",
@@ -23,25 +23,31 @@ const ENV = {
 
 describe("listingAssistantConfig", () => {
   it("is off without an LLM key, whatever the flag says (SPEC §16, §37)", () => {
-    expect(listingAssistantConfig({ ...ENV }, "development", true)).toBeNull();
-    expect(listingAssistantConfig({ ...ENV, LISTING_ASSISTANT: "true" }, "production", true)).toBeNull();
+    expect(listingAssistantConfig({ ...ENV }, "development", true, true)).toBeNull();
+    expect(listingAssistantConfig({ ...ENV }, "production", true, true)).toBeNull();
   });
 
-  it("defaults by environment like every new feature, and needs the intake steps", () => {
+  it("follows the listing_assistant flag (default: development only) and needs the intake steps", () => {
     const key = { ...ENV, LLM_API_KEY: "sk-test-key-123" };
+    expect(listingAssistantConfig(key, "development", true, true)?.provider).toBe("anthropic");
+    expect(listingAssistantConfig(key, "production", true, true)?.model).toBe("claude-haiku-5-5");
+    expect(listingAssistantConfig(key, "development", true, false)).toBeNull();
+    expect(listingAssistantConfig(key, "development", false, true)).toBeNull();
+    // The default reads the flag: on in development (the test environment), and the AI master switch turns it off.
     expect(listingAssistantConfig(key, "development", true)?.provider).toBe("anthropic");
-    expect(listingAssistantConfig(key, "staging", true)).toBeNull();
-    expect(listingAssistantConfig(key, "production", true)).toBeNull();
-    expect(listingAssistantConfig({ ...key, LISTING_ASSISTANT: "true" }, "production", true)?.model).toBe("claude-haiku-5-5");
-    expect(listingAssistantConfig({ ...key, LISTING_ASSISTANT: "false" }, "development", true)).toBeNull();
-    expect(listingAssistantConfig(key, "development", false)).toBeNull();
+    setFeatureFlagRowsForTests([{ key: "ai.master_kill_switch", level: "global", levelValue: null, enabled: true, killSwitch: false }]);
+    try {
+      expect(listingAssistantConfig(key, "development", true)).toBeNull();
+    } finally {
+      setFeatureFlagRowsForTests();
+    }
   });
 
   it("uses the offline mock only in development", () => {
     const mock = { ...ENV, LLM_PROVIDER: "mock" as const };
-    expect(listingAssistantConfig(mock, "development", true)?.provider).toBe("mock");
-    expect(listingAssistantConfig({ ...mock, LISTING_ASSISTANT: "true" }, "staging", true)).toBeNull();
-    expect(listingAssistantConfig({ ...mock, LISTING_ASSISTANT: "true" }, "production", true)).toBeNull();
+    expect(listingAssistantConfig(mock, "development", true, true)?.provider).toBe("mock");
+    expect(listingAssistantConfig(mock, "staging", true, true)).toBeNull();
+    expect(listingAssistantConfig(mock, "production", true, true)).toBeNull();
   });
 });
 

@@ -37,3 +37,8 @@ test-results/
 
 # Local command logs (long test/build output)
 tmp/
+
+# Deploy status files (written on the server by deploy/deploy.sh and deploy/parity.sh)
+.status
+.deploy-info.json
+.deployed-sha

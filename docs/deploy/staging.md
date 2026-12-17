@@ -15,7 +15,7 @@ The scripts in `deploy/` are written for reuse: milestone 16 runs them for produ
 | Settings | `/etc/aqar/aqar.env` (secrets, **root 600**, generated on the server) and `/etc/aqar/site.conf` (host, Access team and AUD, admin emails; root 600) | Never in the repo; the committed `deploy/config/staging.env` has no secrets and no personal data |
 | Data | `/var/lib/aqar/uploads`, `/var/lib/aqar/private-uploads` (700), `/var/lib/aqar/seed-cache` | Outside the app folder |
 | Database | PostgreSQL 16 + PostGIS + `pg_trgm` on localhost | Roles: `aqar_owner` (owns the schema, runs migrations and the seed) and `aqar_app` (the app: no `UPDATE`/`DELETE`/`TRUNCATE` on the append-only tables, nothing on knex's tables) |
-| Timers | `aqar-deploy.timer` (2 min), `aqar-backup.timer` (03:30 UTC), `aqar-reseed.timer` (04:00 UTC, **off** unless `NIGHTLY_RESEED=true`) | |
+| Timers | `aqar-deploy.timer` (2 min), `aqar-backup.timer` (03:30 UTC), `aqar-parity.timer` (hourly, the listings parity check below), `aqar-reseed.timer` (04:00 UTC, **off** unless `NIGHTLY_RESEED=true`) | |
 | Logs | `/var/log/aqar/deploy.log` (deploys, reseeds, backups), `journalctl -u aqar` (the app), `journalctl -u cloudflared` | |
 | Backups | `/var/backups/aqar` (root 700): `db-<time>.dump`, `files-<time>.tar.gz`, 7 days | Off-server copies: milestone 16 |
 
@@ -131,11 +131,26 @@ The private key never goes into the repository, a chat or a log; delete any copy
 sudo /opt/aqar/bin/reseed.sh --yes
 ```
 
-It stops the app, drops and recreates the database (extensions, migrations), empties the two upload folders, runs the seed (photos from Openverse or placeholders; no Pixabay key on staging) and starts the app. It takes ~5–10 minutes, and testers' data is gone.
+It stops the app, drops and recreates the database (extensions, migrations), empties the two upload folders, runs the seed (with the test markets of `SEED_MARKETS` in `deploy/config/staging.env`: Kuwait, Egypt and Germany, 1,000 synthetic listings each, switched on in the staging database only) (photos from Openverse or placeholders; no Pixabay key on staging) and starts the app. It takes ~5–10 minutes, and testers' data is gone.
 
 **Nightly reseed:** set `NIGHTLY_RESEED=true` in `deploy/config/staging.env` (or `/opt/aqar/bin/config.env`) and run `setup-server.sh` again, which enables `aqar-reseed.timer` at 04:00 UTC. Set it to `false` to turn it off.
 
 The owner role may set `session_replication_role` on staging only (`GRANT SET ON PARAMETER`): the seed empties the append-only tables with it. Production never gets this grant.
+
+## Listings parity check (OR-0a)
+
+Until OR-0c the offer's columns live on `properties` **and** on `listings`, and every listing-level table has `listing_id` next to `property_id` (SPEC §40.1a). `parity.sh` runs `npm run listings:parity` in the running release (read-only, runtime role) and compares them: every shared column (including `organization_id` and `owner_id`), `listing_purpose`, and `listing_id` = `property_id`.
+
+- **When:** `aqar-parity.timer` every hour, and once after every deploy. `setup-server.sh` installs and enables the timer. On a server set up before it, `deploy.sh` installs the units only from the deploy **after** the one that brings them, because a running deploy uses the `deploy.sh` copied in by the previous one; install them by hand to have them sooner (staging: installed by hand on 2026-12-16).
+- **On a mismatch:** an `ERROR MISMATCH` line with the JSON report in `/var/log/aqar/deploy.log`, and the unit fails, so it shows in `systemctl --failed` and `journalctl -u aqar-parity -p err`. The deploy is not rolled back: a mismatch means a write path missed the double write, which is a code fix.
+- **Status file:** every run also writes `/var/lib/aqar/status/parity.json` (result `ok` / `mismatch` / `error`, the time, and the counts only: properties, listings, tables, mismatching listing rows and `listing_id` rows; no row ids, no messages), and links the running release's `.status` to that folder. The super_admin's **System status** card on the back-office home reads it (SPEC §9); writing it never changes the script's log lines or exit code. `deploy.sh` also writes the commit and the switch time into the release (`.deploy-info.json`) and creates the `.status` link, and the database grants give the runtime role SELECT on `knex_migrations` for the card's "latest migration". Until the first run of the new `parity.sh` the card shows "not reported yet"; until a deploy with the new `deploy.sh`, the deploy time is the release's `.deployed-sha` file time and the latest migration may show "unknown" (the old grants).
+- **By hand:**
+
+```bash
+sudo /opt/aqar/bin/parity.sh                                   # logs the result and writes status/parity.json; exit 1 on a mismatch
+grep 'parity:' /var/log/aqar/deploy.log | tail -n 5
+systemctl list-timers aqar-parity.timer
+```
 
 ## Logs and status
 

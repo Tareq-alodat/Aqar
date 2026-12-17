@@ -104,24 +104,3 @@ describe("price per m² and price change in the filters (SPEC §5.7)", () => {
     expect(countExtraFilters({ ppm2Min: 100 })).toBe(0);
   });
 });
-
-describe("BottomSheet snap points (SPEC §14.3)", () => {
-  it("peek 96 px, half 352 px, full", async () => {
-    const { SHEET_HALF_PX, SHEET_PEEK_PX, SNAP_HEIGHT } = await import("./BottomSheet");
-    expect(SHEET_PEEK_PX).toBe(96);
-    expect(SHEET_HALF_PX).toBe(352);
-    expect(SNAP_HEIGHT).toEqual({ peek: "96px", half: "352px", full: "100%" });
-  });
-
-  it("a drag moves one snap point; a short one stays; the ends hold", async () => {
-    const { snapAfterDrag } = await import("./BottomSheet");
-    expect(snapAfterDrag("peek", -60)).toBe("half");
-    expect(snapAfterDrag("half", -60)).toBe("full");
-    expect(snapAfterDrag("full", -200)).toBe("full");
-    expect(snapAfterDrag("full", 60)).toBe("half");
-    expect(snapAfterDrag("half", 60)).toBe("peek");
-    expect(snapAfterDrag("peek", 200)).toBe("peek");
-    expect(snapAfterDrag("half", 20)).toBe("half");
-    expect(snapAfterDrag("half", -39)).toBe("half");
-  });
-});

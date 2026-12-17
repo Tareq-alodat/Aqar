@@ -183,6 +183,7 @@ set_env CF_ACCESS_AUD "${CF_ACCESS_AUD:-}"
 set_env DEV_QUICK_LOGIN "$DEV_QUICK_LOGIN"
 set_env UPLOAD_QUOTA_MB "$UPLOAD_QUOTA_MB"
 set_env SEED_PHOTOS "$SEED_PHOTOS"
+set_env SEED_MARKETS "${SEED_MARKETS:-}"
 set_env npm_config_cache "${DATA_DIR}/npm-cache"
 # Root only: systemd reads it for the service (EnvironmentFile), and the deploy scripts pass it down.
 chown root:root "$ENV_FILE"
@@ -222,7 +223,7 @@ for unit in "$HERE"/systemd/*; do
 done
 systemctl daemon-reload
 systemctl enable aqar.service >/dev/null
-systemctl enable --now aqar-deploy.timer aqar-backup.timer >/dev/null
+systemctl enable --now aqar-deploy.timer aqar-backup.timer aqar-parity.timer >/dev/null
 # The GitHub "Staging action" workflow's restricted key, if one is committed for this environment (docs/deploy/staging.md).
 install_ci_access "$HERE/config/ci-${APP_ENV}.pub"
 if [[ "$NIGHTLY_RESEED" == "true" ]]; then systemctl enable --now aqar-reseed.timer >/dev/null; else systemctl disable --now aqar-reseed.timer >/dev/null 2>&1 || true; fi

@@ -1,10 +1,11 @@
 import { Building2, ChevronDown, ChevronUp, House, KeyRound, Repeat, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Badge, CARD_BODY, CARD_FOOTER, CARD_IMAGE, CARD_META, CARD_PRICE, CARD_TITLE, formatPrice, IconButton, propertyCardClasses, shortPrice, TextButton, useLocale, useT } from "~/kernel";
+import { Badge, CARD_BODY, CARD_FOOTER, CARD_IMAGE, CARD_META, CARD_PRICE, CARD_TITLE, formatPrice, IconButton, propertyCardClasses, TextButton, useLocale, useT } from "~/kernel";
 import type { ListingType } from "~/kernel/shared";
 import type { SearchFilters } from "~/modules/search/schemas/mapSearch";
 import { useMapUi } from "~/modules/search/mapUiStore";
+import { PriceText } from "~/modules/listings";
 import { fetchBuilding } from "./api";
 import { buildingCount, floorLabel } from "./buildingLabel";
 import type { BuildingUnit, BuildingView, ListingCard } from "./types";
@@ -161,7 +162,17 @@ export function BuildingCard({ item, filters, q, currencyDecimals, active }: { i
           )}
         </div>
         <div className={CARD_BODY}>
-          <p className={CARD_PRICE}>{b.minPrice !== null ? t("building.from", { price: shortPrice(b.minPrice, b.rentPeriod, t) }) : "\u00a0"}</p>
+          {/* The same price format as every listing card (currency, full digits, the rent period), after "From". */}
+          <p className={`${CARD_PRICE} flex min-w-0 items-baseline gap-1`}>
+            {b.minPrice !== null ? (
+              <>
+                <span className="shrink-0 text-xs font-normal text-muted">{t("building.fromWord")}</span>
+                <PriceText price={b.minPrice} currency={item.currency} decimals={currencyDecimals} rentPeriod={b.rentPeriod} className="min-w-0 truncate" />
+              </>
+            ) : (
+              "\u00a0"
+            )}
+          </p>
           <h3 className={CARD_TITLE}>{title}</h3>
           <p className={CARD_META}>{item.areaName ?? "\u00a0"}</p>
           <TextButton size="xs" aria-expanded={open} onClick={() => toggleExpanded(b.groupId)} className="self-start">

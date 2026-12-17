@@ -65,7 +65,10 @@ install -d -o "$APP_USER" -g "$APP_USER" "$RELEASE"
 runuser -u "$APP_USER" -- bash -c "git -C '$REPO' archive '$SHA' | tar -x -C '$RELEASE'"
 echo "$SHA" >"$RELEASE/.deployed-sha"
 ln -sfn "$DATA_DIR/seed-cache" "$RELEASE/.seed-cache"
-chown -h "$APP_USER:$APP_USER" "$RELEASE/.deployed-sha" "$RELEASE/.seed-cache"
+# The status folder (parity.sh writes parity.json there) for the super_admin's "System status" card (SPEC §9).
+install -d -m 755 "$DATA_DIR/status"
+ln -sfn "$DATA_DIR/status" "$RELEASE/.status"
+chown -h "$APP_USER:$APP_USER" "$RELEASE/.deployed-sha" "$RELEASE/.seed-cache" "$RELEASE/.status"
 
 fail() {
   log "deploy: FAILED ${SHA:0:7} at: $1 — the running release is unchanged"
@@ -87,7 +90,10 @@ if [[ "$FIRST_INSTALL" == true && "$ALLOW_SEED" == true ]]; then
   apply_db_grants || fail "database privileges"
 fi
 
-# 6. Switch, restart, health check; roll back on failure.
+# 6. Switch, restart, health check; roll back on failure. The commit and the switch time are baked into the release
+# for the "System status" card (read by the app, never from git at request time).
+jq -cn --arg commit "$SHA" --arg at "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" '{commit: $commit, deployedAt: $at}' >"$RELEASE/.deploy-info.json" || true
+chown "$APP_USER:$APP_USER" "$RELEASE/.deploy-info.json" 2>/dev/null || true
 ln -sfn "$RELEASE" "$CURRENT"
 systemctl restart aqar.service
 if wait_healthy; then
@@ -114,3 +120,16 @@ for d in "${old[@]}"; do
   [[ "$d" == "$APP_DIR"/releases/* && "$d" != "$(readlink -f "$CURRENT")" ]] && rm -rf -- "$d"
 done
 install -m 755 "$RELEASE"/deploy/*.sh "$APP_DIR/bin/"
+
+# 8. The OR-0a parity check (SPEC §40.1a): its timer is installed here once, so an existing server gets it with the
+# deploy that brings it (setup-server.sh installs it too); then one run on the new release. A mismatch is logged
+# as an ERROR and fails the hourly unit; the deploy itself stays done.
+if [[ -f "$RELEASE/deploy/systemd/aqar-parity.timer" && ! -f /etc/systemd/system/aqar-parity.timer ]]; then
+  for unit in "$RELEASE"/deploy/systemd/aqar-parity.*; do
+    sed -e "s|@APP_DIR@|$APP_DIR|g" "$unit" >"/etc/systemd/system/$(basename "$unit")"
+  done
+  systemctl daemon-reload
+  systemctl enable --now aqar-parity.timer >/dev/null
+  log "deploy: installed aqar-parity.timer (hourly)"
+fi
+if [[ -x "$APP_DIR/bin/parity.sh" ]]; then "$APP_DIR/bin/parity.sh" || true; fi

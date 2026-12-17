@@ -17,6 +17,7 @@ import { LocalDiskStorage } from "../../kernel/services/storageService";
 import { clearActiveCountriesCache } from "../../kernel";
 import { createApiRouter } from "../../app/api";
 import { createContactNumber, listContactNumbers, listingCounts, updateContactNumber } from "./services/listingAdminService";
+import { syncListings } from "../../db/test/listingCopy";
 
 /**
  * Milestone 7g, the listings module's part: tenure, lease years and service charge on the details step (SPEC §4.1:
@@ -129,6 +130,7 @@ describe("tenure and service charge (SPEC §4.1)", () => {
   it("are public on the listing page, only while the country still offers the tenure", async () => {
     const pub = (await db("properties").where({ country_code: "JO", status: "published", property_type: "apartment" }).first("id")).id as number;
     await db("properties").where({ id: pub }).update({ tenure: "leasehold", lease_years_remaining: 30, service_charge: 40, service_charge_period: "monthly" });
+    await syncListings(db, [pub]);
     let res = await request(app).get(`/api/v1/listings/${pub}?lang=en`);
     expect(res.status).toBe(200);
     expect(res.body.listing.tenure).toEqual({ kind: "leasehold", yearsRemaining: 30 });

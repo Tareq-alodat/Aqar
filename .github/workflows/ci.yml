@@ -16,7 +16,8 @@ jobs:
   check:
     name: Typecheck, lint, test, build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The database tests alone take 10–17 minutes on a hosted runner (OR-0b, Dec 2026), so 20 was too tight.
+    timeout-minutes: 30
     services:
       # Same image as docker-compose.yml; host port matches DATABASE_URL_TEST in .env.example.
       postgis:

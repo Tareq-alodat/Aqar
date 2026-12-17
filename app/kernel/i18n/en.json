@@ -7,7 +7,9 @@
     "jo": "Jordan",
     "sa": "Saudi Arabia",
     "kw": "Kuwait",
-    "ae": "United Arab Emirates"
+    "ae": "United Arab Emirates",
+    "eg": "Egypt",
+    "de": "Germany"
   },
   "header": {
     "home": "Home",
@@ -17,7 +19,14 @@
     "switchLanguageLabel": "التبديل إلى العربية",
     "switchToLight": "Switch to light theme",
     "switchToDark": "Switch to dark theme",
-    "logoAlt": "Aqarest – شركة الذكاء العقاري"
+    "logoAlt": "Aqarest – شركة الذكاء العقاري",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "countrySelect": "Search country",
+    "explore": "Explore properties",
+    "exploreHint": "Search the map and browse properties",
+    "darkMode": "Dark mode",
+    "lightMode": "Light mode"
   },
   "map": {
     "title": "Map search",
@@ -26,6 +35,7 @@
       "one": "1 property in this area",
       "other": "{count} properties in this area"
     },
+    "loadingProperties": "Loading properties…",
     "loadingMap": "Loading map…",
     "searchAsMove": "Search as I move the map",
     "searchThisArea": "Search this area",
@@ -44,6 +54,8 @@
     "city": "City",
     "allGovernorates": "All governorates",
     "allCities": "All cities",
+    "allStates": "All states",
+    "allAreas": "All areas",
     "path": "Location in view",
     "mapLabel": "Map of properties",
     "controls": {
@@ -88,12 +100,11 @@
       "cluster": "Cluster — tap to zoom in"
     },
     "howWeOrder": "How we order",
-    "hideList": "Hide the list (full-width map)",
-    "showList": "Show list",
     "saveSearch": "Save this search",
     "layers": {
       "title": "Map layers",
-      "outlines": "Area outlines and names"
+      "outlines": "Area outlines and names",
+      "prices": "Prices on the pins"
     }
   },
   "list": {
@@ -105,7 +116,8 @@
       "price_desc": "Price: high to low",
       "views": "Most viewed",
       "ppsqm_asc": "Price per m²: low to high",
-      "relevance": "Best match"
+      "relevance": "Best match",
+      "beds_desc": "Bedrooms"
     },
     "previous": "Previous",
     "next": "Next",
@@ -170,6 +182,7 @@
     "any": "Any",
     "type": "Listing type",
     "price": "Price",
+    "rentPerMonth": "Rent per month",
     "minPrice": "Min price",
     "maxPrice": "Max price",
     "area": "Size (m²)",
@@ -244,10 +257,7 @@
     "priceReduced": "Price reduced {pct} · {date}"
   },
   "nav": {
-    "label": "Main",
-    "map": "Map",
-    "account": "Account",
-    "add": "Add"
+    "label": "Main"
   },
   "auth": {
     "loginLink": "Log in",
@@ -546,6 +556,7 @@
       },
       "start": "Continue",
       "group": "Property group",
+      "chooseGroupFirst": "Choose a property group first.",
       "propertyType": "Property type",
       "shortTermFurnished": "Daily and weekly rent is for furnished apartments only."
     },
@@ -824,7 +835,7 @@
     }
   },
   "headerAdd": {
-    "add": "Add listing",
+    "add": "List your property",
     "addShort": "Add"
   },
   "brand": {
@@ -879,7 +890,11 @@
     "title": "Back office",
     "link": "Back office",
     "navLabel": "Back office",
-    "density": { "label": "Row density", "default": "Standard rows", "compact": "Compact rows" },
+    "density": {
+      "label": "Row density",
+      "default": "Standard rows",
+      "compact": "Compact rows"
+    },
     "nav": {
       "analytics": "Counts",
       "audit": "Audit log",
@@ -893,6 +908,7 @@
       "availability": "My availability",
       "supervisors": "Supervisors",
       "agents": "Agent registrations",
+      "organizations": "Organization members",
       "officialStats": "Official statistics",
       "referenceDeals": "Reference deals",
       "settings": "Settings",
@@ -900,7 +916,8 @@
       "openCount": {
         "one": "1 open report",
         "other": "{count} open reports"
-      }
+      },
+      "flags": "Feature flags"
     },
     "home": {
       "heading": "Overview",
@@ -912,7 +929,25 @@
       "supervisors": "Active supervisors",
       "agentsMine": "Agent registrations assigned to me",
       "agentsAll": "Agent registrations waiting",
-      "agentsUnassigned": "Agent registrations in the unassigned queue"
+      "agentsUnassigned": "Agent registrations in the unassigned queue",
+      "status": {
+        "heading": "System status",
+        "hint": "Visible to the super_admin only. Read-only.",
+        "deploy": "Deployed commit",
+        "deployedAt": "deployed {time}",
+        "migration": "Latest migration",
+        "appliedAt": "applied {time}",
+        "parity": "Last parity / contract check",
+        "checkedAt": "checked {time}",
+        "unknown": "unknown",
+        "notReported": "not reported yet",
+        "ok": "OK",
+        "mismatch": "Problems found",
+        "error": "The check did not run",
+        "counts": "{properties} properties, {listings} listings, listing_id on {tables} tables",
+        "problems": "{listingMismatches} listing rows differ, {listingIdMismatches} listing_id rows differ",
+        "utc": "{time} UTC"
+      }
     },
     "supervisors": {
       "heading": "Supervisors",
@@ -971,6 +1006,7 @@
       "saved": "Areas saved. Listings reassigned: {moved}. Picked up from the unassigned queue: {picked}.",
       "levels": {
         "governorate": "Governorate",
+        "state": "State",
         "city": "City",
         "area": "Area",
         "district": "District",
@@ -1051,7 +1087,8 @@
       "danger_note_required": "Write a note on the danger flag.",
       "flag_open": "This listing already has an open staff flag: decide it first.",
       "flag_not_open": "This flag is no longer open.",
-      "needs_dls_numbers": "Enter the DLS numbers first."
+      "needs_dls_numbers": "Enter the DLS numbers first.",
+      "unknown_flag": "This flag is not in the registry."
     }
   },
   "availability": {
@@ -1234,7 +1271,11 @@
       "verified": "Verified",
       "history": "History",
       "historyEmpty": "No history yet.",
-      "historyColumns": { "when": "When", "by": "By", "change": "Change" },
+      "historyColumns": {
+        "when": "When",
+        "by": "By",
+        "change": "Change"
+      },
       "system": "Automatic",
       "people": "People",
       "submitter": "Submitted by",
@@ -1322,6 +1363,8 @@
       "license_expiring": "The office licence of “{title}” expires on {expiresOn}",
       "official_stats_fetch_failed": "Fetching official statistics from “{title}” failed",
       "license_grace": "The office licence of “{title}” expired on {expiresOn}: you can submit listings until {graceUntil}",
+      "org_member_added": "You were added to “{title}” as a member",
+      "org_member_removed": "You are no longer a member of “{title}”",
       "listing_edited_by_staff": "Aqarest edited your listing “{title}”",
       "price_proposal": "A new price is proposed for your listing “{title}”",
       "price_proposal_accepted": "The lister accepted the proposed price for “{title}”",
@@ -1342,6 +1385,7 @@
     "openOfficialStats": "Open the official statistics",
     "viewApplication": "View the registration",
     "renewLicense": "Renew the licence",
+    "viewOrganization": "View the organization",
     "viewProposal": "View the proposal",
     "openReports": "Open the reports",
     "openReferenceBatch": "Open the batch"
@@ -1352,6 +1396,88 @@
     "salesTaxRegistered": "Registered for general sales tax",
     "salesTaxNotRegistered": "Not registered for general sales tax",
     "dlsLicense": "Real-estate office licence (Department of Lands and Survey) no. {number}"
+  },
+  "organizations": {
+    "kinds": {
+      "company": "Company office",
+      "office": "Agent's own office",
+      "broker": "Broker"
+    },
+    "memberCount": {
+      "one": "{count} member",
+      "other": "{count} members"
+    },
+    "joined": "Joined",
+    "verified": "Verified office",
+    "seats": {
+      "unlimited": "No seat limit for now.",
+      "limit": "Seats: {used} of {limit}."
+    },
+    "errors": {
+      "invalid_input": "Check this field.",
+      "forbidden": "You can't do this.",
+      "not_found": "Organization not found.",
+      "reason_required": "Write the reason.",
+      "user_not_found": "Choose a user from the search results.",
+      "user_not_eligible": "Only an active owner or agent account can be a member (never a staff or suspended account).",
+      "already_member": "This user is already a member of this organization.",
+      "member_elsewhere": "This user is a member of another organization: remove them there first.",
+      "broker_single_member": "A broker's organization has one member.",
+      "subscription_limit_reached": "The organization has no free seat.",
+      "reassign_required": "Choose the member who takes over the listings.",
+      "reassign_invalid": "Choose another member of this organization.",
+      "not_member": "This user is not a member of this organization."
+    },
+    "backoffice": {
+      "heading": "Organization members",
+      "intro": "Offices and their members. Every member has the same rights; only Aqarest staff add or remove members.",
+      "search": "Find an organization",
+      "searchHint": "Name, licence number or id",
+      "searchSubmit": "Search",
+      "empty": "No organizations found.",
+      "previous": "Previous",
+      "next": "Next",
+      "back": "All organizations",
+      "membersHeading": {
+        "one": "Members ({count})",
+        "other": "Members ({count})"
+      },
+      "equalRights": "Every member can manage the organization's listings, see its commission, renew its licence and manage its subscription.",
+      "dormant": "This organization has no members. Its listings and licence stay; the next member added takes over its listings.",
+      "addedBy": "added by {name}",
+      "remove": "Remove {name}",
+      "reason": "Reason",
+      "reasonHint": "Recorded in the history. The member is told only that they were removed.",
+      "reassignTo": "Their listings go to",
+      "lastMember": "This is the last member: the listings stay with the organization until someone is added.",
+      "removeSubmit": "Remove member",
+      "addHeading": "Add a member",
+      "addHint": "Find an existing account (an owner or agent who is not in another organization). They become an agent of this organization and are signed out once.",
+      "findUser": "Find a user",
+      "findUserHint": "Name, email or id",
+      "noUsers": "No matching owner or agent accounts.",
+      "addSubmit": "Add",
+      "candidate": {
+        "member_here": "Already a member",
+        "member_elsewhere": "In another organization"
+      },
+      "added": "Member added.",
+      "removed": "Member removed.",
+      "formerHeading": "Former members"
+    },
+    "account": {
+      "title": "My organization",
+      "link": "Organization and members",
+      "membersHeading": {
+        "one": "Members ({count})",
+        "other": "Members ({count})"
+      },
+      "membersIntro": "Every member has the same rights over the organization's listings, commission, licence and subscription.",
+      "you": "(you)",
+      "licenseHeading": "Office licence",
+      "renewLink": "Licence renewal",
+      "staffOnly": "To add or remove a member, contact Aqarest: members are managed by our staff."
+    }
   },
   "agents": {
     "errors": {
@@ -1391,7 +1517,11 @@
       "license_taken": "An office with this licence already exists: link the agent to it instead.",
       "license_mismatch": "The chosen office has a different licence number.",
       "invalid_assignee": "This supervisor can't take it (not active, on leave, or outside their areas).",
-      "already_in_state": "Nothing to change."
+      "already_in_state": "Nothing to change.",
+      "member_elsewhere": "The applicant is already a member of another organization: remove them there first.",
+      "broker_single_member": "A broker's organization has one member.",
+      "subscription_limit_reached": "The organization has no free seat.",
+      "user_not_eligible": "This account can't join an organization."
     },
     "fields": {
       "company_name": "Office name",
@@ -1821,7 +1951,13 @@
   "officialStats": {
     "heading": "Official market statistics",
     "intro": "Official aggregate figures (tier T3) used later as priors for trends, liquidity and supply. Staff only: nothing here is shown to the public, and a figure is never a price of a property. A row counts only after you approve it.",
-    "statuses": { "pending": "Pending", "active": "Active", "superseded": "Superseded", "rejected": "Rejected", "retired": "Retired" },
+    "statuses": {
+      "pending": "Pending",
+      "active": "Active",
+      "superseded": "Superseded",
+      "rejected": "Rejected",
+      "retired": "Retired"
+    },
     "tabsLabel": "Status",
     "empty": "No rows with this status.",
     "metric": "Metric",
@@ -1831,7 +1967,14 @@
     "value": "Value",
     "source": "Source",
     "kind": "Source kind",
-    "kinds": { "official_pdf": "Official report (PDF)", "official_api": "Official API", "official_site": "Official site", "secondary_press": "Press report of an official figure", "aggregator": "Data aggregator", "manual": "Entered by hand" },
+    "kinds": {
+      "official_pdf": "Official report (PDF)",
+      "official_api": "Official API",
+      "official_site": "Official site",
+      "secondary_press": "Press report of an official figure",
+      "aggregator": "Data aggregator",
+      "manual": "Entered by hand"
+    },
     "derived": "Derived: {note}",
     "approve": "Approve",
     "reject": "Reject",
@@ -1913,6 +2056,7 @@
     "callsDisabled": "Calls and WhatsApp are off in the test version."
   },
   "building": {
+    "fromWord": "From",
     "count": {
       "apartments": {
         "one": "1 apartment",
@@ -1955,6 +2099,41 @@
     "otherApartments": "Other apartments listed in this building",
     "otherUnits": "Other units listed in this building",
     "showAllOnMap": "Show all on the map ({count})"
+  },
+  "discover": {
+    "eyebrow": "Discover properties in {country}",
+    "title": "Your next place starts here",
+    "lead": "Explore neighbourhoods in {country} and start where you feel at home.",
+    "filters": "Search filters",
+    "transaction": "Transaction",
+    "all": "All",
+    "buy": "Buy",
+    "rent": "Rent",
+    "exchange": "Exchange",
+    "budget": "Budget ({currency})",
+    "rentBudget": "Rent ({currency} / month)",
+    "anyAmount": "Any",
+    "under": "Under {amount}",
+    "between": "{from}–{to}",
+    "over": "Over {amount}",
+    "custom": "Custom range",
+    "property": "Property",
+    "anyProperty": "Any",
+    "beds": "Beds",
+    "anyBeds": "Any",
+    "bedsMin": "{count} or more",
+    "more": "More filters",
+    "moreCount": "More filters ({count})",
+    "moreTitle": "Refine your search",
+    "active": "Active filters",
+    "resetAll": "Reset all",
+    "resultsIn": "Properties in {place}",
+    "sortedBy": "Sorted by: {sort}",
+    "close": "Close"
+  },
+  "mapTools": {
+    "expand": "Expand map",
+    "collapse": "Collapse map"
   },
   "howWeOrder": {
     "title": "How we order results",
@@ -2058,7 +2237,10 @@
       "reporter": "Reported by",
       "reported": "Reported",
       "action": "Action",
-      "outcome": { "handled": "Handled", "dismissed": "Dismissed" }
+      "outcome": {
+        "handled": "Handled",
+        "dismissed": "Dismissed"
+      }
     }
   },
   "listingAssistant": {
@@ -2222,7 +2404,9 @@
         "dlsLicenseNumber": "Real-estate licence number (Jordan: DLS)"
       },
       "extra": {
-        "fal_license_number": "FAL licence number (REGA)"
+        "fal_license_number": "FAL licence number (REGA)",
+        "handelsregister": "Commercial register entry (Handelsregister: court and number)",
+        "gewo_34c_permit": "Broker permit (§ 34c GewO)"
       }
     },
     "users": {
@@ -2287,9 +2471,11 @@
         "country": "Country",
         "official_stat": "Official statistic",
         "listing_report": "Listing report",
+        "organization": "Organization",
         "contact_number": "Contact number",
         "partner_office": "Partner office",
-        "market_transaction_batch": "Reference deal batch"
+        "market_transaction_batch": "Reference deal batch",
+        "feature_flag": "Feature flag"
       }
     },
     "addressFields": {
@@ -2379,6 +2565,260 @@
         "other": "{count} views"
       },
       "noPrices": "No price figures here: they will come only from verified final prices, once deals are built (milestone 11)."
+    },
+    "flags": {
+      "heading": "Feature flags",
+      "intro": "Turn features on or off for the whole platform, an environment, a country, a user group or one user. The most specific value wins; a kill switch turns a flag off everywhere. Every change needs a reason and is audited. Other servers pick a change up within a minute.",
+      "now": "Now on this server",
+      "on": "On",
+      "off": "Off",
+      "planned": "Not built yet",
+      "search": "Search flags",
+      "filter": "Show",
+      "filterAll": "All flags",
+      "filterBuilt": "Built",
+      "filterNotBuilt": "Not built yet",
+      "shown": {
+        "one": "{count} of {total} flags",
+        "other": "{count} of {total} flags"
+      },
+      "noMatch": "No flag matches the search.",
+      "plannedHint": "The feature's milestone is not built yet: the flag stays off everywhere until it is. Values set now apply from then.",
+      "default": "Code default",
+      "defaults": "Defaults: development {development} · staging {staging} · production {production}",
+      "scope": "Planned level",
+      "spec": "Spec",
+      "values": "Values set",
+      "noValues": "No values set: the code default applies.",
+      "killed": "Kill switch on",
+      "kill": "Turn kill switch on",
+      "unkill": "Turn kill switch off",
+      "killHint": "The kill switch turns the flag off everywhere, over every level.",
+      "set": "Set a value",
+      "level": "Level",
+      "levelValue": "Value",
+      "levelValueHint": "Environment name, country code (JO), group (role:supervisor) or user id. Empty for global.",
+      "value": "Turn",
+      "clear": "Remove the value",
+      "apply": "Apply",
+      "reason": "Reason",
+      "by": "by user {id}",
+      "ai": "AI",
+      "engine": "Engine",
+      "feature": "Feature",
+      "source": {
+        "kill_switch": "kill switch",
+        "user": "user",
+        "user_group": "user group",
+        "country": "country",
+        "environment": "environment",
+        "global": "global",
+        "default": "code default",
+        "ai_master_kill_switch": "AI master switch",
+        "not_built": "feature not built yet"
+      },
+      "levels": {
+        "global": "Global",
+        "environment": "Environment",
+        "country": "Country",
+        "user_group": "User group",
+        "user": "User"
+      },
+      "envs": {
+        "development": "development",
+        "staging": "staging",
+        "production": "production"
+      },
+      "keys": {
+        "whatsapp": {
+          "name": "WhatsApp messages",
+          "description": "WhatsApp Business messages to users. Off until Meta approves the message templates (after launch)."
+        },
+        "social_publishing": {
+          "name": "Social publishing",
+          "description": "Posting approved listings to the country's Facebook and Instagram pages. Off until Meta app review."
+        },
+        "public_price_classification": {
+          "name": "Public price classification",
+          "description": "\"Within the range / below / above\" next to the asking price. Off until milestone 12b is reviewed."
+        },
+        "nearby_places": {
+          "name": "Nearby places",
+          "description": "Rounded distances and counts of nearby places on the listing page. Off until coverage is checked."
+        },
+        "alerts": {
+          "name": "Saved searches and alerts",
+          "description": "Save search, watch listing and the alert e-mails. Off until milestone 8 ships."
+        },
+        "bulk_approve": {
+          "name": "Bulk approve",
+          "description": "Approving several pending listings at once in the review queue (listings with open warning or danger flags are skipped)."
+        },
+        "brokers": {
+          "name": "Brokers",
+          "description": "The broker lister type (an unlicensed person listing others' properties). Off: the option is hidden and new broker registrations are refused."
+        },
+        "remote_viewing_fee": {
+          "name": "Remote viewing fee",
+          "description": "The service fee for a remote viewing. Off until online payment is live."
+        },
+        "payments_live": {
+          "name": "Online payments live",
+          "description": "Real payments through the payment provider. Off until the eFAWATEERcom contract is signed."
+        },
+        "closed_prices": {
+          "name": "Closed prices",
+          "description": "The closed-prices tab of the map list. Off until the data meets the thresholds."
+        },
+        "price_trend": {
+          "name": "Price trend",
+          "description": "The asking-price history and trend. Off until milestone 12b is reviewed."
+        },
+        "listing_reports": {
+          "name": "Listing reports",
+          "description": "\"Report a problem with this listing\" and the supervisors' report queue."
+        },
+        "travel_times": {
+          "name": "Travel times",
+          "description": "Travel times from saved places. Off until the routing service and its coverage are checked."
+        },
+        "cost_calculator": {
+          "name": "Cost calculator",
+          "description": "The buyer's one-off costs on the listing page. Off until the country's cost rates are set and reviewed."
+        },
+        "coming_soon": {
+          "name": "Coming soon",
+          "description": "\"Available from\" on approved listings with a future date. Off until milestone 12e is reviewed."
+        },
+        "similar_listings_v2": {
+          "name": "Similar listings v2",
+          "description": "The new similar-listings engine. Off until milestone 12e is reviewed."
+        },
+        "behavior_events": {
+          "name": "Behaviour events",
+          "description": "Collecting behaviour events with consent (collection, not use). Off until OR-0d is reviewed and the lawyer items are answered."
+        },
+        "behavior_nudges": {
+          "name": "Behaviour nudges",
+          "description": "Rule-based prompts from behaviour. Off until OR-6 is reviewed."
+        },
+        "behavior_staff_signals": {
+          "name": "Supervisor behaviour signals",
+          "description": "Behaviour signals shown to the supervisor in scope. Off until after milestone 9 and the lawyer item."
+        },
+        "investor_interest": {
+          "name": "Investor interest",
+          "description": "Investor interest across countries. Off until the country passes the data threshold."
+        },
+        "suggested_for_you": {
+          "name": "Suggested for you",
+          "description": "The labelled \"Suggested for you\" rail below the list (never changes the list order). Off until OR-1 is reviewed."
+        },
+        "mmr_variety": {
+          "name": "More variety",
+          "description": "The opt-in \"More variety\" switch on the list. Off until OR-1 is reviewed."
+        },
+        "listing_quality": {
+          "name": "Listing quality score",
+          "description": "The listing quality score for listers and staff (never in ranking). Off until OR-3 is reviewed."
+        },
+        "decision_workspace": {
+          "name": "Decision workspace",
+          "description": "The decision workspace. Off until OR-4 is reviewed."
+        },
+        "shared_reports": {
+          "name": "Shareable reports",
+          "description": "Shareable report links. Off until OR-4 is reviewed."
+        },
+        "agent_chat": {
+          "name": "Conversational AI",
+          "description": "The agent chat. Off until AI-2 is reviewed and the lawyer item is answered. The AI master switch also turns it off."
+        },
+        "ai_master_kill_switch": {
+          "name": "AI master kill switch",
+          "description": "On: every AI feature is off at once, whatever its own flag says. Off: each AI feature follows its own flag."
+        },
+        "listing_intake": {
+          "name": "Listing intake steps",
+          "description": "The ownership & price, payment-plan and finishes steps of the submit wizard, and floor plans."
+        },
+        "listing_assistant": {
+          "name": "Listing assistant",
+          "description": "Reading a pasted ad into suggestions the lister confirms. Also needs the intake steps and an LLM key; the AI master switch turns it off."
+        },
+        "default_country_by_region": {
+          "name": "Default country by region",
+          "description": "The site's entry pages (/, /ar, /en) open the country the visitor chose before, else their region's country (Cloudflare's country header or the browser language) when it is active, else Jordan. Turn on in production once a second country is active."
+        },
+        "reference_deals": {
+          "name": "Reference deals",
+          "description": "Reference deals from partner offices (back office only)."
+        },
+        "price_indicator": {
+          "name": "Price indicator",
+          "description": "The asking-price index, range and confidence on the listing page. Off until milestone 12b is reviewed."
+        },
+        "visited_badge": {
+          "name": "Visited badge",
+          "description": "The \"Visited by an Aqarest supervisor\" badge and its section. Off until milestone 9 and the lawyer item."
+        },
+        "nl_search": {
+          "name": "Natural-language search",
+          "description": "The rule-based parser in the search box (prices, rooms, areas, types, dialect words) with removable chips. Off until milestone 4c is reviewed."
+        },
+        "heat_maps": {
+          "name": "Heat maps",
+          "description": "Map layers for price per m², supply and time on market by area. Off until milestone 12d is reviewed."
+        },
+        "best_fit_sort": {
+          "name": "Best-fit sort",
+          "description": "Ordering results by how well they match the stated search, with its banner (never learned preferences). Off until OR-1 is reviewed."
+        },
+        "for_you": {
+          "name": "For you",
+          "description": "The \"for you\" page, the \"Best fit for me\" sort and the learning behind them, with consent. Off until OR-1 is reviewed."
+        },
+        "where_to_live": {
+          "name": "Where to live",
+          "description": "Ranking areas by travel time to a household's places, within a budget. Off until OR-1b is reviewed."
+        },
+        "investment_analysis": {
+          "name": "Investment analysis",
+          "description": "The financial engine, rent model, scenarios, risk indicators and rent vs buy. Off until OR-2 is reviewed."
+        },
+        "advertiser_insights": {
+          "name": "Advertiser insights",
+          "description": "Statistics, demand, competitiveness and recommended price ranges for listers. Off until OR-3 is reviewed."
+        },
+        "or_reports": {
+          "name": "Reports",
+          "description": "Property, market, investment and advertiser reports built from stored results, with PDF. Off until OR-4 is reviewed."
+        },
+        "data_coverage": {
+          "name": "Data coverage dashboard",
+          "description": "Staff dashboard of data counts, freshness and distance to each data gate. Off until OR-5 is reviewed."
+        },
+        "exchange_matching": {
+          "name": "Exchange matching",
+          "description": "Multi-party exchange proposals for supervisors. Off until OR-7 and the legal review."
+        },
+        "viewing_tours": {
+          "name": "Viewing tours",
+          "description": "Planning a day of viewings in one tour. Off until OR-8 is reviewed."
+        },
+        "nl_search_ai": {
+          "name": "AI search help",
+          "description": "An LLM reads the parts of a search the rule-based parser could not, returning only validated filters. After launch; the AI master switch turns it off."
+        },
+        "listing_translation": {
+          "name": "Listing translation and cleaning",
+          "description": "Translating titles and descriptions and cleaning contact details out of them. After launch; the AI master switch turns it off."
+        },
+        "ai_explanations": {
+          "name": "AI explanations",
+          "description": "Plain-language explanations of stored results by an LLM. After launch; the AI master switch turns it off."
+        }
+      }
     }
   },
   "referenceDeals": {
@@ -2610,8 +3050,8 @@
         "form_number_unknown": "This form number was never printed.",
         "form_number_used": "A batch with this form number already exists.",
         "office_area_invalid": "Choose an area in your scope.",
-        "company_unknown": "That registered office isn't available.",
-        "company_taken": "That registered office already has a partner office.",
+        "organization_unknown": "That registered office isn't available.",
+        "organization_taken": "That registered office already has a partner office.",
         "phone_invalid": "Not a valid phone number.",
         "area_invalid": "Choose a valid area.",
         "out_of_period": "The deal date is outside the form's period.",

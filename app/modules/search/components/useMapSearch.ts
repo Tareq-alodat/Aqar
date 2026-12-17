@@ -41,6 +41,8 @@ interface Options {
   t: TFunction;
   state: MapSearchState;
   initialListings: ListingsPage;
+  /** The server counted `initialListings` for this browser's real map size (mapSize.ts), so its total stands. */
+  initialCountKnown: boolean;
   initialPath: AreaSummary[];
   /** The server refused the drawn polygon (e.g. it crosses itself). */
   onInvalidPolygon(): void;
@@ -66,7 +68,7 @@ interface Options {
  * list refetch the list — each at most once per search, so this cannot loop.
  * A failed list request is an error with a retry, never "no results".
  */
-export function useMapSearch({ country, locale, t, state, initialListings, initialPath, onInvalidPolygon, onNearOutside }: Options) {
+export function useMapSearch({ country, locale, t, state, initialListings, initialCountKnown, initialPath, onInvalidPolygon, onNearOutside }: Options) {
   const searchAsMove = useMapUi((s) => s.searchAsMove);
   const setNotice = useMapUi((s) => s.setNotice);
   const fitTo = useMapUi((s) => s.fitTo);
@@ -92,6 +94,8 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
   /** The pins request in flight (its key), for the progress line; null when none. */
   const [pointsLoading, setPointsLoading] = useState<string | null>(null);
   const [listTick, setListTick] = useState(0);
+  /** The first pins request has answered (or failed): until then the map shows its loading overlay. */
+  const [pointsSettled, setPointsSettled] = useState(false);
   const reconciled = useRef(new Set<string>());
   const cacheRef = useRef(cache);
   useEffect(() => {
@@ -205,7 +209,10 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
     setPointsLoading(loadingTag);
     request
       // Settled or aborted: done, unless a newer request has taken over.
-      .finally(() => setPointsLoading((cur) => (cur === loadingTag ? null : cur)))
+      .finally(() => {
+        setPointsLoading((cur) => (cur === loadingTag ? null : cur));
+        if (!controller.signal.aborted) setPointsSettled(true);
+      })
       .catch(() => undefined);
     request
       .then((res) => {
@@ -303,11 +310,19 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
     /** The list request failed: show an error with a retry (not "no results"). */
     listingsError,
     retryListings: () => setRetryTick((n) => n + 1),
-    /** Total for the current search (list total; the cached point count while the list loads). */
-    total: listingsLoading && visibleCount !== null ? visibleCount : listings.total,
+    /** Total for the current search (list total; the cached point count while the list loads). Null on the first
+     *  load when the server counted a guessed map size: the count waits for the real view instead of changing. */
+    total:
+      listingsLoading && visibleCount !== null
+        ? visibleCount
+        : scope === "view" && listingsState.key === "" && !initialCountKnown
+          ? null
+          : listings.total,
     path,
     /** The view moved while "search as I move" is off (view scope only). */
     pendingMove: pendingMove && scope === "view",
+    /** The first pins have arrived (or the request failed): the map's loading overlay goes. */
+    pointsReady: pointsSettled || cache !== null,
     /** Pins or the list are loading (the 2 px progress line). */
     loading: pointsLoading !== null || listingsLoading,
     searchThisArea,

@@ -26,18 +26,19 @@ export function Wordmark({ className = "" }: { className?: string }) {
 }
 
 /**
- * Header lockup on the navy bar: the white mark, the wordmark and the Arabic company name below it (no English
- * descriptor line). The full lockup at every width, down to 360 px (the phone header holds only this, the bell and
- * the menu button).
+ * Header lockup on the white bar (the warm direction): the blue mark (its dark-theme variant in dark), the wordmark
+ * in brand blue and the Arabic company name below it in muted text (no English descriptor line). The full lockup at
+ * every width, down to 360 px.
  */
 export function HeaderLockup() {
   const t = useT();
   return (
     <span className="flex items-center gap-2.5">
-      <img src={BRAND_LOGOS.markOnNavy} alt="" aria-hidden="true" width={48} height={48} className="size-8 md:size-9" />
+      <img src={BRAND_LOGOS.mark} alt="" aria-hidden="true" width={48} height={48} className="size-8 md:size-9 dark:hidden" />
+      <img src={BRAND_LOGOS.markDarkTheme} alt="" aria-hidden="true" width={48} height={48} className="hidden size-8 md:size-9 dark:block" />
       <span className="flex min-w-0 flex-col items-start leading-none">
-        <Wordmark className="text-[1.375rem] leading-none text-on-header md:text-2xl" />
-        <span lang="ar" dir="rtl" className="mt-1 font-arabic text-[0.6875rem] font-medium leading-none text-on-header/85">
+        <Wordmark className="text-[1.375rem] leading-none text-primary-text md:text-2xl" />
+        <span lang="ar" dir="rtl" className="mt-1 font-arabic text-xs font-medium leading-none text-muted">
           {t("brand.logoCompany")}
         </span>
       </span>

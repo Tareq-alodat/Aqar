@@ -9,12 +9,15 @@ import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES, type AuditAction, type AuditEntityTy
 import { AuditBrowserError, listAuditEntries, type AuditFilters } from "../services/auditBrowserService";
 import { CountryAdminError, countryStatusHistory, listCountriesWithReadiness, setCountryActive, updateSalesTaxRate } from "../services/countryAdminService";
 import { LegalSettingsError, getLegalSettings, legalSettingsHistory, updateLegalSettings } from "../services/legalSettingsService";
+import { FeatureFlagError, listFeatureFlags, setFeatureFlag, setKillSwitch } from "../services/featureFlagService";
+import { featureFlagChangeSchema, killSwitchChangeSchema } from "../../../app/kernel/shared/featureFlags";
 
 /**
  * The kernel's part of /api/v1/backoffice (SPEC §2.1, §9; milestone 7g): the countries screen (status, readiness
  * checklist, activate / deactivate, legal settings with history; super_admin) and the audit-log browser (super_admin:
- * everything; a supervisor: their scope and their own actions). Mounted at `/backoffice` before the module routers;
- * it answers only `/countries` and `/audit`. Always `private, no-store`.
+ * everything; a supervisor: their scope and their own actions), and the feature flags (SPEC §32, milestone 7f-flags;
+ * super_admin). Mounted at `/backoffice` before the module routers; it answers only `/countries`, `/audit` and
+ * `/flags`. Always `private, no-store`.
  */
 
 export interface AdminApiDeps {
@@ -31,6 +34,8 @@ export const ADMIN_ERROR_STATUS: Record<string, number> = {
   country_not_ready: 409,
   last_active_country: 409,
   legal_incomplete: 409,
+  unknown_flag: 400,
+  invalid_input: 400,
 };
 
 /** The form → the service's record (percent → fraction, "true"/"false" → boolean, empty → absent). */
@@ -80,11 +85,13 @@ export function adminRouter({ db, ipHashSecret }: AdminApiDeps): Router {
   };
   router.use("/countries", gate(["super_admin"]));
   router.use("/audit", gate(["super_admin", "supervisor"]));
+  router.use("/flags", gate(["super_admin"]));
 
   const fail = (res: Response, error: unknown, next: NextFunction) => {
     if (error instanceof CountryAdminError) return void res.status(ADMIN_ERROR_STATUS[error.code] ?? 400).json({ error: error.code, ...(error.unmet.length ? { items: error.unmet } : {}) });
     if (error instanceof LegalSettingsError) return void res.status(ADMIN_ERROR_STATUS[error.code] ?? 400).json({ error: error.code, ...(error.missing.length ? { missing: error.missing } : {}) });
     if (error instanceof AuditBrowserError) return void res.status(403).json({ error: error.code });
+    if (error instanceof FeatureFlagError) return void res.status(ADMIN_ERROR_STATUS[error.code] ?? 400).json({ error: error.code });
     next(error);
   };
   const ctx = (req: Parameters<typeof requestMeta>[0]) => ({ ipHash: hashIp(requestMeta(req).ip, ipHashSecret) });
@@ -147,6 +154,41 @@ export function adminRouter({ db, ipHashSecret }: AdminApiDeps): Router {
       const body = salesTaxRateFormSchema.safeParse(req.body);
       if (!body.success) return void res.status(400).json({ error: body.error.issues.some((i) => i.path[0] === "reason") ? "reason_required" : "invalid_input" });
       res.json({ salesTaxRate: await updateSalesTaxRate(db, actor(res), code.data, pctToRate(body.data.salesTaxRatePct), body.data.reason, ctx(req)) });
+    } catch (error) {
+      fail(res, error, next);
+    }
+  });
+
+  // ── Feature flags (SPEC §32): the registry with its values; set / clear a value; the kill switch ──
+  const flagInputError = (issues: Array<{ path: PropertyKey[]; message: string }>) =>
+    issues.some((i) => i.path[0] === "reason") ? "reason_required" : issues.some((i) => i.path[0] === "key" && i.message === "unknown_flag") ? "unknown_flag" : "invalid_input";
+
+  router.get("/flags", async (_req, res, next) => {
+    try {
+      res.json({ flags: await listFeatureFlags(db, actor(res)) });
+    } catch (error) {
+      fail(res, error, next);
+    }
+  });
+
+  router.post("/flags", async (req, res, next) => {
+    try {
+      const body = featureFlagChangeSchema.safeParse(req.body);
+      if (!body.success) return void res.status(400).json({ error: flagInputError(body.error.issues) });
+      const { reason, ...change } = body.data;
+      await setFeatureFlag(db, actor(res), change, reason, ctx(req));
+      res.json({ flag: (await listFeatureFlags(db, actor(res))).find((f) => f.key === change.key) });
+    } catch (error) {
+      fail(res, error, next);
+    }
+  });
+
+  router.post("/flags/kill-switch", async (req, res, next) => {
+    try {
+      const body = killSwitchChangeSchema.safeParse(req.body);
+      if (!body.success) return void res.status(400).json({ error: flagInputError(body.error.issues) });
+      await setKillSwitch(db, actor(res), body.data.key, body.data.on, body.data.reason, ctx(req));
+      res.json({ flag: (await listFeatureFlags(db, actor(res))).find((f) => f.key === body.data.key) });
     } catch (error) {
       fail(res, error, next);
     }

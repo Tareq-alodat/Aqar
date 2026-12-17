@@ -1,6 +1,6 @@
 import type { Knex } from "knex";
 import { DEFAULT_COUNTRY, normalizePhone, type Role, type UserStatus } from "../../../../app/kernel/shared";
-import { hashPhone, readStatusHistory, recordAudit, recordStatusChange, staffDirectory, type Actor, type Secrets, type UserDirectory } from "../../../kernel";
+import { hashPhone, readStatusHistory, recordAudit, recordStatusChange, staffDirectory, type Actor, type DirectoryAccount, type Secrets, type UserDirectory } from "../../../kernel";
 
 /**
  * The users screen (SPEC §3, §9; milestone 7g), super_admin only: find users, suspend / reactivate with a required
@@ -148,5 +148,36 @@ export async function userDisplayNames(db: Db, ids: number[]): Promise<Map<numbe
   return new Map(rows.map((r) => [r.id, r.name]));
 }
 
+const ACCOUNT_COLUMNS = ["id", "name", "email", "role", "status"];
+
+/** One account (organization members, SPEC §3.1), optionally locked. */
+async function directoryAccount(db: Db, id: number, lock = false): Promise<DirectoryAccount | null> {
+  const q = db("users").where({ id }).first(ACCOUNT_COLUMNS);
+  if (lock) q.forUpdate();
+  return ((await q) as DirectoryAccount | undefined) ?? null;
+}
+
+/** A lister joins (`agent`) or leaves (`owner`) an organization; the role change signs them out once (trigger). */
+async function setListerRole(trx: Knex.Transaction, id: number, role: "owner" | "agent"): Promise<void> {
+  await trx("users").where({ id }).whereIn("role", ["owner", "agent"]).update({ role, updated_at: trx.fn.now() });
+}
+
+/** Active owners and agents for the organization members picker (staff only): an id, part of a name or an email. */
+async function findListers(db: Db, q: string, limit: number): Promise<DirectoryAccount[]> {
+  const text = q.trim();
+  if (!text) return [];
+  const like = `%${likeEscape(text.toLowerCase())}%`;
+  return (await db("users")
+    .whereIn("role", ["owner", "agent"])
+    .where("status", "active")
+    .where((w) => {
+      w.whereRaw("lower(name) LIKE ?", [like]).orWhereRaw("lower(email) LIKE ?", [like]);
+      if (/^\d{1,9}$/.test(text)) w.orWhere("id", Number(text));
+    })
+    .orderBy("id")
+    .limit(Math.min(50, Math.max(1, limit)))
+    .select(ACCOUNT_COLUMNS)) as DirectoryAccount[];
+}
+
 /** Identity's implementation of the kernel's user directory port (server/kernel/ports.ts). */
-export const identityUserDirectory: UserDirectory = { displayNames: userDisplayNames };
+export const identityUserDirectory: UserDirectory = { displayNames: userDisplayNames, account: directoryAccount, setListerRole, findListers };

@@ -31,7 +31,7 @@ import {
 } from "./batchService";
 import { ReferenceDealsError } from "./errors";
 import { referenceDealsEnabled } from "./flag";
-import { createOffice, listLinkableCompanies, listOffices } from "./officeService";
+import { createOffice, listLinkableOrganizations, listOffices } from "./officeService";
 
 /**
  * /api/v1/backoffice/reference-deals (SPEC §28.9, milestone 12a): partner offices, batches, deals, the Excel import,
@@ -58,10 +58,9 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX
 export function referenceDealsRouter(deps: ReferenceDealsApiDeps): Router {
   const router = Router();
   const { db } = deps;
-  const enabled = deps.enabled ?? referenceDealsEnabled();
-
+  // Read per request (flags change without a restart); `deps.enabled` fixes it (tests).
   router.use(async (_req, res, next) => {
-    if (!enabled) return void res.status(404).json({ error: "not_found" });
+    if (!(deps.enabled ?? referenceDealsEnabled({ user: res.locals.session?.user }))) return void res.status(404).json({ error: "not_found" });
     res.set("Cache-Control", "private, no-store");
     const user = res.locals.session?.user;
     if (!user) return void res.status(401).json({ error: "unauthenticated" });
@@ -106,7 +105,7 @@ export function referenceDealsRouter(deps: ReferenceDealsApiDeps): Router {
   router.get(
     "/offices",
     handle(async (_req, res) => {
-      res.json({ offices: await listOffices(db, actor(res)), companies: await listLinkableCompanies(db, actor(res)) });
+      res.json({ offices: await listOffices(db, actor(res)), organizations: await listLinkableOrganizations(db, actor(res)) });
     }),
   );
 

@@ -15,12 +15,25 @@ import type { Knex } from "knex";
 export interface DomainEvents {
   /** A listing became `pending` (first submission or resubmission). Handlers read the area and owner from the locked row. */
   "listing.submitted": { listingId: number; listerId: number; resubmit: boolean; chosenSupervisorId: number | null };
+  /**
+   * A member was added to an organization (SPEC §3.1). `memberIds`: the active members now, the new one included.
+   * The organization's listings held by anyone who is no longer a member (its last member was removed) move to the
+   * new member.
+   */
+  "organization.member_added": { organizationId: number; userId: number; memberIds: number[]; actorUserId: number };
+  /**
+   * A member was removed (SPEC §3.1). Their listings of the organization move to `reassignTo`, an active member, or
+   * stay as they are when nobody is left (`null`: the organization is dormant until a member is added).
+   */
+  "organization.member_removed": { organizationId: number; userId: number; reassignTo: number | null; actorUserId: number };
 }
 export type DomainEventName = keyof DomainEvents;
 
 /** Events that cannot be left unhandled: emitting one with no handler registered is a start-up mistake and throws. */
 const REQUIRES_HANDLER: Record<DomainEventName, boolean> = {
   "listing.submitted": true,
+  "organization.member_added": true,
+  "organization.member_removed": true,
 };
 
 export type EventHandler<K extends DomainEventName> = (trx: Knex.Transaction, payload: DomainEvents[K]) => Promise<void>;

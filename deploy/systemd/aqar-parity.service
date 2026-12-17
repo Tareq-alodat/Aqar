@@ -1,0 +1,7 @@
+[Unit]
+Description=AQAR listings parity check (properties vs listings, OR-0a)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=@APP_DIR@/bin/parity.sh

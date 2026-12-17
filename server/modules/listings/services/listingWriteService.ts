@@ -2,6 +2,7 @@ import type { Knex } from "knex";
 import type { ListingStatus } from "../../../../app/kernel/shared";
 import type { LandZoning, PropertyType } from "../../../../app/modules/listings/shared";
 import { recordStatusChange } from "../../../kernel";
+import { syncListing, syncListings } from "./listingCopy";
 import { clearedForType } from "./submissionService";
 
 /**
@@ -28,6 +29,7 @@ export async function setListingAssignee(db: Db, id: number, to: number | null, 
       assigned_at: to === null ? null : db.fn.now(),
       ...(opts.changedByLister ? { supervisor_changed_by_lister: true } : {}),
     });
+  await syncListing(db, id);
 }
 
 // ── The review clock (SPEC §4.2 B) ──────────────────────────────────────────
@@ -52,12 +54,14 @@ export async function markReviewReminded(trx: Knex.Transaction, ids: number[]): 
       RETURNING id, assigned_supervisor_id, title_ar, title_en`,
     [ids],
   );
+  await syncListings(trx, r.rows.map((row) => row.id));
   return r.rows;
 }
 
 /** Marks a listing as handled by the overdue reassignment (once per submission). */
 export async function markOverdueReassigned(trx: Knex.Transaction, id: number): Promise<void> {
   await trx("properties").where({ id }).update({ overdue_reassigned_at: trx.fn.now() });
+  await syncListing(trx, id);
 }
 
 // ── Review decisions (SPEC §4.2) ─────────────────────────────────────────────
@@ -98,9 +102,10 @@ export function reviewDecisionColumns(decision: ReviewDecision, trx: Pick<Knex, 
  * (who may decide, that it is pending); this does not decide whether the decision is allowed.
  */
 export async function applyReviewDecision(trx: Knex.Transaction, id: number, decision: ReviewDecision, actorUserId: number): Promise<void> {
-  const current = await trx("properties").where({ id }).forUpdate().first("status");
+  const current = await trx("listings as l").join("properties as p", "p.id", "l.property_id").where("l.id", id).forUpdate().first("l.status");
   if (!current) throw new Error(`listing ${id} not found`);
   await trx("properties").where({ id }).update(reviewDecisionColumns(decision, trx));
+  await syncListing(trx, id);
   await recordStatusChange(trx, {
     entityType: "listing",
     entityId: id,
@@ -125,20 +130,23 @@ export function typeCorrectionColumns(previousType: PropertyType, next: { proper
 /** Sets the corrected property type and land zoning (`landZoning` is already null for other types); the caller resolves the type-review flag. */
 export async function setListingType(trx: Knex.Transaction, id: number, previousType: PropertyType, next: { propertyType: PropertyType; landZoning: LandZoning | null }): Promise<void> {
   await trx("properties").where({ id }).update(typeCorrectionColumns(previousType, next));
+  await syncListing(trx, id);
 }
 
 // ── Price history (SPEC §12) ─────────────────────────────────────────────────
 
 /** Adds a price-history row at the listing's own currency (the price itself was already saved by the edit). */
 export async function recordPriceChange(trx: Knex.Transaction, id: number, price: number | string, changedBy: number): Promise<void> {
-  const listing = await trx("properties").where({ id }).first("currency");
-  await trx("price_history").insert({ property_id: id, price, currency: String(listing.currency).trim(), changed_by: changedBy });
+  const listing = await trx("listings").where({ id }).first("currency", "property_id");
+  await trx("price_history").insert({ listing_id: id, property_id: listing.property_id, price, currency: String(listing.currency).trim(), changed_by: changedBy });
 }
 
 /** The lister accepted a price proposal: the new asking price and its price-history row (in `currency`, the proposal's). */
 export async function applyAcceptedPrice(trx: Knex.Transaction, id: number, price: number | string, currency: string, changedBy: number): Promise<void> {
   await trx("properties").where({ id }).update({ price });
-  await trx("price_history").insert({ property_id: id, price, currency: String(currency).trim(), changed_by: changedBy });
+  await syncListing(trx, id);
+  const { property_id } = await trx("listings").where({ id }).first("property_id");
+  await trx("price_history").insert({ listing_id: id, property_id, price, currency: String(currency).trim(), changed_by: changedBy });
 }
 
 // ── Touch ────────────────────────────────────────────────────────────────────
@@ -146,4 +154,5 @@ export async function applyAcceptedPrice(trx: Knex.Transaction, id: number, pric
 /** Marks the listing as changed (`updated_at`), for edits that do not touch its own columns, such as a photo change by staff. */
 export async function touchListing(trx: Knex.Transaction, id: number): Promise<void> {
   await trx("properties").where({ id }).update({ updated_at: trx.fn.now() });
+  await syncListing(trx, id);
 }

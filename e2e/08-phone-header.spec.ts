@@ -3,8 +3,9 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openMenu, quickLogin, waitForMap, waitHydrated } from "./helpers";
 
 /**
- * Journey 8 — the phone header (SPEC §14.7, UI-1d): below md the bar holds only the lockup (the full wordmark), the
- * notifications bell (signed in) and one menu button; everything else is in the menu. At 390 and 360 px, in /ar and
+ * Journey 8 — the phone header (SPEC §14.7, UI-1d, the warm direction): below md the 60 px bar holds the lockup (the
+ * full wordmark) and the country at the start, and the notifications bell (signed in) and one menu button at the end;
+ * everything else is in the menu. At 390 and 360 px, in /ar and
  * /en, signed in and out, light and dark: no horizontal overflow, nothing overlapping or clipped in the header, 44 px
  * touch targets, and the staging strip above the header (in the flow, never overlaying it).
  */
@@ -48,11 +49,13 @@ async function expectPhoneHeader(page: Page, where: string, signedIn: boolean, l
   expect(await overflowX(page), `${where}: no horizontal overflow`).toBe(0);
   const header = page.locator("header").first();
   const hb = (await header.boundingBox())!;
-  expect(Math.round(hb.height), `${where}: 56 px bar`).toBe(56);
+  expect(Math.round(hb.height), `${where}: 60 px bar`).toBe(60);
   expect(Math.round(hb.x), where).toBe(0);
   expect(Math.round(hb.width), where).toBe(vw);
 
-  // Only the logo, the bell (signed in) and the menu are in the bar.
+  // Only the logo, the bell (signed in) and the menu are links or buttons in the bar (the country is a label here:
+  // one live market).
+  if (/\/jo\//.test(page.url())) await expect(header.locator("[data-header-country]"), where).toBeVisible();
   const controls = await boxesOf(header.locator("a:visible, button:visible"));
   expect(controls.map((c) => c.name).length, `${where}: ${controls.map((c) => c.name).join(" | ")}`).toBe(signedIn ? 3 : 2);
   for (const c of controls) {
@@ -69,7 +72,7 @@ async function expectPhoneHeader(page: Page, where: string, signedIn: boolean, l
   const logo = controls.find((c) => c.name.startsWith("Aqarest"))!;
   const menu = controls.find((c) => MENU.test(c.name))!;
   expect(logo.x < menu.x, `${where}: logo before the menu`).toBe(lang === "en");
-  const lockup = header.locator(`a[href="/${lang}/jo/map"]`);
+  const lockup = header.locator(`a[href="/${lang}/jo/map"][aria-label]`);
   await expect(lockup.getByText("Aqar", { exact: false }).first()).toBeVisible();
   await expect(lockup.getByText("شركة الذكاء العقاري")).toBeVisible();
   for (const part of await lockup.locator("span:visible").all()) {
@@ -134,11 +137,11 @@ for (const lang of ["ar", "en"] as const) {
       const panel = await openMenu(page);
       await expect(trigger).toHaveAttribute("aria-expanded", "true");
       await expect(panel).toBeVisible();
-      // Signed out: add, language, theme, log in. Each row is a 44 px target inside the screen, below the bar.
-      for (const row of ["[data-menu-add]", "[data-menu-language]", "[data-menu-login]"]) await expect(panel.locator(row), row).toBeVisible();
+      // Signed out: explore, add, language, theme, log in. Each row is a 44 px target inside the screen, below the bar.
+      for (const row of ["[data-menu-explore]", "[data-menu-add]", "[data-menu-language]", "[data-menu-login]"]) await expect(panel.locator(row), row).toBeVisible();
       await expect(panel.getByRole("button", { name: /dark|light|داكن|فاتح/i })).toBeVisible();
       const rows = await boxesOf(panel.locator("a:visible, button:visible"));
-      expect(rows.length).toBe(4);
+      expect(rows.length).toBe(5);
       const hb = (await header.boundingBox())!;
       for (const r of rows) {
         expect(r.height, r.name).toBeGreaterThanOrEqual(43.5);
@@ -155,7 +158,7 @@ for (const lang of ["ar", "en"] as const) {
       // A click outside closes it.
       await trigger.click();
       await expect(panel).toBeVisible();
-      await page.mouse.click(200, 28); // the empty part of the bar between the logo and the menu
+      await page.mouse.click(lang === "en" ? 300 : 60, 30); // the empty part of the bar between the country and the menu
       await expect(panel).toBeHidden();
       // The theme switch works from the menu; the language link goes to the same page in the other language.
       const before = await page.locator("html").getAttribute("class");
@@ -242,17 +245,15 @@ test.describe("the staging strip", () => {
       expect(Math.round((await header.boundingBox())!.y), "the header sticks to the top").toBe(0);
       expect(overlaps({ name: "strip", ...(await strip.boundingBox())! }, { name: "header", ...(await header.boundingBox())! })).toBe(false);
 
-      // A short page (the error page fills the screen) and the map page: no scroll for the strip's height.
+      // A short page (the error page fills the screen): no scroll for the strip's height.
       await page.goto("/en/nothing-here");
       await addStrip(page);
       expect(await overflowY(page), "error page").toBeLessThanOrEqual(1);
+      // The discovery map page scrolls (SPEC §14.12): the strip sits above the header there too.
       await page.goto("/en/jo/map");
       await waitForMap(page);
       await addStrip(page);
-      expect(await overflowY(page), "map").toBeLessThanOrEqual(1);
-      // Exactly the viewport below the header and the strip (the calc subtracts the variable).
-      const mapPage = (await page.locator("main > div").first().boundingBox())!;
-      expect(Math.round(mapPage.height), "map page height = viewport − header − strip").toBe(HEIGHT - 56 - 24);
+      expect(Math.round((await header.boundingBox())!.y), "map: header below the strip").toBe(24);
       expect(await overflowX(page)).toBe(0);
     });
   }

@@ -32,8 +32,10 @@ describe("dev seed (SPEC §17)", () => {
 
   it("creates 1 super_admin, 3 supervisors (one on leave), 2 agents in a verified company, 1 agent of an office in its grace period, 3 owners and 1 owner who registered as an agent", async () => {
     expect(await db("users").orderBy("role").pluck("role")).toEqual(["agent", "agent", "agent", "owner", "owner", "owner", "owner", "super_admin", "supervisor", "supervisor", "supervisor"]);
-    expect(await count(db("users").where({ role: "agent" }).whereNotNull("company_id"))).toBe(3);
-    expect((await db("companies").first()).is_verified).toBe(true);
+    // Every agent is an active member of an organization (SPEC §3.1), and the agents' listings belong to it.
+    expect(await count(db("users as u").join("organization_members as m", "m.user_id", "u.id").where("u.role", "agent").whereNull("m.removed_at"))).toBe(3);
+    expect((await db("organizations").first()).is_verified).toBe(true);
+    expect(await count(db("properties").where({ commission_payer_type: "agent" }).whereNull("organization_id"))).toBe(0);
     const admin = await db("users").where({ role: "super_admin" }).first();
     expect(await verifyPassword(DEV_PASSWORD, admin.password_hash)).toBe(true);
     expect(await count(db("users").where({ must_change_password: true }))).toBe(0);

@@ -1,6 +1,6 @@
 /**
  * Real-estate office licence (SPEC §3, milestone 7c). In Jordan the Department of Lands and
- * Survey (DLS) licence belongs to the office (the `companies` row); agents linked to the company
+ * Survey (DLS) licence belongs to the office (the `organizations` row, SPEC §3.1); its members
  * inherit its status. Dates are calendar days in Jordan time (`YYYY-MM-DD`).
  *
  * - `valid`: more than 7 days before expiry.
@@ -9,7 +9,7 @@
  *   submit listings; the supervisor confirms the renewal before approving them; reminders go on.
  * - `expired`: after the grace period: no new submissions or resubmissions until a renewed
  *   licence is approved; existing listings stay, flagged for the supervisor.
- * - `unknown`: no expiry date recorded (companies from before milestone 7c).
+ * - `unknown`: no expiry date recorded (offices from before milestone 7c).
  */
 
 export const LICENSE_REMINDER_DAYS_BEFORE = 7;

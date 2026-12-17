@@ -23,6 +23,13 @@ export type ListingType = (typeof LISTING_TYPES)[number];
 export const RENT_PERIODS = ["daily", "weekly", "monthly", "yearly"] as const;
 export type RentPeriod = (typeof RENT_PERIODS)[number];
 
+/**
+ * A rent's monthly equivalent (SPEC §5.3): the rent budget filter compares every rent per month, whatever period the
+ * listing states (30 days, 52 weeks or one twelfth of a year to a month). Calendar arithmetic, not a business setting.
+ */
+export const RENT_MONTHLY_FACTOR: Readonly<Record<RentPeriod, number>> = { daily: 30, weekly: 52 / 12, monthly: 1, yearly: 1 / 12 };
+export const monthlyRent = (price: number, period: RentPeriod): number => price * RENT_MONTHLY_FACTOR[period];
+
 export const FURNISHED_OPTIONS = ["yes", "no", "partial"] as const;
 export type Furnished = (typeof FURNISHED_OPTIONS)[number];
 

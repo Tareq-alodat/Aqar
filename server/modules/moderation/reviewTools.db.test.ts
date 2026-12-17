@@ -15,6 +15,7 @@ import { createAuthService } from "../../kernel/services/authService";
 import { createLimiters } from "../../kernel/services/rateLimitService";
 import { LocalDiskStorage } from "../../kernel/services/storageService";
 import { createApiRouter } from "../../app/api";
+import { syncListings } from "../../db/test/listingCopy";
 
 /**
  * Milestone 7d (SPEC §2.4, §9): the DLS land parcel identifier (key, duplicates, same building, legacy rows),
@@ -142,6 +143,7 @@ describe("DLS land parcel identifier (SPEC §2.4)", () => {
       .orderBy("p.id")
       .first("p.id", "p.owner_id");
     await db("properties").where({ id: clean.id }).update({ description_ar: "وصف", description_en: null });
+    await syncListings(db, [clean.id]);
     await db("property_identifiers").where({ property_id: clean.id }).delete();
     await db("listing_risk_flags").where({ property_id: clean.id }).delete();
     const flagged = (await bo(cookies.admin).queue("?queue=all")).body.items.find((i: { id: number }) => i.id === clean.id);
@@ -187,6 +189,7 @@ describe("DLS verification and checks", () => {
     let dls = (await bo(cookies.admin).review(villa.property_id)).body.review.identifiers[0].dls;
     expect(dls.area).toBeNull();
     await db("properties").where({ id: villa.property_id }).update({ land_area_sqm: 950 });
+    await syncListings(db, [villa.property_id]);
     dls = (await bo(cookies.admin).review(villa.property_id)).body.review.identifiers[0].dls;
     expect(dls.area).toMatchObject({ listing: 950, dls: 900, warning: true });
     await db("countries").where({ code: "JO" }).update({ dls_area_tolerance_pct: 10 });
@@ -299,6 +302,7 @@ describe("privacy: parcel data is never public", () => {
   it("no parcel key, DLS point or administrative price in public listing responses", async () => {
     const land = await listingWithKey("017900900000088");
     await db("properties").where({ id: land.property_id }).update({ status: "published" });
+    await syncListings(db, [land.property_id]);
     const detail = await request(app).get(`/api/v1/listings/${land.property_id}`);
     expect(detail.status).toBe(200);
     const points = await request(app).get("/api/v1/map/points?country=JO&bbox=34.9,29.1,39.4,33.4");

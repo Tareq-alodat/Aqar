@@ -48,7 +48,7 @@ export default function NewListingPage() {
       </div>
     );
   }
-  const { drafts, limits } = loaded;
+  const { drafts, limits, stepsTotal } = loaded;
   const date = (iso: string) => new Intl.DateTimeFormat(locale === "ar" ? "ar-u-nu-latn" : "en", { dateStyle: "medium" }).format(new Date(iso));
   const remove = async (id: number) => {
     if (!window.confirm(t("wizard.deleteConfirm"))) return;
@@ -71,6 +71,9 @@ export default function NewListingPage() {
         </p>
       ) : (
         <Form method="post" className={card}>
+          <p className="mb-1 text-sm text-muted" data-step-indicator>
+            {t("wizard.stepOf", { n: 1, total: stepsTotal })}
+          </p>
           <h2 className="mb-4 text-lg font-semibold">{t("wizard.type.heading")}</h2>
           <TypeChoices />
           {result?.error === "invalid_input" && <p className="mt-3 text-sm text-error-text">{t("wizard.location.fieldErrors.required")}</p>}

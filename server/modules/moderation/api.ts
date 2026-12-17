@@ -26,7 +26,7 @@ import {
 } from "../../../app/modules/moderation/shared";
 import type { Secrets } from "../../kernel";
 import type { AgentDeps } from "../organizations";
-import { requestMeta } from "../../kernel";
+import { isFeatureEnabled, requestMeta } from "../../kernel";
 import { AssignmentError, reassignListing } from "./services/assignmentService";
 import {
   approveListing,
@@ -406,6 +406,8 @@ export function backofficeRouter(deps: BackofficeDeps): Router {
   router.post(
     "/listings/bulk-approve",
     handle(async (req, res) => {
+      // Flag `bulk_approve` (SPEC §32.4, on by default): off, the endpoint answers as if it did not exist.
+      if (!isFeatureEnabled("bulk_approve", { user: res.locals.session?.user })) return void res.status(404).json({ error: "not_found" });
       const input = bulkApproveSchema.safeParse(req.body ?? {});
       if (!input.success) return void invalid(res, input.error);
       res.json(await bulkApprove(db, actor(res), input.data.ids, ctx(req)));

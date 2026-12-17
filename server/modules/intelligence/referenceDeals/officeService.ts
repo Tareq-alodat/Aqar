@@ -19,7 +19,7 @@ export interface OfficeView {
   countryCode: string;
   nameAr: string;
   nameEn: string | null;
-  companyId: number | null;
+  organizationId: number | null;
   officeAdminAreaId: number;
   areaNameAr: string;
   areaNameEn: string;
@@ -28,7 +28,7 @@ export interface OfficeView {
   createdAt: string;
 }
 
-const OFFICE_COLUMNS = ["o.id", "o.country_code", "o.name_ar", "o.name_en", "o.company_id", "o.office_admin_area_id", "o.sharing_consent_at", "o.sharing_terms_version", "o.created_at"];
+const OFFICE_COLUMNS = ["o.id", "o.country_code", "o.name_ar", "o.name_en", "o.organization_id", "o.office_admin_area_id", "o.sharing_consent_at", "o.sharing_terms_version", "o.created_at"];
 
 async function toViews(db: Db, rows: Array<Record<string, unknown>>): Promise<OfficeView[]> {
   const areas = await areaRefs(
@@ -42,7 +42,7 @@ async function toViews(db: Db, rows: Array<Record<string, unknown>>): Promise<Of
       countryCode: String(r.country_code).trim(),
       nameAr: String(r.name_ar),
       nameEn: (r.name_en as string | null) ?? null,
-      companyId: (r.company_id as number | null) ?? null,
+      organizationId: (r.organization_id as number | null) ?? null,
       officeAdminAreaId: Number(r.office_admin_area_id),
       areaNameAr: area?.nameAr ?? "",
       areaNameEn: area?.nameEn ?? "",
@@ -73,9 +73,9 @@ export function officePhone(encrypted: string | null, secrets: () => Secrets): s
   return encrypted ? decrypt(encrypted, secrets().encryptionKey) : null;
 }
 
-/** Registered offices (7c companies) the actor may link a partner office to: in scope, not linked yet. */
-export async function listLinkableCompanies(db: Db, actor: Actor): Promise<OfficeCompany[]> {
-  const linked = new Set((await db("partner_offices").whereNotNull("company_id").pluck("company_id")) as number[]);
+/** Registered offices (organizations of 7h, §3.1) the actor may link a partner office to: in scope, not linked yet. */
+export async function listLinkableOrganizations(db: Db, actor: Actor): Promise<OfficeCompany[]> {
+  const linked = new Set((await db("partner_offices").whereNotNull("organization_id").pluck("organization_id")) as number[]);
   return (await officeCompaniesInScope(db, actor)).filter((c) => !linked.has(c.id));
 }
 
@@ -84,9 +84,9 @@ export async function createOffice(db: Knex, actor: Actor, input: OfficeInput, s
     const area = await activeAreaRef(trx, input.officeAdminAreaId);
     if (!area) throw new ReferenceDealsError("office_area_invalid");
     if (actor.role === "supervisor" && !(await isAreaInScope(trx, actor.id, area.id))) throw new ReferenceDealsError("office_area_invalid");
-    if (input.companyId !== undefined) {
-      if (!(await officeCompaniesInScope(trx, actor, [input.companyId])).length) throw new ReferenceDealsError("company_unknown");
-      if (await trx("partner_offices").where({ company_id: input.companyId }).first("id")) throw new ReferenceDealsError("company_taken");
+    if (input.organizationId !== undefined) {
+      if (!(await officeCompaniesInScope(trx, actor, [input.organizationId])).length) throw new ReferenceDealsError("organization_unknown");
+      if (await trx("partner_offices").where({ organization_id: input.organizationId }).first("id")) throw new ReferenceDealsError("organization_taken");
     }
     let phoneEncrypted: string | null = null;
     if (input.contactPhone) {
@@ -103,7 +103,7 @@ export async function createOffice(db: Knex, actor: Actor, input: OfficeInput, s
         country_code: area.countryCode,
         name_ar: input.nameAr,
         name_en: input.nameEn ?? null,
-        company_id: input.companyId ?? null,
+        organization_id: input.organizationId ?? null,
         office_admin_area_id: area.id,
         contact_phone_encrypted: phoneEncrypted,
         // Noon in Jordan on the day the office signed, so the date reads the same in every time zone.
@@ -118,7 +118,7 @@ export async function createOffice(db: Knex, actor: Actor, input: OfficeInput, s
       action: "reference_office_created",
       entityType: "partner_office",
       entityId: id,
-      after: { office_admin_area_id: area.id, company_id: input.companyId ?? null, sharing_terms_version: input.sharingConsentOn ? SHARING_TERMS_VERSION : null },
+      after: { office_admin_area_id: area.id, organization_id: input.organizationId ?? null, sharing_terms_version: input.sharingConsentOn ? SHARING_TERMS_VERSION : null },
       ipHash: ctx.ipHash,
     });
     return getOffice(trx, actor, id);

@@ -38,7 +38,7 @@ export interface SegmentedOption<V extends string> {
  */
 export function Segmented<V extends string>({ options, value, onChange, label, className }: { options: Array<SegmentedOption<V>>; value: V; onChange(value: V): void; label: string; className?: string }) {
   return (
-    <div role="group" aria-label={label} className={cx("inline-flex rounded-aq-md bg-surface p-1", className)}>
+    <div role="group" aria-label={label} className={cx("inline-flex rounded-aq-md bg-surface-sunken p-1", className)}>
       {options.map((o) => {
         const on = o.value === value;
         return (

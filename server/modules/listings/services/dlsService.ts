@@ -43,19 +43,19 @@ export async function recordDlsCheck(
   ctx: { ipHash?: string | null } = {},
 ): Promise<void> {
   await db.transaction(async (trx) => {
-    const row = (await whereListingInScope(trx("properties as p").where("p.id", propertyId), actor)
-      .first("p.id", "p.owner_id", "p.status", "p.assigned_supervisor_id", "p.country_code")
-      .forUpdate()) as { id: number; owner_id: number; status: ListingStatus; assigned_supervisor_id: number | null; country_code: string } | undefined;
+    const row = (await whereListingInScope(trx("listings as l").join("properties as p", "p.id", "l.property_id").where("l.id", propertyId), actor)
+      .first("l.id", "l.property_id", "l.owner_id", "l.status", "l.assigned_supervisor_id", "p.country_code")
+      .forUpdate()) as { id: number; property_id: number; owner_id: number; status: ListingStatus; assigned_supervisor_id: number | null; country_code: string } | undefined;
     if (!row) throw new DlsError("not_found");
     const block = staffBlock(actor, row);
     if (block) throw new DlsError(block);
-    const ident = await trx("property_identifiers").where({ id: identifierId, property_id: propertyId }).first("id", "value_normalized", "needs_dls_numbers");
+    const ident = await trx("property_identifiers").where({ id: identifierId, property_id: row.property_id }).first("id", "value_normalized", "needs_dls_numbers");
     if (!ident) throw new DlsError("not_found");
     if (ident.needs_dls_numbers) throw new DlsError("needs_dls_numbers");
     const country = await trx("countries").where({ code: row.country_code.trim() }).first("currency");
     await trx("property_identifier_dls_checks").insert({
       identifier_id: identifierId,
-      property_id: propertyId,
+      property_id: row.property_id,
       value_normalized: ident.value_normalized,
       admin_price_per_sqm: input.adminPricePerSqm,
       currency: String(country.currency).trim(),
@@ -112,7 +112,7 @@ export const DUPLICATE_IDENTIFIER_SQL = `EXISTS (
   SELECT 1 FROM property_identifiers i
   JOIN property_identifiers j ON j.country_code = i.country_code AND j.scheme = i.scheme AND j.value_normalized = i.value_normalized
    AND j.property_id <> i.property_id AND NOT j.needs_dls_numbers
-  JOIN properties q ON q.id = j.property_id AND q.status <> 'draft'
+  JOIN listings q ON q.property_id = j.property_id AND q.status <> 'draft'
   WHERE i.property_id = p.id AND NOT i.needs_dls_numbers)`;
 
 /** SQL condition (alias `p`) that an identifier still needs its DLS numbers (saved before the DLS format). */
@@ -194,7 +194,8 @@ export async function identifierFacts(db: Knex | Knex.Transaction, propertyId: n
     let others: Array<{ id: number; status: ListingStatus; value_normalized: string }> = [];
     if (scheme && !r.needs_dls_numbers) {
       others = (await db("property_identifiers as j")
-        .join("properties as q", "q.id", "j.property_id")
+        // The other property's listing (one per property until OR-0c, §40.1a).
+        .join("listings as q", "q.property_id", "j.property_id")
         .where({ "j.country_code": listing.country_code, "j.scheme": r.scheme, "j.needs_dls_numbers": false })
         .whereNot("j.property_id", propertyId)
         .whereNot("q.status", "draft")
@@ -270,7 +271,7 @@ export async function identifierFacts(db: Knex | Knex.Transaction, propertyId: n
 export async function identifierReview(db: Knex, actor: Actor, propertyId: number): Promise<IdentifierReview[]> {
   const facts = await identifierFacts(db, propertyId);
   const all = [...new Set(facts.flatMap((f) => f.others.map((o) => o.id)))];
-  const inScope = new Set<number>(all.length ? await whereListingInScope(db("properties as p").whereIn("p.id", all), actor).pluck("p.id") : []);
+  const inScope = new Set<number>(all.length ? await whereListingInScope(db("listings as l").join("properties as p", "p.id", "l.property_id").whereIn("l.id", all), actor).pluck("l.id") : []);
   return facts.map((f) => {
     const status = new Map(f.others.map((o) => [o.id, o.status]));
     const split = (ids: number[]) => ({ seen: ids.filter((id) => inScope.has(id)).map((id) => ({ id, status: status.get(id)! })), elsewhere: ids.filter((id) => !inScope.has(id)).length });

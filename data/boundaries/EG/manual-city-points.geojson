@@ -1,0 +1,149 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "new-cairo",
+    "name_ar": "القاهرة الجديدة",
+    "name_en": "New Cairo",
+    "radius_m": 9000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     31.47,
+     30.03
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "sheikh-zayed",
+    "name_ar": "الشيخ زايد",
+    "name_en": "Sheikh Zayed",
+    "radius_m": 6000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     30.985,
+     30.045
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "6th-of-october",
+    "name_ar": "السادس من أكتوبر",
+    "name_en": "6th of October",
+    "radius_m": 9000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     30.93,
+     29.96
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "shorouk",
+    "name_ar": "الشروق",
+    "name_en": "El Shorouk",
+    "radius_m": 5000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     31.625,
+     30.13
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "new-capital",
+    "name_ar": "العاصمة الإدارية الجديدة",
+    "name_en": "New Administrative Capital",
+    "radius_m": 8000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     31.75,
+     30.02
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "mansoura",
+    "name_ar": "المنصورة",
+    "name_en": "Mansoura",
+    "radius_m": 7000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     31.38,
+     31.04
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "sharm-el-sheikh",
+    "name_ar": "شرم الشيخ",
+    "name_en": "Sharm El Sheikh",
+    "radius_m": 8000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     34.33,
+     27.915
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "ain-sokhna",
+    "name_ar": "العين السخنة",
+    "name_en": "Ain Sokhna",
+    "radius_m": 8000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.35,
+     29.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ref": "sidi-abdel-rahman",
+    "name_ar": "سيدي عبد الرحمن",
+    "name_en": "Sidi Abdel Rahman",
+    "radius_m": 8000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.72,
+     30.96
+    ]
+   }
+  }
+ ]
+}
