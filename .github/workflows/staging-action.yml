@@ -1,0 +1,85 @@
+name: Staging action
+
+# Runs one of a fixed list of actions on the staging server, by hand (Actions → "Staging action" → Run workflow;
+# works from the GitHub mobile app). docs/deploy/staging.md "Run actions from GitHub".
+#
+# The SSH key can do nothing else: on the server it is installed for the user aqar-ci with a forced command
+# (deploy/ci-ssh-command.sh) that accepts only these action names, each through one exact sudo rule
+# (deploy/ci-action.sh). The secrets live in the "staging" environment, which only main may use.
+# The repository is public, so this log is public: the server prints only the deploy scripts' own log lines.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "status: read-only summary · deploy: deploy main if it changed · deploy-force: rebuild and redeploy the current commit · parity: listings parity check"
+        type: choice
+        required: true
+        default: status
+        options:
+          - status
+          - deploy
+          - deploy-force
+          - parity
+
+permissions: {}
+
+concurrency:
+  group: staging-action
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: ${{ inputs.action }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    # A forced deploy (npm ci + build + migrations + health check) takes ~5–15 minutes on the ARM VM.
+    timeout-minutes: 40
+    steps:
+      - name: Run on staging
+        env:
+          ACTION: ${{ inputs.action }}
+          SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
+          SSH_PORT: ${{ secrets.STAGING_SSH_PORT }}
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          SSH_HOST_KEY: ${{ secrets.STAGING_SSH_HOST_KEY }}
+        run: |
+          set -euo pipefail
+          case "$ACTION" in status | deploy | deploy-force | parity) ;; *) echo "::error::unknown action"; exit 2 ;; esac
+          [[ -n "$SSH_HOST" && -n "$SSH_KEY" ]] || { echo "::error::Add STAGING_SSH_HOST and STAGING_SSH_KEY to the staging environment's secrets"; exit 1; }
+          port="${SSH_PORT:-22}"
+          [[ "$port" == 22 ]] && target="$SSH_HOST" || target="[$SSH_HOST]:$port"
+
+          dir="$RUNNER_TEMP/ssh"
+          install -d -m 700 "$dir"
+          (umask 077 && printf '%s\n' "$SSH_KEY" | tr -d '\r' >"$dir/key")
+
+          # The server's host key: pinned by the STAGING_SSH_HOST_KEY secret. Until it is set, the key is taken on
+          # first use and printed, to be saved as that secret. (A wrong server could only show fake output: the key
+          # authenticates without a password, and the signature can't be replayed to the real server.)
+          if [[ -n "$SSH_HOST_KEY" ]]; then
+            printf '%s %s\n' "$target" "$(printf '%s' "$SSH_HOST_KEY" | tr -d '\r' | cut -d' ' -f1-2)" >"$dir/known_hosts"
+          else
+            scanned="$(ssh-keyscan -T 15 -p "$port" -t ed25519 "$SSH_HOST" 2>/dev/null | grep -v '^#' | head -1 | cut -d' ' -f2-3)"
+            [[ -n "$scanned" ]] || { echo "::error::Could not reach the server's SSH port"; exit 1; }
+            printf '%s %s\n' "$target" "$scanned" >"$dir/known_hosts"
+            echo "::warning::STAGING_SSH_HOST_KEY is not set. Save this line as that secret to pin the server: $scanned"
+          fi
+
+          set +e
+          ssh -i "$dir/key" -p "$port" \
+            -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
+            -o ConnectTimeout=20 -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
+            "aqar-ci@$SSH_HOST" "$ACTION" | tee "$dir/out"
+          code=${PIPESTATUS[0]}
+          set -e
+          {
+            echo "### Staging: \`$ACTION\` — $([[ $code == 0 ]] && echo OK || echo "FAILED (exit $code)")"
+            echo '```'
+            cat "$dir/out"
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+          rm -rf "$dir"
+          exit "$code"
