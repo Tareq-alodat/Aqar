@@ -190,7 +190,7 @@ export const TESTS: Record<Area, string[]> = {
     "server/kernel/staging.db.test.ts",
     "server/kernel/administration.db.test.ts",
   ],
-  composition: ["server/app/createServer.db.test.ts", "server/app/entryCountry.db.test.ts", "server/app/featureFlagsOff.db.test.ts", "server/app/systemStatus.db.test.ts"],
+  composition: ["server/app/createServer.db.test.ts", "server/app/entryCountry.db.test.ts", "server/app/featureFlagsOff.db.test.ts", "server/app/systemStatus.db.test.ts", "server/app/propertiesPoison.db.test.ts"],
   identity: ["app/modules/identity/schemas/auth.test.ts", "server/modules/identity/api/auth.db.test.ts", "server/modules/identity/api/devQuickLogin.db.test.ts", "server/modules/identity/usersAdmin.db.test.ts"],
   geo: ["server/modules/geo/areaMatchService.db.test.ts", "server/modules/geo/boundaries/importBoundaries.db.test.ts", "server/modules/geo/addressSettings.db.test.ts", "server/modules/geo/boundaries/transliterate.test.ts", "server/modules/geo/services/locationService.test.ts"],
   listings: [
@@ -258,7 +258,7 @@ export const TESTS: Record<Area, string[]> = {
     "server/modules/moderation/backofficePages.db.test.ts",
     "server/modules/moderation/services/moderation.test.ts",
   ],
-  organizations: ["app/modules/organizations/license.test.ts", "server/modules/organizations/agentPages.db.test.ts", "server/modules/organizations/api.db.test.ts", "server/modules/organizations/members.db.test.ts", "server/modules/organizations/services/documentService.test.ts"],
+  organizations: ["app/modules/organizations/license.test.ts", "server/modules/organizations/agentPages.db.test.ts", "server/modules/organizations/api.db.test.ts", "server/modules/organizations/members.db.test.ts", "server/modules/organizations/memberMoves.db.test.ts", "server/modules/organizations/services/documentService.test.ts"],
   deals: [],
   intelligence: [
     "server/modules/intelligence/indicatorSnapshots.db.test.ts",
@@ -300,6 +300,7 @@ export const TESTS: Record<Area, string[]> = {
     "eslint-rules/no-raw-button.test.ts",
     "eslint-rules/table-ownership.test.ts",
     "scripts/architecture/check.test.ts",
+    "scripts/architecture/offerColumns.test.ts",
     "scripts/cloud/sessionStart.test.ts",
     "scripts/changelog.test.ts",
     "scripts/listings/parityCli.test.ts",
