@@ -2642,7 +2642,9 @@ A score from 0 to 100 that tells a **lister** how complete and credible their ad
 The attributes the signals need are added to listings in 12b: the v2 attributes and rent terms (§4.1) and the photo room tags (§4.4). Tenant restrictions are not added (§29.6).
 
 ### 41.3 What is recorded
-Every event carries `visitor_id`, `session_id`, `user_id` (nullable), `occurred_at`, `type`, `props`, the search-state hash (§5.4) and the page. **Each type has its own Zod schema** in `app/modules/intelligence/shared.ts`; unknown types and fields are rejected. The browser computes summaries (active dwell, gallery depth, one event per list render) to keep the volume small.
+Every event carries `visitor_id`, `session_id`, `user_id` (nullable), `occurred_at`, `type`, `v`, `props`, the search-state hash (§5.4) and the page. **Each type has its own Zod schema** in `app/modules/intelligence/shared.ts`; unknown types and fields are rejected. The browser computes summaries (active dwell, gallery depth, one event per list render) to keep the volume small.
+- **Schema version `v`:** a small integer, the version of the event's own type (not of the whole catalog); the first version of every type is 1. `shared.ts` keeps **one registry**: for each type, its current version and the Zod schema of each supported version, **at most two at a time (current and previous)**. A released version's schema is never edited; any change to a type's fields is a new version.
+- **Removing a version** (the rule is written next to the registry): raw events live 60 days in daily partitions (§41.4), so a version leaves the registry, with its upcaster (§41.5), only when no kept partition can still hold it: 60 days after the last day ingestion accepted it. A type's next version cannot ship before its oldest one has left.
 
 | Area | Event types |
 |---|---|
@@ -2666,7 +2668,8 @@ Every event carries `visitor_id`, `session_id`, `user_id` (nullable), `occurred_
 - **User rights** (§20): the export includes behaviour features and prompt history; account deletion removes the user links and the features.
 
 ### 41.5 Data model (owned by intelligence)
-- **Events:** the OR-0d `user_events` and `impression_events` (the proposal's `behavior_events`), partitioned by day with one index on `(visitor_id, occurred_at)` per partition; sessions are OR-0d's anonymous sessions (`behavior_sessions` in the proposal).
+- **Events:** the OR-0d `user_events` and `impression_events` (the proposal's `behavior_events`), partitioned by day with one index on `(visitor_id, occurred_at)` per partition; sessions are OR-0d's anonymous sessions (`behavior_sessions` in the proposal). Each row has **`schema_version smallint NOT NULL DEFAULT 1`**, the event's `v` (§41.3), declared on the partitioned parent table so every new daily partition has it; a row with no version counts as version 1. **Stored events are never upgraded:** a row keeps the version it was written with.
+- **Reading events:** the readers (the feature job, the nightly roll-ups, `unmet_demand_daily`, `investor_interest_daily`, `listing_view_scores`) read events only through **one normalising function per event type** (an upcaster) that maps every supported version to the current in-memory shape. No reader reads raw `props`; an architecture check enforces it.
 - `listing_view_scores (visitor_id, listing_id, session_id, occurred_at, engagement_score, exit_type, shallow bool)`.
 - `visitor_features (visitor_id PK, user_id nullable, features jsonb, confidences jsonb, features_version, updated_at)`.
 - `nudge_log (id, visitor_id, user_id nullable, action_id, channel ENUM[popup, agent], params jsonb, reason_code, template_id, template_version, propensity, eligible_actions jsonb, decided_by ENUM[rule, or], shown_at, response, response_detail, responded_at)` — **append-only**.
@@ -2675,7 +2678,9 @@ Every event carries `visitor_id`, `session_id`, `user_id` (nullable), `occurred_
 - The runtime database role has only `INSERT` and `SELECT` on `nudge_log` and `user_consents` (§18, milestone 16).
 
 ### 41.6 Ingestion API
-- `POST /api/v1/events`: up to 50 events per batch, 16 KB at most, validated by the shared Zod union; answers **202 with no body** and never waits for the database. Its own rate-limit bucket (30 requests a minute per visitor and per IP). Requests without consent, from bots or with a bad Origin are dropped silently.
+- `POST /api/v1/events`: up to 50 events per batch, 16 KB at most, each event validated against the schema of its type and its declared `v` (§41.3); answers **202 with no body** and never waits for the database. Its own rate-limit bucket (30 requests a minute per visitor and per IP). Requests without consent, from bots or with a bad Origin are dropped silently.
+- **Invalid events are dropped one by one**, silently, and the rest of the batch is kept: an unknown type, an unknown version, a version older than the previous one, or props that fail the version's schema. Each drop is counted in the dropped-events metric (§41.11) with a reason label (`unknown_type`, `unknown_version`, `version_too_old`, `invalid`). The version lookup is an in-memory map, so it adds nothing measurable to the handler (p95 under 50 ms, §41.11).
+- **Tests (OR-0d):** a v1 and a v2 event of the same type are both accepted and normalise to the same current shape; an unknown and a too-old version are dropped and counted while the batch still answers 202; a row written without a version reads back as version 1.
 - The browser sends with `navigator.sendBeacon` (fetch `keepalive` as a fallback) every 20 seconds while active and on `pagehide`.
 - An in-memory queue; a writer flushes every 2 seconds or 200 events as one multi-row insert. Over the queue limit it samples 1 in 10, always keeping commitment and response events.
 
