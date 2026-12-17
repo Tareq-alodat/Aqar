@@ -8,7 +8,7 @@ import { ActiveFilters, DiscoveryBar, MoreFiltersDialog } from "~/modules/search
 import { DiscoveryHero } from "~/modules/search/components/DiscoveryHero";
 import { fetchCountryAt } from "~/modules/search/components/api";
 import { ringBBox } from "~/modules/search/polygonBounds";
-import { AreaChip, AreaPath, EmptyMapCard, ExpandMapToggle, JumpTo, MapLegend, MapToolbar, MapToolsMenu, NearUnavailable, Notice, ProgressLine } from "~/modules/search/components/MapChrome";
+import { AreaChip, AreaPath, EmptyMapCard, ExpandMapToggle, JumpTo, MapLegend, MapToolbar, MapToolsMenu, NearUnavailable, Notice, ProgressLine, SearchThisArea } from "~/modules/search/components/MapChrome";
 import { ResultsList } from "~/modules/search/components/ResultsList";
 import { ClosedPricesPanel, LayersControl, ListTabs, SaveSearchButton } from "~/modules/search/components/MarketItems";
 import { COUNTRY_TIME_ZONE } from "~/modules/search/components/dayHeaders";
@@ -330,7 +330,7 @@ function MapPage() {
     [state.near, state.radius],
   );
 
-  const toolbarProps = { hasPolygon: Boolean(state.poly), pendingMove: search.pendingMove, onClearPolygon: clearPolygon, onRecenterPolygon: recenterPolygon, onSearchThisArea: searchThisArea };
+  const toolbarProps = { hasPolygon: Boolean(state.poly), onClearPolygon: clearPolygon, onRecenterPolygon: recenterPolygon };
 
   // Map padding (px) so fits and the centre stay clear of the overlays where the tools are compact.
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -553,6 +553,15 @@ function MapPage() {
               )}
             </div>
 
+            {/* "Search this area": top centre, directly under the toolbar column (its measured height), so it never
+                covers the pins in the lower part of the map. Only after the user moved the view with "search as I
+                move" off. */}
+            {search.pendingMove && (
+              <div className="pointer-events-none absolute inset-x-3 z-10 flex justify-center" style={{ top: overlayHeight + 20 }} data-search-this-area>
+                <SearchThisArea onClick={searchThisArea} />
+              </div>
+            )}
+
             {/* The map's own controls at the end side, below the zoom buttons (shown where there is a mouse):
                 expand / collapse and the layers control. */}
             <div data-map-reserve="end" className="absolute end-3 top-3 z-10 flex flex-col items-end gap-1.5 md:top-24">
@@ -576,11 +585,6 @@ function MapPage() {
                 <div className="pointer-events-auto">
                   <NearMe near={state.near} radius={state.radius} onNear={onNear} onRadius={onRadius} />
                 </div>
-                {search.scope === "country" && (
-                  <Button size="sm" onClick={searchThisArea} className="pointer-events-auto shadow-lg">
-                    {t("map.searchThisArea")}
-                  </Button>
-                )}
                 {state.q && state.inView && search.scope === "view" && (
                   <Button variant="secondary" size="sm" onClick={searchEverywhere} className="pointer-events-auto shadow-lg">
                     {t("search.everywhere", { country: countryName })}

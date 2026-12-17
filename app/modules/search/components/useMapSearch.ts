@@ -85,7 +85,10 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
   const [view, setView] = useState<ViewChange | null>(null);
   /** Bounds the results are for in the "view" scope (follows the view while "search as I move" is on). */
   const [searchBBox, setSearchBBox] = useState<BBox | null>(null);
-  const [pendingMove, setPendingMove] = useState(false);
+  /** The search (`searchId`) the user moved the view away from with "search as I move" off; null: nothing pending. */
+  const [pendingMove, setPendingMove] = useState<string | null>(null);
+  /** The search itself is fitting the map to its results (country scope): that move is not the user's. */
+  const searchFitRef = useRef(false);
   const [cache, setCache] = useState<PointsCacheEntry | null>(null);
   const [path, setPath] = useState<AreaSummary[]>(initialPath);
   const [retryTick, setRetryTick] = useState(0);
@@ -105,6 +108,12 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
   const scope = searchScope(state);
   /** Filters + text: what is searched for. */
   const searchKey = useMemo(() => toSearchParams({ filters: state.filters, q: state.q }).toString(), [state.filters, state.q]);
+  /** Which search a pending "Search this area" belongs to (read in the debounced move handler). */
+  const searchId = `${searchKey}|${scope}`;
+  const searchIdRef = useRef(searchId);
+  useEffect(() => {
+    searchIdRef.current = searchId;
+  });
   const nearKey = state.near ? `${state.near.lng},${state.near.lat},${state.radius}` : "";
   const polyKey = state.poly ? encodePolygon(state.poly) : "";
   /** Where it is searched: stable for polygon/near/country, the bbox for the view. */
@@ -173,7 +182,11 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
     moveTimer.current = window.setTimeout(() => {
       setView(v);
       setSearchBBox((current) => searchBBoxAfterMove(current, v.bbox, searchAsMoveRef.current));
-      setPendingMove(!searchAsMoveRef.current);
+      // "Search this area" is offered only after the user moved the view since the last search, not after the
+      // search's own fit to its results.
+      const ownFit = searchFitRef.current;
+      searchFitRef.current = false;
+      setPendingMove(!searchAsMoveRef.current && !ownFit ? searchIdRef.current : null);
     }, DEBOUNCE_MS);
   }, []);
   useEffect(() => () => window.clearTimeout(moveTimer.current), []);
@@ -181,7 +194,7 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
   /** "Search this area": search the current view (the page also sets `in=view` for a text search). */
   const searchThisArea = useCallback(() => {
     if (view) setSearchBBox(roundBBox(view.bbox));
-    setPendingMove(false);
+    setPendingMove(null);
   }, [view]);
 
   // "Near me": show the whole circle.
@@ -230,7 +243,10 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
           setListTick((n) => n + 1);
         }
         // A text search over the whole country: fit the map to its results.
-        if (scope === "country" && res.bbox) fitTo(atLeast(res.bbox));
+        if (scope === "country" && res.bbox) {
+          searchFitRef.current = true;
+          fitTo(atLeast(res.bbox));
+        }
       })
       .catch(handleError);
     return () => controller.abort();
@@ -319,8 +335,10 @@ export function useMapSearch({ country, locale, t, state, initialListings, initi
           ? null
           : listings.total,
     path,
-    /** The view moved while "search as I move" is off (view scope only). */
-    pendingMove: pendingMove && scope === "view",
+    /** The user moved the view since the last search while "search as I move" is off: offer "Search this area"
+     *  (the view scope, and a text search over the whole country; never a drawn area or "near me"). */
+    // A new text search over the whole country searches everywhere again: a move before it is no longer pending.
+    pendingMove: pendingMove !== null && !searchAsMove && (scope === "view" || (scope === "country" && pendingMove === searchId)),
     /** The first pins have arrived (or the request failed): the map's loading overlay goes. */
     pointsReady: pointsSettled || cache !== null,
     /** Pins or the list are loading (the 2 px progress line). */
