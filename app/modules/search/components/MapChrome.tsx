@@ -1,4 +1,4 @@
-import { ArrowLeft, Expand, House, Info, KeyRound, LocateFixed, Maximize2, Minimize2, PenLine, PencilRuler, Repeat, X } from "lucide-react";
+import { ArrowLeft, Expand, House, Info, KeyRound, LocateFixed, Maximize2, Minimize2, PenLine, PencilRuler, Repeat, Search, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button, buttonClasses, IconButton, joinList, selectClasses, TextButton, useLocale, useT } from "~/kernel";
@@ -186,24 +186,21 @@ export function AreaChip({ area, onRemove, jump = false }: { area: AreaSummary; 
 
 /**
  * Draw / clear / re-center area and the "search as I move" switch in one pill (SPEC §14.10 UI-2, §5.2), below the jump-to dropdowns from xl;
- * below md the same controls sit in the tools menu. The prompts (draw hint, "Search this area") show under it.
+ * below md the same controls sit in the tools menu. The draw hint shows under it; "Search this area" is the page's
+ * own button at the map's top centre (SearchThisArea).
  */
 export function MapToolbar({
   hasPolygon,
-  pendingMove,
   onClearPolygon,
   onRecenterPolygon,
-  onSearchThisArea,
   show = "all",
 }: {
   hasPolygon: boolean;
-  pendingMove: boolean;
   onClearPolygon(): void;
   /** Fits the map to the drawn polygon again (after a pan or zoom away); the search does not change. */
   onRecenterPolygon(): void;
-  onSearchThisArea(): void;
   /** "controls": the draw / search-as-I-move panel only (mobile menu); "prompts": only what must stay visible
-   *  (draw hint and cancel, clear and re-center area, "Search this area") outside that menu; "all": both (md and up). */
+   *  (draw hint and cancel, clear and re-center area) outside that menu; "all": both (md and up). */
   show?: "all" | "controls" | "prompts";
 }) {
   const t = useT();
@@ -283,13 +280,22 @@ export function MapToolbar({
       {/* Only the pill and the buttons take clicks (the caller's wrapper lets them through): clicks go through the
           hint to the map, so a corner can be placed under it while drawing. */}
       {prompts && drawing && <p className={`${panel} pointer-events-none max-w-72 px-3 py-2 text-xs text-muted`}>{t("map.drawHint")}</p>}
-      {/* "Search as I move" off and the map moved: the pins and list still show the previous area until the user searches. */}
-      {prompts && pendingMove && !hasPolygon && (
-        <Button size="sm" onClick={onSearchThisArea} data-stale-results className="pointer-events-auto max-w-72 shadow-lg">
-          {t("map.staleResults")}
-        </Button>
-      )}
     </div>
+  );
+}
+
+/**
+ * "Search this area" (SPEC §5.2): at the map's top centre, under the toolbar, never over the lower part of the map.
+ * Shown only while "search as I move" is off and the user has moved the view since the last search; until then the
+ * pins and the list still show the previous search.
+ */
+export function SearchThisArea({ onClick }: { onClick(): void }) {
+  const t = useT();
+  return (
+    <Button size="sm" pill onClick={onClick} data-stale-results className="pointer-events-auto shadow-lg">
+      <Search aria-hidden="true" className="size-4" strokeWidth={1.75} />
+      {t("map.searchThisArea")}
+    </Button>
   );
 }
 
