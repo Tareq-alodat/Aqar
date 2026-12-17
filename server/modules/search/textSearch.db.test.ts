@@ -54,8 +54,9 @@ describe("listing search columns", () => {
       admin_area_id: number;
       updated_at: Date;
     };
+  // The index is the listing's (OR-0c PR 2): built from the listing's texts and its property's area path.
   const columns = async (id: number) =>
-    (await db("properties").where({ id }).first("search_norm", db.raw("search_tsv::text AS tsv"))) as { search_norm: string; tsv: string };
+    (await db("listings").where({ id }).first("search_norm", db.raw("search_tsv::text AS tsv"))) as { search_norm: string; tsv: string };
 
   it("index titles and the area path, normalized, without contact details", async () => {
     const { id } = await listing();

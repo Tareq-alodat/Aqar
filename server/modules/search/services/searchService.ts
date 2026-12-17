@@ -171,15 +171,15 @@ function applyText(q: Knex.QueryBuilder, text: string) {
   );
   q.whereRaw(
     `CASE WHEN cardinality(sq.words) = 0
-       THEN p.search_tsv @@ ${tsq("sq.nq")} OR sq.nq <% p.search_norm
+       THEN l.search_tsv @@ ${tsq("sq.nq")} OR sq.nq <% l.search_norm
        ELSE NOT EXISTS (
          SELECT 1 FROM unnest(sq.words) AS w
-          WHERE NOT (p.search_tsv @@ ${tsq("w")} OR w <% p.search_norm))
+          WHERE NOT (l.search_tsv @@ ${tsq("w")} OR w <% l.search_norm))
      END`,
   );
 }
 
-const RANK_SQL = "(ts_rank(p.search_tsv, sq.rank_q) + word_similarity(sq.nq, p.search_norm))";
+const RANK_SQL = "(ts_rank(l.search_tsv, sq.rank_q) + word_similarity(sq.nq, l.search_norm))";
 
 /**
  * Type words in the text (SPEC §5.6): "شقق عبدون" searches apartments for "عبدون". Without type filters the
