@@ -8,13 +8,15 @@ import { e2eDb, quickLogin } from "./helpers";
 
 test("queue: overdue and flags, bulk approve skips flagged, scope isolation", async ({ page }) => {
   // The seed's pending listings (scenario listings 40–42): contact details, a duplicate parcel, a pin outside every area.
-  const pending = (await e2eDb()("properties as p")
+  // A listing's offer is on listings, its location on its property (SPEC §40.1a, OR-0c PR 4).
+  const pending = (await e2eDb()("listings as l")
+    .join("properties as p", "p.id", "l.property_id")
     .leftJoin("admin_areas as a", "a.id", "p.admin_area_id")
-    .where("p.status", "pending")
+    .where("l.status", "pending")
     // Not journey 3's listing (titles may be null in one language).
-    .whereRaw("coalesce(p.title_ar, '') || coalesce(p.title_en, '') NOT LIKE ?", ["%E2E apartment%"])
-    .orderBy("p.id")
-    .select("p.id", "p.title_en", "p.title_ar", "a.name_en as area")) as Array<{ id: number; title_en: string | null; title_ar: string; area: string | null }>;
+    .whereRaw("coalesce(l.title_ar, '') || coalesce(l.title_en, '') NOT LIKE ?", ["%E2E apartment%"])
+    .orderBy("l.id")
+    .select("l.id", "l.title_en", "l.title_ar", "a.name_en as area")) as Array<{ id: number; title_en: string | null; title_ar: string; area: string | null }>;
   expect(pending.length).toBe(3);
 
   await quickLogin(page, "admin@aqar.test");
@@ -39,7 +41,7 @@ test("queue: overdue and flags, bulk approve skips flagged, scope isolation", as
   await expect(queue).toContainText("has contact details");
   await expect(queue).toContainText("needs the location confirmed");
   await expect(queue).toContainText("duplicate land parcel");
-  const still = await e2eDb()("properties").whereIn("id", pending.map((p) => p.id)).pluck("status");
+  const still = await e2eDb()("listings").whereIn("id", pending.map((p) => p.id)).pluck("status");
   expect(still).toEqual(["pending", "pending", "pending"]);
 
   // Scope: the regions supervisor (every governorate but Amman) sees none of Amman's pending listings.

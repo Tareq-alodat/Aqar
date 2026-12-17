@@ -78,7 +78,7 @@ test.describe.serial("submit and approve", () => {
     await page.getByRole("button", { name: "Submit for review" }).click();
     await expect(page.getByRole("heading", { name: "Submitted for review" })).toBeVisible();
 
-    const row = await e2eDb()("properties as p")
+    const row = await e2eDb()("listings as p") // the offer lives on listings (OR-0c PR 4)
       .join("users as u", "u.id", "p.owner_id")
       .leftJoin("users as s", "s.id", "p.assigned_supervisor_id")
       .where({ "u.email": "owner2@aqar.test" })
@@ -98,7 +98,7 @@ test.describe.serial("submit and approve", () => {
     await page.goto(`/en/backoffice/listings/${listingId}`);
     await page.getByRole("button", { name: "Approve and publish" }).click();
     await expect(page.getByText(/Approved: the listing is published/)).toBeVisible();
-    expect((await e2eDb()("properties").where({ id: listingId }).first("status")).status).toBe("published");
+    expect((await e2eDb()("listings").where({ id: listingId }).first("status")).status).toBe("published");
 
     await page.goto(`/en/jo/map?q=${encodeURIComponent(TITLE)}`);
     await waitForMap(page);
