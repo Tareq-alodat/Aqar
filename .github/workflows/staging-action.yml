@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "status: read-only summary · deploy: deploy main if it changed · deploy-force: rebuild and redeploy the current commit · parity: listings parity check"
+        description: "status: read-only summary · deploy: deploy main if it changed · deploy-force: rebuild and redeploy the current commit · parity: listings contract check · backup: database and files backup now"
         type: choice
         required: true
         default: status
@@ -21,6 +21,7 @@ on:
           - deploy
           - deploy-force
           - parity
+          - backup
 
 permissions: {}
 
@@ -46,7 +47,7 @@ jobs:
           SSH_HOST_KEY: ${{ secrets.STAGING_SSH_HOST_KEY }}
         run: |
           set -euo pipefail
-          case "$ACTION" in status | deploy | deploy-force | parity) ;; *) echo "::error::unknown action"; exit 2 ;; esac
+          case "$ACTION" in status | deploy | deploy-force | parity | backup) ;; *) echo "::error::unknown action"; exit 2 ;; esac
           [[ -n "$SSH_HOST" && -n "$SSH_KEY" ]] || { echo "::error::Add STAGING_SSH_HOST and STAGING_SSH_KEY to the staging environment's secrets"; exit 1; }
           port="${SSH_PORT:-22}"
           [[ "$port" == 22 ]] && target="$SSH_HOST" || target="[$SSH_HOST]:$port"

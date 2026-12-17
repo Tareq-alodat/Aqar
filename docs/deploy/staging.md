@@ -95,7 +95,7 @@ sudo /opt/aqar/bin/deploy.sh          # first deploy: build, migrate, seed, star
 
 ## Run actions from GitHub (no SSH session)
 
-The **Staging action** workflow (`.github/workflows/staging-action.yml`) runs one of four fixed actions on the server, started by hand from GitHub (web or the mobile app: **Actions → Staging action → Run workflow**, branch `main`):
+The **Staging action** workflow (`.github/workflows/staging-action.yml`) runs one of five fixed actions on the server, started by hand from GitHub (web or the mobile app: **Actions → Staging action → Run workflow**, branch `main`):
 
 | Action | Runs | Notes |
 |---|---|---|
@@ -103,13 +103,16 @@ The **Staging action** workflow (`.github/workflows/staging-action.yml`) runs on
 | `deploy` | `deploy.sh` | deploys `main` only if it changed |
 | `deploy-force` | `deploy.sh --force` | rebuilds and redeploys the current commit (5–15 min) |
 | `parity` | `parity.sh` | the listings contract check |
+| `backup` | `backup.sh` | a backup now, the same as the nightly `aqar-backup.timer` (`db-<time>.dump` + `files-<time>.tar.gz` in `/var/backups/aqar`, kept 7 days); the log shows the file names and sizes. Take one before a deploy with a migration that is hard to undo (e.g. OR-0c PR 4). Restore: "Restore a backup" below |
 
 **How it is restricted:**
 - The workflow takes only a choice from that list; there is no free-text input and no way to send a command.
-- On the server the key belongs to its own user, `aqar-ci`, in `authorized_keys` with `restrict,command="/opt/aqar/bin/ci-ssh-command.sh"`: no shell, no port forwarding, no pty. Whatever the client sends arrives as `SSH_ORIGINAL_COMMAND`, and only the four names pass. Each runs `sudo -n /opt/aqar/bin/ci-action.sh <action>`, and `/etc/sudoers.d/aqar-ci` allows exactly those four lines. The `authorized_keys` file and its folder are root's, so the account can't change them.
-- Deploys and the parity check run in their own systemd unit (`systemd-run`), so they finish even if the connection drops. A forced deploy waits for a running timer deploy (up to 20 minutes) instead of skipping.
+- On the server the key belongs to its own user, `aqar-ci`, in `authorized_keys` with `restrict,command="/opt/aqar/bin/ci-ssh-command.sh"`: no shell, no port forwarding, no pty. Whatever the client sends arrives as `SSH_ORIGINAL_COMMAND`, and only the five names pass. Each runs `sudo -n /opt/aqar/bin/ci-action.sh <action>`, and `/etc/sudoers.d/aqar-ci` allows exactly those five lines. The `authorized_keys` file and its folder are root's, so the account can't change them.
+- Deploys, the parity check and backups run in their own systemd unit (`systemd-run`), so they finish even if the connection drops. A forced deploy waits for a running timer deploy (up to 20 minutes) instead of skipping.
 - The repository is public, so the workflow's log is public: `ci-action.sh` prints only the deploy scripts' own log lines (cut to 300 characters), never npm or build output, env files or site values. The host is a secret, so GitHub masks it.
 - The secrets live in the GitHub **environment** `staging`, which only `main` may use; the job also refuses any other branch.
+
+**A new action** (like `backup`) works about 2 minutes after the deploy that brings it: that deploy copies in the new `ci-ssh-command.sh` and `ci-action.sh`, and the next timer run of the new `deploy.sh` adds its sudo line. Until then it answers `not allowed` or a sudo error, which is harmless; run it again.
 
 **How the key gets onto the server:** the **public** key is committed as `deploy/config/ci-staging.pub` (one `ssh-ed25519` line; public keys are not secrets). `deploy.sh` checks it on every run (every 2 minutes) and installs or updates the `aqar-ci` user, `authorized_keys` and the sudo rules (`install_ci_access` in `deploy/lib.sh`; `setup-server.sh` does the same). On a server that runs an older `deploy.sh`, the deploy that brings this change copies in the new scripts, and the next timer run (≤ 2 minutes later) installs the access. **To revoke:** delete the file (or empty it) and merge; the access is removed on the next run. To rotate: replace the line, merge, and update the secret.
 
