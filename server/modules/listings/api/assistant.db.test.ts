@@ -99,7 +99,7 @@ afterAll(async () => {
 });
 
 const api = (cookie: string, target: express.Express = app) => ({
-  create: (body: object) => request(target).post("/api/v1/my/listings").set("Cookie", cookie).send(body),
+  create: (body: object) => request(target).post("/api/v1/my/listings").set("Cookie", cookie).send({ country: "jo", ...body }),
   get: (id: number) => request(target).get(`/api/v1/my/listings/${id}`).set("Cookie", cookie),
   patch: (id: number, step: string, data: object) => request(target).patch(`/api/v1/my/listings/${id}`).set("Cookie", cookie).send({ step, data }),
   extract: (id: number, text: string) => request(target).post(`/api/v1/my/listings/${id}/assistant/extract`).set("Cookie", cookie).send({ text }),

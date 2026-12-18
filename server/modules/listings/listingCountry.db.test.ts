@@ -88,8 +88,12 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
+  // Leave the shared test database as the other files expect it (they run after this one): the plain test seed
+  // (Kuwait switched off again, its synthetic listings gone) and no Kuwait boundaries.
+  await seed(db, TEST_SEED);
+  await db("admin_areas").where({ country_code: "KW" }).delete();
   await db.destroy();
-});
+}, 180_000);
 
 describe("an office member's listing takes the office's country", () => {
   it("an office in Kuwait: the draft is in Kuwait whatever was pre-filled, and the country is not a question", async () => {
