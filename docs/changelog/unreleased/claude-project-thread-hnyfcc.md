@@ -1,0 +1,11 @@
+## OR-0c PR 6a — the match check and the duplicate-match screen (2026-12-18)
+
+- One match function for a listing's property (SPEC §40.1a, `server/modules/listings/services/matchService.ts`): exact (the same DLS parcel key, or the same building, floor and unit number), then approximate (the same type, size within `countries.match_size_tolerance_pct`, the same building or within `countries.match_distance_m` of the true points). Both settings are on the country settings screen (Zod ranges 0–50 % and 5–500 m, audited).
+- It runs at create (the location step), submit, every lister or staff edit of location, identifiers, type, area or floor, single approval and bulk approve. A match with another lister's active listing raises the blocking staff-only `duplicate_match` risk flag (danger): approval answers `409 duplicate_match`, bulk approve skips it, a published listing edited into a match goes back to `pending`. The system never clears it.
+- Exact link at create: the same lister's property is joined silently; an earlier lister's property whose listings are all closed is joined with nothing of theirs shown, and their closed listings no longer show the property (`listings.property_detached_at`); another lister's active listing → not linked.
+- Duplicate-match screen (a panel of the review page) and the "Matches to review" queue filter: another lister's matches in scope (the rest counted), the decisions "different property" (dismissed, stays out of later checks) and "same property" (returned to the lister with one fixed neutral text, notification `listing_returned_for_match`), and the same-lister link (`properties.merged_into_id`, audited `property_merged`).
+- Listing-level "one per" keys moved from `property_id` to `listing_id` so one property can hold the same lister's sale and rent. Migration `20261226000100_duplicate_match` (down deletes the match flags; refuses while a merged property or detached listing exists).
+- Flag `duplicate_match_check` (on in development, off in production); while it is off, nothing changes and the old `duplicate_identifier` flag is raised as before.
+
+### Next (PR 6b)
+- What the lister is told (the published match's public card, the neutral texts, the daily limit `countries.duplicate_check_daily_limit`) and the listing transfer request with proof.

@@ -44,6 +44,8 @@ const FIELDS = [
   ["defaultMaxOpenListings", "1", "1000", "1"],
   ["dlsAreaTolerancePct", "0", "100", "0.01"],
   ["dlsPinDistanceM", "10", "5000", "1"],
+  ["matchSizeTolerancePct", "0", "50", "0.01"],
+  ["matchDistanceM", "5", "500", "1"],
 ] as const;
 
 export default function Settings() {

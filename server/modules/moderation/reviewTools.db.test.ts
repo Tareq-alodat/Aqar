@@ -138,7 +138,7 @@ describe("DLS land parcel identifier (SPEC §2.4)", () => {
     const pendingDup = await db("property_identifiers as i").join("listings as p", "p.property_id", "i.property_id").where({ "p.status": "pending", "i.value_normalized": "018501200400456/4" }).first("p.id");
     const queue = (await bo(cookies.admin).queue("?queue=all")).body;
     const item = queue.items.find((i: { id: number }) => i.id === pendingDup.id);
-    expect(item.riskFlags).toContainEqual({ type: "duplicate_identifier", level: "warning" });
+    expect(item.riskFlags).toContainEqual({ type: "duplicate_match", level: "danger" });
     // Every seeded pending listing carries a flag; pick one whose pin is inside the boundaries and clear the rest.
     const clean = await listingsTable(db, "p")
       .where({ "p.status": "pending" })
@@ -154,7 +154,7 @@ describe("DLS land parcel identifier (SPEC §2.4)", () => {
     const res = await bo(cookies.admin).bulk([pendingDup.id, clean.id, 999999]);
     expect(res.status).toBe(200);
     expect(res.body.approved).toEqual([clean.id]);
-    expect(res.body.skipped).toEqual(expect.arrayContaining([{ id: pendingDup.id, reason: "duplicate_identifier" }, { id: 999999, reason: "not_found" }]));
+    expect(res.body.skipped).toEqual(expect.arrayContaining([{ id: pendingDup.id, reason: "duplicate_match" }, { id: 999999, reason: "not_found" }]));
     expect((await listingsTable(db).where({ id: clean.id }).first("status")).status).toBe("published");
     const audit = await db("audit_log").where({ entity_type: "listing", entity_id: clean.id, action: "listing_approved" }).first("after");
     expect(audit.after).toMatchObject({ bulk: true });
@@ -278,25 +278,26 @@ describe("price proposals (published listings)", () => {
 describe("country settings (super_admin)", () => {
   it("reads and updates within the ranges, audited; supervisors may not; new supervisors get the default cap", async () => {
     // Other files share the test database: start from the defaults.
-    await db("countries").where({ code: "JO" }).update({ review_deadline_hours: 48, license_grace_days: 15, default_max_open_listings: 30, dls_area_tolerance_pct: 5, dls_pin_distance_m: 150 });
+    await db("countries").where({ code: "JO" }).update({ review_deadline_hours: 48, license_grace_days: 15, default_max_open_listings: 30, dls_area_tolerance_pct: 5, dls_pin_distance_m: 150, match_size_tolerance_pct: 5, match_distance_m: 30 });
     expect((await bo(cookies.amman).settings()).status).toBe(403);
     const list = (await bo(cookies.admin).settings()).body.countries;
-    expect(list[0]).toMatchObject({ code: "JO", isActive: true, reviewDeadlineHours: 48, licenseGraceDays: 15, defaultMaxOpenListings: 30, dlsAreaTolerancePct: 5, dlsPinDistanceM: 150 });
-    const body = { reviewDeadlineHours: 72, licenseGraceDays: 10, defaultMaxOpenListings: 25, dlsAreaTolerancePct: 7.5, dlsPinDistanceM: 200 };
+    expect(list[0]).toMatchObject({ code: "JO", isActive: true, reviewDeadlineHours: 48, licenseGraceDays: 15, defaultMaxOpenListings: 30, dlsAreaTolerancePct: 5, dlsPinDistanceM: 150, matchSizeTolerancePct: 5, matchDistanceM: 30 });
+    const body = { reviewDeadlineHours: 72, licenseGraceDays: 10, defaultMaxOpenListings: 25, dlsAreaTolerancePct: 7.5, dlsPinDistanceM: 200, matchSizeTolerancePct: 8, matchDistanceM: 40 };
+    expect((await bo(cookies.admin).putSettings("JO", { ...body, matchDistanceM: 501 })).status).toBe(400);
     expect((await bo(cookies.admin).putSettings("JO", { ...body, dlsPinDistanceM: 5 })).status).toBe(400);
     expect((await bo(cookies.admin).putSettings("ZZ", body)).status).toBe(404);
     const ok = await bo(cookies.admin).putSettings("jo", body);
     expect(ok.status).toBe(200);
     expect(ok.body.country).toMatchObject(body);
     const audit = await db("audit_log").where({ action: "country_settings_changed" }).orderBy("id", "desc").first("before", "after");
-    expect(audit.after).toMatchObject({ code: "JO", review_deadline_hours: 72, dls_area_tolerance_pct: 7.5 });
+    expect(audit.after).toMatchObject({ code: "JO", review_deadline_hours: 72, dls_area_tolerance_pct: 7.5, match_size_tolerance_pct: 8, match_distance_m: 40 });
     const created = await request(app)
       .post("/api/v1/backoffice/supervisors")
       .set("Cookie", cookies.admin)
       .send({ name: "مشرف جديد", email: "new.sup@aqar.test", workPhone: "0791112223" });
     expect(created.status).toBe(201);
     expect((await db("supervisor_profiles").where({ user_id: created.body.id }).first("max_open_listings")).max_open_listings).toBe(25);
-    await db("countries").where({ code: "JO" }).update({ review_deadline_hours: 48, license_grace_days: 15, default_max_open_listings: 30, dls_area_tolerance_pct: 5, dls_pin_distance_m: 150 });
+    await db("countries").where({ code: "JO" }).update({ review_deadline_hours: 48, license_grace_days: 15, default_max_open_listings: 30, dls_area_tolerance_pct: 5, dls_pin_distance_m: 150, match_size_tolerance_pct: 5, match_distance_m: 30 });
   });
 });
 

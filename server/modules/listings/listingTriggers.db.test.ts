@@ -4,7 +4,7 @@ import type { Knex } from "knex";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seed, TEST_SEED } from "../../db/seeds/01_dev_data";
 import { createTestDb } from "../../db/test/testDb";
-import { listingsTable, updateTestListing } from "../../db/test/listingSplit";
+import { listingsTable, stepDownAfter, stepUpAfter, updateTestListing } from "../../db/test/listingSplit";
 
 /**
  * OR-0c PR 2 (SPEC §40.1a): the asking-price snapshot, currency and text-search triggers on `listings`, and the
@@ -12,10 +12,8 @@ import { listingsTable, updateTestListing } from "../../db/test/listingSplit";
  */
 
 const MIGRATION = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../kernel/db/migrations/20261223000100_listings_triggers.ts");
-const OWN_IDS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../kernel/db/migrations/20261225000100_listings_own_ids.ts");
 type Migration = { up(k: Knex): Promise<void>; down(k: Knex): Promise<void> };
 const migration = async () => (await import(pathToFileURL(MIGRATION).href)) as Migration;
-const ownIds = async () => (await import(pathToFileURL(OWN_IDS).href)) as Migration;
 
 let db: Knex;
 
@@ -135,14 +133,13 @@ describe("listing triggers (OR-0c PR 2)", () => {
 
   it("roll back and forward with the data and the behaviour kept (up → down → up)", async () => {
     const m = await migration();
-    const later = await ownIds();
     const l = await publishedListing();
     const state = await listingState();
     const order = await rankedIds("عمان");
     expect(order.length).toBeGreaterThan(1);
 
-    // PR 4's migration sits on top (it froze what this one's down puts back): step it down first, up last.
-    await later.down(db);
+    // Later migrations sit on top (PR 4 froze what this one's down puts back): step them down first, up last.
+    await stepDownAfter(db, path.basename(MIGRATION));
     await m.down(db);
     // Down: the snapshot trigger is back on properties (exactly one snapshot per change), the listing index is gone.
     const cols = await db("information_schema.columns").where({ table_name: "listings" }).whereIn("column_name", ["search_tsv", "search_norm"]).pluck("column_name");
@@ -152,7 +149,7 @@ describe("listing triggers (OR-0c PR 2)", () => {
     expect(await snapshotCount()).toBe(before + 1);
 
     await m.up(db);
-    await later.up(db);
+    await stepUpAfter(db, path.basename(MIGRATION));
     // Up again: same search columns and currencies as before (the price change did not touch them), same order.
     expect(await listingState()).toEqual(state);
     expect(await rankedIds("عمان")).toEqual(order);

@@ -5,15 +5,20 @@
  */
 export {
   CHECKED_FLAG_TYPES,
+  decideDuplicateMatchFlag,
   decideFlag,
+  dismissedMatchIds,
+  hasOpenDuplicateMatch,
   listingFlags,
   openFlagsByListing,
   openFlagsOf,
+  raiseDuplicateMatchFlag,
   raiseStaffFlag,
   resolveOpenFlags,
   RiskFlagError,
   sameDetails,
   syncAutoFlags,
+  whereOpenFlag,
   type CheckedFlagType,
   type DesiredFlag,
 } from "./services/riskFlagService";

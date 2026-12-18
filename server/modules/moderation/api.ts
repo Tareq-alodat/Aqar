@@ -42,7 +42,9 @@ import {
   returnListing,
   viewListerPhone,
 } from "./services/moderationService";
-import { decideFlagSchema, raiseFlagSchema } from "../../../app/modules/risk/shared";
+import { decideFlagSchema, duplicateMatchDecisionSchema, raiseFlagSchema } from "../../../app/modules/risk/shared";
+import { matchLinkSchema } from "../../../app/modules/moderation/shared";
+import { decideDuplicateMatch, duplicateMatches, linkToSameListerProperty } from "./services/duplicateMatchService";
 import { DlsError, recordDlsCheck } from "../listings";
 import { listCountrySettings, SettingsError, updateCountrySettings, type CountrySettingsInput } from "../../kernel";
 
@@ -303,7 +305,7 @@ export function backofficeRouter(deps: BackofficeDeps): Router {
     handle(async (req, res) => {
       const q = queueQuerySchema.safeParse(req.query);
       if (!q.success) return void invalid(res, q.error);
-      res.json(await listQueue(db, actor(res), { queue: q.data.queue, status: q.data.status, supervisorId: q.data.supervisor ?? null, page: q.data.page }));
+      res.json(await listQueue(db, actor(res), { queue: q.data.queue, status: q.data.status, supervisorId: q.data.supervisor ?? null, page: q.data.page, flag: isFeatureEnabled("duplicate_match_check", { user: res.locals.session?.user }) ? q.data.flag : undefined }));
     }),
   );
 
@@ -379,6 +381,38 @@ export function backofficeRouter(deps: BackofficeDeps): Router {
       if (!input.success) return void invalid(res, input.error);
       await decideListingFlag(db, actor(res), id, input.data, ctx(req));
       res.json({ status: input.data.decision });
+    }),
+  );
+
+  // ── The duplicate-match screen (SPEC §40.1a, flag `duplicate_match_check`): off, these answer not found ──
+  router.get(
+    "/listings/:id/matches",
+    withId(async (_req, res, id) => {
+      await getReview(db, actor(res), id); // scope: an out-of-scope listing is not found
+      const matches = await duplicateMatches(db, actor(res), id);
+      if (!matches) return void res.status(404).json({ error: "not_found" });
+      res.json({ matches });
+    }),
+  );
+
+  router.post(
+    "/listings/:id/matches/decision",
+    withId(async (req, res, id) => {
+      const input = duplicateMatchDecisionSchema.safeParse(req.body ?? {});
+      if (!input.success) return void invalid(res, input.error);
+      await decideDuplicateMatch(db, actor(res), id, input.data, ctx(req));
+      res.json({ decision: input.data.decision });
+    }),
+  );
+
+  router.post(
+    "/listings/:id/matches/link",
+    withId(async (req, res, id) => {
+      const input = matchLinkSchema.safeParse(req.body ?? {});
+      if (!input.success) return void invalid(res, input.error);
+      // Property ids stay internal (SPEC §40.1a): the answer says only that it worked.
+      await linkToSameListerProperty(db, actor(res), id, input.data, ctx(req));
+      res.json({ linked: true });
     }),
   );
 

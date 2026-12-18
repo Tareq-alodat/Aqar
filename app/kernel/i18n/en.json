@@ -504,7 +504,8 @@
       "change": "Please change:",
       "note": "Change these, then resubmit from the last step. Your listing stays with the same supervisor.",
       "stepFlag": "has requested changes",
-      "unchanged": "Not changed yet: {field}"
+      "unchanged": "Not changed yet: {field}",
+      "duplicateMatch": "This property may already be listed by another party; attach proof of ownership or authority if it is yours."
     },
     "steps": {
       "type": "Type",
@@ -1090,7 +1091,13 @@
       "flag_open": "This listing already has an open staff flag: decide it first.",
       "flag_not_open": "This flag is no longer open.",
       "needs_dls_numbers": "Enter the DLS numbers first.",
-      "unknown_flag": "This flag is not in the registry."
+      "unknown_flag": "This flag is not in the registry.",
+      "duplicate_match": "This listing matches another lister's property. Decide the match in the matches panel first.",
+      "needs_match_decision": "A match is cleared only by a decision in the matches panel.",
+      "has_history": "This listing has been on the market, so it can't move to another property.",
+      "same_property": "Both listings are already on the same property.",
+      "not_same_lister": "Only listings of the same lister can be joined.",
+      "listing_duplicate_offer": "That property already has an active listing of this kind."
     }
   },
   "availability": {
@@ -1236,7 +1243,8 @@
         "intro": "Every open listing assigned to you (pending, returned for changes, published or reserved), most recently updated first.",
         "empty": "No open listings are assigned to you.",
         "updatedAt": "Updated {date}"
-      }
+      },
+      "detailedReview": "Matches to review"
     },
     "review": {
       "untitled": "(no title)",
@@ -1376,7 +1384,8 @@
       "reference_batch_decided": "Your reference deals form {title} was decided",
       "reference_batch_returned": "Your reference deals form {title} was returned for changes",
       "reference_batch_overdue": "Reference deals form {title} has waited over 48 hours for approval",
-      "reference_batch_rolled_back": "Reference deals form {title} was rolled back"
+      "reference_batch_rolled_back": "Reference deals form {title} was rolled back",
+      "listing_returned_for_match": "Your listing “{title}” needs a check: this property may already be listed by another party"
     },
     "reviewListing": "Open the review",
     "reason": "Reviewer's note:",
@@ -1885,7 +1894,8 @@
       "same_building": "Same building",
       "licence_grace": "Office licence in grace",
       "price_below_admin_value": "Price below DLS administrative value",
-      "staff_concern": "Staff flag"
+      "staff_concern": "Staff flag",
+      "duplicate_match": "Matches another lister's property"
     },
     "details": {
       "location_review": "The pin is outside every area boundary, {distance} m from the centre of the nearest area.",
@@ -1904,7 +1914,11 @@
         "grace": "The office licence ({office}) expired on {expiresOn}; its grace period runs until {graceUntil}.",
         "expired": "The office licence ({office}) expired on {expiresOn}, and its grace period ended on {graceUntil}."
       },
-      "price_below_admin_value": "Asking price {price} is below the DLS administrative value {value} ({perSqm} per m² × {area} m²): {shortfall}% below."
+      "price_below_admin_value": "Asking price {price} is below the DLS administrative value {value} ({perSqm} per m² × {area} m²): {shortfall}% below.",
+      "duplicate_match": {
+        "exact": "Exact match with another lister's property (matching listings: {count}). Approval is blocked until you decide it in the matches panel.",
+        "approximate": "Possible match with another lister's property: same type and size nearby (matching listings: {count}). Approval is blocked until you decide it in the matches panel."
+      }
     },
     "system": "the system",
     "raised": "Raised by {by}, {at}",
@@ -1924,7 +1938,8 @@
     "done": {
       "raised": "Flag raised.",
       "decided": "Flag decision saved."
-    }
+    },
+    "decideMatch": "Decide in the matches panel"
   },
   "bulk": {
     "approve": "Approve selected",
@@ -1947,7 +1962,8 @@
       "same_building": "same building",
       "price_below_admin_value": "price below the DLS administrative value",
       "staff_concern": "open staff flag",
-      "needs_dls_numbers": "DLS numbers missing"
+      "needs_dls_numbers": "DLS numbers missing",
+      "duplicate_match": "matches another lister's property"
     }
   },
   "officialStats": {
@@ -2023,14 +2039,18 @@
       "licenseGraceDays": "Licence grace period (days)",
       "defaultMaxOpenListings": "Default workload cap for new supervisors",
       "dlsAreaTolerancePct": "Allowed area difference from DLS (%)",
-      "dlsPinDistanceM": "Maximum pin distance from the parcel point (m)"
+      "dlsPinDistanceM": "Maximum pin distance from the parcel point (m)",
+      "matchSizeTolerancePct": "Approximate match: size tolerance (%)",
+      "matchDistanceM": "Approximate match: distance (m)"
     },
     "hints": {
       "reviewDeadlineHours": "A reminder at the deadline, reassignment at twice it. 1–720.",
       "licenseGraceDays": "After the office licence expires, listing continues this long with the supervisor's confirmation. 0–180.",
       "defaultMaxOpenListings": "Open listings for a new supervisor; changed per supervisor on their page. 1–1000.",
       "dlsAreaTolerancePct": "The reviewer is warned above it. 0–100.",
-      "dlsPinDistanceM": "The reviewer is warned above it. 10–5000."
+      "dlsPinDistanceM": "The reviewer is warned above it. 10–5000.",
+      "matchSizeTolerancePct": "Same type and an area within this difference counts as a possible match. 0–50.",
+      "matchDistanceM": "Within this distance of each other's pins. 5–500."
     }
   },
   "dev": {
@@ -2819,6 +2839,10 @@
         "ai_explanations": {
           "name": "AI explanations",
           "description": "Plain-language explanations of stored results by an LLM. After launch; the AI master switch turns it off."
+        },
+        "duplicate_match_check": {
+          "name": "Duplicate match check",
+          "description": "Checks every listing against other listers' properties when it is created, submitted, edited (location, type, area, identifiers) and approved; links a new listing to the same lister's property; sets matches aside for staff with a blocking flag; the matches panel on the review page. Off: nothing is matched or linked."
         }
       }
     }
@@ -3131,5 +3155,39 @@
       "headerLine": "Reference deals – staff only",
       "footerLine": "Confidential. For market statistics only."
     }
+  },
+  "matches": {
+    "heading": "Possible matches",
+    "intro": "Other properties this one may be, found now from the parcel number, the building and unit, or the same type and size nearby. Staff only: the lister never sees another lister's listing from here.",
+    "none": "No matches.",
+    "others": "Another lister's listings",
+    "elsewhere": "Matching listings outside your areas: {count}",
+    "noLonger": "The match that set this listing aside no longer holds, but the flag stays until you decide it.",
+    "decision": "Decision",
+    "decisions": {
+      "different_property": "A different property: the listing may be approved",
+      "same_property": "The same property: return it to the lister"
+    },
+    "decisionHint": "Returning sends the lister one fixed text asking for proof of ownership or authority, with nothing about the other listing.",
+    "reasonHint": "For staff and the audit log only; the lister never sees it.",
+    "decide": "Save decision",
+    "own": "The same lister's other properties",
+    "ownHint": "Join them when they are one property (for example a sale and a rent entered twice). The other property keeps its data; this listing's property is kept as a merged record.",
+    "linkTo": "Move this listing to the property of",
+    "link": "Join the properties",
+    "done": {
+      "linked": "The listing now belongs to that property.",
+      "decided": "Decision saved."
+    },
+    "kinds": {
+      "exact": "exact",
+      "approximate": "approximate"
+    },
+    "basis": {
+      "identifier": "same parcel number",
+      "unit": "same building and unit",
+      "size": "same type and size nearby"
+    },
+    "returnReason": "This property may already be listed by another party; attach proof of ownership or authority if it is yours."
   }
 }

@@ -7,6 +7,7 @@ import { findAdminAreaForPoint } from "../../geo";
 import { organizationLicense } from "../../organizations";
 import { syncAutoFlags, type DesiredFlag } from "../../risk";
 import { identifierFacts, type IdentifierFacts } from "./dlsService";
+import { matchCheckEnabled } from "./matchService";
 
 /**
  * The listing's auto risk checks (SPEC §31.2, milestone 7e-risk), computed from the facts this module owns (the
@@ -58,6 +59,8 @@ export function riskFlagsFor(
     location: { areaId: number | null; distanceM: number | null } | null;
     identifiers: IdentifierFacts[];
     licence: { state: string; expiresOn: string | null; graceUntil: string | null } | null;
+    /** The match check is on (flag `duplicate_match_check`): its `duplicate_match` flag replaces `duplicate_identifier` (SPEC §31.2). */
+    matchCheck?: boolean;
   },
 ): DesiredFlag[] {
   const out: DesiredFlag[] = [];
@@ -82,7 +85,7 @@ export function riskFlagsFor(
 
   // Another listing (not a draft) with the same parcel key; the same building is a hint (SPEC §2.4).
   const duplicates = new Set(facts.identifiers.flatMap((i) => i.duplicateIds));
-  if (duplicates.size) add("duplicate_identifier", { listings: duplicates.size });
+  if (duplicates.size && !facts.matchCheck) add("duplicate_identifier", { listings: duplicates.size });
   const sameBuilding = new Set(facts.identifiers.flatMap((i) => i.sameBuildingIds).filter((id) => !duplicates.has(id)));
   if (sameBuilding.size) add("same_building", { listings: sameBuilding.size });
 
@@ -153,7 +156,7 @@ export async function refreshListingRisk(trx: Knex.Transaction, id: number, opts
   // The licence of the lister organization (SPEC §3.1); private owners have none.
   const license = listing.organization_id !== null ? await organizationLicense(trx, listing.organization_id, opts.today ?? todayIn()) : null;
   const licence = license && needsRenewalConfirmation(license.status) ? license.status : null;
-  await syncAutoFlags(trx, { listingId: id, propertyId: listing.property_id }, riskFlagsFor(listing, { location, identifiers, licence }));
+  await syncAutoFlags(trx, { listingId: id, propertyId: listing.property_id }, riskFlagsFor(listing, { location, identifiers, licence, matchCheck: matchCheckEnabled(country) }));
 
   if (opts.neighbours) {
     const others = [...new Set(identifiers.flatMap((i) => i.others.map((o) => o.id)))].sort((a, b) => a - b);

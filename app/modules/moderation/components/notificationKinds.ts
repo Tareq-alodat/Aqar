@@ -20,6 +20,8 @@ export const moderationNotificationKinds: Record<string, NotificationKindDef> = 
   listing_edited_by_staff: { link: publicPage, fieldLabelKey },
   listing_rejected: { fieldLabelKey },
   listing_returned: { link: toListing((id) => `/listings/${id}/edit?step=review`, "notifications.editListing"), fieldLabelKey },
+  // Returned as "same property" by the match check (SPEC §40.1a): a fixed neutral text, no reason, nothing about anyone else.
+  listing_returned_for_match: { link: toListing((id) => `/listings/${id}/edit?step=review`, "notifications.editListing"), fieldLabelKey },
   review_overdue: { link: reviewPage, fieldLabelKey },
   review_reassigned: { link: reviewPage, fieldLabelKey },
   price_proposal_accepted: { link: reviewPage, fieldLabelKey },

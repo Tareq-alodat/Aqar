@@ -5,7 +5,7 @@ import type { Actor } from "./scopeService";
 /**
  * Country settings (SPEC §9, milestone 7d), super_admin only and audited: the review deadline (§4.2 B),
  * the licence grace period (§3), the default workload cap for new supervisors, and the DLS check
- * thresholds (§2.4). Money settings (commission rules, subscription tiers) come with milestone 10b.
+ * thresholds (§2.4) and the approximate match of the match check (§40.1a). Money settings (commission rules, subscription tiers) come with milestone 10b.
  */
 
 export class SettingsError extends Error {
@@ -24,6 +24,8 @@ export interface CountrySettings {
   defaultMaxOpenListings: number;
   dlsAreaTolerancePct: number;
   dlsPinDistanceM: number;
+  matchSizeTolerancePct: number;
+  matchDistanceM: number;
 }
 
 /**
@@ -37,6 +39,9 @@ export interface CountrySettingsInput {
   defaultMaxOpenListings: number;
   dlsAreaTolerancePct: number;
   dlsPinDistanceM: number;
+  /** The approximate match (SPEC §40.1a): the size tolerance and the distance. */
+  matchSizeTolerancePct: number;
+  matchDistanceM: number;
 }
 
 const COLUMNS = {
@@ -45,6 +50,8 @@ const COLUMNS = {
   defaultMaxOpenListings: "default_max_open_listings",
   dlsAreaTolerancePct: "dls_area_tolerance_pct",
   dlsPinDistanceM: "dls_pin_distance_m",
+  matchSizeTolerancePct: "match_size_tolerance_pct",
+  matchDistanceM: "match_distance_m",
 } as const satisfies Record<keyof CountrySettingsInput, string>;
 
 function assertSuperAdmin(actor: Actor) {
@@ -62,6 +69,8 @@ function toView(r: Record<string, unknown>): CountrySettings {
     defaultMaxOpenListings: Number(r.default_max_open_listings),
     dlsAreaTolerancePct: Number(r.dls_area_tolerance_pct),
     dlsPinDistanceM: Number(r.dls_pin_distance_m),
+    matchSizeTolerancePct: Number(r.match_size_tolerance_pct),
+    matchDistanceM: Number(r.match_distance_m),
   };
 }
 
@@ -95,4 +104,10 @@ export async function updateCountrySettings(db: Knex, actor: Actor, code: string
     }
     return toView({ ...current, ...update });
   });
+}
+
+/** The approximate match settings of one country (SPEC §40.1a), for the listings module's match function; defaults when unknown. */
+export async function countryMatchSettings(db: Knex | Knex.Transaction, code: string): Promise<{ sizeTolerancePct: number; distanceM: number }> {
+  const r = (await db("countries").where({ code: code.trim() }).first("match_size_tolerance_pct", "match_distance_m")) as { match_size_tolerance_pct: string; match_distance_m: number } | undefined;
+  return { sizeTolerancePct: r ? Number(r.match_size_tolerance_pct) : 5, distanceM: r ? Number(r.match_distance_m) : 30 };
 }

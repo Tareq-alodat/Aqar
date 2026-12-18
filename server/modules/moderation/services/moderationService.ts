@@ -16,9 +16,18 @@ import { isOwnListing, listingsWithProperty, whereListingInScope } from "../../l
 import { applyReviewDecision, CONTACT_TEXT_FIELDS, fieldFingerprints, listingViewById, setListingType, type ContactTextField } from "../../listings";
 import { allowedRentPeriods, typeConfig, type LandZoning } from "../../../../app/modules/listings/shared";
 import { STAFF_EDIT_STATUSES, staffBlock } from "./staffAccess";
-import { identifierReview, NEEDS_DLS_NUMBERS_SQL, refreshListingRisk, type IdentifierReview } from "../../listings";
-import { decideFlag, listingFlags, openFlagsByListing, openFlagsOf, raiseStaffFlag, resolveOpenFlags, RiskFlagError } from "../../risk";
-import { blocksBulkApprove, LOCATION_CHECKED, RENEWAL_CHECKED, TYPE_CORRECTED, type RiskFlagLevel, type RiskFlagType, type RiskFlagView } from "../../../../app/modules/risk/shared";
+import { identifierReview, NEEDS_DLS_NUMBERS_SQL, refreshListingRisk, runMatchCheck, type IdentifierReview } from "../../listings";
+import { decideFlag, whereOpenFlag, listingFlags, openFlagsByListing, openFlagsOf, raiseStaffFlag, resolveOpenFlags, RiskFlagError } from "../../risk";
+import {
+  blocksBulkApprove,
+  DUPLICATE_MATCH_FLAG,
+  LOCATION_CHECKED,
+  RENEWAL_CHECKED,
+  TYPE_CORRECTED,
+  type RiskFlagLevel,
+  type RiskFlagType,
+  type RiskFlagView,
+} from "../../../../app/modules/risk/shared";
 import { getIdentifierScheme } from "../../listings";
 import type { Furnished } from "../../../../app/kernel/shared";
 
@@ -49,7 +58,14 @@ export type ModerationErrorCode =
   | "flag_open"
   | "flag_not_open"
   | "type_conflict"
-  | "invalid_input";
+  | "invalid_input"
+  // OR-0c (SPEC §40.1a): an open match blocks approval; a match is cleared only by its own decisions.
+  | "duplicate_match"
+  | "needs_match_decision"
+  | "has_history"
+  | "same_property"
+  | "not_same_lister"
+  | "listing_duplicate_offer";
 
 export class ModerationError extends Error {
   constructor(readonly code: ModerationErrorCode) {
@@ -131,14 +147,15 @@ const SUBMITTED_AT = `COALESCE(l.review_started_at, (SELECT max(h.created_at) FR
  * - `mine`: assigned to the actor (a supervisor's default);
  * - `all`: every pending listing the actor may see (the super_admin: all; a supervisor: their scope);
  * - `unassigned`: the super_admin's queue (`assigned_supervisor_id IS NULL`), super_admin only.
- * `supervisorId` filters by assignee (super_admin only).
+ * `supervisorId` filters by assignee (super_admin only); `flag: "duplicate_match"` keeps only the listings set aside by
+ * an open match (the detailed-review list, SPEC §40.1a).
  * `status: "open"` (with `mine` only) lists every open listing assigned to the actor instead
  * (OPEN_LISTING_STATUSES), most recently updated first: a workload view, not a queue to clear.
  */
 export async function listQueue(
   db: Db,
   actor: Actor,
-  opts: { queue?: Queue; status?: QueueStatus; supervisorId?: number | null; page?: number; now?: Date } = {},
+  opts: { queue?: Queue; status?: QueueStatus; supervisorId?: number | null; page?: number; now?: Date; flag?: typeof DUPLICATE_MATCH_FLAG } = {},
 ): Promise<QueueResult> {
   if (!isStaff(actor.role)) throw new ModerationError("forbidden");
   const queue: Queue = opts.queue ?? (actor.role === "super_admin" ? "all" : "mine");
@@ -156,6 +173,8 @@ export async function listQueue(
     if (queue === "mine") q.where("l.assigned_supervisor_id", actor.id);
     if (queue === "unassigned") q.whereNull("l.assigned_supervisor_id");
     if (opts.supervisorId) q.where("l.assigned_supervisor_id", opts.supervisorId);
+    // The detailed-review list (SPEC §40.1a): set aside by an open match.
+    if (opts.flag) whereOpenFlag(q, opts.flag);
     return q;
   };
   const [rows, total] = await Promise.all([
@@ -521,7 +540,9 @@ async function approvalNeeds(trx: Knex.Transaction, row: ListingRow) {
   return {
     location: open.some((f) => f.type === "location_review"),
     license: open.some((f) => f.type === "licence_grace"),
-    danger: open.filter((f) => f.level === "danger"),
+    // A match is never confirmed away: it blocks approval until staff decide it (SPEC §40.1a).
+    match: open.some((f) => f.type === DUPLICATE_MATCH_FLAG),
+    danger: open.filter((f) => f.level === "danger" && f.type !== DUPLICATE_MATCH_FLAG),
     contacts: Object.keys(contactSpans(row)).length > 0,
     open,
   };
@@ -553,7 +574,10 @@ export async function approveListing(
   await db.transaction(async (trx) => {
     const row = await decidable(trx, actor, id);
     await refreshListingRisk(trx, id);
+    // The match check runs at approval too (SPEC §40.1a); an open match refuses it.
+    await runMatchCheck(trx, id, { trigger: "approval" });
     const needs = await approvalNeeds(trx, row);
+    if (needs.match) throw new ModerationError("duplicate_match");
     if (needs.location && !input.confirmLocation) throw new ModerationError("confirm_location");
     if (needs.contacts && !input.confirmContactDetails) throw new ModerationError("confirm_contact_details");
     if (needs.license && !input.confirmLicenseRenewal) throw new ModerationError("confirm_license");
@@ -631,6 +655,8 @@ export async function correctListingType(
     // The type-review flag is resolved by the correction; the new type may change the other checks (SPEC §31).
     await resolveOpenFlags(trx, id, [{ type: "type_review", reason: TYPE_CORRECTED }], actor.id, ctx);
     await refreshListingRisk(trx, id);
+    // A type change re-runs the match check (SPEC §40.1a).
+    await runMatchCheck(trx, id, { trigger: "staff_edit" });
     await recordAudit(trx, {
       actorUserId: actor.id,
       action: "listing_type_corrected",
@@ -749,7 +775,11 @@ export async function bulkApprove(
       skipped.push({ id, reason: blocked });
       continue;
     }
-    await db.transaction((trx) => refreshListingRisk(trx, id));
+    await db.transaction(async (trx) => {
+      await refreshListingRisk(trx, id);
+      // Bulk approve runs the match check too and skips a match (a blocking `danger` flag, SPEC §40.1a).
+      await runMatchCheck(trx, id, { trigger: "approval" });
+    });
     const flag = (await openFlagsOf(db, id)).find((f) => blocksBulkApprove(f.level));
     const reason: BulkSkipReason | null = flag ? flag.type : Object.keys(contactSpans(row)).length > 0 ? "contact_details" : row.needs_dls_numbers ? "needs_dls_numbers" : null;
     if (reason) {
@@ -774,6 +804,7 @@ const BULK_ERROR_REASON: Partial<Record<ModerationErrorCode, BulkSkipReason>> = 
   confirm_license: "licence_grace",
   confirm_contact_details: "contact_details",
   confirm_danger: "price_below_admin_value",
+  duplicate_match: "duplicate_match",
 };
 
 // ── Risk flags (SPEC §31, milestone 7e-risk) ────────────────────────────────
@@ -786,7 +817,10 @@ async function flaggable(trx: Knex.Transaction, actor: Actor, id: number): Promi
 }
 
 const flagError = (error: unknown): never => {
-  if (error instanceof RiskFlagError) throw new ModerationError(error.code === "not_found" ? "not_found" : error.code === "already_open" ? "flag_open" : "flag_not_open");
+  if (error instanceof RiskFlagError) {
+    const codes: Record<RiskFlagError["code"], ModerationErrorCode> = { not_found: "not_found", already_open: "flag_open", not_open: "flag_not_open", needs_match_decision: "needs_match_decision" };
+    throw new ModerationError(codes[error.code]);
+  }
   throw error;
 };
 

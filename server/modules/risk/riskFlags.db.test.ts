@@ -103,10 +103,13 @@ afterAll(async () => {
 });
 
 describe("auto flags (SPEC §31.1, §31.2)", () => {
-  it("the seed's pending listings carry their checks as flags: location (warning), duplicate parcel (warning), same building (info)", async () => {
+  it("the seed's pending listings carry their checks as flags: location (warning), another lister's match (danger), same building (info)", async () => {
     const rows = await db("listing_risk_flags as f").join("listings as p", "p.id", "f.listing_id").where({ "p.status": "pending", "f.status": "open" }).select("f.type", "f.level", "f.source", "f.raised_by");
-    expect(rows.map((r) => r.type).sort()).toEqual(expect.arrayContaining(["duplicate_identifier", "location_review", "same_building"]));
+    expect(rows.map((r) => r.type).sort()).toEqual(expect.arrayContaining(["duplicate_match", "location_review", "same_building"]));
+    // With the match check on (OR-0c PR 6a), the duplicate parcel is the match flag, not duplicate_identifier.
+    expect(rows.map((r) => r.type)).not.toContain("duplicate_identifier");
     for (const r of rows) expect(r).toMatchObject({ source: "auto", raised_by: null });
+    expect(rows.find((r) => r.type === "duplicate_match")!.level).toBe("danger");
     expect(rows.find((r) => r.type === "same_building")!.level).toBe("info");
   });
 
@@ -193,7 +196,7 @@ describe("approval and bulk approve (SPEC §31.3)", () => {
   it("bulk approve skips open warning and danger flags with the reason; info flags never block", async () => {
     const byType = async (type: string) =>
       (await db("listing_risk_flags as f").join("listings as p", "p.id", "f.listing_id").where({ "p.status": "pending", "f.type": type, "f.status": "open" }).first("p.id")).id as number;
-    const duplicate = await byType("duplicate_identifier");
+    const duplicate = await byType("duplicate_match");
     const location = await byType("location_review");
     // A pending listing whose only open flag is the same-building hint.
     const infoOnly = (
@@ -209,7 +212,7 @@ describe("approval and bulk approve (SPEC §31.3)", () => {
     expect(res.body.approved).toEqual([infoOnly]);
     expect(res.body.skipped).toEqual(
       expect.arrayContaining([
-        { id: duplicate, reason: "duplicate_identifier" },
+        { id: duplicate, reason: "duplicate_match" },
         { id: location, reason: "location_review" },
       ]),
     );
@@ -220,7 +223,14 @@ describe("approval and bulk approve (SPEC §31.3)", () => {
 
 describe("staff flags (SPEC §31.1)", () => {
   it("the supervisor in scope or the super_admin raises one with a reason; out of scope is not found; listers have no access", async () => {
-    const pending = await listingsTable(db).where({ status: "pending", assigned_supervisor_id: (await db("users").where({ email: "sup.amman@aqar.test" }).first("id")).id }).first("id");
+    const pending = await listingsTable(db)
+      .where({ status: "pending", assigned_supervisor_id: (await db("users").where({ email: "sup.amman@aqar.test" }).first("id")).id })
+      .first("id");
+    // The match flag (OR-0c PR 6a) has its own decision; this test is about the staff flag's confirmation.
+    if (await db("listing_risk_flags").where({ listing_id: pending.id, type: "duplicate_match", status: "open" }).first("id")) {
+      const decided = await request(app).post(`/api/v1/backoffice/listings/${pending.id}/matches/decision`).set("Cookie", cookies.admin).send({ decision: "different_property", reason: "Different unit" });
+      expect(decided.status).toBe(200);
+    }
     expect(pending).toBeDefined();
     expect((await bo(cookies.amman).raise(pending.id, { level: "danger" })).status).toBe(400);
     expect((await bo(cookies.regions).raise(pending.id, { level: "danger", reason: "x" })).status).toBe(404);

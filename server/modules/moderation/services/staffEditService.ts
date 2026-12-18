@@ -5,7 +5,7 @@ import { recordAudit, type AuditValue } from "../../../kernel";
 import { getCountrySubmissionInfo } from "../../../kernel";
 import { notify } from "../../../kernel";
 import type { Actor } from "../../../kernel";
-import { canManageListing, listingsWithProperty, refreshListingRisk, whereListingInScope } from "../../listings";
+import { canManageListing, listingsWithProperty, refreshListingRisk, runMatchCheck, whereListingInScope } from "../../listings";
 import { STAFF_EDIT_STATUSES, staffBlock } from "./staffAccess";
 import {
   applyAcceptedPrice,
@@ -70,6 +70,9 @@ async function editable(trx: Knex.Transaction, actor: Actor, id: number, statuse
   return row;
 }
 
+/** The fields whose change re-runs the match check (SPEC §40.1a): location, address, identifiers, type, area and floor. */
+const MATCH_FIELDS: ReadonlySet<ReturnField> = new Set(["location", "address", "identifiers", "type", "features"]);
+
 /** Fields whose values are personal or locate the property: the audit records only that they changed (§9). */
 const AUDIT_HIDDEN: ReadonlySet<ReturnField> = new Set(["title", "description", "location", "address", "identifiers", "phone"]);
 
@@ -121,6 +124,9 @@ export async function staffSave(deps: SubmissionDeps, actor: Actor, id: number, 
     }
     // Staff edits re-check the risk flags (SPEC §31.1), the listings sharing its parcel too.
     await refreshListingRisk(trx, id, { neighbours: true });
+    // An edit of location, type, area or identifiers re-runs the match check (SPEC §40.1a): a published listing
+    // edited into a match goes back to `pending` in this transaction.
+    if (changed.some((f) => MATCH_FIELDS.has(f))) await runMatchCheck(trx, id, { trigger: "staff_edit" });
     await recordAudit(trx, {
       actorUserId: actor.id,
       action: "listing_edited_by_staff",

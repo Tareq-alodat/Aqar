@@ -13,6 +13,7 @@ const KINDS = [
   "listing_published",
   "listing_rejected",
   "listing_returned",
+  "listing_returned_for_match",
   "review_overdue",
   "review_reassigned",
   "agent_application_approved",

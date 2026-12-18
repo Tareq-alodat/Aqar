@@ -213,7 +213,7 @@ export const TESTS: Record<Area, string[]> = {
     "app/modules/listings/components/listing/priceIndicator.test.ts",
     "server/modules/listings/api/myListings.db.test.ts",
     "server/modules/listings/listingPage.db.test.ts",
-    "server/modules/listings/listingTriggers.db.test.ts", "server/modules/listings/oneLister.db.test.ts",
+    "server/modules/listings/listingTriggers.db.test.ts", "server/modules/listings/oneLister.db.test.ts", "server/modules/listings/duplicateMatch.db.test.ts",
     "server/modules/listings/administration.db.test.ts",
     "server/modules/listings/services/buildings.db.test.ts",
     "server/modules/listings/assistant/assistant.test.ts",

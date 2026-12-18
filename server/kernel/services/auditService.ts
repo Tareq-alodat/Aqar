@@ -72,6 +72,11 @@ export const AUDIT_ACTIONS = [
   "risk_flag_updated",
   "risk_flag_resolved",
   "risk_flag_dismissed",
+  // The match check (OR-0c, SPEC §40.1a): staff only; entity `listing`, property ids in before/after.
+  "listing_linked_to_property",
+  "listing_set_aside_for_match",
+  "duplicate_match_decided",
+  "property_merged",
   // Reference deals from partner offices (milestone 12a, SPEC §28.9): staff only; office or batch entity.
   "reference_office_created",
   "reference_form_downloaded",

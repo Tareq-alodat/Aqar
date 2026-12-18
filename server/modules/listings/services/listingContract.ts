@@ -9,7 +9,8 @@ import { OFFER_COLUMNS } from "./listingColumns";
  * `aqar-parity.timer` (docs/deploy/staging.md), whose status file the super_admin's "System status" card reads.
  *
  * What it checks:
- * - every listing has its property and every property at least one listing;
+ * - every listing has its property and every property at least one listing (except a property emptied by a
+ *   same-lister link, which keeps its row with `merged_into_id`, OR-0c PR 6);
  * - on every table with both `listing_id` and `property_id` (read from the catalog), `listing_id` is set wherever
  *   `property_id` is, and the listing's property is that `property_id` (until PR 5b drops the column);
  * - nothing wrote the frozen offer columns of `properties`: every property created after the cut
@@ -90,7 +91,7 @@ export async function checkListingContract(db: Db, opts: { limit?: number } = {}
          FROM listings l WHERE NOT EXISTS (SELECT 1 FROM properties p WHERE p.id = l.property_id)
        UNION ALL
        SELECT p.id, 'missing_listing', NULL
-         FROM properties p WHERE NOT EXISTS (SELECT 1 FROM listings l WHERE l.property_id = p.id)
+         FROM properties p WHERE p.merged_into_id IS NULL AND NOT EXISTS (SELECT 1 FROM listings l WHERE l.property_id = p.id)
        UNION ALL
        SELECT id, 'offer_written', columns FROM (
          SELECT p.id, array_remove(ARRAY[${setColumns}]::text[], NULL) AS columns

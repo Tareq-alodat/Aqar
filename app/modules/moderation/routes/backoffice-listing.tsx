@@ -13,14 +13,19 @@ import { dirFor } from "~/kernel/shared";
 import { approveSchema, dlsCheckSchema, issueCodes, priceProposalSchema, reassignSchema, rejectSchema, returnSchema, typeCorrectionSchema } from "~/modules/moderation/schemas/backoffice";
 import { IdentifierPanel, identifierWarnings, PriceProposalPanel } from "~/modules/moderation/components/ListingTools";
 import { RiskFlagsPanel } from "~/modules/risk";
-import { decideFlagSchema, raiseFlagSchema } from "~/modules/risk/shared";
+import { decideFlagSchema, duplicateMatchDecisionSchema, raiseFlagSchema } from "~/modules/risk/shared";
+import { DuplicateMatchesPanel, type MatchResult } from "~/modules/moderation/components/DuplicateMatches";
+import { matchLinkSchema } from "~/modules/moderation/schemas/backoffice";
 import { formatPrice } from "~/kernel";
 import { auditContext, BACKOFFICE_HEADERS, idParam, requireStaff } from "~/kernel/index.server";
 import {
   approveListing,
   AssignmentError,
   correctListingType,
+  decideDuplicateMatch,
   decideListingFlag,
+  duplicateMatches,
+  linkToSameListerProperty,
   raiseListingFlag,
   DlsError,
   listingProposals,
@@ -59,8 +64,10 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     const review = await getReview(db, staff, id);
     // Price proposals (milestone 7d): a published listing's price is changed only by the lister accepting one.
     const proposals = review.status === "published" && review.canEdit ? await listingProposals(db, id) : null;
+    // The duplicate-match screen (SPEC §40.1a): null while the match check is off for the listing's country.
+    const matches = await duplicateMatches(db, staff, id);
     return data(
-      { review, proposals, role: staff.role, styles: mapStyles() },
+      { review, proposals, matches, role: staff.role, styles: mapStyles() },
       { headers: BACKOFFICE_HEADERS },
     );
   } catch (error) {
@@ -69,7 +76,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   }
 }
 
-type Intent = "approve" | "reject" | "return" | "reassign" | "type" | "dls" | "propose" | "phone" | "flag" | "flagDecision";
+type Intent = "approve" | "reject" | "return" | "reassign" | "type" | "dls" | "propose" | "phone" | "flag" | "flagDecision" | "matchDecision" | "matchLink";
 type DecisionResult = { intent: Exclude<Intent, "phone">; ok: boolean; error?: string; fields?: Record<string, string>; flagId?: number };
 type ActionResult = DecisionResult | { intent: "phone"; ok: true; phone: string | null };
 
@@ -155,6 +162,19 @@ export async function action({ params, request, context }: Route.ActionArgs) {
         }
         return reply({ intent, ok: true });
       }
+      // The duplicate-match screen (SPEC §40.1a): the decisions that clear a match, and the same-lister link.
+      case "matchDecision": {
+        const input = duplicateMatchDecisionSchema.safeParse({ decision: str("decision"), reason: str("reason") });
+        if (!input.success) return reply({ intent, ok: false, fields: issueCodes(input.error) }, 400);
+        await decideDuplicateMatch(db, staff, id, input.data, ctx);
+        return reply({ intent, ok: true });
+      }
+      case "matchLink": {
+        const input = matchLinkSchema.safeParse({ targetListingId: str("targetListingId"), reason: str("reason") });
+        if (!input.success) return reply({ intent, ok: false, fields: issueCodes(input.error) }, 400);
+        await linkToSameListerProperty(db, staff, id, input.data, ctx);
+        return reply({ intent, ok: true });
+      }
       case "phone": {
         // Shown in this response only (private, no-store); the view is audited.
         return reply({ intent, ok: true, phone: await viewListerPhone(db, staff, id, phoneSecrets, ctx) });
@@ -177,7 +197,7 @@ export default function ListingReview() {
   const theme = useTheme();
   const { density } = useBackofficeDensity();
   const mounted = useSyncExternalStore(noSubscribe, () => true, () => false);
-  const { review: r, proposals, role, styles } = useLoaderData<typeof loader>();
+  const { review: r, proposals, matches, role, styles } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const busy = navigation.state === "submitting" ? navigation.formData?.get("intent") : null;
@@ -228,7 +248,7 @@ export default function ListingReview() {
       {r.blocked && !decided && <Notice>{t(`moderation.review.blocked.${r.blocked}`)}</Notice>}
       {r.statusReason && (
         <Notice>
-          {t("moderation.review.statusReason")} <bdi>{r.statusReason}</bdi>
+          {t("moderation.review.statusReason")} <bdi>{r.statusReason === "duplicate_match" ? t("matches.returnReason") : r.statusReason}</bdi>
           {r.returnedFields.length > 0 && ` ${t("moderation.review.returnedFields", { fields: joinList(r.returnedFields.map((f) => t(`moderation.fields.${f}`)), locale) })}`}
         </Notice>
       )}
@@ -258,6 +278,14 @@ export default function ListingReview() {
             busy={busy}
             result={result && (result.intent === "flag" || result.intent === "flagDecision") ? (result as DecisionResult & { intent: "flag" | "flagDecision" }) : undefined}
           />
+
+          {matches && (
+            <DuplicateMatchesPanel
+              matches={matches}
+              busy={busy}
+              result={result && (result.intent === "matchDecision" || result.intent === "matchLink") ? (result as MatchResult) : undefined}
+            />
+          )}
 
           {l.images.length > 0 || l.floorPlans.length > 0 ? (
             <Gallery images={l.images} floorPlans={l.floorPlans} alt={title} />
