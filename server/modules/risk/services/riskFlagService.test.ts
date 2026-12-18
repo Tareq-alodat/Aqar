@@ -13,13 +13,16 @@ describe("listing risk flags (SPEC §31)", () => {
       same_building: "info",
       licence_grace: "warning",
       price_below_admin_value: "danger",
+      duplicate_match: "danger",
     });
     expect(RISK_FLAG_TYPES).toContain("staff_concern");
   });
 
-  it("the system re-checks every auto flag but the migration's type review", () => {
+  it("the system re-checks every auto flag but the migration's type review and the match check's flag", () => {
     expect(CHECKED_FLAG_TYPES).not.toContain("type_review");
-    expect(CHECKED_FLAG_TYPES).toHaveLength(Object.keys(AUTO_FLAG_LEVELS).length - 1);
+    // `duplicate_match` is raised by the match check and cleared only by staff (SPEC §40.1a): never re-checked.
+    expect(CHECKED_FLAG_TYPES).not.toContain("duplicate_match");
+    expect(CHECKED_FLAG_TYPES).toHaveLength(Object.keys(AUTO_FLAG_LEVELS).length - 2);
   });
 
   it("only warning and danger block bulk approve", () => {

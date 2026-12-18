@@ -49,7 +49,8 @@ export interface WizardData {
   maskedPhone: string | null;
   limits: ListerLimits;
   /** Set when the listing was returned for changes: the reviewer's reason and the fields to change. */
-  returned: { reason: string; fields: ReturnField[] } | null;
+  /** `match`: returned as "same property" by the match check (SPEC §40.1a); the wizard shows a fixed neutral text. */
+  returned: { reason: string; fields: ReturnField[]; match: boolean } | null;
   /** `rate`: the commission rate the listing is submitted with (fraction, e.g. 0.01). */
   terms: { version: string; draft: boolean; rate: number };
   styles: { dark: string; light: string };

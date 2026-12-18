@@ -7,7 +7,7 @@ import { COMMISSION_TERMS_VERSION } from "../../../app/modules/deals/shared";
 import { env, requireSecrets } from "../../kernel";
 import { protectPhone } from "../../kernel";
 import { getIdentifierScheme, normalizeIdentifier, type IdentifierInput } from "../../modules/listings";
-import { insertListing, LOCATION_PRIVACY, listingsListingCounts, propertyIdOf, refreshPendingListingRisk, separateListingIds, syncLocationGroup } from "../../modules/listings";
+import { insertListing, LOCATION_PRIVACY, listingsListingCounts, propertyIdOf, refreshPendingListingRisk, runMatchCheck, separateListingIds, syncLocationGroup } from "../../modules/listings";
 import { computeDisplayPoint, destination, findAdminAreaForPoint, type LngLat } from "../../modules/geo";
 import { hashPassword } from "../../kernel";
 import { registerEventHandler, registerListingCounts, registerStaffDirectory, staffDirectory } from "../../kernel";
@@ -739,6 +739,10 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
 
   // ── Risk flags (SPEC §31): the pending listings' auto checks, as a submit would have raised them ─
   await knex.transaction((trx) => refreshPendingListingRisk(trx));
+  // …and the submit's match check (OR-0c PR 6a, flag duplicate_match_check): another lister's matching property.
+  await knex.transaction(async (trx) => {
+    for (const id of (await trx("listings").where({ status: "pending" }).orderBy("id").pluck("id")) as number[]) await runMatchCheck(trx, id, { trigger: "submit" });
+  });
 
   const userCount = Number((await knex("users").count<{ count: string }[]>("id as count"))[0]!.count);
   await photos.writeCredits();

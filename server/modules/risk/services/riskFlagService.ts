@@ -4,6 +4,8 @@ import {
   AUTO_FLAG_LEVELS,
   CONDITION_CLEARED,
   compareFlags,
+  DUPLICATE_MATCH_FLAG,
+  type DuplicateMatchDecision,
   STAFF_FLAG_TYPE,
   type AutoFlagType,
   type RiskFlagDetails,
@@ -27,14 +29,17 @@ import {
 type Db = Knex | Knex.Transaction;
 
 export class RiskFlagError extends Error {
-  constructor(readonly code: "not_found" | "not_open" | "already_open") {
+  constructor(readonly code: "not_found" | "not_open" | "already_open" | "needs_match_decision") {
     super(code);
   }
 }
 
-/** The auto flags the system re-checks (`type_review` is raised only by the taxonomy migration). */
-export type CheckedFlagType = Exclude<AutoFlagType, "type_review">;
-export const CHECKED_FLAG_TYPES = (Object.keys(AUTO_FLAG_LEVELS) as AutoFlagType[]).filter((t): t is CheckedFlagType => t !== "type_review");
+/**
+ * The auto flags the system re-checks: not `type_review` (raised only by the taxonomy migration) and not
+ * `duplicate_match` (raised by the match check, cleared only by a staff decision, SPEC §40.1a).
+ */
+export type CheckedFlagType = Exclude<AutoFlagType, "type_review" | typeof DUPLICATE_MATCH_FLAG>;
+export const CHECKED_FLAG_TYPES = (Object.keys(AUTO_FLAG_LEVELS) as AutoFlagType[]).filter((t): t is CheckedFlagType => t !== "type_review" && t !== DUPLICATE_MATCH_FLAG);
 
 /** A condition that holds now, with its figures. */
 export interface DesiredFlag {
@@ -210,7 +215,76 @@ export async function decideFlag(
     | undefined;
   if (!flag) throw new RiskFlagError("not_found");
   if (flag.status !== "open") throw new RiskFlagError("not_open");
+  // A match is cleared only by one of its own staff decisions (SPEC §40.1a), never a plain resolve or dismiss.
+  if (flag.type === DUPLICATE_MATCH_FLAG) throw new RiskFlagError("needs_match_decision");
   await closeFlag(trx, flag, input.decision, input.actorId, input.reason, ctx);
+}
+
+// ── The match check's flag (OR-0c, SPEC §40.1a) ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Raises the listing's `duplicate_match` flag, or updates the figures of the open one (audited), in the caller's
+ * transaction. The listings module's match check calls it; nothing here ever resolves the flag. Returns whether a new
+ * flag was raised.
+ */
+export async function raiseDuplicateMatchFlag(trx: Knex.Transaction, target: FlagTarget, details: RiskFlagDetails): Promise<boolean> {
+  const open = (await trx("listing_risk_flags")
+    .where({ listing_id: target.listingId, type: DUPLICATE_MATCH_FLAG, status: "open" })
+    .forUpdate()
+    .first("id", "details")) as Pick<FlagRow, "id" | "details"> | undefined;
+  if (open) {
+    if (sameDetails(open.details, details)) return false;
+    await trx("listing_risk_flags").where({ id: open.id }).update({ details: JSON.stringify(details) });
+    await recordAudit(trx, {
+      actorUserId: null,
+      action: "risk_flag_updated",
+      entityType: "listing",
+      entityId: target.listingId,
+      before: { flag_id: open.id, ...auditDetails(open.details) },
+      after: { flag_id: open.id, ...auditDetails(details) },
+    });
+    return false;
+  }
+  await insertFlag(trx, target, { type: DUPLICATE_MATCH_FLAG, level: AUTO_FLAG_LEVELS[DUPLICATE_MATCH_FLAG], source: "auto", details, raisedBy: null, reason: null });
+  return true;
+}
+
+/** Whether the listing has an open `duplicate_match` flag. */
+export async function hasOpenDuplicateMatch(db: Db, listingId: number): Promise<boolean> {
+  return Boolean(await db("listing_risk_flags").where({ listing_id: listingId, type: DUPLICATE_MATCH_FLAG, status: "open" }).first("id"));
+}
+
+/**
+ * The listings staff decided are a different property (dismissed `duplicate_match` flags of this listing): the match
+ * check leaves them out from then on, so "different property" stands until another listing matches.
+ */
+export async function dismissedMatchIds(db: Db, listingId: number): Promise<Set<number>> {
+  const rows = (await db("listing_risk_flags").where({ listing_id: listingId, type: DUPLICATE_MATCH_FLAG, status: "dismissed" }).select("details")) as Array<Pick<FlagRow, "details">>;
+  const out = new Set<number>();
+  for (const r of rows) {
+    const ids = r.details?.matchedListingIds;
+    if (typeof ids === "string") for (const id of ids.split(",")) if (/^\d+$/.test(id)) out.add(Number(id));
+  }
+  return out;
+}
+
+/**
+ * A staff decision on the open `duplicate_match` flag (SPEC §40.1a): "different property" dismisses it (the matched
+ * listings are left out of later checks), "same property" resolves it (the caller returns the listing to its lister;
+ * a later check raises a new flag if the match still holds). The caller checked the actor's scope and rights.
+ */
+export async function decideDuplicateMatchFlag(
+  trx: Knex.Transaction,
+  input: { listingId: number; actorId: number; decision: DuplicateMatchDecision; reason: string },
+  ctx: { ipHash?: string | null } = {},
+): Promise<number> {
+  const flag = (await trx("listing_risk_flags")
+    .where({ listing_id: input.listingId, type: DUPLICATE_MATCH_FLAG, status: "open" })
+    .forUpdate()
+    .first("id", "listing_id", "type", "level")) as Pick<FlagRow, "id" | "listing_id" | "type" | "level"> | undefined;
+  if (!flag) throw new RiskFlagError("not_open");
+  await closeFlag(trx, flag, input.decision === "different_property" ? "dismissed" : "resolved", input.actorId, input.reason, ctx);
+  return flag.id;
 }
 
 /**
@@ -292,4 +366,9 @@ export async function listingFlags(db: Db, listingId: number): Promise<{ open: R
     reason: r.reason,
   });
   return { open: open.map(view).sort(compareFlags), decided: decided.map(view) };
+}
+
+/** Keeps the listings (`column`, e.g. `l.id`) that have an open flag of `type`: a filter for other modules' queues. */
+export function whereOpenFlag<Q extends Knex.QueryBuilder>(q: Q, type: RiskFlagType, column = "l.id"): Q {
+  return q.whereExists((e) => e.select(e.client.raw("1")).from("listing_risk_flags as rf").whereRaw("rf.listing_id = ??", [column]).where({ "rf.type": type, "rf.status": "open" })) as Q;
 }

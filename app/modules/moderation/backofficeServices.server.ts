@@ -27,6 +27,7 @@ export {
   type QueueItem,
   type QueueStatus,
 } from "../../../server/modules/moderation/services/moderationService";
+export { decideDuplicateMatch, duplicateMatches, linkToSameListerProperty, type DuplicateMatchesView } from "../../../server/modules/moderation/services/duplicateMatchService";
 export {
   createSupervisor,
   getSupervisor,

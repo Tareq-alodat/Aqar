@@ -44,3 +44,15 @@ export * from "./services/listingAdminService";
 export { listingsListingCounts, listingQueueCounts } from "./services/listingCounts";
 // Organization members (milestone 7h): the listings follow membership changes (domain event handlers).
 export { onOrganizationMemberAdded, onOrganizationMemberRemoved } from "./services/organizationListings";
+// The match check (SPEC §40.1a, OR-0c PR 6): one match function, the check at every trigger point, the links.
+export {
+  findPropertyMatches,
+  matchCheckEnabled,
+  otherListerMatches,
+  runMatchCheck,
+  type MatchBasis,
+  type MatchKind,
+  type MatchTrigger,
+  type PropertyMatch,
+} from "./services/matchService";
+export { linkSameListerListing, PropertyLinkError } from "./services/propertyLink";

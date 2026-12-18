@@ -54,6 +54,13 @@ export const BACKOFFICE_ERROR_CODES = [
   "danger_note_required",
   "flag_open",
   "flag_not_open",
+  // OR-0c (SPEC §40.1a): the match check.
+  "duplicate_match",
+  "needs_match_decision",
+  "has_history",
+  "same_property",
+  "not_same_lister",
+  "listing_duplicate_offer",
 ] as const;
 export type BackofficeErrorCode = (typeof BACKOFFICE_ERROR_CODES)[number];
 
@@ -98,6 +105,12 @@ export const BACKOFFICE_ERROR_STATUS: Record<BackofficeErrorCode, number> = {
   danger_note_required: 400,
   flag_open: 409,
   flag_not_open: 409,
+  duplicate_match: 409,
+  needs_match_decision: 409,
+  has_history: 409,
+  same_property: 409,
+  not_same_lister: 409,
+  listing_duplicate_offer: 409,
 };
 
 // The shared pieces (ids, reason, reassignment, issue codes) are the kernel's; re-exported for this module's callers.
@@ -170,6 +183,8 @@ export const queueQuerySchema = z
     status: z.enum(["pending", "open"]).default("pending"),
     supervisor: z.preprocess(emptyToNull, idSchema.nullable()).optional(),
     page: z.coerce.number().int().min(1).max(10_000).default(1),
+    /** The detailed-review list (SPEC §40.1a): only listings with an open `duplicate_match` flag. */
+    flag: z.enum(["duplicate_match"]).optional(),
   })
   .refine((v) => v.status === "pending" || (v.queue === "mine" && !v.supervisor), { path: ["status"], message: "invalid_input" });
 
@@ -213,6 +228,12 @@ export const returnSchema = z.object({
   note: noteSchema,
 });
 export type ReturnInput = z.infer<typeof returnSchema>;
+
+/** The duplicate-match screen's same-lister link (SPEC §40.1a): the listing whose property this one joins, and a reason. */
+export const matchLinkSchema = z.object({
+  targetListingId: z.coerce.number({ error: "invalid_input" }).int({ error: "invalid_input" }).min(1, { error: "invalid_input" }).max(2_147_483_647, { error: "invalid_input" }),
+  reason: z.string({ error: "reason_required" }).trim().min(1, { error: "reason_required" }).max(MODERATION_REASON_MAX, { error: "reason_required" }),
+});
 // ── Milestone 7d: country settings, DLS checks, staff edits, bulk approve, price proposals ──
 
 const int = (min: number, max: number) =>
@@ -226,6 +247,9 @@ export const countrySettingsSchema = z.object({
   defaultMaxOpenListings: int(1, 1000),
   dlsAreaTolerancePct: decimal(0, 100).refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, { error: "invalid_input" }),
   dlsPinDistanceM: int(10, 5000),
+  // The approximate match of the match check (SPEC §40.1a).
+  matchSizeTolerancePct: decimal(0, 50).refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, { error: "invalid_input" }),
+  matchDistanceM: int(5, 500),
 });
 export type CountrySettingsInput = z.infer<typeof countrySettingsSchema>;
 

@@ -3,7 +3,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Knex } from "knex";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seed, TEST_SEED } from "../../../db/seeds/01_dev_data";
-import { LISTING_LEVEL_TABLES, listingContractProblems } from "../../../db/test/listingSplit";
+import { LISTING_LEVEL_TABLES, listingContractProblems, stepDownAfter, stepUpAfter } from "../../../db/test/listingSplit";
 import { createTestDb } from "../../../db/test/testDb";
 import { syncLocationGroup } from "./buildingService";
 import { insertListing, OFFER_COLUMNS, PROPERTY_ID_GAP, updateListing } from "./listingColumns";
@@ -114,7 +114,7 @@ describe("the offer columns of properties are frozen", () => {
         column_default: string | null;
       }>;
     const listings = (await cols("listings")).map((c) => c.column_name);
-    expect(listings.sort()).toEqual(["id", "property_id", "listing_purpose", "transaction_kind", "lister_key", "search_tsv", "search_norm", ...OFFER_COLUMNS].sort());
+    expect(listings.sort()).toEqual(["id", "property_id", "listing_purpose", "transaction_kind", "lister_key", "search_tsv", "search_norm", "property_detached_at", ...OFFER_COLUMNS].sort());
     for (const asset of ["point", "display_point", "admin_area_id", "property_type", "area_sqm", "location_group_id", "address", "country_code"]) expect(listings).not.toContain(asset);
     const properties = await cols("properties");
     for (const c of [...OFFER_COLUMNS.filter((x) => x !== "created_at" && x !== "updated_at"), "search_tsv", "search_norm"]) {
@@ -294,6 +294,7 @@ describe("migration rollback (up → down → up, data and sequences checked)", 
     const imagesBefore = await db("property_images").orderBy("id").select("id", "listing_id", "property_id");
     const areaOf = Object.fromEntries((await db("properties").select("id", "admin_area_id")).map((p: { id: number; admin_area_id: number | null }) => [p.id, p.admin_area_id]));
 
+    await stepDownAfter(db, path.basename(MIGRATION));
     await m.down(db);
     // Each property now has its listing's id, with the offer copied back, and every child row followed.
     const after = await db("properties").orderBy("id").select(offer);
@@ -313,6 +314,7 @@ describe("migration rollback (up → down → up, data and sequences checked)", 
     });
 
     await m.up(db);
+    await stepUpAfter(db, path.basename(MIGRATION));
     // The listings are untouched by the round trip (their property ids now equal their ids, from the down).
     expect(await db("listings").orderBy("id").select(offer)).toEqual(listingsBefore.map(({ property_id: _p, ...rest }) => rest));
     expect(await listingContractProblems(db)).toEqual([]);

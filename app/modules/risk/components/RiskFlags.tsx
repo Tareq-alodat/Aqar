@@ -58,6 +58,8 @@ export function RiskFlagDetailsText({ flag, office, decimals }: { flag: Pick<Ris
       );
     case "type_review":
       return <>{t("risk.details.type_review")}</>;
+    case "duplicate_match":
+      return <>{t(`risk.details.duplicate_match.${d.kind === "exact" ? "exact" : "approximate"}`, { count: typeof d.matches === "number" ? d.matches : 1 })}</>;
     case "staff_concern":
       return <bdi>{flag.reason}</bdi>;
   }
@@ -104,7 +106,13 @@ export function RiskFlagsPanel({
                 <RiskFlagDetailsText flag={f} office={office} decimals={decimals} />
               </p>
               <p className="mt-1 text-xs text-muted">{t("risk.raised", { by: f.raisedBy ?? t("risk.system"), at: when(f.raisedAt) })}</p>
-              {canAct && (
+              {/* A match is decided only in the matches panel, with its own decisions (SPEC §40.1a). */}
+              {canAct && f.type === "duplicate_match" && (
+                <a href="#duplicate-matches" className="mt-2 inline-block text-sm text-primary-text underline">
+                  {t("risk.decideMatch")}
+                </a>
+              )}
+              {canAct && f.type !== "duplicate_match" && (
                 <details className="mt-2">
                   <summary className="cursor-pointer text-sm text-primary-text">{t("risk.decide")}</summary>
                   <Form method="post" className="mt-2 flex flex-col gap-2" noValidate>

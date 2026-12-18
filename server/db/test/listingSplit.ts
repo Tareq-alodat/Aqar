@@ -144,3 +144,13 @@ export async function stepDownListingSplit(db: Knex): Promise<void> {
 export async function stepUpListingSplit(db: Knex): Promise<void> {
   for (const name of splitMigrations()) await (await loadMigration(name)).up(db);
 }
+
+/** Runs every migration newer than `name` down, newest first (for a test that re-runs `name`'s own down/up). */
+export async function stepDownAfter(db: Knex, name: string): Promise<void> {
+  for (const f of splitMigrations().filter((m) => m > name).reverse()) await (await loadMigration(f)).down(db);
+}
+
+/** Runs every migration newer than `name` up again, in order (after `stepDownAfter`). */
+export async function stepUpAfter(db: Knex, name: string): Promise<void> {
+  for (const f of splitMigrations().filter((m) => m > name)) await (await loadMigration(f)).up(db);
+}

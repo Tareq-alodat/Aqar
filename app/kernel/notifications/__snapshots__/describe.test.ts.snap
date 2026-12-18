@@ -849,6 +849,59 @@ exports[`notification rendering (all kinds, ar and en) > listing_returned 1`] = 
 }
 `;
 
+exports[`notification rendering (all kinds, ar and en) > listing_returned_for_match 1`] = `
+{
+  "ar/entityOnly": {
+    "fields": null,
+    "heading": "إعلانك «Villa» بحاجة إلى تحقق: قد يكون هذا العقار معلناً من جهة أخرى",
+    "link": {
+      "label": "التعديل وإعادة الإرسال",
+      "to": "/ar/listings/9/edit?step=review",
+    },
+    "reason": null,
+  },
+  "ar/full": {
+    "fields": "المطلوب تعديله: السعر، الصور",
+    "heading": "إعلانك «شقة في عبدون» بحاجة إلى تحقق: قد يكون هذا العقار معلناً من جهة أخرى",
+    "link": {
+      "label": "التعديل وإعادة الإرسال",
+      "to": "/ar/listings/12/edit?step=review",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "ar/minimal": {
+    "fields": null,
+    "heading": "إعلانك «(بلا عنوان)» بحاجة إلى تحقق: قد يكون هذا العقار معلناً من جهة أخرى",
+    "link": null,
+    "reason": null,
+  },
+  "en/entityOnly": {
+    "fields": null,
+    "heading": "Your listing “Villa” needs a check: this property may already be listed by another party",
+    "link": {
+      "label": "Edit and resubmit",
+      "to": "/en/listings/9/edit?step=review",
+    },
+    "reason": null,
+  },
+  "en/full": {
+    "fields": "To change: Price, Photos",
+    "heading": "Your listing “Apartment in Abdoun” needs a check: this property may already be listed by another party",
+    "link": {
+      "label": "Edit and resubmit",
+      "to": "/en/listings/12/edit?step=review",
+    },
+    "reason": "السعر غير واضح",
+  },
+  "en/minimal": {
+    "fields": null,
+    "heading": "Your listing “(no title)” needs a check: this property may already be listed by another party",
+    "link": null,
+    "reason": null,
+  },
+}
+`;
+
 exports[`notification rendering (all kinds, ar and en) > official_stats_fetch_failed 1`] = `
 {
   "ar/entityOnly": {

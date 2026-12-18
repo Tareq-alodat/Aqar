@@ -138,6 +138,15 @@ export const FEATURE_FLAGS = {
    * turns it on once a second country is active — until then every answer is Jordan anyway.
    */
   default_country_by_region: { kind: "feature", built: true, scope: ["global", "environment"], defaults: DEV_AND_STAGING, spec: "§2.1" },
+
+  // ── OR-0c, the property/listing split (SPEC §40.1a) ───────────────────────────────────────────────────────────────
+  /**
+   * The instant match check (PR 6): at create, submit, every edit of location / type / area / identifiers and
+   * approval; the exact-match link at creation; the blocking `duplicate_match` risk flag; the staff matches panel and
+   * its decisions. Off, nothing is matched or linked, the 7d `duplicate_identifier` warning stays as it was, and the
+   * matches panel and its endpoints are absent.
+   */
+  duplicate_match_check: { kind: "feature", built: true, scope: ["global", "country"], defaults: DEV_ONLY, spec: "§40.1a" },
 } as const satisfies Record<string, FeatureFlagDefinition>;
 
 export type FeatureFlagKey = keyof typeof FEATURE_FLAGS;

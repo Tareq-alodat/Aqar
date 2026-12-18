@@ -7,7 +7,7 @@ import { e2eDb, quickLogin } from "./helpers";
  */
 
 test("queue: overdue and flags, bulk approve skips flagged, scope isolation", async ({ page }) => {
-  // The seed's pending listings (scenario listings 40–42): contact details, a duplicate parcel, a pin outside every area.
+  // The seed's pending listings (scenario listings 40–42): contact details, a duplicate parcel (a match), a pin outside every area.
   // A listing's offer is on listings, its location on its property (SPEC §40.1a, OR-0c PR 4).
   const pending = (await e2eDb()("listings as l")
     .join("properties as p", "p.id", "l.property_id")
@@ -40,7 +40,8 @@ test("queue: overdue and flags, bulk approve skips flagged, scope isolation", as
   await expect(queue).toContainText(/0 approved, \d+ skipped/);
   await expect(queue).toContainText("has contact details");
   await expect(queue).toContainText("needs the location confirmed");
-  await expect(queue).toContainText("duplicate land parcel");
+  // With the match check on (OR-0c PR 6a), the seeded duplicate parcel is set aside as a match with another lister's property.
+  await expect(queue).toContainText("matches another lister's property");
   const still = await e2eDb()("listings").whereIn("id", pending.map((p) => p.id)).pluck("status");
   expect(still).toEqual(["pending", "pending", "pending"]);
 

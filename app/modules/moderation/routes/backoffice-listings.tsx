@@ -44,8 +44,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   if (!q.success) throw data(null, { status: 400, headers: BACKOFFICE_HEADERS });
   if (q.data.queue === "unassigned" && staff.role !== "super_admin") throw data(null, { status: 403, headers: BACKOFFICE_HEADERS });
   const supervisorId = staff.role === "super_admin" ? (q.data.supervisor ?? null) : null;
+  // The detailed-review filter (SPEC §40.1a): only while the match check is on.
+  const matchFilter = isFeatureEnabled("duplicate_match_check", { user: staff });
   const [result, counts, supervisors] = await Promise.all([
-    listQueue(db, staff, { queue: q.data.queue, status: q.data.status, supervisorId, page: q.data.page }),
+    listQueue(db, staff, { queue: q.data.queue, status: q.data.status, supervisorId, page: q.data.page, flag: matchFilter ? q.data.flag : undefined }),
     queueCounts(db, staff),
     staff.role === "super_admin"
       ? (db("users as u").join("supervisor_profiles as sp", "sp.user_id", "u.id").orderBy("u.name").select("u.id", "u.name") as Promise<Array<{ id: number; name: string }>>)
@@ -53,7 +55,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   ]);
   // Bulk approve (flag `bulk_approve`, on by default): with it off there are no checkboxes and no button.
   const bulkApprove = isFeatureEnabled("bulk_approve", { user: staff });
-  return data({ role: staff.role, result, counts, supervisors, supervisorId, bulkApprove }, { headers: BACKOFFICE_HEADERS });
+  return data({ role: staff.role, result, counts, supervisors, supervisorId, bulkApprove, matchFilter, flag: matchFilter ? (q.data.flag ?? null) : null }, { headers: BACKOFFICE_HEADERS });
 }
 
 /**
@@ -73,7 +75,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 export default function ListingsQueue() {
   const t = useT();
   const locale = useLocale();
-  const { role, result, counts, supervisors, supervisorId, bulkApprove } = useLoaderData<typeof loader>();
+  const { role, result, counts, supervisors, supervisorId, bulkApprove, matchFilter, flag } = useLoaderData<typeof loader>();
   const bulk = useActionData<typeof action>();
   const navigation = useNavigation();
   const { density } = useBackofficeDensity();
@@ -99,6 +101,7 @@ export default function ListingsQueue() {
     const sp = new URLSearchParams({ queue: result.queue, page: String(page) });
     if (openView) sp.set("status", "open");
     if (supervisorId) sp.set("supervisor", String(supervisorId));
+    if (flag) sp.set("flag", flag);
     return `${base}?${sp}`;
   };
 
@@ -129,6 +132,19 @@ export default function ListingsQueue() {
           );
         })}
       </nav>
+
+      {matchFilter && !openView && (
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to={`${base}?queue=${result.queue}${flag ? "" : "&flag=duplicate_match"}${supervisorId ? `&supervisor=${supervisorId}` : ""}`}
+            aria-current={flag ? "page" : undefined}
+            className={chipClasses(Boolean(flag))}
+          >
+            {flag && <Check aria-hidden="true" className="size-4" strokeWidth={1.75} />}
+            {t("moderation.queue.detailedReview")}
+          </Link>
+        </div>
+      )}
 
       {role === "super_admin" && result.queue === "all" && (
         <Form method="get" className="flex flex-wrap items-end gap-2">
@@ -320,6 +336,7 @@ const RISK_ICON: Record<RiskFlagType, FlagIcon> = {
   same_building: "identifier",
   licence_grace: "license",
   price_below_admin_value: "price",
+  duplicate_match: "identifier",
   staff_concern: "flag",
 };
 

@@ -51,6 +51,8 @@ import { activeOrganizationId, listingSubmitBlock, organizationCountries } from 
 import { OFFER_COLUMNS, insertListing, updateListing } from "./listingColumns";
 import { assertNoConflictingOffer, listerKeyOf } from "./offerRules";
 import { refreshListingRisk } from "./riskChecks";
+import { runMatchCheck } from "./matchService";
+import { linkDraftAtCreate } from "./propertyLink";
 import { offsetPointSql, syncLocationGroup } from "./buildingService";
 import { findAdminAreaForPoint, findCountryAt, getAreaPath, getCountryAddressFields } from "../../geo";
 import type { Storage } from "../../../kernel";
@@ -656,7 +658,47 @@ export const INTAKE_TEXT_FIELDS = ["fixture_brand", "furniture_brand", "finishes
 
 /** The lister's draft for the wizard (or a non-draft of theirs, read-only, e.g. just submitted). */
 export async function getDraft(db: Knex, user: Lister, id: number): Promise<DraftView> {
-  return buildView(db, await ownedRow(db, user, id));
+  const view = await buildView(db, await ownedRow(db, user, id));
+  // Another lister's listing now holds this closed listing's property (SPEC §40.1a "Creating"): its lister sees only
+  // the listing's own text, photos and price, never the property's pin, address, identifiers or details.
+  const detached = (await db("listings").where({ id }).first("property_detached_at")) as { property_detached_at: Date | null } | undefined;
+  return detached?.property_detached_at ? withoutProperty(view) : view;
+}
+
+/** A listing's editing view with nothing of its property (SPEC §40.1a): the offer only. */
+export function withoutProperty(view: DraftView): DraftView {
+  const d = view.details;
+  return {
+    ...view,
+    location: { point: null, displayPoint: null, areaPath: [] },
+    address: {},
+    identifiers: {},
+    identifiersNeedingDls: [],
+    details: {
+      ...d,
+      areaSqm: null,
+      landAreaSqm: null,
+      landZoning: null,
+      apartmentStyle: null,
+      bedrooms: null,
+      bathrooms: null,
+      floors: null,
+      floorNumber: null,
+      ageYears: null,
+      parking: false,
+      garden: false,
+      pool: false,
+      elevator: false,
+      furnished: null,
+      amenities: [],
+      tenure: null,
+      leaseYearsRemaining: null,
+      serviceCharge: null,
+      serviceChargePeriod: null,
+    },
+    intake: { ...view.intake, areaBasis: null, landAreaBasis: null, constructionStatus: null, expectedDeliveryDate: null },
+    assistantFilled: {},
+  };
 }
 
 /**
@@ -814,10 +856,22 @@ export async function saveStep(deps: SubmissionDeps, user: Lister, id: number, i
         if (input.data.offersVisibility) await updateListing(trx, row, { offers_visibility: input.data.offersVisibility });
         break;
     }
+    // The match check (SPEC §40.1a, flag `duplicate_match_check`): the location step of a draft is "create" (an exact
+    // match may link the draft to an existing property first); an edit of location, type, area or floor re-checks.
+    if (input.step === "location" && row.status === "draft") await linkDraftAtCreate(trx, row, user.id);
+    if (matchRelevant(input)) await runMatchCheck(trx, id, { trigger: input.step === "location" && row.status === "draft" ? "create" : "edit" });
     // A returned listing's edit re-checks its risk flags (SPEC §31.1; drafts are checked on submit).
     if (row.status !== "draft") await refreshListingRisk(trx, id, { neighbours: true });
   });
   return { draft: await getDraft(deps.db, user, id), fieldErrors };
+}
+
+/** Whether a save changes what the match check reads: location, type, area or floor (SPEC §40.1a). */
+export function matchRelevant(input: { step: string; data?: unknown }): boolean {
+  if (input.step === "type" || input.step === "location") return true;
+  if (input.step !== "details") return false;
+  const d = (input.data ?? {}) as Record<string, unknown>;
+  return d.areaSqm !== undefined || d.landAreaSqm !== undefined || d.floorNumber !== undefined;
 }
 
 /**
@@ -1345,12 +1399,17 @@ export async function listerSupervisorChoice(db: Knex, user: Lister, id: number)
 }
 
 /** Why the lister's listing was returned and what to change (null unless it is `returned`). */
-export async function getReturnInfo(db: Knex, user: Lister, id: number): Promise<{ reason: string; fields: ReturnField[] } | null> {
+export async function getReturnInfo(db: Knex, user: Lister, id: number): Promise<{ reason: string; fields: ReturnField[]; match: boolean } | null> {
   const row = await ownedRow(db, user, id);
   if (row.status !== "returned") return null;
   const r = (await db("listings").where({ id }).first("status_reason", "returned_fields")) as { status_reason: string | null; returned_fields: ReturnField[] | null };
-  return { reason: r.status_reason ?? "", fields: r.returned_fields ?? [] };
+  // Returned as "same property" by the match check (SPEC §40.1a): the lister sees only the fixed neutral text.
+  if (r.status_reason === MATCH_RETURN_REASON) return { reason: "", fields: [], match: true };
+  return { reason: r.status_reason ?? "", fields: r.returned_fields ?? [], match: false };
 }
+
+/** The `status_reason` of a listing returned as "same property" by the match check (SPEC §40.1a); shown as a fixed text. */
+export const MATCH_RETURN_REASON = "duplicate_match";
 
 /** The lister's profile phone, masked (never the number itself), or null if they have none. */
 export async function maskedProfilePhone(deps: SubmissionDeps, user: Lister): Promise<string | null> {
@@ -1490,6 +1549,8 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
     }
     // Staff-only risk flags (SPEC §31): checked on every submit, the listings sharing its parcel too.
     await refreshListingRisk(trx, id, { neighbours: true, today: todayIn(undefined, now) });
+    // The match check (SPEC §40.1a): a match with another lister's property sets the listing aside for staff.
+    await runMatchCheck(trx, id, { trigger: "submit", now });
     // Contact details in the text are flagged to the supervisor and audited: kinds and positions only (SPEC §8.1).
     const fitOut = (await trx("listing_finishes").where({ listing_id: id }).first(...INTAKE_TEXT_FIELDS)) as Record<(typeof INTAKE_TEXT_FIELDS)[number], string | null> | undefined;
     const findings = {

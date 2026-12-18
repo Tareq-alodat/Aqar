@@ -28,6 +28,12 @@ export const AUTO_FLAG_LEVELS = {
   same_building: "info",
   licence_grace: "warning",
   price_below_admin_value: "danger",
+  /**
+   * OR-0c (SPEC §40.1a, flag `duplicate_match_check`): the listing matches another lister's property. Blocking: no
+   * approval while open (no confirmation overrides it), bulk approve skips it, and the system never resolves it;
+   * only a staff decision (different property, same property returned, a transfer) clears it.
+   */
+  duplicate_match: "danger",
 } as const satisfies Record<string, RiskFlagLevel>;
 export type AutoFlagType = keyof typeof AUTO_FLAG_LEVELS;
 export const AUTO_FLAG_TYPES = Object.keys(AUTO_FLAG_LEVELS) as AutoFlagType[];
@@ -43,6 +49,23 @@ export const CONDITION_CLEARED = "condition cleared";
 export const LOCATION_CHECKED = "location checked";
 export const RENEWAL_CHECKED = "renewal checked";
 export const TYPE_CORRECTED = "type corrected";
+
+/** The match check's flag (SPEC §40.1a): raised by the match check only, never re-checked or resolved by the system. */
+export const DUPLICATE_MATCH_FLAG = "duplicate_match" as const;
+
+/** The staff decisions that clear a `duplicate_match` flag (SPEC §40.1a): `dismissed` and `resolved` respectively. */
+export const DUPLICATE_MATCH_DECISIONS = ["different_property", "same_property"] as const;
+export type DuplicateMatchDecision = (typeof DUPLICATE_MATCH_DECISIONS)[number];
+
+/** Decide a `duplicate_match` flag: the decision and a reason (staff only; the lister gets a fixed neutral text). */
+export const duplicateMatchDecisionSchema = z.object({
+  decision: z.enum(DUPLICATE_MATCH_DECISIONS, { error: "invalid_input" }),
+  reason: z
+    .string({ error: "reason_required" })
+    .trim()
+    .min(1, { error: "reason_required" })
+    .max(MODERATION_REASON_MAX, { error: "reason_required" }),
+});
 
 /** `warning` and `danger` block bulk approve; `info` never does (SPEC §31.3). */
 export const blocksBulkApprove = (level: RiskFlagLevel): boolean => level !== "info";

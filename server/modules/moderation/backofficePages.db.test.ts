@@ -316,7 +316,7 @@ describe("review tools pages (milestone 7d)", () => {
     expectNamedControls(ar.text, "settings");
     expect((await get("/en/backoffice/settings", admin)).text).toContain("Review deadline (hours)");
     expect((await get("/ar/backoffice/settings", await login("sup.amman@aqar.test"))).status).toBe(403);
-    const form = { code: "JO", reviewDeadlineHours: "48", licenseGraceDays: "15", defaultMaxOpenListings: "30", dlsAreaTolerancePct: "5", dlsPinDistanceM: "150" };
+    const form = { code: "JO", reviewDeadlineHours: "48", licenseGraceDays: "15", defaultMaxOpenListings: "30", dlsAreaTolerancePct: "5", dlsPinDistanceM: "150", matchSizeTolerancePct: "5", matchDistanceM: "30" };
     expect((await post("/en/backoffice/settings", admin, { ...form, dlsPinDistanceM: "1" })).status).toBe(400);
     expect((await post("/en/backoffice/settings", admin, { ...form, dlsPinDistanceM: "175" })).status).toBe(200);
     expect((await db("countries").where({ code: "JO" }).first("dls_pin_distance_m")).dls_pin_distance_m).toBe(175);

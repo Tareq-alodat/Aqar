@@ -228,8 +228,8 @@ export function Wizard({ data }: { data: WizardData }) {
           <h2 id="returned-heading" className="font-semibold">
             {t("wizard.returned.heading")}
           </h2>
-          <p className="mt-1 whitespace-pre-line text-sm">{returned.reason}</p>
-          <p className="mt-2 text-sm font-medium">{t("wizard.returned.change")}</p>
+          <p className="mt-1 whitespace-pre-line text-sm">{returned.match ? t("wizard.returned.duplicateMatch") : returned.reason}</p>
+          {returned.fields.length > 0 && <p className="mt-2 text-sm font-medium">{t("wizard.returned.change")}</p>}
           <ul className="mt-1 flex flex-wrap gap-2">
             {returned.fields.map((f) => (
               <li key={f}>
