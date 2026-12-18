@@ -3,7 +3,7 @@ import type { PartialCompanyLegal } from "~/kernel/shared/companyLegal";
 import { CompanyLegalDetails } from "~/kernel/components/legal/CompanyLegalDetails";
 import { useRootData } from "../../rootData";
 import { useLocale, useT } from "~/kernel/i18n/useT";
-import { DEFAULT_COUNTRY } from "~/kernel/shared/countries";
+import { usePageCountry } from "~/kernel/hooks/usePageCountry";
 
 /**
  * Site footer (design v2): names the operating company, "شركة الذكاء العقاري –
@@ -17,6 +17,7 @@ export function Footer() {
   const t = useT();
   const locale = useLocale();
   const company = t("brand.company");
+  const country = usePageCountry();
   const rootLegal = useRootData()?.company;
   const pageLegal = useMatches()
     .map((m) => (m.data as { pageLegal?: PartialCompanyLegal } | undefined)?.pageLegal)
@@ -33,7 +34,7 @@ export function Footer() {
           {legal && <CompanyLegalDetails company={legal} className="text-xs" />}
         </div>
         <nav className="flex flex-wrap gap-x-6 gap-y-2">
-          <Link to={`/${locale}/${DEFAULT_COUNTRY}/map`} className={link}>
+          <Link to={`/${locale}/${country}/map`} className={link}>
             {t("footer.map")}
           </Link>
           <Link to={`/${locale}/how-we-order`} className={link}>

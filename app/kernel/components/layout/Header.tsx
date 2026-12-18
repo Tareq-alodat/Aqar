@@ -5,9 +5,10 @@ import { ThemeToggle } from "~/kernel/components/ui/ThemeToggle";
 import { useActiveCountries } from "~/kernel/hooks/useActiveCountries";
 import { useAuth } from "~/kernel/hooks/useAuth";
 import { useOnMap } from "~/kernel/hooks/useOnMap";
+import { usePageCountry } from "~/kernel/hooks/usePageCountry";
 import { useLocale, useT } from "~/kernel/i18n/useT";
 import { isStaffRole, LISTER_ROLES } from "~/kernel/shared/constants";
-import { DEFAULT_COUNTRY, type CountrySlug } from "~/kernel/shared/countries";
+import type { CountrySlug } from "~/kernel/shared/countries";
 import { isCountrySwitchHandle, rememberCountry } from "~/kernel/shared/countryChoice";
 import { canonicalSearch, switchLocalePath } from "~/kernel/shared/locales";
 import { countrySlugSchema } from "~/kernel/shared/schemas/routeParams";
@@ -30,7 +31,8 @@ export function Header() {
   const onMap = useOnMap();
   // Visitors are sent to log in first (the page requires a session); back-office roles do not list properties.
   const canAdd = !user || (LISTER_ROLES as readonly string[]).includes(user.role);
-  const mapHref = `/${locale}/${DEFAULT_COUNTRY}/map`;
+  // The page's own country (the map's, a listing's market), else the default market.
+  const mapHref = `/${locale}/${usePageCountry()}/map`;
 
   return (
     <header className="sticky top-0 z-40 flex h-15 items-center gap-3 border-b border-border bg-header px-4 text-on-header md:h-18.5 md:gap-5 md:px-6">

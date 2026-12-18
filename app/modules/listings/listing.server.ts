@@ -1,7 +1,7 @@
 import { parseCookie } from "cookie";
 import { data, redirect, type AppLoadContext } from "react-router";
 import { listingPath, parseListingParam } from "~/modules/listings/listingUrl";
-import type { Locale } from "~/kernel/shared";
+import { DEFAULT_COUNTRY, toCountrySlug, type Locale } from "~/kernel/shared";
 import { env } from "../../../server/kernel";
 import { loadCompanyLegal } from "~/kernel/index.server";
 import { getListingDetail, isSaved, similarListings, type Viewer } from "../../../server/modules/listings/services/listingService";
@@ -54,6 +54,8 @@ export async function loadListingPage(context: AppLoadContext, request: Request,
       similar,
       saved,
       pageLegal,
+      // The listing's market as a URL segment: the page's map links, breadcrumb root and the header's links use it.
+      pageCountry: toCountrySlug(listing.countryCode) ?? DEFAULT_COUNTRY,
       canonical: `${context.services.publicOrigin}${listingPath(locale, listing.id, listing.slug)}`,
       styles: { dark: env.MAP_STYLE_URL_DARK, light: env.MAP_STYLE_URL_LIGHT },
       // "Report a problem with this listing" (flag `listing_reports`): public listings that take enquiries only.

@@ -7,6 +7,12 @@ export const SITE_COUNTRIES = ["jo", "sa", "kw", "ae", "eg", "de"] as const;
 export type CountrySlug = (typeof SITE_COUNTRIES)[number];
 export const DEFAULT_COUNTRY: CountrySlug = "jo";
 
+/** DB country code ("KW", padded or not) → URL segment ("kw"); null for a code the site does not support. */
+export function toCountrySlug(code: string | null | undefined): CountrySlug | null {
+  const slug = code?.trim().toLowerCase();
+  return (SITE_COUNTRIES as readonly string[]).includes(slug ?? "") ? (slug as CountrySlug) : null;
+}
+
 /** URL segment ("jo") → DB country code ("JO"). */
 export function toCountryCode(country: CountrySlug): string {
   return country.toUpperCase();

@@ -5,7 +5,7 @@ import { bboxAround, viewForBBox } from "~/kernel/shared";
 import type { Locale } from "~/kernel/shared";
 import { paramsForCountrySwitch, parseMapSearch, searchScope } from "~/modules/search/schemas/mapSearch";
 import { env } from "../../../server/kernel";
-import { findCountryAt, getAreaTree, getAreaWithPath, getPathAt } from "../../../server/modules/geo";
+import { findCountryAt, getAreaCountry, getAreaTree, getAreaWithPath, getPathAt } from "../../../server/modules/geo";
 import { getCountry, listActiveCountries } from "../../../server/kernel";
 import { DEFAULT_MAP_SIZE, mapSizeFromCookie } from "~/modules/search/mapSize";
 import { assertValidPolygon, InvalidPolygonError, searchListings, type SearchArea } from "../../../server/modules/search/services/searchService";
@@ -46,6 +46,14 @@ export async function loadMapPage(context: AppLoadContext, request: Request, cou
   }
   // The selected-area filter (`area=`): its ancestors for the chip, outline and dropdowns.
   const selectedAreaPath = state.filters.area !== undefined ? await getAreaWithPath(db, code, state.filters.area) : null;
+  // An area of another active country (an old link, or one built for the wrong country): open that country's map
+  // with the same query instead of an empty map here.
+  if (state.filters.area !== undefined && !selectedAreaPath) {
+    const areaCountry = await getAreaCountry(db, state.filters.area);
+    if (areaCountry && areaCountry !== code && activeCountries.some((c) => c.code === areaCountry)) {
+      throw redirect(`/${locale}/${areaCountry.toLowerCase()}/map${new URL(request.url).search}`);
+    }
+  }
   // A link with an area but no map position opens on that area.
   const selected = selectedAreaPath?.at(-1);
   const view =

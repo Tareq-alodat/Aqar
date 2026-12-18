@@ -5,7 +5,7 @@ import { ThemeToggle } from "~/kernel/components/ui/ThemeToggle";
 import { useAuth } from "~/kernel/hooks/useAuth";
 import { useLocale, useT } from "~/kernel/i18n/useT";
 import { isStaffRole, LISTER_ROLES } from "~/kernel/shared/constants";
-import { DEFAULT_COUNTRY } from "~/kernel/shared/countries";
+import { usePageCountry } from "~/kernel/hooks/usePageCountry";
 import { canonicalSearch, switchLocalePath } from "~/kernel/shared/locales";
 
 /**
@@ -18,6 +18,7 @@ export function HeaderMenu() {
   const locale = useLocale();
   const location = useLocation();
   const user = useAuth();
+  const country = usePageCountry();
   const otherLocale = locale === "ar" ? "en" : "ar";
   const here = location.pathname + canonicalSearch(location.search);
   const onAuthPage = /^\/(ar|en)\/(login|register)\/?$/.test(location.pathname);
@@ -28,7 +29,7 @@ export function HeaderMenu() {
   return (
     <Menu label={t("header.menu")} icon={MenuIcon} tone="onHeader">
       {user && <MenuLabel>{t("auth.signedInAs", { name: user.name })}</MenuLabel>}
-      <MenuLink to={`/${locale}/${DEFAULT_COUNTRY}/map`} icon={Compass} data-menu-explore>
+      <MenuLink to={`/${locale}/${country}/map`} icon={Compass} data-menu-explore>
         {t("header.explore")}
       </MenuLink>
       {canAdd && (
