@@ -4,7 +4,8 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import type * as Kernel from "~/kernel";
 import { NOT_YET_FLAGS } from "~/modules/search/notYet";
-import { collapseCrumbs } from "./MapChrome";
+import { collapseCrumbs, jumpSelection } from "./MapChrome";
+import type { AreaSummary } from "./types";
 import { dayKey, dayLabel, groupByDay } from "./dayHeaders";
 
 vi.mock("~/kernel", async (orig) => {
@@ -25,6 +26,37 @@ describe("map breadcrumb", () => {
   it("keeps different and non-consecutive names", () => {
     expect(collapseCrumbs([c("jo", "Jordan"), c("gov", "Irbid"), c("x", "Ramtha"), c("y", "Irbid")]).map((x) => x.key)).toEqual(["jo", "gov", "x", "y"]);
     expect(collapseCrumbs([])).toEqual([]);
+  });
+});
+
+describe("jump dropdowns follow the filter, else the view (SPEC §5.2)", () => {
+  const area = (id: number, level: string, parentId: number | null, nameEn: string): AreaSummary => ({ id, parentId, level, nameAr: nameEn, nameEn, bbox: [35, 31, 36, 32] });
+  const amman = area(1, "governorate", null, "Amman");
+  const irbid = area(2, "governorate", null, "Irbid");
+  const abdoun = area(11, "area", 1, "Abdoun");
+  const khalda = area(12, "area", 1, "Khalda");
+  const areas = [amman, irbid, abdoun, khalda];
+  const ids = (s: ReturnType<typeof jumpSelection>) => [s.governorate?.id, s.city?.id];
+
+  it("an area filter wins over the view", () => {
+    const s = jumpSelection(areas, [irbid], [amman, abdoun]);
+    expect(ids(s)).toEqual([2, undefined]);
+    expect(s.fromFilter).toBe(true);
+    expect(ids(jumpSelection(areas, [amman, khalda], [amman, abdoun]))).toEqual([1, 12]);
+  });
+
+  it("no filter, the view inside Amman › Abdoun: Amman and Abdoun (the breadcrumb's place)", () => {
+    const s = jumpSelection(areas, null, [amman, abdoun]);
+    expect(ids(s)).toEqual([1, 11]);
+    expect(s.cities.map((c) => c.id)).toEqual([11, 12]);
+    expect(s.fromFilter).toBe(false);
+    expect(ids(jumpSelection(areas, null, [amman]))).toEqual([1, undefined]);
+  });
+
+  it("a country-wide view: All governorates, no city dropdown", () => {
+    const s = jumpSelection(areas, null, []);
+    expect(ids(s)).toEqual([undefined, undefined]);
+    expect(s.cities).toEqual([]);
   });
 });
 

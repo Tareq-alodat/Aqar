@@ -22,14 +22,18 @@ test("map search: pins and list agree; breadcrumb follows the centre", async ({ 
   const all = await expectPinsMatchList(page, "on load (en)");
   expect(all).toBeGreaterThan(0);
 
-  // The breadcrumb is the server's path at the map centre (the URL holds the view).
+  // The breadcrumb is the server's path at the map centre (the URL holds the view), up to the deepest area the view
+  // shows (SPEC §5.2): at the country view, the country only. The governorate dropdown shows the same place.
   await page.waitForURL(/lat=/);
   const u = new URL(page.url());
   const at = await request.get(`/api/v1/areas/at?country=JO&lng=${u.searchParams.get("lng")}&lat=${u.searchParams.get("lat")}&z=${u.searchParams.get("z")}`);
   const names = ((await at.json()) as { path: Array<{ nameEn: string }> }).path.map((a) => a.nameEn);
   const crumb = page.getByRole("navigation", { name: "Location in view" });
   await expect(crumb).toContainText("Jordan");
-  for (const n of names) await expect(crumb).toContainText(n);
+  const parts = (await crumb.locator("li").allTextContents()).map((p) => p.replace("›", "").trim()).slice(1);
+  expect(names).toEqual(expect.arrayContaining(parts));
+  const governorate = await page.locator('select[name="jumpGovernorate"]:visible').first().evaluate((s: HTMLSelectElement) => s.selectedOptions[0]?.textContent ?? "");
+  expect(governorate).toBe(parts[0] ?? "All governorates");
 
   // A filter: the transaction "Buy" (listing type sale) in the discovery bar.
   await page.getByRole("group", { name: "Transaction" }).getByRole("button", { name: "Buy" }).click();
