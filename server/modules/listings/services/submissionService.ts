@@ -40,19 +40,19 @@ import { listingAssistantConfig, type AssistantConfig } from "../assistant/confi
 import type { ExtractionProvider } from "../assistant/provider";
 import { COMMISSION_TERMS_VERSION } from "../../../../app/modules/deals/shared";
 import type { Secrets } from "../../../kernel";
-import { allQueries, getCountrySubmissionInfo, getTenureOptions, isCountryActive } from "../../../kernel";
+import { allQueries, getCountrySubmissionInfo, getTenureOptions, isCountryActive, listActiveCountries } from "../../../kernel";
 import { staffDirectory } from "../../../kernel";
 import { listingCommissionRate } from "../../deals";
 import { DomainEventRejected, emit, recordAudit, recordStatusChange } from "../../../kernel";
 import { decrypt, protectPhone } from "../../../kernel";
 import { getIdentifierScheme, IdentifierError, normalizeIdentifier, type IdentifierInput, type IdentifierScheme } from "./identifierService";
 import { processImage } from "../../../kernel";
-import { activeOrganizationId, listingSubmitBlock } from "../../organizations";
+import { activeOrganizationId, listingSubmitBlock, organizationCountries } from "../../organizations";
 import { OFFER_COLUMNS, insertListing, updateListing } from "./listingColumns";
 import { assertNoConflictingOffer, listerKeyOf } from "./offerRules";
 import { refreshListingRisk } from "./riskChecks";
 import { offsetPointSql, syncLocationGroup } from "./buildingService";
-import { findAdminAreaForPoint, getAreaPath, getCountryAddressFields } from "../../geo";
+import { findAdminAreaForPoint, findCountryAt, getAreaPath, getCountryAddressFields } from "../../geo";
 import type { Storage } from "../../../kernel";
 
 /** A unit inside a building (SPEC §4.1, §4.3): apartments, hotel apartments, shops, offices, clinics, showrooms. */
@@ -87,6 +87,10 @@ export type SubmissionErrorCode =
   | "license_expired"
   // The listing's market is not active (countries.is_active): no new drafts or submissions there.
   | "country_inactive"
+  // An individual's new listing needs its country (SPEC §7, owner decision 2026-12-18): none was given.
+  | "country_required"
+  // An office member's listing takes the office's country, and the office has none (no office area): staff must set it.
+  | "organization_country_missing"
   // A save step that does not exist for this deployment (the listing-intake step while its flag is off).
   | "invalid_input";
 
@@ -178,15 +182,68 @@ export async function getListerLimits(deps: Pick<SubmissionDeps, "db" | "submiss
 // ── Drafts ──────────────────────────────────────────────────────────────────
 
 /** Creates a draft from step 1. A lister with 10 drafts is refused. */
-export async function createDraft(deps: SubmissionDeps, user: Lister, countryCode: string, type: TypeStep): Promise<number> {
+/**
+ * Which countries a listing may be in (SPEC §7, owner decisions 2026-12-18), the first field of the location step:
+ * - an office member's listing: the organization's countries (its office area's plus the ones the super_admin
+ *   approved) that are active. With one, the member is never asked (`fixed`); with several, they pick one.
+ *   An organization with no country at all is refused (`organization_country_missing`), never given a default.
+ * - everyone else (owners, an agent with no organization): any active country, chosen by the lister.
+ */
+export type ListingCountryRule = { kind: "fixed"; code: string } | { kind: "choose"; codes: string[] };
+
+export async function listingCountryRule(db: Knex | Knex.Transaction, organizationId: number | null): Promise<ListingCountryRule> {
+  const active = (await listActiveCountries(db as Knex)).map((c) => c.code);
+  if (organizationId === null) return { kind: "choose", codes: active };
+  const own = await organizationCountries(db, organizationId);
+  if (!own.length) throw new SubmissionError("organization_country_missing");
+  const usable = own.filter((c) => active.includes(c));
+  // Only inactive countries: the office's own one is kept so the create reports `country_inactive`, not a choice.
+  if (usable.length <= 1) return { kind: "fixed", code: usable[0] ?? own[0]! };
+  return { kind: "choose", codes: usable };
+}
+
+/** The country rule for a lister's next listing (their organization's, else a free choice): the new-listing page. */
+export async function listerCountryRule(db: Knex, user: Lister): Promise<ListingCountryRule> {
+  return listingCountryRule(db, user.role === "agent" ? await activeOrganizationId(db, user.id) : null);
+}
+
+/**
+ * The countries the lister may still pick for this listing on the location step (SPEC §7), or null when the
+ * country is not a question: an office with one country, or a listing already submitted (fixed from then on).
+ */
+export async function draftCountryChoice(db: Knex, user: Lister, id: number): Promise<string[] | null> {
+  const row = await ownedRow(db, user, id);
+  if (row.status !== "draft") return null;
+  try {
+    const rule = await listingCountryRule(db, row.organization_id);
+    return rule.kind === "choose" ? rule.codes : null;
+  } catch (error) {
+    if (error instanceof SubmissionError) return null;
+    throw error;
+  }
+}
+
+/**
+ * Creates a draft. `chosenCountry` is the individual's country (the UI pre-fills it from the header's country and
+ * the lister confirms it on the location step); an office member's draft ignores it and takes the office's.
+ */
+export async function createDraft(deps: SubmissionDeps, user: Lister, chosenCountry: string | null, type: TypeStep): Promise<number> {
   assertLister(user);
   return deps.db.transaction(async (trx) => {
     // Serialize this lister's creates/submits so two requests cannot both pass the limits.
     await trx("users").where({ id: user.id }).forUpdate().first("id");
-    if (!(await isCountryActive(trx, countryCode))) throw new SubmissionError("country_inactive");
-    if ((await draftCount(trx, user.id)) >= DRAFT_LIMIT) throw new SubmissionError("draft_limit");
     // A member's draft belongs to their organization from the start, so every member can work on it (SPEC §3.1).
     const organizationId = user.role === "agent" ? await activeOrganizationId(trx, user.id) : null;
+    const rule = await listingCountryRule(trx, organizationId);
+    const chosen = chosenCountry?.trim().toUpperCase() || null;
+    // An office in several countries: a pre-fill outside them (the header's country) starts at the office's first
+    // country, which the member confirms or changes on the location step. An individual's choice is taken as given
+    // (an inactive one is refused below); without one there is no country.
+    const officeFirst = organizationId !== null && rule.kind === "choose" ? rule.codes[0]! : null;
+    const countryCode = rule.kind === "fixed" ? rule.code : chosen && (officeFirst === null || rule.codes.includes(chosen)) ? chosen : officeFirst;
+    if (!countryCode) throw new SubmissionError("country_required");
+    if (!(await isCountryActive(trx, countryCode))) throw new SubmissionError("country_inactive");
+    if ((await draftCount(trx, user.id)) >= DRAFT_LIMIT) throw new SubmissionError("draft_limit");
     // A new property and its listing (SPEC §40.1a): the listing id is the draft's id everywhere from here.
     const ref = await insertListing(trx, {
       owner_id: user.id,
@@ -777,6 +834,18 @@ async function saveAssistantMarks(trx: Knex, row: DraftRow, filled: Record<strin
   await updateListing(trx, row, { assistant_filled: JSON.stringify(kept) });
 }
 
+/** The country the pin is in, among the active countries and the listing's own; null when in none of them. */
+async function countryOfPin(db: Knex | Knex.Transaction, countryCode: string, point: { lng: number; lat: number }): Promise<string | null> {
+  const codes = new Set((await listActiveCountries(db as Knex)).map((c) => c.code));
+  codes.add(countryCode);
+  return findCountryAt(db as Knex, point, [...codes]);
+}
+
+/** The pin is in the listing's own country (SPEC §7): checked on save and again on submit. */
+export async function pinCountryMatches(db: Knex | Knex.Transaction, countryCode: string, point: { lng: number; lat: number }): Promise<boolean> {
+  return (await countryOfPin(db, countryCode, point)) === countryCode;
+}
+
 /** Columns of the detail fields, cleared when the type no longer has them (SPEC §4.1). */
 const DETAIL_COLUMNS: Record<keyof typeof DETAIL_FIELD_OF, { column: string; empty: unknown }> = {
   bedrooms: { column: "bedrooms", empty: null },
@@ -823,7 +892,49 @@ async function saveType(trx: Knex, row: DraftRow, data: TypeStep) {
   if (!hasPaymentPlan(data.listingType)) await trx("listing_payment_plans").where({ listing_id: row.id }).delete();
 }
 
+/**
+ * The individual's country choice (SPEC §7, first field of the location step). Only a draft (fixed once submitted
+ * for review: changing it later is a new listing) and only an individual's listing (an office's takes the office's
+ * country). A change clears what belongs to the old country: the pin and its area, the address, the identifiers,
+ * the tenure, and a price or service charge with more decimals than the new currency has. Returns the row as it is
+ * after the change.
+ */
+async function saveCountry(trx: Knex, row: DraftRow, slug: string, errors: FieldErrors): Promise<DraftRow> {
+  const code = slug.toUpperCase();
+  if (code === row.country_code) return row;
+  if (row.status !== "draft") {
+    errors.country = "fixed";
+    return row;
+  }
+  const rule = await listingCountryRule(trx, row.organization_id);
+  if (rule.kind === "fixed") {
+    errors.country = "organization";
+    return row;
+  }
+  if (!rule.codes.includes(code)) {
+    errors.country = "not_offered";
+    return row;
+  }
+  const info = await getCountrySubmissionInfo(trx, code);
+  const fits = (v: string | null) => v === null || (info !== null && hasAtMostDecimals(Number(v), info.currencyDecimals));
+  const update: Record<string, unknown> = {
+    country_code: code,
+    point: null,
+    display_point: null,
+    admin_area_id: null,
+    address: JSON.stringify({}),
+    tenure: null,
+    lease_years_remaining: null,
+    ...(fits(row.price) ? {} : { price: null }),
+    ...(fits(row.service_charge) ? {} : { service_charge: null, service_charge_period: null }),
+  };
+  await trx("property_identifiers").where({ property_id: row.property_id }).delete();
+  await updateListing(trx, row, update);
+  return { ...row, country_code: code, px: null, py: null, admin_area_id: null, address: {}, tenure: null, lease_years_remaining: null } as DraftRow;
+}
+
 async function saveLocation(trx: Knex, row: DraftRow, data: LocationStep, errors: FieldErrors) {
+  if (data.country !== undefined) row = await saveCountry(trx, row, data.country, errors);
   const update: Record<string, unknown> = {};
 
   if (data.point === null) {
@@ -833,8 +944,13 @@ async function saveLocation(trx: Knex, row: DraftRow, data: LocationStep, errors
     const old = row.px !== null && row.py !== null ? { lng: round6(row.px), lat: round6(row.py) } : null;
     const pinMoved = !old || old.lng !== round6(point.lng) || old.lat !== round6(point.lat);
     if (pinMoved) {
-      const match = await findAdminAreaForPoint(trx, row.country_code, point);
-      if (!match) {
+      // The pin must be in the listing's country (SPEC §7, owner decision 2026-12-18): checked against every
+      // active country, so a pin inside a neighbour is refused even within the nearest-area distance.
+      const pinCountry = await countryOfPin(trx, row.country_code, point);
+      const match = pinCountry === row.country_code ? await findAdminAreaForPoint(trx, row.country_code, point) : null;
+      if (pinCountry !== null && pinCountry !== row.country_code) {
+        errors.point = "outside_country";
+      } else if (!match) {
         errors.point = "out_of_area";
       } else {
         // Every listing is public as an approximate area (milestone 6 decision): the public point is
@@ -1307,6 +1423,7 @@ export async function submitDraft(deps: SubmissionDeps, user: Lister, id: number
       }
     }
     if (view.location.point && !view.location.areaPath.length) missing.push({ step: "location", field: "point" });
+    else if (view.location.point && !(await pinCountryMatches(trx, row.country_code, view.location.point))) missing.push({ step: "location", field: "point" });
     if (missing.length) throw new SubmissionError("incomplete", missing);
 
     let phone: { encrypted: string; hash: string };

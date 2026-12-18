@@ -46,6 +46,13 @@ export {
   type OrganizationDetail,
   type OrganizationListItem,
 } from "./services/membershipService";
+export {
+  addOrganizationCountry,
+  organizationCountries,
+  organizationCountryDetail,
+  removeOrganizationCountry,
+  type OrganizationCountries,
+} from "./services/organizationCountries";
 export { organizationsBackofficeRouter, type OrganizationsBackofficeDeps } from "./organizationsApi";
 export { agentAuditScope } from "./services/agentReviewService";
 export { officeCompaniesInScope, type OfficeCompany } from "./services/companyLookup";

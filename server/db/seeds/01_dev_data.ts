@@ -193,6 +193,7 @@ export async function seed(knex: Knex, options: SeedOptions = defaultOptions()):
     "location_groups",
     "refresh_tokens",
     "organization_members",
+    "organization_countries",
     "users",
     "organizations",
   ]);

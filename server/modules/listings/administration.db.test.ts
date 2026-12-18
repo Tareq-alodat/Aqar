@@ -62,7 +62,7 @@ async function login(email: string): Promise<string> {
 const patch = (id: number, data: object) => request(app).patch(`/api/v1/my/listings/${id}`).set("Cookie", owner).send({ step: "details", data });
 async function draft(propertyType: string): Promise<number> {
   const body = propertyType === "room" ? { propertyType, listingType: "rent", rentPeriod: "monthly" } : { propertyType, listingType: "sale", rentPeriod: null };
-  const res = await request(app).post("/api/v1/my/listings").set("Cookie", owner).send(body);
+  const res = await request(app).post("/api/v1/my/listings").set("Cookie", owner).send({ country: "jo", ...body });
   expect(res.status).toBe(201);
   return res.body.id as number;
 }

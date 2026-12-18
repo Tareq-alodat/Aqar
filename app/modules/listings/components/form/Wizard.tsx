@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useRevalidator, useSearchParams } from "react-router";
 import { Button, Notice, useLocale, useT, TextButton } from "~/kernel";
 import { listingPath } from "~/modules/listings/listingUrl";
@@ -83,6 +83,13 @@ export function Wizard({ data }: { data: WizardData }) {
   const uiStep = useCallback((s: WizardStep, field: string): WizardStep => (data.intake && s === "details" && field === "price" ? "ownership" : s), [data.intake]);
   const missing: MissingField[] = missingForSubmit(draft, data.requirements).map((m) => ({ ...m, step: uiStep(m.step, m.field) }));
   const index = steps.indexOf(step);
+
+  // The lister changed the listing's country on the location step (SPEC §7): reload the page data for the new
+  // country (its areas, map centre, address fields, identifiers and currency). The location step remounts on it.
+  const countryChanged = draft.countryCode.trim() !== data.country.code.trim();
+  useEffect(() => {
+    if (countryChanged && revalidator.state === "idle") void revalidator.revalidate();
+  }, [countryChanged, revalidator]);
 
   // Live values for the step checks: what the lister typed, ahead of the autosave. Reset from the saved draft
   // when the type or listing type changes (the server clears facts the new type cannot have).
@@ -286,7 +293,7 @@ export function Wizard({ data }: { data: WizardData }) {
           <TypeChoices value={draft} onChange={(v) => saver.schedule("type", v, true)} />
         </section>
       )}
-      {step === "location" && <StepLocation data={data} draft={draft} errors={saver.fieldErrors.location ?? {}} onSave={(v, now) => saver.schedule("location", v, now)} />}
+      {step === "location" && <StepLocation key={data.country.code} data={data} draft={draft} errors={saver.fieldErrors.location ?? {}} onSave={(v, now) => saver.schedule("location", v, now)} />}
       {step === "details" && (
         <>
           <StepDetails

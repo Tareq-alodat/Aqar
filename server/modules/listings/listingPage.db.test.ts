@@ -193,7 +193,7 @@ describe("submit wizard pages", () => {
       .post("/api/v1/my/listings")
       .set("Origin", BASE)
       .set("Cookie", cookie)
-      .send({ propertyType: "apartment", listingType: "sale", rentPeriod: null });
+      .send({ country: "jo", propertyType: "apartment", listingType: "sale", rentPeriod: null });
     expect(res.status).toBe(201);
     return res.body.id as number;
   };
@@ -300,7 +300,7 @@ describe("form controls have an id or a name (browser 'form field' issue)", () =
   it("on the map, auth, wizard and back-office pages; ids are unique per page", async () => {
     const owner = await login("owner1@aqar.test");
     const admin = await login("admin@aqar.test");
-    const draft = await request(server.app).post("/api/v1/my/listings").set("Origin", BASE).set("Cookie", owner).send({ propertyType: "apartment", listingType: "sale", rentPeriod: null });
+    const draft = await request(server.app).post("/api/v1/my/listings").set("Origin", BASE).set("Cookie", owner).send({ country: "jo", propertyType: "apartment", listingType: "sale", rentPeriod: null });
     const pages: Array<[string, string | undefined]> = [
       ["/ar/jo/map", undefined],
       ["/en/jo/map?type=rent", undefined],

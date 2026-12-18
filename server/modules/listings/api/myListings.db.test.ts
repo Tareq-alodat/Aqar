@@ -100,7 +100,7 @@ afterAll(async () => {
 });
 
 const api = (cookie: string, target: express.Express = app) => ({
-  create: (body: object = { propertyType: "apartment", listingType: "sale", rentPeriod: null }) => request(target).post("/api/v1/my/listings").set("Cookie", cookie).send(body),
+  create: (body: object = { propertyType: "apartment", listingType: "sale", rentPeriod: null }) => request(target).post("/api/v1/my/listings").set("Cookie", cookie).send({ country: "jo", ...body }),
   get: (id: number) => request(target).get(`/api/v1/my/listings/${id}`).set("Cookie", cookie),
   patch: (id: number, step: string, data: object) => request(target).patch(`/api/v1/my/listings/${id}`).set("Cookie", cookie).send({ step, data }),
   upload: (id: number, buf: Buffer, name = "photo.jpg") => request(target).post(`/api/v1/my/listings/${id}/images`).set("Cookie", cookie).attach("image", buf, name),
@@ -299,7 +299,7 @@ describe("photos", () => {
   it("limits uploads per user (30/min) before processing them", async () => {
     const limited = buildApp({ realLimits: true });
     const cookie = await login(limited, "owner2@aqar.test");
-    const id = (await request(limited).post("/api/v1/my/listings").set("Cookie", cookie).send({ propertyType: "land", listingType: "sale", rentPeriod: null })).body.id;
+    const id = (await request(limited).post("/api/v1/my/listings").set("Cookie", cookie).send({ country: "jo", propertyType: "land", listingType: "sale", rentPeriod: null })).body.id;
     const send = () => request(limited).post(`/api/v1/my/listings/${id}/images`).set("Cookie", cookie).attach("image", Buffer.from("x"), "x.jpg");
     for (let i = 0; i < 30; i++) expect((await send()).status).toBe(415);
     const res = await send();

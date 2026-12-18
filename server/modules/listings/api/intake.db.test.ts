@@ -83,7 +83,7 @@ afterAll(async () => {
 });
 
 const api = (cookie: string, target: express.Express = app) => ({
-  create: (body: object) => request(target).post("/api/v1/my/listings").set("Cookie", cookie).send(body),
+  create: (body: object) => request(target).post("/api/v1/my/listings").set("Cookie", cookie).send({ country: "jo", ...body }),
   patch: (id: number, step: string, data: object) => request(target).patch(`/api/v1/my/listings/${id}`).set("Cookie", cookie).send({ step, data }),
   upload: async (id: number) => request(target).post(`/api/v1/my/listings/${id}/images`).set("Cookie", cookie).attach("image", await jpeg(), "photo.jpg"),
   submit: (id: number) => request(target).post(`/api/v1/my/listings/${id}/submit`).set("Cookie", cookie).send(TERMS),

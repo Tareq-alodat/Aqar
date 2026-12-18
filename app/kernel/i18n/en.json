@@ -591,7 +591,16 @@
       },
       "needsDlsNumbers": "These land details were saved in the old format (names only). Enter the Department of Lands and Survey numbers: village, basin, neighbourhood and parcel.",
       "dlsHint": "As on the title deed or the Department of Lands and Survey site. Leave the neighbourhood number empty if there is none (000).",
-      "nameOrNumber": "name or number"
+      "nameOrNumber": "name or number",
+      "country": "Country",
+      "countryHint": "The property's country. The governorates, areas and map follow it. It cannot be changed after the listing is submitted for review.",
+      "countryChangeConfirm": "Changing the country clears the pin and the address. Continue?",
+      "countryErrors": {
+        "fixed": "The country cannot change after the listing was submitted for review. Create a new listing instead.",
+        "organization": "The listing's country is your office's country.",
+        "not_offered": "This country is not available for this listing."
+      },
+      "outsideCountry": "The pin on the map is outside the chosen country"
     },
     "details": {
       "heading": "Price and details",
@@ -822,7 +831,8 @@
         "rate_limited": "Too many uploads. Wait a minute and try again.",
         "generic": "{name}: upload failed. Try again."
       }
-    }
+    },
+    "organizationCountryMissing": "Your office has no country set yet, so you cannot create a listing. Contact the Aqarest team to set your office area."
   },
   "terms": {
     "commission": {
@@ -1428,7 +1438,10 @@
       "subscription_limit_reached": "The organization has no free seat.",
       "reassign_required": "Choose the member who takes over the listings.",
       "reassign_invalid": "Choose another member of this organization.",
-      "not_member": "This user is not a member of this organization."
+      "not_member": "This user is not a member of this organization.",
+      "country_invalid": "Choose a valid country.",
+      "already_country": "This country is already one of the office's countries.",
+      "not_country": "This country is not one of the office's extra countries."
     },
     "backoffice": {
       "heading": "Organization members",
@@ -1479,6 +1492,18 @@
       "licenseHeading": "Office licence",
       "renewLink": "Licence renewal",
       "staffOnly": "To add or remove a member, contact Aqarest: members are managed by our staff."
+    },
+    "countries": {
+      "heading": "Office countries",
+      "hint": "The countries where the office's members create listings. With one country they are not asked; with several, the member picks one for each listing.",
+      "fromOffice": "from the office area",
+      "none": "The office has no country: its members cannot create listings until an office area is set or a country is added.",
+      "add": "Add a country",
+      "addSubmit": "Add country",
+      "reasonHint": "For example the office's licence number in that country.",
+      "remove": "Remove",
+      "added": "Country added.",
+      "removed": "Country removed. Existing listings there stay as they are."
     }
   },
   "agents": {

@@ -48,7 +48,7 @@ export default function NewListingPage() {
       </div>
     );
   }
-  const { drafts, limits, stepsTotal } = loaded;
+  const { drafts, limits, stepsTotal, countryMissing } = loaded;
   const date = (iso: string) => new Intl.DateTimeFormat(locale === "ar" ? "ar-u-nu-latn" : "en", { dateStyle: "medium" }).format(new Date(iso));
   const remove = async (id: number) => {
     if (!window.confirm(t("wizard.deleteConfirm"))) return;
@@ -65,7 +65,12 @@ export default function NewListingPage() {
         {limits.atSubmissionLimit ? t("wizard.limits.submissionLimit", { max: limits.submissionsPerDay }) : t("wizard.limits.submissionsLeft", { count: left })}
       </p>
 
-      {limits.atDraftLimit || result?.error === "draft_limit" ? (
+      {countryMissing || result?.error === "organization_country_missing" ? (
+        // The office has no country (no office area, none approved): staff must set one first (SPEC §7).
+        <p className={`${card} text-error-text`} role="status" data-organization-country-missing>
+          {t("wizard.organizationCountryMissing")}
+        </p>
+      ) : limits.atDraftLimit || result?.error === "draft_limit" ? (
         <p className={`${card} text-error-text`} role="status">
           {t("wizard.limits.draftLimit", { max: limits.draftLimit })}
         </p>

@@ -92,7 +92,7 @@ export const AREAS: Array<[Area, ModuleDef]> = [
     {
       paths: [re("^(server|app)/modules/organizations/")],
       entries: ["server/modules/organizations/index.ts", "app/modules/organizations/index.ts", "app/modules/organizations/shared.ts", "app/modules/organizations/index.server.ts"],
-      tables: ["agent_applications", "agent_application_documents", "organizations", "organization_members"],
+      tables: ["agent_applications", "agent_application_documents", "organizations", "organization_members", "organization_countries"],
     },
   ],
   // Deals & commission skeleton (docs/architecture/modules.md §1.11): the commission calculation and the listing terms version; offers, deals and the commission rules designer come with milestones 10, 10b and 11.
@@ -198,6 +198,7 @@ export const TESTS: Record<Area, string[]> = {
     "app/modules/listings/contactDetails.test.ts",
     "app/modules/listings/listingUrl.test.ts",
     "app/modules/listings/listingLinks.test.ts",
+    "server/modules/listings/listingCountry.db.test.ts",
     "app/modules/listings/propertyTypes.test.ts",
     "app/modules/listings/components/form/wizardControls.test.ts",
     "app/modules/listings/schemas/address.test.ts",

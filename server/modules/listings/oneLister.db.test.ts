@@ -237,7 +237,7 @@ describe("the service side: check first, then map the constraint to listing_dupl
 
   it("submit: 409 listing_duplicate_offer with the fixed answer when another lister's listing is active on the property", async () => {
     const owner = await login("owner1@aqar.test");
-    const created = await request(app).post("/api/v1/my/listings").set("Cookie", owner).send({ propertyType: "apartment", listingType: "sale", rentPeriod: null });
+    const created = await request(app).post("/api/v1/my/listings").set("Cookie", owner).send({ country: "jo", propertyType: "apartment", listingType: "sale", rentPeriod: null });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     const id = created.body.id as number;
     const c = await db("admin_areas").where({ country_code: "JO", name_ar: "عبدون" }).first(db.raw("ST_X(centroid::geometry) AS lng"), db.raw("ST_Y(centroid::geometry) AS lat"));

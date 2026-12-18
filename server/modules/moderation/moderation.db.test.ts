@@ -117,7 +117,7 @@ const bo = (cookie: string) => ({
 });
 
 const my = (cookie: string) => ({
-  create: () => request(app).post("/api/v1/my/listings").set("Cookie", cookie).send({ propertyType: "apartment", listingType: "sale", rentPeriod: null }),
+  create: () => request(app).post("/api/v1/my/listings").set("Cookie", cookie).send({ country: "jo", propertyType: "apartment", listingType: "sale", rentPeriod: null }),
   patch: (id: number, step: string, data: object) => request(app).patch(`/api/v1/my/listings/${id}`).set("Cookie", cookie).send({ step, data }),
   upload: async (id: number) => request(app).post(`/api/v1/my/listings/${id}/images`).set("Cookie", cookie).attach("image", await jpeg(), "p.jpg"),
   supervisors: (id: number) => request(app).get(`/api/v1/my/listings/${id}/supervisors`).set("Cookie", cookie),

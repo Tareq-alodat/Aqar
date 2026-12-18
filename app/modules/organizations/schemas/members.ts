@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MODERATION_REASON_MAX } from "../../../kernel/shared";
+import { MODERATION_REASON_MAX, SITE_COUNTRIES } from "../../../kernel/shared";
 
 /**
  * Organization members (SPEC §3.1, milestone 7h; flat model): every member has the same rights; staff (the super_admin,
@@ -32,6 +32,12 @@ export const ORGANIZATION_ERROR_CODES = [
   /** The new holder must be another active member of the same organization. */
   "reassign_invalid",
   "not_member",
+  /** An office's countries (owner decision 2026-12-18): not a supported country. */
+  "country_invalid",
+  /** Already one of the organization's countries (its office area's or an approved one). */
+  "already_country",
+  /** Not one of the organization's extra approved countries (the office area's country is not removed here). */
+  "not_country",
 ] as const;
 export type OrganizationErrorCode = (typeof ORGANIZATION_ERROR_CODES)[number];
 
@@ -49,6 +55,9 @@ export const ORGANIZATION_ERROR_STATUS: Record<OrganizationErrorCode, number> = 
   reassign_required: 400,
   reassign_invalid: 400,
   not_member: 409,
+  country_invalid: 400,
+  already_country: 409,
+  not_country: 409,
 };
 
 const emptyToNull = (v: unknown) => (typeof v === "string" && v.trim() === "" ? null : v);
@@ -75,6 +84,13 @@ export const removeMemberSchema = z.object({
   reassignTo: z.preprocess(emptyToNull, idSchema("reassign_invalid").nullable()).default(null),
 });
 export type RemoveMemberInput = z.infer<typeof removeMemberSchema>;
+
+/** Adding or withdrawing an organization's extra country (super_admin, reason required). */
+export const organizationCountrySchema = z.object({
+  country: z.enum(SITE_COUNTRIES, { error: "country_invalid" }),
+  reason: z.string({ error: "reason_required" }).trim().min(1, { error: "reason_required" }).max(MODERATION_REASON_MAX, { error: "reason_required" }),
+});
+export type OrganizationCountryInput = z.infer<typeof organizationCountrySchema>;
 
 /** First error code per field from a failed parse (unknown messages → `invalid_input`). */
 export function organizationIssueCodes(error: z.ZodError): Record<string, OrganizationErrorCode> {

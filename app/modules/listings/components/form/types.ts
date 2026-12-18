@@ -43,6 +43,8 @@ export interface WizardData {
   identifiers: WizardIdentifier[];
   requirements: SubmitRequirements;
   jumpAreas: AreaSummary[];
+  /** The location step's country field (SPEC §7): the countries the lister may pick; null = not asked. */
+  countryOptions: Array<{ slug: string; nameAr: string; nameEn: string }> | null;
   /** The lister's profile phone, masked; never the number itself. */
   maskedPhone: string | null;
   limits: ListerLimits;

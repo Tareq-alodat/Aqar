@@ -58,6 +58,9 @@ export const AUDIT_ACTIONS = [
   "org_member_added",
   "org_member_removed",
   "org_listings_reassigned",
+  // An office's extra approved countries (owner decision 2026-12-18, SPEC §3.1, §7).
+  "org_country_added",
+  "org_country_removed",
   // Official market statistics (SPEC §40.15).
   "official_stats_imported",
   "official_stats_approved",

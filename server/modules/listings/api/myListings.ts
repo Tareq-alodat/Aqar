@@ -2,7 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import multer from "multer";
 import { z } from "zod";
 import { MAX_UPLOAD_BYTES } from "../../../../app/kernel/shared";
-import { DEFAULT_COUNTRY, toCountryCode } from "../../../../app/kernel/shared";
+import { countrySlugSchema, toCountryCode } from "../../../../app/kernel/shared";
 import { assistantExtractSchema, imageKindQuerySchema, reorderSchema, saveStepSchema, submitSchema, typeStepSchema } from "../../../../app/modules/listings/shared";
 import { requireAuth } from "../../../kernel";
 import { ImageError } from "../../../kernel";
@@ -67,6 +67,8 @@ const STATUS: Record<SubmissionError["code"], number> = {
   agent_approval_pending: 403,
   license_expired: 403,
   country_inactive: 409,
+  country_required: 400,
+  organization_country_missing: 409,
   invalid_input: 400,
 };
 
@@ -127,10 +129,13 @@ export function myListingsRouter(deps: MyListingsApiDeps): Router {
   };
 
   router.post("/my/listings", async (req, res, next) => {
-    const body = typeStepSchema.safeParse(req.body);
-    if (!body.success) return void res.status(400).json({ error: "invalid_input" });
+    // `country`: an individual's choice (SPEC §7); an office member's listing takes the office's country.
+    const { country: rawCountry, ...type } = (req.body ?? {}) as Record<string, unknown>;
+    const body = typeStepSchema.safeParse(type);
+    const country = countrySlugSchema.optional().safeParse(rawCountry);
+    if (!body.success || !country.success) return void res.status(400).json({ error: "invalid_input" });
     try {
-      const id = await createDraft(deps, lister(res), toCountryCode(DEFAULT_COUNTRY), body.data);
+      const id = await createDraft(deps, lister(res), country.data ? toCountryCode(country.data) : null, body.data);
       res.status(201).json({ id });
     } catch (error) {
       fail(res, next, error);

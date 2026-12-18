@@ -26,7 +26,7 @@ export function StepLocation({
   onSave,
 }: {
   /** The wizard's data (staff edits pass the same fields). */
-  data: Pick<WizardData, "address" | "identifiers" | "jumpAreas" | "country" | "styles">;
+  data: Pick<WizardData, "address" | "identifiers" | "jumpAreas" | "country" | "styles"> & { countryOptions?: WizardData["countryOptions"] };
   draft: DraftView;
   errors: FieldErrors;
   onSave: (v: LocationStep, immediate?: boolean) => void;
@@ -75,6 +75,17 @@ export function StepLocation({
         <h2 id="loc-map" className="mb-1 text-lg font-semibold">
           {t("wizard.location.heading")}
         </h2>
+        {data.countryOptions && (
+          <CountryField
+            options={data.countryOptions}
+            value={draft.countryCode.trim().toLowerCase()}
+            error={errors.country}
+            name={name}
+            // Changing it clears the pin and the address: ask first when there is something to lose.
+            confirmChange={draft.location.point !== null || Object.values(draft.address).some((v) => v.trim())}
+            onChange={(slug) => onSave({ country: slug as LocationStep["country"] }, true)}
+          />
+        )}
         <p className="mb-3 text-sm text-muted">{t("wizard.location.hint")}</p>
         <JumpSelects areas={data.jumpAreas} onFit={(bbox) => setFit({ bbox })} name={name} />
         <div className="relative mt-3 h-80 overflow-hidden rounded-xl bg-card sm:h-96">
@@ -99,6 +110,11 @@ export function StepLocation({
         </div>
         <div className="mt-3 flex flex-col gap-1 text-sm" aria-live="polite">
           {errors.point === "out_of_area" && <p className="font-medium text-error-text">{t("wizard.location.outOfArea")}</p>}
+          {errors.point === "outside_country" && (
+            <p className="font-medium text-error-text" data-pin-outside-country>
+              {t("wizard.location.outsideCountry")}
+            </p>
+          )}
           {draft.location.point ? (
             <>
               <p>
@@ -138,6 +154,60 @@ export function StepLocation({
           onChange={(v) => changeIdentifier(s.key, v)}
         />
       ))}
+    </div>
+  );
+}
+
+/**
+ * The listing's country (SPEC §7, owner decision 2026-12-18): the first field of the location step, for an
+ * individual (any active country) or an office in several countries (its approved ones). Pre-filled (the header's
+ * country, or the office's first) and required; changing it clears the pin and the address, and the areas and map
+ * below follow it. Fixed once the listing is submitted (the field is not shown then).
+ */
+function CountryField({
+  options,
+  value,
+  error,
+  name,
+  confirmChange,
+  onChange,
+}: {
+  options: Array<{ slug: string; nameAr: string; nameEn: string }>;
+  value: string;
+  error: string | undefined;
+  confirmChange: boolean;
+  name: (a: { nameAr: string; nameEn: string }) => string;
+  onChange: (slug: string) => void;
+}) {
+  const t = useT();
+  return (
+    <div className="mb-4 flex flex-col gap-1.5">
+      <label htmlFor="location-country" className="text-sm font-medium">
+        {t("wizard.location.country")} <span aria-hidden="true">*</span>
+      </label>
+      <select
+        id="location-country"
+        name="country"
+        required
+        aria-describedby="location-country-hint"
+        aria-invalid={error ? true : undefined}
+        value={value}
+        onChange={(e) => {
+          if (e.target.value !== value && (!confirmChange || window.confirm(t("wizard.location.countryChangeConfirm")))) onChange(e.target.value);
+        }}
+        className={`${selectClasses()} sm:max-w-xs`}
+        data-location-country
+      >
+        {options.map((c) => (
+          <option key={c.slug} value={c.slug}>
+            {name(c)}
+          </option>
+        ))}
+      </select>
+      <p id="location-country-hint" className="text-xs text-muted">
+        {t("wizard.location.countryHint")}
+      </p>
+      {error && <p className="text-sm font-medium text-error-text">{t(`wizard.location.countryErrors.${error}`)}</p>}
     </div>
   );
 }

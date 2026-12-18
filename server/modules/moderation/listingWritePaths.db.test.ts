@@ -83,7 +83,7 @@ afterAll(async () => {
 
 /** Creates, fills and submits a listing through the wizard; every step is its own committed request. */
 async function submittedListing(price: number): Promise<number> {
-  const created = await request(app).post("/api/v1/my/listings").set("Cookie", owner).send({ propertyType: "apartment", listingType: "sale", rentPeriod: null });
+  const created = await request(app).post("/api/v1/my/listings").set("Cookie", owner).send({ country: "jo", propertyType: "apartment", listingType: "sale", rentPeriod: null });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
   const id = created.body.id as number;
   // The draft insert committed with its listing and its own property (ids apart since OR-0c PR 4).
