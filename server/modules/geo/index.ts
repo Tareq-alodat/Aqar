@@ -9,6 +9,7 @@ export {
   clearOutlineCache,
   findCountryAt,
   getAreaLevels,
+  getAreaCountry,
   getAreaTree,
   getAreaWithPath,
   getOutlines,

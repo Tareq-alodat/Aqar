@@ -1,6 +1,7 @@
 import { ArrowUpDown, Bath, BedDouble, Building2, CalendarClock, ChevronRight, LandPlot, Layers, Map as MapIcon, Maximize2, Receipt, ScrollText, Sofa, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation } from "react-router";
+import { areaMapHref } from "~/modules/listings/listingLinks";
 import { Button, buttonClasses, useAuth } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
 import type { AmenityTag, Furnished } from "~/kernel/shared";
@@ -8,7 +9,7 @@ import type { PropertyType } from "~/modules/listings/propertyTypes";
 import { hasField, typeConfig, type ApartmentStyle, type DetailField, type LandZoning } from "~/modules/listings/propertyTypes";
 import { formatPhone, telHref, whatsappChatHref, whatsappShareHref } from "~/kernel/shared";
 import { useStaging } from "~/kernel";
-import { DEFAULT_COUNTRY } from "~/kernel/shared";
+import type { CountrySlug } from "~/kernel/shared";
 import type { BBox } from "~/kernel/shared";
 import { dirFor } from "~/kernel/shared";
 import { formatNumber, formatPrice } from "~/kernel";
@@ -20,41 +21,33 @@ const card = "rounded-2xl border border-border bg-surface p-4";
 /** A section of the listing page's main column (UI-3, the design's cards): card fill, radius 16, 20–24 px padding. */
 export const pageCard = "rounded-aq-lg border border-border bg-card p-5 md:p-6";
 
-/**
- * The map on one area (SPEC §10 "area links", §5.2): the `area=` filter with the view fitted to the area's box, so
- * the map opens on it with its outline and only its listings. From milestone 13 the area page (§6.1) takes over.
- */
-export function areaMapHref(locale: string, area: { id: number; bbox: BBox }): string {
-  const b = area.bbox;
-  const lng = (b[0] + b[2]) / 2;
-  const lat = (b[1] + b[3]) / 2;
-  const span = Math.max(b[2] - b[0], b[3] - b[1], 0.005);
-  const z = Math.max(6, Math.min(15, Math.log2(360 / span)));
-  return `/${locale}/${DEFAULT_COUNTRY}/map?area=${area.id}&lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&z=${z.toFixed(1)}`;
-}
+export { areaMapHref, listingMapHref } from "~/modules/listings/listingLinks";
 
 /** Consecutive parts with the same name (Amman governorate › Amman city) show once: the deeper one. */
 export function distinctAreaPath<T extends { name: string }>(path: T[]): T[] {
   return path.filter((a, i) => i === path.length - 1 || a.name !== path[i + 1]!.name);
 }
 
-/** Breadcrumb from the area hierarchy (SPEC §10); each step opens the map on that area (`area=`). */
-export function AreaBreadcrumb({ path }: { path: Array<{ id: number; name: string; bbox: BBox }> }) {
+/**
+ * Breadcrumb from the area hierarchy (SPEC §10), rooted at the listing's own country (its market, never the default
+ * one); each step opens that country's map on that area (`area=`).
+ */
+export function AreaBreadcrumb({ country, path }: { country: CountrySlug; path: Array<{ id: number; name: string; bbox: BBox }> }) {
   const t = useT();
   const locale = useLocale();
   return (
     <nav aria-label={t("detail.breadcrumb")}>
       <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
         <li>
-          <Link to={`/${locale}/${DEFAULT_COUNTRY}/map`} className="hover:text-primary-text hover:underline">
-            {t(`countries.${DEFAULT_COUNTRY}`)}
+          <Link to={`/${locale}/${country}/map`} className="hover:text-primary-text hover:underline" data-breadcrumb-country>
+            {t(`countries.${country}`)}
           </Link>
         </li>
         {distinctAreaPath(path).map((a, i, all) => (
           <li key={a.id} className="flex items-center gap-1.5">
             <ChevronRight aria-hidden="true" className="size-3.5 rtl:rotate-180" strokeWidth={1.75} />
             <Link
-              to={areaMapHref(locale, a)}
+              to={areaMapHref(locale, country, a)}
               aria-current={i === all.length - 1 ? "page" : undefined}
               className={`hover:text-primary-text hover:underline ${i === all.length - 1 ? "font-semibold text-foreground" : ""}`}
             >

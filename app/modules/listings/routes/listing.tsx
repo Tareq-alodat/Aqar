@@ -8,6 +8,7 @@ import {
   FavoriteButton,
   FeatureGrid,
   LazyDetailMap,
+  listingMapHref,
   OwnerCard,
   pageCard,
   ShareButtons,
@@ -23,7 +24,6 @@ import { isReady } from "~/modules/listings/notYet";
 import { Badge, useRootData, useTheme } from "~/kernel";
 import { getT } from "~/kernel";
 import { useLocale, useT } from "~/kernel";
-import { DEFAULT_COUNTRY } from "~/kernel/shared";
 import { langParamsSchema } from "~/kernel/shared";
 import { formatNumber, formatPrice } from "~/kernel";
 import { BuildingSection } from "~/modules/listings/components/listing/BuildingSection";
@@ -64,7 +64,7 @@ const indicator = null as PriceIndicatorData | null;
 const visit = null as ListingVisit | null;
 
 export default function ListingPage() {
-  const { listing, access, similar, saved, canonical, styles, reportsEnabled } = useLoaderData<typeof loader>();
+  const { listing, access, similar, saved, canonical, styles, reportsEnabled, pageCountry } = useLoaderData<typeof loader>();
   const t = useT();
   const locale = useLocale();
   const theme = useTheme();
@@ -79,9 +79,8 @@ export default function ListingPage() {
   // Feature flags from the root loader (SPEC §32.2): the parts that wait for a later milestone.
   const flags = useRootData()?.flags;
   const contactMessage = t("detail.contact.message", { title: listing.title, url: canonical });
-  const mapHref = listing.location
-    ? `/${locale}/${DEFAULT_COUNTRY}/map?lat=${listing.location.lat}&lng=${listing.location.lng}&z=15`
-    : `/${locale}/${DEFAULT_COUNTRY}/map`;
+  // Every map link of this page opens the listing's own country (its market), never the default one.
+  const mapHref = listingMapHref(locale, pageCountry, listing.location);
   const place = [...distinctAreaPath(listing.areaPath)].reverse().map((a) => a.name);
   const shownVisit = isReady("visitedBadge", flags) ? visit : null;
   const shownIndicator = isReady("priceIndicator", flags) && listing.price !== null ? indicator : null;
@@ -89,7 +88,7 @@ export default function ListingPage() {
 
   return (
     <div className={`mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5 md:px-6 ${listing.contact ? "pb-24 lg:pb-8" : ""}`}>
-      <AreaBreadcrumb path={listing.areaPath} />
+      <AreaBreadcrumb country={pageCountry} path={listing.areaPath} />
 
       {access === "preview" && (
         <p role="status" className="rounded-aq-md border border-primary/50 bg-primary-tint px-4 py-2 text-sm">
@@ -198,7 +197,7 @@ export default function ListingPage() {
             </section>
           )}
           {listing.building && (
-            <BuildingSection building={listing.building} currentType={listing.propertyType} currencyDecimals={listing.currencyDecimals} mapHref={mapHref.replace(/z=15$/, "z=17")} />
+            <BuildingSection building={listing.building} currentType={listing.propertyType} currencyDecimals={listing.currencyDecimals} mapHref={listingMapHref(locale, pageCountry, listing.location, 17)} />
           )}
         </article>
 

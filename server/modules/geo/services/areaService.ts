@@ -193,6 +193,15 @@ export async function getAreaWithPath(db: Knex, countryCode: string, id: number)
   return result.rows.map((r) => ({ id: r.id, parentId: r.parent_id, level: r.level, nameAr: r.name_ar, nameEn: r.name_en, bbox: toBBox(r) }));
 }
 
+/**
+ * The country of an active area ("KW"), or null if there is none: a map link whose `area=` belongs to another
+ * country is sent to that country's map (SPEC §5.2) instead of showing an empty map.
+ */
+export async function getAreaCountry(db: Knex, id: number): Promise<string | null> {
+  const row = await db("admin_areas").where({ id, is_active: true }).first<{ country_code: string } | undefined>("country_code");
+  return row ? row.country_code.trim() : null;
+}
+
 export interface AreaSuggestion extends AreaSummary {
   /** Ancestors, nearest first (e.g. Abdoun → Amman city → Amman governorate), for "عبدون، عمان". */
   parents: Array<{ nameAr: string; nameEn: string }>;

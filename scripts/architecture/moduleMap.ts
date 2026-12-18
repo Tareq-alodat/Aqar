@@ -164,6 +164,7 @@ export const TESTS: Record<Area, string[]> = {
     "app/kernel/shared/routing.test.ts",
     "app/kernel/shared/featureFlags.test.ts",
     "app/kernel/shared/countryChoice.test.ts",
+    "app/kernel/hooks/usePageCountry.test.ts",
     "server/kernel/featureFlags.db.test.ts",
     "app/kernel/shared/schemas/admin.test.ts",
     "app/theme.contrast.test.ts",
@@ -196,6 +197,7 @@ export const TESTS: Record<Area, string[]> = {
   listings: [
     "app/modules/listings/contactDetails.test.ts",
     "app/modules/listings/listingUrl.test.ts",
+    "app/modules/listings/listingLinks.test.ts",
     "app/modules/listings/propertyTypes.test.ts",
     "app/modules/listings/components/form/wizardControls.test.ts",
     "app/modules/listings/schemas/address.test.ts",
