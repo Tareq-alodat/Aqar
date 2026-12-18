@@ -40,7 +40,7 @@ import {
 import { mapParamsSchema, rememberCountry, type CountrySlug, type CountrySwitchHandle } from "~/kernel/shared";
 import { viewInArea, viewLeftArea } from "~/modules/search/areaJump";
 import { nearMeTarget } from "~/modules/search/countrySwitch";
-import { listPlace } from "~/modules/search/listPlace";
+import { viewPath as viewPathOf } from "~/modules/search/listPlace";
 import { useMapUi } from "~/modules/search/mapUiStore";
 import { loadMapPage } from "~/modules/search/mapSearch.server";
 import { skipSearchOnlyRevalidation } from "~/kernel";
@@ -342,6 +342,12 @@ function MapPage() {
     () => unionBBox(data.jumpAreas.filter((a) => a.level === data.levels[0]?.level).map((a) => a.bbox)),
     [data.jumpAreas, data.levels],
   );
+  // The jump dropdowns: as `onArea`, but "All governorates" with no area filter (the dropdown showed the view's
+  // governorate) zooms out to the country, so the choice is not undone by the view (SPEC §5.2).
+  const onJump = (path: AreaSummary[] | null) => {
+    if (!path?.length && state.filters.area === undefined) return countryBBox && fitTo(countryBBox);
+    onArea(path);
+  };
   const controlLabels = useMemo(
     () => ({
       "NavigationControl.ZoomIn": t("map.controls.zoomIn"),
@@ -380,8 +386,11 @@ function MapPage() {
   }, [selectedId, search.listings.items, search.points.features, t]);
 
   const countryName = t(`countries.${data.country}`);
-  // The list is named after the deepest area holding the whole view; at a wide zoom, after the country (SPEC §5.2).
-  const placeArea = listPlace(search.path, search.view?.bbox ?? bboxAround(data.view.lng, data.view.lat, data.view.z, SSR_VIEW.width, SSR_VIEW.height));
+  // The view's address path ends at the deepest area holding the whole view; at a wide zoom it is empty and the list is
+  // named after the country (SPEC §5.2). The list heading, the breadcrumb and the jump dropdowns all use it, so they
+  // change together (the path follows the debounced view) and never disagree.
+  const viewPath = viewPathOf(search.path, search.view?.bbox ?? bboxAround(data.view.lng, data.view.lat, data.view.z, SSR_VIEW.width, SSR_VIEW.height));
+  const placeArea = viewPath.at(-1) ?? null;
   const place = placeArea ? (locale === "ar" ? placeArea.nameAr : placeArea.nameEn) : countryName;
   const list = (
     <ResultsList
@@ -404,7 +413,7 @@ function MapPage() {
       onSort={onSort}
       onPage={onPage}
       timeZone={COUNTRY_TIME_ZONE[data.country]}
-      breadcrumb={<AreaPath country={data.country} countryBBox={countryBBox} path={search.path} plain />}
+      breadcrumb={<AreaPath country={data.country} countryBBox={countryBBox} path={viewPath} plain />}
       tabs={<ListTabs tab={listTab} onTab={setListTab} ready={flags} />}
       replacement={listTab === "closed" && isReady("closedPrices", flags) ? <ClosedPricesPanel summary={null} /> : undefined}
     />
@@ -464,7 +473,7 @@ function MapPage() {
             data-map-expanded={expanded || undefined}
           >
             <MapToolbarStrip
-              jumpTo={<JumpTo plain areas={data.jumpAreas} selectedPath={selectedArea.path} onArea={onArea} />}
+              jumpTo={<JumpTo plain areas={data.jumpAreas} selectedPath={selectedArea.path} viewPath={viewPath} onArea={onJump} />}
               hasPolygon={Boolean(state.poly)}
               onClearPolygon={clearPolygon}
               onRecenterPolygon={recenterPolygon}

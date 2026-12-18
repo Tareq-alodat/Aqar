@@ -77,19 +77,44 @@ export function AreaPath({ country, countryBBox, path, plain = false }: { countr
 }
 
 /**
- * Governorate/city dropdowns (SPEC §5.2): choosing one filters results to that
- * area (`area=`) and fits the map to it. They show the selected area's
- * governorate and city (one source of truth with the chip and the filters);
- * "All governorates" clears the filter, "All cities" keeps only the governorate.
+ * What the governorate/city dropdowns show (SPEC §5.2), one source of truth with the breadcrumb: the area filter's
+ * governorate and city when `area=` is set, else those of the view's address path (`viewPath`, the breadcrumb's path).
+ * A wide view (an empty path) shows "All governorates". Showing the view's place applies no filter.
  */
-export function JumpTo({ areas, selectedPath, onArea, plain = false }: { areas: AreaSummary[]; selectedPath: AreaSummary[] | null; onArea(path: AreaSummary[] | null): void; plain?: boolean }) {
-  const t = useT();
-  const locale = useLocale();
+export function jumpSelection(areas: readonly AreaSummary[], selectedPath: readonly AreaSummary[] | null, viewPath: readonly AreaSummary[]) {
   const top = areas[0]?.level;
   const governorates = areas.filter((a) => a.level === top);
-  const governorate = selectedPath?.find((p) => p.level === top);
+  const path = selectedPath?.length ? selectedPath : viewPath;
+  const inPath = path.find((p) => p.level === top);
+  const governorate = inPath && governorates.find((g) => g.id === inPath.id);
   const cities = governorate ? areas.filter((a) => a.level !== top && a.parentId === governorate.id) : [];
-  const city = selectedPath?.find((p) => p.level !== top && cities.some((c) => c.id === p.id));
+  const inCities = path.find((p) => p.level !== top && cities.some((c) => c.id === p.id));
+  const city = inCities && cities.find((c) => c.id === inCities.id);
+  return { top, governorates, governorate, cities, city, fromFilter: Boolean(selectedPath?.length) };
+}
+
+/**
+ * Governorate/city dropdowns (SPEC §5.2): choosing one filters results to that area (`area=`) and fits the map to it.
+ * They show the place of `jumpSelection` (the filter, else the view, like the breadcrumb). "All governorates" clears
+ * the filter (`onArea(null)`; with no filter set the page zooms out to the country), "All cities" keeps only the
+ * governorate.
+ */
+export function JumpTo({
+  areas,
+  selectedPath,
+  viewPath,
+  onArea,
+  plain = false,
+}: {
+  areas: AreaSummary[];
+  selectedPath: AreaSummary[] | null;
+  viewPath: AreaSummary[];
+  onArea(path: AreaSummary[] | null): void;
+  plain?: boolean;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const { top, governorates, governorate, cities, city } = jumpSelection(areas, selectedPath, viewPath);
   const name = (a: AreaSummary) => (locale === "ar" ? a.nameAr : a.nameEn);
   const byName = (a: AreaSummary, b: AreaSummary) => name(a).localeCompare(name(b), locale);
   const chooseGovernorate = (id: string) => {
