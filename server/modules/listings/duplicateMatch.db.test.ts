@@ -70,7 +70,7 @@ let cookies: Record<Who, string>;
 let userIds: Record<Who, number>;
 
 const my = (cookie: string) => ({
-  create: (body: object = { propertyType: "apartment", listingType: "sale", rentPeriod: null }) => request(app).post("/api/v1/my/listings").set("Cookie", cookie).send(body),
+  create: (body: object = { propertyType: "apartment", listingType: "sale", rentPeriod: null }) => request(app).post("/api/v1/my/listings").set("Cookie", cookie).send({ country: "jo", ...body }),
   patch: (id: number, step: string, data: object) => request(app).patch(`/api/v1/my/listings/${id}`).set("Cookie", cookie).send({ step, data }),
   upload: async (id: number) =>
     request(app)
