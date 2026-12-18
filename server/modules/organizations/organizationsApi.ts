@@ -4,6 +4,7 @@ import type { z } from "zod";
 import { idParamSchema } from "../../../app/kernel/shared";
 import {
   addMemberSchema,
+  organizationCountrySchema,
   memberCandidateQuerySchema,
   ORGANIZATION_ERROR_STATUS,
   organizationIssueCodes,
@@ -11,6 +12,7 @@ import {
   removeMemberSchema,
 } from "../../../app/modules/organizations/shared";
 import { getStaffAccess, hashIp, requestMeta, requireAuth, type Actor } from "../../kernel";
+import { addOrganizationCountry, organizationCountryDetail, removeOrganizationCountry } from "./services/organizationCountries";
 import { addMember, getMyOrganization, getOrganization, listOrganizations, memberCandidates, OrganizationError, removeMember } from "./services/membershipService";
 
 /**
@@ -81,6 +83,28 @@ export function organizationsBackofficeRouter(deps: OrganizationsBackofficeDeps)
       res.json({ organization: await getOrganization(db, actor(res), id) });
     }),
   );
+
+  // An office's countries (SPEC §3.1, §7): staff in scope read them; only the super_admin adds or withdraws one.
+  router.get(
+    "/backoffice/organizations/:id/countries",
+    withId(async (_req, res, id) => {
+      res.json({ countries: await organizationCountryDetail(db, actor(res), id) });
+    }),
+  );
+  for (const [path, fn] of [
+    ["countries", addOrganizationCountry],
+    ["countries/remove", removeOrganizationCountry],
+  ] as const) {
+    router.post(
+      `/backoffice/organizations/:id/${path}`,
+      withId(async (req, res, id) => {
+        const input = organizationCountrySchema.safeParse(req.body ?? {});
+        if (!input.success) return void invalid(res, input.error);
+        await db.transaction((trx) => fn(trx, actor(res), id, input.data, ctx(req)));
+        res.json({ countries: await organizationCountryDetail(db, actor(res), id) });
+      }),
+    );
+  }
 
   router.get(
     "/backoffice/organizations/:id/candidates",

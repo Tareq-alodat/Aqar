@@ -15,6 +15,7 @@ import {
   type RentPeriod,
   type ServiceChargePeriod,
   type TenureKind,
+  SITE_COUNTRIES,
 } from "../../../kernel/shared";
 import { PROPERTY_TYPES, type PropertyType } from "~/modules/listings/propertyTypes";
 import {
@@ -78,6 +79,8 @@ export const identifierInputSchema = z.union([z.string().max(100), z.record(z.st
 /** Step 2. Address keys and identifier schemes are checked against the country's settings on the server. */
 export const locationStepSchema = z
   .object({
+    /** The individual's country (SPEC §7, first field; a draft only, never an office's listing): checked on the server. */
+    country: z.enum(SITE_COUNTRIES).optional(),
     point: lngLatSchema.nullable().optional(),
     address: z.record(z.string().max(64), z.string().max(200)).optional(),
     identifiers: z.record(z.string().max(64), identifierInputSchema).optional(),

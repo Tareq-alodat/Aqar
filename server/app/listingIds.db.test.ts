@@ -85,7 +85,7 @@ afterAll(async () => {
 
 /** Creates and fills a draft through the wizard, then submits it; returns its listing id. */
 async function submitted(price: number, title: string): Promise<number> {
-  const created = await request(app).post("/api/v1/my/listings").set("Cookie", owner).send({ propertyType: "apartment", listingType: "sale", rentPeriod: null });
+  const created = await request(app).post("/api/v1/my/listings").set("Cookie", owner).send({ country: "jo", propertyType: "apartment", listingType: "sale", rentPeriod: null });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
   const id = created.body.id as number;
   const propertyId = await propertyOf(id);

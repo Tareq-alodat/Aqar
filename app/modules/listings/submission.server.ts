@@ -1,18 +1,20 @@
 import { data, redirect, type AppLoadContext } from "react-router";
 import { EDITABLE_LISTING_STATUSES, LISTER_ROLES, TENURE_KINDS, type TenureKind } from "~/kernel/shared";
-import { DEFAULT_COUNTRY, toCountryCode } from "~/kernel/shared";
+import { toCountryCode } from "~/kernel/shared";
 import type { Locale } from "~/kernel/shared";
 import { typeStepSchema, wizardStepSchema, wizardSteps, type WizardStep } from "~/modules/listings/schemas/listingForm";
 import { COMMISSION_TERMS_VERSION, isDraftTermsVersion } from "~/modules/deals/shared";
 import { env } from "../../../server/kernel";
 import { getAreaTree, getCountryAddressFields } from "../../../server/modules/geo";
-import { getCountry, getCountrySubmissionInfo, getTenureOptions } from "../../../server/kernel";
+import { getCountry, getCountrySubmissionInfo, getTenureOptions, listActiveCountries } from "../../../server/kernel";
 import { listingCommissionRate } from "../../../server/modules/deals";
 import { getIdentifierScheme } from "../../../server/modules/listings/services/identifierService";
 import { listingIntakeEnabled } from "../../../server/modules/listings/intakeFlag";
 import { assistantStatus } from "../../../server/modules/listings/services/assistantService";
 import {
   createDraft,
+  draftCountryChoice,
+  listerCountryRule,
   getDraft,
   getListerLimits,
   getRequirements,
@@ -23,7 +25,7 @@ import {
   type Lister,
 } from "../../../server/modules/listings/services/submissionService";
 import type { WizardField, WizardIdentifier } from "~/modules/listings/components/form/types";
-import { requireUser } from "../../kernel/index.server";
+import { entryCountry, requireUser } from "../../kernel/index.server";
 
 /**
  * Submit wizard pages (SPEC §7). Loaders stay thin over submissionService.
@@ -46,9 +48,22 @@ export async function loadNewListing(context: AppLoadContext, request: Request) 
   if (!lister) return data({ forbidden: true as const }, { headers: PRIVATE_HEADERS });
   const { submission } = context.services;
   const [drafts, limits] = await Promise.all([listDrafts(submission.db, lister), getListerLimits(submission, lister)]);
+  // The new listing's country (SPEC §7): an office member's comes from the office; an office without a country
+  // cannot start one (staff must set it). Everyone else confirms it on the location step, pre-filled from the
+  // header's country.
+  let country: string;
+  try {
+    const rule = await listerCountryRule(submission.db, lister);
+    country = rule.kind === "fixed" ? rule.code : toCountryCode(await entryCountry(request, context));
+  } catch (error) {
+    if (error instanceof SubmissionError && error.code === "organization_country_missing") {
+      return data({ forbidden: false as const, drafts, limits, stepsTotal: 0, countryMissing: true }, { headers: PRIVATE_HEADERS });
+    }
+    throw error;
+  }
   // "Step 1 of N" (the wizard's own count: eight steps with the intake steps on).
-  const stepsTotal = wizardSteps(listingIntakeEnabled({ user: lister, country: toCountryCode(DEFAULT_COUNTRY) })).length;
-  return data({ forbidden: false as const, drafts, limits, stepsTotal }, { headers: PRIVATE_HEADERS });
+  const stepsTotal = wizardSteps(listingIntakeEnabled({ user: lister, country })).length;
+  return data({ forbidden: false as const, drafts, limits, stepsTotal, countryMissing: false }, { headers: PRIVATE_HEADERS });
 }
 
 /** Creates a draft from step 1 and continues at the location step. */
@@ -65,9 +80,12 @@ export async function createListingAction(context: AppLoadContext, request: Requ
   });
   if (!parsed.success) return data({ error: "invalid_input" as const }, { status: 400 });
   try {
-    const id = await createDraft(context.services.submission, lister, toCountryCode(DEFAULT_COUNTRY), parsed.data);
+    // The individual's country starts as the header's country (the remembered choice, else the visitor's region);
+    // they confirm or change it as the first field of the location step. An office member's is the office's.
+    const id = await createDraft(context.services.submission, lister, toCountryCode(await entryCountry(request, context)), parsed.data);
     return redirect(`/${locale}/listings/${id}/edit?step=location`);
   } catch (error) {
+    if (error instanceof SubmissionError && error.code === "organization_country_missing") return data({ error: "organization_country_missing" as const }, { status: 409 });
     if (error instanceof SubmissionError && error.code === "draft_limit") return data({ error: "draft_limit" as const }, { status: 409 });
     if (error instanceof SubmissionError && error.code === "country_inactive") throw data(null, { status: 404 });
     throw error;
@@ -93,7 +111,13 @@ export async function loadEditListing(context: AppLoadContext, request: Request,
   }
 
   const code = draft.countryCode;
-  const [form, requirements, limits] = await Promise.all([wizardFormData(submission.db, code, locale), getRequirements(submission.db, code), getListerLimits(submission, lister)]);
+  const [form, requirements, limits, choice, active] = await Promise.all([
+    wizardFormData(submission.db, code, locale),
+    getRequirements(submission.db, code),
+    getListerLimits(submission, lister),
+    draftCountryChoice(submission.db, lister, id),
+    listActiveCountries(submission.db),
+  ]);
   const info = form.info;
 
   return data(
@@ -105,6 +129,9 @@ export async function loadEditListing(context: AppLoadContext, request: Request,
       identifiers: form.identifiers,
       requirements,
       jumpAreas: form.jumpAreas,
+      // The country field of the location step (SPEC §7): the countries the lister may pick, or null when it is
+      // not a question (an office with one country; a listing already submitted).
+      countryOptions: choice ? active.filter((c) => choice.includes(c.code)).map((c) => ({ slug: c.slug, nameAr: c.nameAr, nameEn: c.nameEn })) : null,
       // Masked only: the number itself never reaches the page (CLAUDE.md rule 1).
       maskedPhone: await maskedProfilePhone(submission, lister),
       limits,

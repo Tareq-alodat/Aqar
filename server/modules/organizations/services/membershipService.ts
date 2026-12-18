@@ -48,7 +48,7 @@ interface OrganizationRow {
 const ORG_COLUMNS = ["o.id", "o.kind", "o.name_ar", "o.name_en", "o.office_admin_area_id"];
 
 /** The organization if the actor is staff and it is in their scope (else not found). `lock` serializes membership changes. */
-async function scopedOrganization(db: Db, actor: Actor, id: number, lock = false): Promise<OrganizationRow> {
+export async function scopedOrganization(db: Db, actor: Actor, id: number, lock = false): Promise<OrganizationRow> {
   if (!isStaff(actor)) throw new OrganizationError("not_found");
   const q = whereAreaInScope(db("organizations as o").where("o.id", id), actor, "o.office_admin_area_id").first(ORG_COLUMNS);
   if (lock) q.forUpdate();
