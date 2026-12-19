@@ -62,18 +62,14 @@ describe("npm run listings:parity (the listings contract check)", () => {
     }
   });
 
-  it("finds an offer value written to a new property (with the freeze trigger off) and a disabled freeze trigger", async () => {
-    const l = await db("listings").orderBy("id").first("id", "property_id", "price");
+  it("names an offer column that came back on properties (dropped in OR-0c PR 5a)", async () => {
     try {
-      await db.raw("ALTER TABLE properties DISABLE TRIGGER properties_offer_frozen");
-      await db("properties").where({ id: l.property_id }).update({ price: 1 });
+      await db.raw("ALTER TABLE properties ADD COLUMN price numeric(14,3)");
       const r = await run([]);
       expect(r.code).toBe(1);
-      expect(r.text).toContain("properties_offer_frozen trigger is disabled");
-      expect(r.text).toContain(`property ${l.property_id} has offer values in price`);
+      expect(r.text).toContain("properties has offer columns again: price");
     } finally {
-      await db("properties").where({ id: l.property_id }).update({ price: null });
-      await db.raw("ALTER TABLE properties ENABLE TRIGGER properties_offer_frozen");
+      await db.raw("ALTER TABLE properties DROP COLUMN IF EXISTS price");
     }
     expect((await run([])).code).toBe(0);
   });

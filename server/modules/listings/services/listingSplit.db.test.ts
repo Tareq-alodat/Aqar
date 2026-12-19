@@ -20,9 +20,10 @@ import {
 
 /**
  * The listing/property split after the double write stopped (SPEC §40.1a, OR-0c PR 4, migration
- * `20261225000100_listings_own_ids`): listings have their own ids, the offer lives only on `listings`, the offer
- * columns of `properties` are frozen, each module writes `listing_id`, and the migration's rollback test (up →
- * down → up with the data and the sequences checked).
+ * `20261225000100_listings_own_ids`) and the offer columns of `properties` were dropped (PR 5a,
+ * `20261227000100_properties_drop_offer_columns`, tested in `dropOfferColumns.db.test.ts`): listings have their own
+ * ids, the offer lives only on `listings`, each module writes `listing_id`, and PR 4's rollback test (up → down →
+ * up with the data and the sequences checked).
  */
 const MIGRATION = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../kernel/db/migrations/20261225000100_listings_own_ids.ts");
 const migration = async () => (await import(pathToFileURL(MIGRATION).href)) as { up(k: Knex): Promise<void>; down(k: Knex): Promise<void> };
@@ -99,43 +100,35 @@ describe("own ids (OR-0c PR 4)", () => {
         currency: "JOD",
       });
       // The offer went to the listing only.
-      expect(await trx("properties").where({ id: ref.property_id }).first("owner_id", "listing_type", "status")).toEqual({ owner_id: null, listing_type: null, status: null });
+      expect(Object.keys(await trx("properties").where({ id: ref.property_id }).first())).not.toContain("owner_id");
     });
     expect(problems).toEqual([]);
   });
 });
 
-describe("the offer columns of properties are frozen", () => {
-  it("listings has every offer column; properties keeps them nullable until PR 5a", async () => {
+describe("the offer columns of properties are gone (PR 5a)", () => {
+  it("listings has every offer column; properties has none of them", async () => {
     const cols = async (table: string) =>
-      (await db("information_schema.columns").where({ table_schema: db.raw("current_schema()"), table_name: table }).select("column_name", "is_nullable", "column_default")) as Array<{
-        column_name: string;
-        is_nullable: string;
-        column_default: string | null;
-      }>;
-    const listings = (await cols("listings")).map((c) => c.column_name);
+      (await db("information_schema.columns").where({ table_schema: db.raw("current_schema()"), table_name: table }).pluck("column_name")) as string[];
+    const listings = await cols("listings");
     expect(listings.sort()).toEqual(["id", "property_id", "listing_purpose", "transaction_kind", "lister_key", "search_tsv", "search_norm", "property_detached_at", ...OFFER_COLUMNS].sort());
     for (const asset of ["point", "display_point", "admin_area_id", "property_type", "area_sqm", "location_group_id", "address", "country_code"]) expect(listings).not.toContain(asset);
     const properties = await cols("properties");
-    for (const c of [...OFFER_COLUMNS.filter((x) => x !== "created_at" && x !== "updated_at"), "search_tsv", "search_norm"]) {
-      const col = properties.find((p) => p.column_name === c);
-      expect(col, c).toMatchObject({ is_nullable: "YES", column_default: null });
-    }
+    for (const c of [...OFFER_COLUMNS.filter((x) => x !== "created_at" && x !== "updated_at"), "search_tsv", "search_norm"]) expect(properties, c).not.toContain(c);
+    for (const asset of ["point", "display_point", "admin_area_id", "property_type", "area_sqm", "country_code", "created_at", "updated_at"]) expect(properties).toContain(asset);
   });
 
-  it("refuses a value in an offer column of properties, on insert and update; clearing one is allowed", async () => {
+  it("a write of an offer column to properties fails in the database", async () => {
     const l = await pick("published");
-    expect(String(await errorOf(() => db("properties").where({ id: l.property_id }).update({ price: 1 })))).toMatch(/properties\.price is read-only/);
-    expect(String(await errorOf(() => db("properties").where({ id: l.property_id }).update({ owner_id: owner })))).toMatch(/properties\.owner_id is read-only/);
-    expect(String(await errorOf(() => db("properties").insert({ country_code: "JO", property_type: "apartment", status: "draft" })))).toMatch(/properties\.status is read-only/);
-    expect(await inRollback(async (trx) => void (await trx("properties").where({ id: l.property_id }).update({ price: null, owner_id: null })))).toEqual([]);
+    expect(String(await errorOf(() => db("properties").where({ id: l.property_id }).update({ price: 1 })))).toMatch(/column "price" of relation "properties" does not exist/);
+    expect(String(await errorOf(() => db("properties").insert({ country_code: "JO", property_type: "apartment", status: "draft" })))).toMatch(/column "status" of relation "properties" does not exist/);
   });
 
   it("the old write paths are gone: no copy trigger on properties, the area refresh touches listings only", async () => {
     const triggers = (await db.raw("SELECT tgname FROM pg_trigger WHERE tgrelid = 'properties'::regclass AND NOT tgisinternal")).rows.map((r: { tgname: string }) => r.tgname);
     expect(triggers).not.toContain("properties_currency");
     expect(triggers).not.toContain("properties_search");
-    expect(triggers).toContain("properties_offer_frozen");
+    expect(triggers).not.toContain("properties_offer_frozen");
     const l = (await db("listings as l").join("properties as p", "p.id", "l.property_id").whereNotNull("p.admin_area_id").orderBy("l.id").first("l.id", "l.property_id", "p.admin_area_id", "l.updated_at")) as {
       id: number;
       property_id: number;
@@ -204,7 +197,7 @@ describe("the listings write functions keep the contract", () => {
       await updateListing(trx, l, { price: 4321, area_sqm: 140 });
       expect(Number((await trx("listings").where({ id: l.id }).first("price")).price)).toBe(4321);
       expect(Number((await trx("properties").where({ id: l.property_id }).first("area_sqm")).area_sqm)).toBe(140);
-      expect((await trx("properties").where({ id: l.property_id }).first("price")).price).toBeNull();
+      expect(Object.keys(await trx("properties").where({ id: l.property_id }).first())).not.toContain("price");
     });
     expect(problems).toEqual([]);
   });
@@ -320,8 +313,7 @@ describe("migration rollback (up → down → up, data and sequences checked)", 
     expect(await listingContractProblems(db)).toEqual([]);
     // The sequences: listings continue above every id in use, properties a further gap above; the cut follows.
     const top = (await db("listings").max({ m: "id" }).first())!.m as number;
-    const cut = (await db("listing_contract").where({ id: 1 }).first("first_new_property_id")).first_new_property_id as number;
-    expect(cut).toBe(top + 1 + PROPERTY_ID_GAP);
+    const cut = top + 1 + PROPERTY_ID_GAP;
     const problems = await inRollback(async (trx) => {
       const ref = await insertListing(trx, { owner_id: owner, country_code: "JO", property_type: "apartment", listing_type: "sale", status: "draft" });
       expect(ref).toEqual({ id: top + 1, property_id: cut });

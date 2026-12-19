@@ -6,14 +6,13 @@ import { withOfferRules } from "./offerRules";
  * `properties`. A listing and its property have their own ids (`listings.property_id` links them); every API and
  * URL carries the listing id, and code that needs the property reads `property_id` from the listing.
  *
- * The offer columns of `properties` still exist until PR 5a but are frozen (trigger `properties_offer_frozen`):
- * nothing may write them. The listings module is the only writer of either table; it writes through
+ * Since PR 5a `properties` has no offer column at all (migration `…_properties_drop_offer_columns`). The listings module is the only writer of either table; it writes through
  * {@link insertListing} and {@link updateListing}, which send each column to its table.
  */
 
 type Db = Knex | Knex.Transaction;
 
-/** The offer's columns (§40.1a), on `listings`; until OR-0c PR 4 they were double-written on `properties` too. */
+/** The offer's columns (§40.1a), on `listings`; until OR-0c PR 4 they were double-written on `properties` too, until PR 5a frozen there. */
 export const OFFER_COLUMNS = [
   "organization_id",
   "owner_id",
@@ -123,8 +122,8 @@ export const PROPERTY_ID_GAP = 1_000_000;
 /**
  * Puts the two id spaces apart again after a dev or test reseed emptied both tables (`TRUNCATE … RESTART IDENTITY`
  * resets their sequences to 1): listings continue above every id in use and properties a further
- * {@link PROPERTY_ID_GAP} above, so a listing id is never also a property id; the contract check's cut moves to the
- * first new property id. The same rule as the migration that introduced the sequence.
+ * {@link PROPERTY_ID_GAP} above, so a listing id is never also a property id. The same rule as the migration that
+ * introduced the sequence.
  */
 export async function separateListingIds(db: Db): Promise<void> {
   const r = await db.raw<{ rows: Array<{ n: string | number }> }>(
@@ -133,5 +132,4 @@ export async function separateListingIds(db: Db): Promise<void> {
   const top = Number(r.rows[0]?.n ?? 0);
   await db.raw("SELECT setval('listings_id_seq', ?, false)", [top + 1]);
   await db.raw("SELECT setval(pg_get_serial_sequence('properties', 'id'), ?, false)", [top + 1 + PROPERTY_ID_GAP]);
-  await db("listing_contract").where({ id: 1 }).update({ first_new_property_id: top + 1 + PROPERTY_ID_GAP, cut_at: db.fn.now() });
 }

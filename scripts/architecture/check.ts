@@ -23,7 +23,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { cruise, type IReporterOutput, type ICruiseResult } from "dependency-cruiser";
 import { areaOf, entriesOf, TABLE_OWNERS, TESTS, type Area } from "./moduleMap";
-import { findPropertiesOfferReads, OFFER_READ_EXEMPT } from "./offerColumns";
+import { findPropertiesOfferReads } from "./offerColumns";
 import { findTableUses, tableRulesApply } from "./tables";
 
 export const CATEGORIES = ["deep-import", "kernel-imports-module", "server-imports-app", "table-ownership", "module-cycle", "properties-offer-column"] as const;
@@ -206,7 +206,7 @@ async function edgesFromCruise(): Promise<Edge[]> {
 
 function offerReadsFromFiles(files: string[]) {
   return files
-    .filter((f) => tableRulesApply(f) && !OFFER_READ_EXEMPT.has(f))
+    .filter(tableRulesApply)
     .flatMap((file) => findPropertiesOfferReads(readFileSync(file, "utf8")).map((r) => ({ file, ...r })));
 }
 

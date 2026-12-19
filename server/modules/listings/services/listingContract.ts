@@ -2,7 +2,7 @@ import type { Knex } from "knex";
 import { OFFER_COLUMNS } from "./listingColumns";
 
 /**
- * The listings contract check (SPEC §40.1a, OR-0c PR 4; it replaced the OR-0a parity check). Since PR 4 a listing
+ * The listings contract check (SPEC §40.1a, OR-0c PR 4 and 5a; it replaced the OR-0a parity check). Since PR 4 a listing
  * and its property are two rows with their own ids, and nothing copies one into the other. This checks that the
  * split holds and lists every problem. Read-only (SELECT only), so it runs with the app's runtime role: from the DB
  * tests after every file, from `npm run listings:parity` (alias `listings:contract`), and on staging from
@@ -13,21 +13,17 @@ import { OFFER_COLUMNS } from "./listingColumns";
  *   same-lister link, which keeps its row with `merged_into_id`, OR-0c PR 6);
  * - on every table with both `listing_id` and `property_id` (read from the catalog), `listing_id` is set wherever
  *   `property_id` is, and the listing's property is that `property_id` (until PR 5b drops the column);
- * - nothing wrote the frozen offer columns of `properties`: every property created after the cut
- *   (`listing_contract.first_new_property_id`) has none of them set, and the trigger that refuses such writes,
- *   `properties_offer_frozen`, is in place and enabled;
- * - the split's schema: `listings.id` comes from its own sequence, which is ahead of every listing id, and the old
- *   copying trigger `listing_id_from_property` is gone.
+ * - the split's schema: `properties` has none of the offer columns (dropped in PR 5a; until then they were frozen
+ *   and this checked that nothing wrote them), `listings.id` comes from its own sequence, which is ahead of every
+ *   listing id, and the old copying trigger `listing_id_from_property` is gone.
  */
 
 type Db = Knex | Knex.Transaction;
 
 export interface ListingContractRow {
-  /** A listing id (`orphan_listing`) or a property id (`missing_listing`, `offer_written`). */
+  /** A listing id (`orphan_listing`) or a property id (`missing_listing`). */
   id: number;
-  problem: "missing_listing" | "orphan_listing" | "offer_written";
-  /** For `offer_written`: the frozen columns that hold a value. */
-  columns: string[];
+  problem: "missing_listing" | "orphan_listing";
 }
 
 export interface ListingIdProblem {
@@ -52,8 +48,8 @@ export interface ListingContractReport {
   ok: boolean;
 }
 
-/** The offer columns of `properties`, frozen since PR 4 (scripts/architecture/offerColumns.ts has the same list). */
-const FROZEN = [...OFFER_COLUMNS.filter((c) => c !== "created_at" && c !== "updated_at"), "search_tsv", "search_norm"];
+/** The offer columns `properties` must not have (dropped in PR 5a; scripts/architecture/offerColumns.ts has the same list). */
+const DROPPED = [...OFFER_COLUMNS.filter((c) => c !== "created_at" && c !== "updated_at"), "search_tsv", "search_norm"];
 
 const IDENT = /^[a-z_][a-z0-9_]*$/;
 
@@ -62,20 +58,24 @@ const n = (v: string | number | null | undefined) => Number(v ?? 0);
 async function schemaProblems(db: Db): Promise<string[]> {
   const out: string[] = [];
   const r = (
-    await db.raw<{ rows: Array<{ frozen: string | null; old_fn: string | null; seq_default: string | null; next: string | null; max_id: string | null; cut: string | null }> }>(`
-      SELECT (SELECT tgenabled FROM pg_trigger WHERE tgrelid = 'properties'::regclass AND tgname = 'properties_offer_frozen') AS frozen,
-             to_regproc('listing_id_from_property')::text AS old_fn,
+    await db.raw<{ rows: Array<{ old_fn: string | null; seq_default: string | null; next: string | null; max_id: string | null }> }>(`
+      SELECT to_regproc('listing_id_from_property')::text AS old_fn,
              (SELECT column_default FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'listings' AND column_name = 'id') AS seq_default,
              (SELECT CASE WHEN is_called THEN last_value + 1 ELSE last_value END FROM listings_id_seq) AS next,
-             (SELECT max(id) FROM listings) AS max_id,
-             (SELECT first_new_property_id FROM listing_contract WHERE id = 1) AS cut`)
+             (SELECT max(id) FROM listings) AS max_id`)
   ).rows[0]!;
-  if (r.frozen === null) out.push("properties_offer_frozen trigger is missing");
-  else if (r.frozen === "D") out.push("properties_offer_frozen trigger is disabled");
   if (r.old_fn !== null) out.push("listing_id_from_property still exists");
   if (!r.seq_default?.includes("listings_id_seq")) out.push("listings.id does not default to listings_id_seq");
   if (r.max_id !== null && n(r.next) <= n(r.max_id)) out.push("listings_id_seq is behind the highest listing id");
-  if (r.cut === null) out.push("listing_contract has no cut");
+  const back = (
+    await db.raw<{ rows: Array<{ column_name: string }> }>(
+      `SELECT column_name FROM information_schema.columns
+        WHERE table_schema = current_schema() AND table_name = 'properties' AND column_name = ANY(?::text[])
+        ORDER BY column_name`,
+      [DROPPED],
+    )
+  ).rows.map((c) => c.column_name);
+  if (back.length) out.push(`properties has offer columns again: ${back.join(", ")}`);
   return out;
 }
 
@@ -84,24 +84,16 @@ export async function checkListingContract(db: Db, opts: { limit?: number } = {}
   const limit = opts.limit ?? 100;
   const schema = await schemaProblems(db);
 
-  const setColumns = FROZEN.map((c) => `CASE WHEN p.${c} IS NOT NULL THEN '${c}' END`).join(", ");
-  const problems = (
-    await db.raw<{ rows: Array<{ id: number; problem: ListingContractRow["problem"]; columns: string[] | null }> }>(
-      `SELECT l.id, 'orphan_listing' AS problem, NULL::text[] AS columns
+  const rows = (
+    await db.raw<{ rows: ListingContractRow[] }>(
+      `SELECT l.id, 'orphan_listing' AS problem
          FROM listings l WHERE NOT EXISTS (SELECT 1 FROM properties p WHERE p.id = l.property_id)
        UNION ALL
-       SELECT p.id, 'missing_listing', NULL
+       SELECT p.id, 'missing_listing'
          FROM properties p WHERE p.merged_into_id IS NULL AND NOT EXISTS (SELECT 1 FROM listings l WHERE l.property_id = p.id)
-       UNION ALL
-       SELECT id, 'offer_written', columns FROM (
-         SELECT p.id, array_remove(ARRAY[${setColumns}]::text[], NULL) AS columns
-           FROM properties p
-          WHERE p.id >= coalesce((SELECT first_new_property_id FROM listing_contract WHERE id = 1), 0)
-       ) w WHERE cardinality(columns) > 0
        ORDER BY 1, 2`,
     )
-  ).rows;
-  const rows: ListingContractRow[] = problems.map((r) => ({ id: r.id, problem: r.problem, columns: r.columns ?? [] }));
+  ).rows.map((r) => ({ id: r.id, problem: r.problem }));
 
   // Every table with both columns: the listing-level tables of §40.1a, and any later one that has them too.
   const tables = (
@@ -145,8 +137,7 @@ export function contractProblems(report: ListingContractReport): string[] {
   const out = [...report.schema];
   for (const r of report.rows) {
     if (r.problem === "orphan_listing") out.push(`listing ${r.id} has no property`);
-    else if (r.problem === "missing_listing") out.push(`property ${r.id} has no listing`);
-    else out.push(`property ${r.id} has offer values in ${r.columns.join(", ")}`);
+    else out.push(`property ${r.id} has no listing`);
   }
   const listed = report.rows.length + report.schema.length;
   if (report.listingMismatches > listed) out.push(`… and ${report.listingMismatches - listed} more`);
