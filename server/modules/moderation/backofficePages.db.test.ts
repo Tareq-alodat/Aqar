@@ -262,8 +262,22 @@ describe("moderation pages (milestone 7b)", () => {
     expect(notes.headers["cache-control"]).toBe("private, no-store");
     expect(notes.text).toContain("أضف صورة للمطبخ");
     expect(notes.text).toContain(`href="/ar/listings/${listing.id}/edit?step=review"`);
-    const wizard = await get(`/ar/listings/${listing.id}/edit?step=review`, owner);
+    // The lister is never sent to a staff-only page: follow the link the page actually renders.
+    expect(notes.text).not.toMatch(/href="\/ar\/backoffice\//);
+    const editHref = notes.text.match(/href="([^"]*)"[^>]*>التعديل وإعادة الإرسال</)?.[1]?.replaceAll("&amp;", "&");
+    expect(editHref).toBe(`/ar/listings/${listing.id}/edit?step=review`);
+    const wizard = await get(editHref!, owner);
     expect(wizard.status).toBe(200);
+    // The commission sentence names only this listing's own type (sale: the sale price; rent: the annual rent).
+    const { listing_type } = await listingsTable(db).where({ id: listing.id }).first("listing_type");
+    expect(["sale", "rent"]).toContain(listing_type);
+    if (listing_type === "sale") {
+      expect(wizard.text).toContain("العمولة عند بيع العقار عبر");
+      expect(wizard.text).not.toContain("الإيجار السنوي");
+    } else if (listing_type === "rent") {
+      expect(wizard.text).toContain("العمولة عند تأجير العقار عبر");
+      expect(wizard.text).not.toContain("السعر النهائي للبيع");
+    }
     expect(wizard.text).toContain("طلب المراجع بعض التعديلات");
     expect(wizard.text).toContain("أضف صورة للمطبخ");
     expectNamedControls(wizard.text, "wizard returned");
