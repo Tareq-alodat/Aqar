@@ -29,6 +29,7 @@ import {
   SEEN_OPACITY,
   themeColor,
 } from "../../../kernel/map";
+import { drawnActiveKeys, nextHoverKey } from "./hoverTarget";
 import { CLUSTER_MAX_ZOOM, LABEL_MAX, LABEL_ZOOM, pickLabelled } from "./pinLabels";
 import { fitPadding, measureOverlayInsets, NO_INSETS, syncControlFade } from "./overlayInsets";
 import type { AreaLevelInfo, MapPoints, ViewChange } from "./types";
@@ -168,6 +169,8 @@ const keyIn = (keys: readonly string[]) => ["in", ["get", "key"], ["literal", ke
 const pinsFilter = (labelled: readonly string[]) => ["all", IS_LISTING, keyIn(labelled)] as unknown as FilterSpecification;
 const buildingsFilter = (labelled: readonly string[]) => ["all", IS_BUILDING, keyIn(labelled)] as unknown as FilterSpecification;
 const dotsFilter = (hidden: readonly string[]) => ["all", UNCLUSTERED, ["!", keyIn(hidden)]] as unknown as FilterSpecification;
+/** The layers that draw the active (enlarged) pin: a hit there counts only for the target or a pin drawn enlarged (hoverTarget.ts). */
+const ACTIVE_LAYERS = new Set([`${OWN}pin-active`, `${OWN}building-active`]);
 /** Layers that set the hovered pin or building, topmost first (the active pin wins over what it covers). */
 const HOVER_LAYERS = [`${OWN}pin-active`, `${OWN}building-active`, `${OWN}pins`, `${OWN}buildings`, `${OWN}building-hit`, `${OWN}dots`, `${OWN}dot-hit`];
 /** Dots grow slightly with zoom (SPEC §5.7). */
@@ -552,8 +555,11 @@ export default function MapView(props: MapViewProps) {
     map.on("mousemove", (e) => {
       const layers = HOVER_LAYERS.filter((l) => map.getLayer(l));
       const under = map.queryRenderedFeatures(e.point, { layers: [...layers, `${OWN}clusters`] });
-      const keys = under.map(hoverKeyOf).filter((k): k is string => k !== null);
-      setHoverKey(hoverKey !== null && keys.includes(hoverKey) ? hoverKey : (keys[0] ?? null));
+      // An enlarged pin counts only while it is the target or drawn enlarged (hoverTarget.ts): a just un-hovered one
+      // still answers the query while it fades out.
+      const drawn = drawnActiveKeys(latest.current.activeId, latest.current.activeGroupId);
+      const hits = under.map((f) => ({ key: hoverKeyOf(f), active: ACTIVE_LAYERS.has(f.layer.id) }));
+      setHoverKey(nextHoverKey(hoverKey, drawn, hits));
       map.getCanvas().style.cursor = under.length ? "pointer" : "";
     });
     map.on("mouseout", () => {
@@ -786,7 +792,7 @@ function syncData(map: MapLibreMap, p: MapViewProps, labelled: readonly string[]
   for (const f of p.points.features) {
     if (typeof f.id === "number" && seen.has(f.id)) map.setFeatureState({ source: SRC_POINTS, id: f.id }, { seen: true });
   }
-  const hidden = [...labelled, ...(p.activeId !== null ? [`l:${p.activeId}`] : []), ...(p.activeGroupId ? [`b:${p.activeGroupId}`] : [])];
+  const hidden = [...labelled, ...drawnActiveKeys(p.activeId, p.activeGroupId)];
   for (const layer of [`${OWN}pins`]) if (map.getLayer(layer)) map.setFilter(layer, pinsFilter(labelled));
   for (const layer of [`${OWN}buildings`, `${OWN}building-hit`]) if (map.getLayer(layer)) map.setFilter(layer, buildingsFilter(labelled));
   if (map.getLayer(`${OWN}dots`)) map.setFilter(`${OWN}dots`, dotsFilter(hidden));
