@@ -60,16 +60,21 @@ export async function openMenu(page: Page): Promise<Locator> {
   throw new Error("the header menu did not open");
 }
 
-/** Pins drawn and the results total on the map page (data attributes), once the list has loaded. */
+/**
+ * Pins drawn and the results total on the map page (data attributes), once the list has loaded. The three values are
+ * read in one step in the page, at a moment the total is there: the page drops `data-map-total` while the list
+ * reloads (e.g. when the map reports its real view after load), so a total read after a separate wait could find no
+ * attribute and turn `null` into 0.
+ */
 export async function pinsAndTotal(page: Page): Promise<{ pins: number; total: number; truncated: boolean }> {
-  await page.waitForFunction(() => document.querySelector("[data-map-pins]")?.hasAttribute("data-map-total"));
   await page.waitForLoadState("networkidle").catch(() => undefined);
-  const el = page.locator("[data-map-pins]");
-  return {
-    pins: Number(await el.getAttribute("data-map-pins")),
-    total: Number(await el.getAttribute("data-map-total")),
-    truncated: (await el.getAttribute("data-map-truncated")) !== null,
-  };
+  const read = await page.waitForFunction(() => {
+    const el = document.querySelector("[data-map-pins]");
+    const total = el?.getAttribute("data-map-total");
+    if (!el || total === null || total === undefined) return null;
+    return { pins: Number(el.getAttribute("data-map-pins")), total: Number(total), truncated: el.hasAttribute("data-map-truncated") };
+  });
+  return (await read.jsonValue())!;
 }
 
 /**
