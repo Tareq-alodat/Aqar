@@ -736,7 +736,9 @@
       "supervisorAuto": "Choose for me (recommended)",
       "supervisorCurrent": "Current supervisor",
       "supervisorKept": "Your listing stays with its current supervisor (the one change has been used).",
-      "commissionRate": "Commission if the property is sold or rented through Aqarest: {rate} of the final price (of the annual rent for rentals), plus general sales tax where applicable. This rate is stored with your listing."
+      "commissionRateSale": "Commission if the property is sold through Aqarest: {rate} of the final sale price, plus general sales tax where applicable. This rate is stored with your listing.",
+      "commissionRateRent": "Commission if the property is rented through Aqarest: {rate} of the annual rent, plus general sales tax where applicable. This rate is stored with your listing.",
+      "commissionRateExchange": "No commission applies to exchange listings at this stage."
     },
     "stepBlocked": "Fix the marked fields on this step before moving on.",
     "intake": {

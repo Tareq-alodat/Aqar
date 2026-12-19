@@ -77,3 +77,22 @@ describe("notification rendering (all kinds, ar and en)", () => {
     });
   }
 });
+
+/** Kinds sent to a lister (owner or agent): their links must be owner-reachable pages, never a staff-only route. */
+describe("lister-facing notification links", () => {
+  const LISTER_KINDS = ["listing_published", "listing_rejected", "listing_returned", "listing_returned_for_match", "listing_edited_by_staff", "price_proposal"];
+  for (const lang of ["ar", "en"] as const) {
+    for (const kind of LISTER_KINDS) {
+      it(`${lang}/${kind} never leads to the back office`, () => {
+        const d = describeNotification({ kind, entityId: 43, data: { listingId: 43, titleAr: "شقة للبيع في الصويفية", fields: ["price"] } }, getT(lang), lang);
+        if (d.link) expect(d.link.to).not.toMatch(/\/backoffice(\/|$)/);
+      });
+    }
+    for (const kind of ["listing_returned", "listing_returned_for_match"]) {
+      it(`${lang}/${kind} opens the owner's edit wizard at the review step`, () => {
+        const d = describeNotification({ kind, entityId: 43, data: { listingId: 43, titleAr: "شقة للبيع في الصويفية" } }, getT(lang), lang);
+        expect(d.link?.to).toBe(`/${lang}/listings/43/edit?step=review`);
+      });
+    }
+  }
+});
