@@ -152,6 +152,7 @@ export const TESTS: Record<Area, string[]> = {
     "app/kernel/i18n/translate.test.ts",
     "app/kernel/i18n/brandName.test.ts",
     "app/kernel/utils/format.test.ts",
+    "app/kernel/routes/theme.test.ts",
     "app/kernel/components/backoffice/parts.test.ts",
     "app/kernel/components/backoffice/density.test.ts",
     "app/kernel/components/layout/layout.test.ts",
