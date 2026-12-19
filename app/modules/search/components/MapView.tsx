@@ -29,6 +29,7 @@ import {
   SEEN_OPACITY,
   themeColor,
 } from "../../../kernel/map";
+import { nextHoverKey, usableHits } from "./hoverTarget";
 import { CLUSTER_MAX_ZOOM, LABEL_MAX, LABEL_ZOOM, pickLabelled } from "./pinLabels";
 import { fitPadding, measureOverlayInsets, NO_INSETS, syncControlFade } from "./overlayInsets";
 import type { AreaLevelInfo, MapPoints, ViewChange } from "./types";
@@ -168,6 +169,8 @@ const keyIn = (keys: readonly string[]) => ["in", ["get", "key"], ["literal", ke
 const pinsFilter = (labelled: readonly string[]) => ["all", IS_LISTING, keyIn(labelled)] as unknown as FilterSpecification;
 const buildingsFilter = (labelled: readonly string[]) => ["all", IS_BUILDING, keyIn(labelled)] as unknown as FilterSpecification;
 const dotsFilter = (hidden: readonly string[]) => ["all", UNCLUSTERED, ["!", keyIn(hidden)]] as unknown as FilterSpecification;
+/** The layers that draw the active (enlarged) pin: they keep the hover but never start it (hoverTarget.ts). */
+const ACTIVE_LAYERS = new Set([`${OWN}pin-active`, `${OWN}building-active`]);
 /** Layers that set the hovered pin or building, topmost first (the active pin wins over what it covers). */
 const HOVER_LAYERS = [`${OWN}pin-active`, `${OWN}building-active`, `${OWN}pins`, `${OWN}buildings`, `${OWN}building-hit`, `${OWN}dots`, `${OWN}dot-hit`];
 /** Dots grow slightly with zoom (SPEC §5.7). */
@@ -552,9 +555,13 @@ export default function MapView(props: MapViewProps) {
     map.on("mousemove", (e) => {
       const layers = HOVER_LAYERS.filter((l) => map.getLayer(l));
       const under = map.queryRenderedFeatures(e.point, { layers: [...layers, `${OWN}clusters`] });
-      const keys = under.map(hoverKeyOf).filter((k): k is string => k !== null);
-      setHoverKey(hoverKey !== null && keys.includes(hoverKey) ? hoverKey : (keys[0] ?? null));
-      map.getCanvas().style.cursor = under.length ? "pointer" : "";
+      // An enlarged pin only keeps the current target (hoverTarget.ts): a just un-hovered one still answers while it fades.
+      const hits = usableHits(
+        hoverKey,
+        under.map((f) => ({ key: hoverKeyOf(f), active: ACTIVE_LAYERS.has(f.layer.id) })),
+      );
+      setHoverKey(nextHoverKey(hoverKey, hits));
+      map.getCanvas().style.cursor = hits.length ? "pointer" : "";
     });
     map.on("mouseout", () => {
       setHoverKey(null);
