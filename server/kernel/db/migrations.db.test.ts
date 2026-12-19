@@ -34,7 +34,7 @@ describe("migrations", () => {
     const [, pending0] = (await db.migrate.list()) as [unknown[], unknown[]];
     expect(pending0).toHaveLength(0);
     // Seeded supervisors have no pre-7a role, so the 7a rollback refuses while they exist (tested below).
-    await truncateForDev(db, ["users"]);
+    await truncateForDev(db, ["users", "properties"]);
     // Down to just after enable_postgis (its own down can't drop extensions other images add).
     for (;;) {
       const [done] = (await db.migrate.list()) as [Array<{ name: string }>, unknown[]];
@@ -53,7 +53,7 @@ describe("migrations", () => {
     const supervisorModel = await import("./migrations/20261129000100_supervisor_model");
     await expect(supervisorModel.down(db)).rejects.toThrow(/supervisor or financier/);
     expect(await db.schema.hasTable("audit_log")).toBe(true);
-    await truncateForDev(db, ["users"]);
+    await truncateForDev(db, ["users", "properties"]);
   });
 
   it("map the five old categories to the taxonomy, flagging guesses for review (SPEC §4.1)", async () => {
@@ -86,7 +86,7 @@ describe("migrations", () => {
     await db("properties").whereIn("id", Object.values(ids)).delete();
     await riskFlags.up(db);
     await stepUpListingSplit(db);
-    await truncateForDev(db, ["users"]);
+    await truncateForDev(db, ["users", "properties"]);
   });
 
   it("move the location and type review columns into open risk flags, with their history, and back (SPEC §31)", async () => {
@@ -133,12 +133,12 @@ describe("migrations", () => {
     await db("properties").whereIn("id", Object.values(ids)).delete();
     await riskFlags.up(db);
     await stepUpListingSplit(db);
-    await truncateForDev(db, ["users"]);
+    await truncateForDev(db, ["users", "properties"]);
   });
 
   it("turn companies into organizations with their agents as members and their listings (SPEC §3.1), and back", async () => {
     const organizations = await import("./migrations/20261218000100_organizations");
-    await truncateForDev(db, ["users"]);
+    await truncateForDev(db, ["users", "properties"]);
     // The listing columns it moves are frozen on properties since OR-0c PR 4: step the split back around it.
     await stepDownListingSplit(db);
     let down = false;
@@ -201,7 +201,7 @@ describe("migrations", () => {
       await organizations.up(db);
       down = false;
       await db("properties").whereIn("id", [agentListing, draftOfAgent, ownerListingOfAgent, ownerListing]).delete();
-      await truncateForDev(db, ["users", "organizations", "agent_applications"]);
+      await truncateForDev(db, ["users", "organizations", "agent_applications", "properties"]);
       await db("admin_areas").where({ id: area.id }).delete();
     } finally {
       // Never leave the schema rolled back for the tests that follow.
@@ -253,7 +253,7 @@ describe("migrations", () => {
       if (down) await partnerOffices.up(db);
       await db.raw("TRUNCATE market_transactions, market_transaction_batches, partner_offices RESTART IDENTITY CASCADE");
       await db("organizations").where({ id: org.id }).delete();
-      await truncateForDev(db, ["users"]);
+      await truncateForDev(db, ["users", "properties"]);
       await db("admin_areas").where({ id: area.id }).delete();
     }
   });

@@ -62,11 +62,11 @@ beforeAll(() => {
   db = createTestDb();
 });
 afterAll(async () => {
-  await truncateForDev(db, ["refresh_tokens", "users"]);
+  await truncateForDev(db, ["refresh_tokens", "users", "properties"]);
   await db.destroy();
 });
 beforeEach(async () => {
-  await truncateForDev(db, ["refresh_tokens", "users"]);
+  await truncateForDev(db, ["refresh_tokens", "users", "properties"]);
   now = new Date("2026-12-01T10:00:00Z");
   app = buildApp();
 });
