@@ -228,10 +228,10 @@ describe("listing id ≠ property id", () => {
     }>;
     expect(held.length).toBeGreaterThan(0);
     const org = held[0]!.organization_id;
-    const propsBefore = await db("properties").whereIn("id", held.map((h) => h.property_id)).orderBy("id").select("id", "owner_id", "organization_id", "updated_at");
+    const propsBefore = await db("properties").whereIn("id", held.map((h) => h.property_id)).orderBy("id").select("id", "updated_at");
     await removeMember(db, adminActor, org, { userId: agent1, reassignTo: agent2, reason: "Left the office" });
     expect(await db("listings").whereIn("id", held.map((h) => h.id)).where({ organization_id: org }).distinct().pluck("owner_id")).toEqual([agent2]);
-    expect(await db("properties").whereIn("id", held.map((h) => h.property_id)).orderBy("id").select("id", "owner_id", "organization_id", "updated_at")).toEqual(propsBefore);
+    expect(await db("properties").whereIn("id", held.map((h) => h.property_id)).orderBy("id").select("id", "updated_at")).toEqual(propsBefore);
     // Back in, so the rest of the suite sees the seed's membership.
     await db.transaction((trx) => addMember(trx, adminActor, org, agent1));
     expect(await listingContractProblems(db)).toEqual([]);

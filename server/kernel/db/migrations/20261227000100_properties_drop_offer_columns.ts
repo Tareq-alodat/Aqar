@@ -10,7 +10,8 @@ import type { Knex } from "knex";
  * Dropped with the columns: their checks, foreign keys and indexes (among them the old search indexes on
  * `search_tsv` / `search_norm`), the trigger `properties_offer_frozen` and its function, the two trigger functions
  * PR 4 left without a trigger (`properties_search_columns`, `set_property_currency`; kept so far only for PR 4's
- * `down`), and `listing_contract`, whose cut served only the check that nothing wrote the frozen columns.
+ * `down`), and `listing_contract`, whose cut served only the check that nothing wrote the frozen columns. The index on
+ * the lister's phone hash (SPEC §8) moves to `listings.owner_phone_hash`, where OR-0a never added one.
  *
  * **Up refuses** (counts only, nothing changed) when dropping would lose an offer that is not on a listing: a
  * property created after the cut that holds an offer value (something wrote the frozen columns: look into it
@@ -208,9 +209,12 @@ async function upIn(knex: Knex): Promise<void> {
   // Their checks, foreign keys and indexes go with the columns (none is referenced from outside the table).
   await knex.raw(`ALTER TABLE properties ${COLUMNS.map(([c]) => `DROP COLUMN ${c}`).join(", ")}`);
   await knex.raw("DROP TABLE listing_contract");
+  // The lister's phone hash stays indexed (SPEC §8: "indexed, for search without decrypting"); the index was on properties.
+  await knex.raw("CREATE INDEX listings_owner_phone_hash_index ON listings (owner_phone_hash)");
 }
 
 async function downIn(knex: Knex): Promise<void> {
+  await knex.raw("DROP INDEX listings_owner_phone_hash_index");
   await knex.raw(`ALTER TABLE properties ${COLUMNS.map(([c, type]) => `ADD COLUMN ${c} ${type}`).join(", ")}`);
   for (const [name, def] of CONSTRAINTS) await knex.raw(`ALTER TABLE properties ADD CONSTRAINT ?? ${def}`, [name]);
   for (const sql of INDEXES) await knex.raw(sql);

@@ -20,8 +20,10 @@ async function checkValues(table: string, column: string): Promise<string[]> {
   const r = await db.raw<{ rows: Array<{ def: string }> }>(
     `SELECT pg_get_constraintdef(c.oid) AS def
        FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
-      WHERE t.relname = ? AND c.contype = 'c' AND pg_get_constraintdef(c.oid) LIKE ?`,
-    [table, `%(${column} = ANY%`],
+      WHERE t.relname = ? AND c.contype = 'c' AND pg_get_constraintdef(c.oid) LIKE ?
+        -- listings' title and price rules also test status against a list: take the value-list check itself.
+        AND (c.conname = ? OR NOT EXISTS (SELECT 1 FROM pg_constraint o WHERE o.conrelid = c.conrelid AND o.conname = ?))`,
+    [table, `%(${column} = ANY%`, `${table}_${column}_check`, `${table}_${column}_check`],
   );
   expect(r.rows, `${table}.${column} CHECK`).toHaveLength(1);
   return [...r.rows[0]!.def.matchAll(/'([^']+)'::text/g)].map((m) => m[1]!).sort();
@@ -267,16 +269,16 @@ describe("migrations", () => {
 
 describe("CHECK constraints match the kernel constants and the listings taxonomy", () => {
   it.each([
-    ["properties", "status", C.LISTING_STATUSES],
+    ["listings", "status", C.LISTING_STATUSES],
     ["properties", "property_type", T.PROPERTY_TYPES],
     ["properties", "land_zoning", T.LAND_ZONINGS],
     ["properties", "apartment_style", T.APARTMENT_STYLES],
-    ["properties", "listing_type", C.LISTING_TYPES],
-    ["properties", "rent_period", C.RENT_PERIODS],
+    ["listings", "listing_type", C.LISTING_TYPES],
+    ["listings", "rent_period", C.RENT_PERIODS],
     ["properties", "furnished", C.FURNISHED_OPTIONS],
     ["properties", "location_precision", C.LOCATION_PRECISIONS],
-    ["properties", "offers_visibility", C.OFFERS_VISIBILITIES],
-    ["properties", "commission_payer_type", C.COMMISSION_PAYER_TYPES],
+    ["listings", "offers_visibility", C.OFFERS_VISIBILITIES],
+    ["listings", "commission_payer_type", C.COMMISSION_PAYER_TYPES],
     ["users", "role", C.ROLES],
     ["users", "status", C.USER_STATUSES],
     ["address_fields", "kind", C.ADDRESS_FIELD_KINDS],
@@ -300,7 +302,7 @@ describe("phones", () => {
 
   it.each([
     ["users", "phone_hash"],
-    ["properties", "owner_phone_hash"],
+    ["listings", "owner_phone_hash"],
   ])("indexes %s.%s", async (table, column) => {
     const r = await db.raw<{ rows: Array<{ indexdef: string }> }>("SELECT indexdef FROM pg_indexes WHERE tablename = ?", [table]);
     expect(r.rows.some((i) => i.indexdef.endsWith(`(${column})`))).toBe(true);
