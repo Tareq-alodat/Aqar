@@ -62,7 +62,7 @@ for (const lang of ["ar", "en"] as const) {
     await page.goto(`/${lang}/login`);
     await expect(page.locator("footer")).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("dir", dir);
-    // Hydrated first: before that the toggle's form is a plain POST to /theme and the page ends on its JSON answer.
+    // Hydrated first, so the click goes through the fetcher (the plain-form path is the JavaScript-off test below).
     await waitHydrated(page);
     // Theme: the toggle flips the class on <html>.
     const before = await page.locator("html").getAttribute("class");
@@ -72,6 +72,21 @@ for (const lang of ["ar", "en"] as const) {
     await page.locator("header [data-header-language]").click();
     await page.waitForURL(new RegExp(`/${other}/login`));
     await expect(page.locator("html")).toHaveAttribute("dir", other === "ar" ? "rtl" : "ltr");
+  });
+
+  test.describe(`JavaScript off, /${lang}`, () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("the theme toggle is a plain form POST that comes back to the same page with the theme changed", async ({ page }) => {
+      await page.goto(`/${lang}/login`);
+      const before = (await page.locator("html").getAttribute("class")) ?? "";
+      const wasDark = /\bdark\b/.test(before);
+      await page.locator("header").getByRole("button", { name: /dark|light|داكن|فاتح/i }).first().click();
+      await page.waitForURL(new RegExp(`/${lang}/login$`));
+      await expect(page.locator("body")).not.toContainText('{"ok":true}');
+      const after = (await page.locator("html").getAttribute("class")) ?? "";
+      expect(/\bdark\b/.test(after)).toBe(!wasDark);
+    });
   });
 
   test.describe(`phone width, /${lang}`, () => {

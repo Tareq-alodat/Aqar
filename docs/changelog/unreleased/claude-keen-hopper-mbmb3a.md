@@ -1,0 +1,5 @@
+## Theme toggle works without JavaScript (2026-12-19)
+
+- `POST /theme` (`app/kernel/routes/theme.ts`): a plain browser form submission (JavaScript off, or a click before hydration) now sets the cookie and redirects (303) back to the `Referer` when it is one of our origins (the public origin, or the request's already origin-checked `Origin`), else to `/`, instead of ending on a page showing `{"ok":true}`. The header's fetcher still gets the JSON answer; an invalid theme still answers 400. A document submission is recognised from the browser-set `Sec-Fetch-Dest` / `Sec-Fetch-Mode` headers (`Accept: text/html` when they are missing), in `app/kernel/utils/documentSubmission.server.ts`.
+- `POST /logout` was reviewed: it already always redirects (to a `safeNextPath` target), so it had no JSON page; unchanged.
+- Tests: `app/kernel/routes/theme.test.ts` (fetcher → JSON + cookie; form → 303 to the referer + cookie; foreign or missing referer → `/`; invalid theme → 400). E2E: `e2e/07-shell.spec.ts` clicks the toggle with JavaScript disabled and expects the same page with the theme changed.
