@@ -4,7 +4,8 @@ import { OFFER_COLUMNS } from "../../server/modules/listings/services/listingCol
  * OR-0c (SPEC §40.1a; owner condition 1 for PR 4, 2026-12-17): nothing may **read or write** the offer's columns of
  * `properties` any more. Since OR-0b every reader uses `listings` (the read builder `listingsWithProperty`), since
  * OR-0c PR 2 the text search uses `listings.search_tsv` / `search_norm`, and since PR 4 the double write is gone
- * (the columns are frozen by the trigger `properties_offer_frozen` and dropped in PR 5a). This finds uses in server
+ * and since PR 5a the columns no longer exist (migration `…_properties_drop_offer_columns`); a use would fail at
+ * run time, and this keeps it from coming back, with a clear message, before any test runs. This finds uses in server
  * code (`npm run check:architecture`, category `properties-offer-column`; there is no allow-list for it):
  *
  * - inside a string (SQL or a Knex column), `properties.<col>` or `<alias>.<col>` where the same file binds the alias
@@ -14,9 +15,8 @@ import { OFFER_COLUMNS } from "../../server/modules/listings/services/listingCol
  *   column in a string (`.first("status")`) or as an object key (`.where({ status })`, `.update({ price: … })`).
  *
  * JavaScript property access outside strings (`p.status` on a row object) is not SQL and never matches; a write of
- * a computed object (`listingColumns.ts` splits every write by column) is the database trigger's to refuse. Exempt:
- * the contract check (it reads the frozen columns to prove nothing wrote them), migrations, seeds, tests and tooling
- * (see `tableRulesApply`).
+ * a computed object (`listingColumns.ts` splits every write by column) fails in the database. Exempt: migrations,
+ * seeds, tests and tooling (see `tableRulesApply`).
  */
 
 /** The offer columns of `properties` (the listing's columns; the row times stay on both tables) and the old search index. */
@@ -25,9 +25,6 @@ export const PROPERTIES_OFFER_COLUMNS: readonly string[] = [
   "search_tsv",
   "search_norm",
 ];
-
-/** The contract check, which reads the frozen columns until PR 5a drops them. */
-export const OFFER_READ_EXEMPT = new Set(["server/modules/listings/services/listingContract.ts"]);
 
 const COLUMNS = new Set(PROPERTIES_OFFER_COLUMNS);
 const ALT = PROPERTIES_OFFER_COLUMNS.join("|");

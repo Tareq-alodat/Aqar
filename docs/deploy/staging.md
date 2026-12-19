@@ -103,7 +103,7 @@ The **Staging action** workflow (`.github/workflows/staging-action.yml`) runs on
 | `deploy` | `deploy.sh` | deploys `main` only if it changed |
 | `deploy-force` | `deploy.sh --force` | rebuilds and redeploys the current commit (5–15 min) |
 | `parity` | `parity.sh` | the listings contract check |
-| `backup` | `backup.sh` | a backup now, the same as the nightly `aqar-backup.timer` (`db-<time>.dump` + `files-<time>.tar.gz` in `/var/backups/aqar`, kept 7 days); the log shows the file names and sizes. Take one before a deploy with a migration that is hard to undo (e.g. OR-0c PR 4). Restore: "Restore a backup" below |
+| `backup` | `backup.sh` | a backup now, the same as the nightly `aqar-backup.timer` (`db-<time>.dump` + `files-<time>.tar.gz` in `/var/backups/aqar`, kept 7 days); the log shows the file names and sizes. Take one before a deploy with a migration that is hard to undo (e.g. OR-0c PR 4, PR 5a). Restore: "Restore a backup" below |
 
 **How it is restricted:**
 - The workflow takes only a choice from that list; there is no free-text input and no way to send a command.
@@ -142,7 +142,7 @@ The owner role may set `session_replication_role` on staging only (`GRANT SET ON
 
 ## Listings contract check (OR-0c PR 4; the OR-0a parity check before it)
 
-Since OR-0c PR 4 a listing and its property are two rows with their own ids, nothing copies one into the other, and every listing-level table has `listing_id` written by its module (SPEC §40.1a). `parity.sh` runs `npm run listings:parity` (alias `listings:contract`) in the running release (read-only, runtime role) and checks the split: every listing has its property and every property a listing; `listing_id` is set and names a listing of that `property_id` on every table that has both (11 today); nothing was written to the frozen offer columns of a property created after PR 4 (`listing_contract.first_new_property_id`); and the schema is in place (`listings_id_seq` ahead of every listing id, trigger `properties_offer_frozen` enabled, the old copying trigger gone). The script, the timer, the unit, the `parity:` log prefix and the status file kept their names, so nothing on the server changes with PR 4.
+Since OR-0c PR 4 a listing and its property are two rows with their own ids, nothing copies one into the other, and every listing-level table has `listing_id` written by its module (SPEC §40.1a). `parity.sh` runs `npm run listings:parity` (alias `listings:contract`) in the running release (read-only, runtime role) and checks the split: every listing has its property and every property a listing; `listing_id` is set and names a listing of that `property_id` on every table that has both (11 today); and the schema is in place (`properties` has none of the offer columns dropped in OR-0c PR 5a, `listings_id_seq` ahead of every listing id, the old copying trigger gone). Until PR 5a it checked instead that nothing wrote the frozen offer columns (`listing_contract`, trigger `properties_offer_frozen`). The script, the timer, the unit, the `parity:` log prefix and the status file kept their names, so nothing on the server changes with PR 4.
 
 - **When:** `aqar-parity.timer` every hour, and once after every deploy. `setup-server.sh` installs and enables the timer. On a server set up before it, `deploy.sh` installs the units only from the deploy **after** the one that brings them, because a running deploy uses the `deploy.sh` copied in by the previous one; install them by hand to have them sooner (staging: installed by hand on 2026-12-16).
 - **On a problem:** an `ERROR MISMATCH` line with the JSON report in `/var/log/aqar/deploy.log`, and the unit fails, so it shows in `systemctl --failed` and `journalctl -u aqar-parity -p err`. The deploy is not rolled back automatically (see "Rolling back OR-0c PR 4" below).
@@ -183,6 +183,10 @@ sudo /opt/aqar/bin/parity.sh        # the old parity check of that commit: expec
 
 3. **Otherwise** (the `down` refused): restore the backup taken before the deploy ("Restore a backup" below), with the commit before PR 4 deployed. Anything created on staging after the backup is lost (staging data only).
 4. Start deploys again: `sudo systemctl start aqar-deploy.timer`.
+
+### OR-0c PR 5a: a backup, and rolling back
+
+PR 5a's migration (`20261227000100_properties_drop_offer_columns`) drops the frozen offer columns of `properties`. Take a backup right before the deploy, as for PR 4. Its `up` refuses (counts only, nothing changed) if a property created after PR 4 holds an offer value or a property with offer values has no listing: then nothing is deployed until the cause is found. Its `down` never refuses: it adds the columns back empty with PR 4's checks, indexes and freeze trigger. The code before PR 5a expects that trigger and `listing_contract` in its contract check, so **code and migration go back together**: run the migration down from the PR 5a release, then deploy the commit before PR 5a, and run `sudo /opt/aqar/bin/parity.sh`.
 
 ## Logs and status
 

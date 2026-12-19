@@ -20,8 +20,10 @@ async function checkValues(table: string, column: string): Promise<string[]> {
   const r = await db.raw<{ rows: Array<{ def: string }> }>(
     `SELECT pg_get_constraintdef(c.oid) AS def
        FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
-      WHERE t.relname = ? AND c.contype = 'c' AND pg_get_constraintdef(c.oid) LIKE ?`,
-    [table, `%(${column} = ANY%`],
+      WHERE t.relname = ? AND c.contype = 'c' AND pg_get_constraintdef(c.oid) LIKE ?
+        -- listings' title and price rules also test status against a list: take the value-list check itself.
+        AND (c.conname = ? OR NOT EXISTS (SELECT 1 FROM pg_constraint o WHERE o.conrelid = c.conrelid AND o.conname = ?))`,
+    [table, `%(${column} = ANY%`, `${table}_${column}_check`, `${table}_${column}_check`],
   );
   expect(r.rows, `${table}.${column} CHECK`).toHaveLength(1);
   return [...r.rows[0]!.def.matchAll(/'([^']+)'::text/g)].map((m) => m[1]!).sort();
@@ -32,7 +34,7 @@ describe("migrations", () => {
     const [, pending0] = (await db.migrate.list()) as [unknown[], unknown[]];
     expect(pending0).toHaveLength(0);
     // Seeded supervisors have no pre-7a role, so the 7a rollback refuses while they exist (tested below).
-    await truncateForDev(db, ["users"]);
+    await truncateForDev(db, ["users", "properties"]);
     // Down to just after enable_postgis (its own down can't drop extensions other images add).
     for (;;) {
       const [done] = (await db.migrate.list()) as [Array<{ name: string }>, unknown[]];
@@ -51,7 +53,7 @@ describe("migrations", () => {
     const supervisorModel = await import("./migrations/20261129000100_supervisor_model");
     await expect(supervisorModel.down(db)).rejects.toThrow(/supervisor or financier/);
     expect(await db.schema.hasTable("audit_log")).toBe(true);
-    await truncateForDev(db, ["users"]);
+    await truncateForDev(db, ["users", "properties"]);
   });
 
   it("map the five old categories to the taxonomy, flagging guesses for review (SPEC §4.1)", async () => {
@@ -84,7 +86,7 @@ describe("migrations", () => {
     await db("properties").whereIn("id", Object.values(ids)).delete();
     await riskFlags.up(db);
     await stepUpListingSplit(db);
-    await truncateForDev(db, ["users"]);
+    await truncateForDev(db, ["users", "properties"]);
   });
 
   it("move the location and type review columns into open risk flags, with their history, and back (SPEC §31)", async () => {
@@ -131,12 +133,12 @@ describe("migrations", () => {
     await db("properties").whereIn("id", Object.values(ids)).delete();
     await riskFlags.up(db);
     await stepUpListingSplit(db);
-    await truncateForDev(db, ["users"]);
+    await truncateForDev(db, ["users", "properties"]);
   });
 
   it("turn companies into organizations with their agents as members and their listings (SPEC §3.1), and back", async () => {
     const organizations = await import("./migrations/20261218000100_organizations");
-    await truncateForDev(db, ["users"]);
+    await truncateForDev(db, ["users", "properties"]);
     // The listing columns it moves are frozen on properties since OR-0c PR 4: step the split back around it.
     await stepDownListingSplit(db);
     let down = false;
@@ -199,7 +201,7 @@ describe("migrations", () => {
       await organizations.up(db);
       down = false;
       await db("properties").whereIn("id", [agentListing, draftOfAgent, ownerListingOfAgent, ownerListing]).delete();
-      await truncateForDev(db, ["users", "organizations", "agent_applications"]);
+      await truncateForDev(db, ["users", "organizations", "agent_applications", "properties"]);
       await db("admin_areas").where({ id: area.id }).delete();
     } finally {
       // Never leave the schema rolled back for the tests that follow.
@@ -251,7 +253,7 @@ describe("migrations", () => {
       if (down) await partnerOffices.up(db);
       await db.raw("TRUNCATE market_transactions, market_transaction_batches, partner_offices RESTART IDENTITY CASCADE");
       await db("organizations").where({ id: org.id }).delete();
-      await truncateForDev(db, ["users"]);
+      await truncateForDev(db, ["users", "properties"]);
       await db("admin_areas").where({ id: area.id }).delete();
     }
   });
@@ -267,16 +269,16 @@ describe("migrations", () => {
 
 describe("CHECK constraints match the kernel constants and the listings taxonomy", () => {
   it.each([
-    ["properties", "status", C.LISTING_STATUSES],
+    ["listings", "status", C.LISTING_STATUSES],
     ["properties", "property_type", T.PROPERTY_TYPES],
     ["properties", "land_zoning", T.LAND_ZONINGS],
     ["properties", "apartment_style", T.APARTMENT_STYLES],
-    ["properties", "listing_type", C.LISTING_TYPES],
-    ["properties", "rent_period", C.RENT_PERIODS],
+    ["listings", "listing_type", C.LISTING_TYPES],
+    ["listings", "rent_period", C.RENT_PERIODS],
     ["properties", "furnished", C.FURNISHED_OPTIONS],
     ["properties", "location_precision", C.LOCATION_PRECISIONS],
-    ["properties", "offers_visibility", C.OFFERS_VISIBILITIES],
-    ["properties", "commission_payer_type", C.COMMISSION_PAYER_TYPES],
+    ["listings", "offers_visibility", C.OFFERS_VISIBILITIES],
+    ["listings", "commission_payer_type", C.COMMISSION_PAYER_TYPES],
     ["users", "role", C.ROLES],
     ["users", "status", C.USER_STATUSES],
     ["address_fields", "kind", C.ADDRESS_FIELD_KINDS],
@@ -300,7 +302,7 @@ describe("phones", () => {
 
   it.each([
     ["users", "phone_hash"],
-    ["properties", "owner_phone_hash"],
+    ["listings", "owner_phone_hash"],
   ])("indexes %s.%s", async (table, column) => {
     const r = await db.raw<{ rows: Array<{ indexdef: string }> }>("SELECT indexdef FROM pg_indexes WHERE tablename = ?", [table]);
     expect(r.rows.some((i) => i.indexdef.endsWith(`(${column})`))).toBe(true);

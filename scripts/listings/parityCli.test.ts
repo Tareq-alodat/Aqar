@@ -29,20 +29,20 @@ describe("npm run listings:parity, the contract check (OR-0c PR 4, SPEC §40.1a)
     const bad = report({
       ok: false,
       properties: 4,
-      schema: ["properties_offer_frozen trigger is disabled"],
+      schema: ["properties has offer columns again: price"],
       rows: [
-        { id: 1000004, problem: "missing_listing", columns: [] },
-        { id: 1000002, problem: "offer_written", columns: ["price", "status"] },
-        { id: 7, problem: "orphan_listing", columns: [] },
+        { id: 1000004, problem: "missing_listing" },
+        { id: 1000002, problem: "missing_listing" },
+        { id: 7, problem: "orphan_listing" },
       ],
       listingMismatches: 5,
       listingIds: [{ table: "price_history", rows: 2 }],
     });
     expect(formatParity(bad, false).split("\n")).toEqual([
       "listings contract PROBLEMS: 4 properties, 3 listings, 5 listing/property problems; listing_id checked on 2 tables",
-      "  properties_offer_frozen trigger is disabled",
+      "  properties has offer columns again: price",
       "  property 1000004 has no listing",
-      "  property 1000002 has offer values in price, status",
+      "  property 1000002 has no listing",
       "  listing 7 has no property",
       "  … and 1 more",
       "  price_history: 2 rows with a missing listing_id or one of another property",

@@ -94,9 +94,10 @@ describe("membership moves keep a property's sale and rent together (one lister)
       [newcomer, "pending", org, `o${org}`],
     ]);
     await rulesHold();
-    // Nothing is written to the property's frozen offer columns (OR-0c PR 4: the lister lives on listings only).
-    const property = await db("properties").where({ id: before[0]!.property_id }).first("owner_id", "organization_id");
-    expect(property.owner_id === null || property.owner_id === agent1).toBe(true);
+    // The lister lives on the listings only: the property has no owner or organization column (OR-0c PR 5a).
+    const property = await db("properties").where({ id: before[0]!.property_id }).first();
+    expect(Object.keys(property)).not.toContain("owner_id");
+    expect(Object.keys(property)).not.toContain("organization_id");
   });
 
   it("a member's own private sale and rent of one property stay theirs when they join and leave an organization", async () => {
