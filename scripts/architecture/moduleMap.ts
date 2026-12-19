@@ -196,6 +196,7 @@ export const TESTS: Record<Area, string[]> = {
   geo: ["server/modules/geo/areaMatchService.db.test.ts", "server/modules/geo/boundaries/importBoundaries.db.test.ts", "server/modules/geo/addressSettings.db.test.ts", "server/modules/geo/boundaries/transliterate.test.ts", "server/modules/geo/services/locationService.test.ts"],
   listings: [
     "app/modules/listings/contactDetails.test.ts",
+    "app/modules/listings/commissionClause.test.ts",
     "app/modules/listings/listingUrl.test.ts",
     "app/modules/listings/listingLinks.test.ts",
     "server/modules/listings/listingCountry.db.test.ts",

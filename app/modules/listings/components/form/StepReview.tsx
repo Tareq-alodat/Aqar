@@ -4,6 +4,7 @@ import { Button, TextButton, useLocale, useT } from "~/kernel";
 import { PhoneField } from "~/kernel/phone";
 import { OFFERS_VISIBILITIES, type OffersVisibility } from "~/kernel/shared";
 import { ltrIsolate } from "~/kernel/shared";
+import { commissionClauseKey } from "~/modules/listings/commissionClause";
 import type { DraftView, MissingField, WizardStep } from "~/modules/listings/schemas/listingForm";
 import { formatPrice } from "~/kernel";
 import { ApiError, listerSupervisors, submitDraft, type SupervisorChoice } from "./api";
@@ -243,7 +244,7 @@ export function StepReview({
       </section>
 
       <section className={card}>
-        <p className="mb-3 text-sm">{t("wizard.review.commissionRate", { rate: formatRate(data.terms.rate, locale) })}</p>
+        <p className="mb-3 text-sm">{t(commissionClauseKey(draft.listingType), { rate: formatRate(data.terms.rate, locale) })}</p>
         <label className="flex items-start gap-2 text-sm">
           <input id="review-accept-terms" name="acceptTerms" type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-1 accent-primary" />
           <span>
